@@ -33,6 +33,8 @@ export function createSolarpunkGame(parent: HTMLElement): Phaser.Game {
   };
 
   const game = new Phaser.Game(config);
+  // Dev-only handle for console debugging and the headless playtest bot (stripped from prod builds).
+  if (import.meta.env.DEV) Object.assign(window, { __game: game });
 
   const syncCanvasCss = () => {
     const canvas = game.canvas;
