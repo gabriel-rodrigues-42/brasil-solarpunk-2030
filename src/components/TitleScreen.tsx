@@ -175,22 +175,24 @@ export function TitleScreen({
                 aria-checked={active}
                 disabled={!open}
                 onClick={() => onSelectMap(id)}
-                className={`rounded-xl px-1.5 py-1.5 text-left border-2 border-[#0d261e] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
-                  active ? 'bg-[#fde68a] shadow-[0_3px_0_#0d261e]' : 'bg-[#fffaf0]/90'
+                style={{ backgroundImage: `linear-gradient(180deg, rgba(13,38,30,0.15), rgba(13,38,30,0.85)), url(${m.card})` }}
+                className={`relative aspect-[16/10] rounded-xl px-1.5 py-1 flex flex-col justify-end text-left bg-cover bg-center border-[3px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+                  active ? 'border-[#fde047] shadow-[0_3px_0_#0d261e] ring-2 ring-[#0d261e]' : 'border-[#0d261e]'
                 }`}
               >
-                <div className="text-[9px] font-black uppercase tracking-wider text-sky-800 leading-none">
+                <div className="text-[9px] font-black uppercase tracking-wider text-[#fde68a] leading-none drop-shadow">
                   {lang === 'pt' ? 'Mapa' : 'Map'} {m.order}
                   {profile.clearedMaps.includes(id) ? ' ★' : ''}
                 </div>
-                <div className="font-display text-[11px] leading-tight text-[#0d261e] truncate">{m.mandate[lang]}</div>
+                <div className="font-display text-[11px] leading-tight text-white truncate drop-shadow">{m.mandate[lang]}</div>
               </button>
             );
           })}
           {MAP_TEASERS.map((t) => (
             <div
               key={t.order}
-              className="rounded-xl px-1.5 py-1.5 border-2 border-dashed border-[#0d261e]/50 bg-[#0d261e]/40 text-[#fffaf0]/80"
+              style={t.card ? { backgroundImage: `linear-gradient(180deg, rgba(13,38,30,0.35), rgba(13,38,30,0.9)), url(${t.card})` } : undefined}
+              className="aspect-[16/10] rounded-xl px-1.5 py-1 flex flex-col justify-end bg-cover bg-center border-2 border-dashed border-[#0d261e]/50 bg-[#0d261e]/60 text-[#fffaf0]/80"
               title={t.name[lang]}
             >
               <div className="text-[9px] font-black uppercase tracking-wider leading-none">

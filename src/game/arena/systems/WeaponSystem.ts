@@ -4,6 +4,9 @@ import { WEAPONS_BY_ID } from '../../../data/weapons';
 import { soundEngine } from '../../../services/audio';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
+
+/** Rede Comunitária snare length. */
+const NET_ROOT_MS = 1500;
 /** Player weapons, allies and their attacks. */
 export class WeaponSystem {
   constructor(readonly s: ArenaScene) {}
@@ -249,7 +252,10 @@ export class WeaponSystem {
       if (a.fireTimer <= 0) {
         const enemy = this.s.enemySys.findTargetEnemy(a.sprite.x, a.sprite.y, 440);
         if (enemy) {
-          a.fireTimer = a.def.fireCooldownMs;
+          // Boto Guardião: twice as fast and twice as strong while the tide is up.
+          const tide = a.def.id === 'boto' && this.s.hazard.tideUp ? 2 : 1;
+          a.fireTimer = a.def.fireCooldownMs / tide;
+          if (a.def.id === 'rede') this.castCommunityNet();
           const ang = Math.atan2(enemy.sprite.y - a.sprite.y, enemy.sprite.x - a.sprite.x);
           this.firePlayerProjectile(
             TEXTURE_KEYS.projAlly,
@@ -257,7 +263,7 @@ export class WeaponSystem {
             a.sprite.y - 6,
             ang,
             510,
-            a.def.damage * this.s.allyDamageMult * this.s.damageMult,
+            a.def.damage * tide * this.s.allyDamageMult * this.s.damageMult,
             8,
             950,
             a.def.id === 'journalist' ? 2 : 1,
@@ -266,6 +272,18 @@ export class WeaponSystem {
         }
       }
     }
+  }
+
+  /** Rede Comunitária: the net snares every enemy close to the player for a moment. */
+  castCommunityNet() {
+    const R = 120;
+    let caught = 0;
+    for (const e of this.s.enemies) {
+      if (Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y) > R) continue;
+      e.rootedMs = Math.max(e.rootedMs, NET_ROOT_MS);
+      caught++;
+    }
+    if (caught > 0) this.s.fx.spawnRing(this.s.player.x, this.s.player.y, R, 0x5eead4, 300);
   }
 
   /** Ciclovia Solar: drop glowing segments while moving; enemies inside take damage-over-time. */
