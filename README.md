@@ -92,7 +92,7 @@ Logs and screenshots go to `playtest-out/` (gitignored). `<mode>_log.json` inclu
 
 - **`ci.yml`** runs on every PR and every push to `main`: `npm ci`, typecheck and build, then the headless smoke run. Playtest output is uploaded as an artifact.
 - **Deploys** run on **Cloudflare Workers Builds**, connected to this GitHub repo:
-  - every push to `main` builds with `npm run build` and deploys with `npx wrangler deploy` (static assets from `dist/`);
+  - every push to `main` builds with `npm run build` and deploys with `npx wrangler deploy`, using `wrangler.jsonc` (static assets from `dist/`, single-page-app fallback). Without that file, `wrangler deploy` fails because it doesn't know what to upload;
   - the live URL is `https://brasil-solarpunk-2030.gabrielr47.workers.dev` until a custom domain is added.
 
 ### Cloudflare settings (Workers & Pages → `brasil-solarpunk-2030` → Settings → Build)

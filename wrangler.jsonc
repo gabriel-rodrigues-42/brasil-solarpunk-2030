@@ -1,0 +1,11 @@
+// Cloudflare Workers Builds deploy config: serve the Vite build (dist/) as static assets.
+// Build command: `npm run build`; deploy command: `npx wrangler deploy` (set in the Cloudflare dashboard).
+{
+  "name": "brasil-solarpunk-2030",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths fall back to index.html (share links with query strings, deep links).
+    "not_found_handling": "single-page-application"
+  }
+}
