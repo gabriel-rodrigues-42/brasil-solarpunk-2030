@@ -1,0 +1,289 @@
+import { Play, RotateCcw, Home, Volume2, VolumeX, Globe, Vibrate, BookOpen, ShieldAlert, Sparkles } from 'lucide-react';
+import type { HudSnapshot } from '../game/types';
+import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
+import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
+import type { ReactNode } from 'react';
+import { LAWS, LAWS_BY_ID } from '../data/laws';
+import { ALLIES } from '../data/allies';
+import { HeroPortraitBadge, LawEmblem, WeaponEmblem } from './GameIcons';
+import { formatTime } from '../services/shareCard';
+
+function ToggleRow({
+  icon,
+  label,
+  on,
+  onClass,
+  lang,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  on: boolean;
+  onClass: string;
+  lang: Lang;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="comic-btn-cream w-full rounded-xl px-3 py-2 flex items-center justify-between text-xs font-extrabold cursor-pointer"
+    >
+      <span className="inline-flex items-center gap-1.5">
+        {icon}
+        <span>{label}</span>
+      </span>
+      <span
+        className={`rounded-md px-2 py-0.5 text-[10px] font-black border-2 border-[#0d261e] ${
+          on ? onClass : 'bg-[#e7d8b5] text-[#3f594f]'
+        }`}
+      >
+        {on ? (lang === 'pt' ? 'LIGADO' : 'ON') : lang === 'pt' ? 'DESLIGADO' : 'OFF'}
+      </span>
+    </button>
+  );
+}
+
+interface PauseModalProps {
+  hud: HudSnapshot;
+  lang: Lang;
+  muted: boolean;
+  hapticsEnabled: boolean;
+  reduceShake: boolean;
+  autoUpgrade: boolean;
+  onResume: () => void;
+  onRestart: () => void;
+  onQuitToTitle: () => void;
+  onToggleMute: () => void;
+  onToggleHaptics: () => void;
+  onToggleReduceShake: () => void;
+  onToggleAutoUpgrade: () => void;
+  onToggleLang: () => void;
+  onOpenHowToPlay: () => void;
+}
+
+export function PauseModal({
+  hud,
+  lang,
+  muted,
+  hapticsEnabled,
+  reduceShake,
+  autoUpgrade,
+  onResume,
+  onRestart,
+  onQuitToTitle,
+  onToggleMute,
+  onToggleHaptics,
+  onToggleReduceShake,
+  onToggleAutoUpgrade,
+  onToggleLang,
+  onOpenHowToPlay,
+}: PauseModalProps) {
+  const activeWeapons = Object.entries(hud.weapons) as [WeaponId, number][];
+
+  return (
+    <div className="fixed inset-0 app-viewport z-40 flex items-center justify-center bg-[#071812]/80 backdrop-blur-sm p-3.5">
+      <div className="animate-modal-pop w-full max-w-md max-h-[calc(var(--app-h,100dvh)-2rem)] flex flex-col rounded-3xl comic-panel overflow-hidden">
+        <div className="comic-azulejo-strip shrink-0" />
+
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+          {/* Comic Header with Gabriel Coach Portrait + Utility Buttons */}
+          <div className="flex items-center gap-3">
+            <HeroPortraitBadge mood="coach" className="w-16 h-16" />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-lg font-display leading-tight">
+                  {tText(UI_STRINGS.paused, lang)}
+                </div>
+                <div className="flex gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={onToggleLang}
+                    className="comic-btn-cream inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-black cursor-pointer"
+                  >
+                    <Globe className="w-3.5 h-3.5 text-emerald-700" />
+                    {lang === 'pt' ? 'PT' : 'EN'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onToggleHaptics}
+                    aria-label="Toggle Haptics"
+                    className="comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5 cursor-pointer"
+                  >
+                    <Vibrate className={`w-4 h-4 ${hapticsEnabled ? 'text-emerald-700' : 'text-slate-400'}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onToggleMute}
+                    aria-label="Toggle Audio"
+                    className="comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5 cursor-pointer"
+                  >
+                    {muted ? (
+                      <VolumeX className="w-4 h-4 text-rose-600" />
+                    ) : (
+                      <Volume2 className="w-4 h-4 text-emerald-700" />
+                    )}
+                  </button>
+                </div>
+              </div>
+              <p className="text-[11px] font-extrabold text-emerald-900 mt-1.5">
+                {hud.cityName} • {formatTime(hud.timeSurvivedSec)} • {Math.round(hud.solarpunkPct)}% Solarpunk
+              </p>
+            </div>
+          </div>
+
+          {/* Sunlit Comic Stat Stamps */}
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="comic-stat-box rounded-2xl py-2 px-1">
+              <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800">
+                {tText(UI_STRINGS.score, lang)}
+              </div>
+              <div className="font-display text-lg text-amber-700 tabular-nums">{hud.score}</div>
+            </div>
+            <div className="comic-stat-box rounded-2xl py-2 px-1">
+              <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800">
+                {lang === 'pt' ? 'Resolvidos' : 'Fixed'}
+              </div>
+              <div className="font-display text-lg text-emerald-700 tabular-nums">{hud.problemsFixed}</div>
+            </div>
+            <div className="comic-stat-box rounded-2xl py-2 px-1">
+              <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800">
+                {lang === 'pt' ? 'Inimigos' : 'Defeated'}
+              </div>
+              <div className="font-display text-lg text-rose-600 tabular-nums">{hud.enemiesDefeated}</div>
+            </div>
+          </div>
+
+          {/* Loadout Blueprint Card */}
+          <div className="comic-stat-box rounded-2xl p-3 space-y-2.5 bg-[#fffdf7]">
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-wider text-sky-800 mb-1.5">
+                {tText(UI_STRINGS.activeWeapons, lang)}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {activeWeapons.map(([id, lv]) => {
+                  const w = WEAPONS_BY_ID[id];
+                  const evolved = hud.evolvedWeapons.includes(id);
+                  return (
+                    <span
+                      key={id}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] px-2 py-1 text-xs font-extrabold ${
+                        evolved ? 'bg-amber-200 text-[#0d261e]' : 'bg-[#f4ebd4] text-[#0d261e]'
+                      }`}
+                    >
+                      <WeaponEmblem id={id} className="w-6 h-6 rounded-lg border-[1.5px] shadow-none p-0.5" />
+                      <span>{evolved && w.evolution ? tText(w.evolution.name, lang) : tText(w.name, lang)}</span>
+                      <span className="text-emerald-800 font-black">{evolved ? '★' : `${tText(UI_STRINGS.level, lang)}${lv}`}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
+            {hud.activeAllies.length > 0 && (
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-wider text-emerald-800 mb-1.5">
+                  {lang === 'pt' ? 'Equipe de Apoio' : 'Support Team'} ({hud.activeAllies.length}/{hud.maxAllies})
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {hud.activeAllies.map((allyId, idx) => {
+                    const def = ALLIES.find((a) => a.id === allyId);
+                    if (!def) return null;
+                    return (
+                      <span
+                        key={`${allyId}-${idx}`}
+                        className="rounded-lg bg-emerald-100 border-2 border-[#0d261e] px-2 py-0.5 text-[11px] font-extrabold text-[#0d261e]"
+                      >
+                        {tText(def.name, lang)}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {hud.lawsPassed.length > 0 && (
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 mb-1.5">
+                  {tText(UI_STRINGS.activeLaws, lang)} ({hud.lawsPassed.length}/{LAWS.length})
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {hud.lawsPassed.map((lawId) => {
+                    const l = LAWS_BY_ID[lawId];
+                    return (
+                      <span
+                        key={lawId}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 border-2 border-[#0d261e] px-2 py-1 text-xs font-extrabold text-[#0d261e]"
+                      >
+                        <LawEmblem id={lawId} className="w-6 h-6 rounded-lg border-[1.5px] shadow-none p-0.5" />
+                        <span>{tText(l.title, lang)}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Auto-Upgrade Toggle + Reduce Screen Shake Toggle */}
+          <div className="space-y-2">
+            <ToggleRow
+              icon={<Sparkles className="w-4 h-4 text-amber-600" />}
+              label={lang === 'pt' ? 'Auto-Upgrade de Armas' : 'Auto-Level Weapons'}
+              on={autoUpgrade}
+              onClass="bg-[#fde047] text-[#0d261e]"
+              lang={lang}
+              onClick={onToggleAutoUpgrade}
+            />
+            <ToggleRow
+              icon={<ShieldAlert className="w-4 h-4 text-emerald-700" />}
+              label={lang === 'pt' ? 'Reduzir tremor de tela' : 'Reduce screen shake'}
+              on={reduceShake}
+              onClass="bg-emerald-300 text-[#0d261e]"
+              lang={lang}
+              onClick={onToggleReduceShake}
+            />
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={onResume}
+              className="comic-btn-gold w-full inline-flex items-center justify-center gap-2 rounded-2xl font-display py-3 text-lg cursor-pointer"
+            >
+              <Play className="w-5 h-5 fill-[#0d261e]" />
+              {tText(UI_STRINGS.resume, lang)}
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onRestart}
+                className="comic-btn-cream inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 text-sm cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                {tText(UI_STRINGS.restart, lang)}
+              </button>
+              <button
+                type="button"
+                onClick={onQuitToTitle}
+                className="comic-btn-cream inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 text-sm cursor-pointer"
+              >
+                <Home className="w-4 h-4" />
+                {tText(UI_STRINGS.backToTitle, lang)}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenHowToPlay}
+              className="comic-btn-ink w-full inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2 text-xs cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-yellow-300" />
+              {tText(UI_STRINGS.howToPlay, lang)}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,321 @@
+export type Lang = 'pt' | 'en';
+
+export interface LocalizedText {
+  pt: string;
+  en: string;
+}
+
+export function tText(text: LocalizedText, lang: Lang): string {
+  return text[lang];
+}
+
+export const UI_STRINGS = {
+  title: {
+    pt: 'BRASIL SOLARPUNK 2030',
+    en: 'SOLARPUNK BRAZIL 2030',
+  },
+  subtitle: {
+    pt: 'Gratidão & Reforma',
+    en: 'Gratitude & Reform',
+  },
+  tagline: {
+    pt: 'Resolva problemas reais, conquiste Gratidão, enfrente lobistas e mercenários e transforme o Brasil em um país Solarpunk.',
+    en: 'Fix real civic problems, earn Gratitude, fight off lobbyists and mercenaries, and turn Brazil into a Solarpunk nation.',
+  },
+  play: {
+    pt: 'JOGAR AGORA',
+    en: 'PLAY NOW',
+  },
+  civicHub: {
+    pt: 'Propostas & Ações',
+    en: 'Proposals & Deeds',
+  },
+  howToPlay: {
+    pt: 'Como Jogar',
+    en: 'How to Play',
+  },
+  howToPlaySubtitle: {
+    pt: 'Domine a economia da Gratidão e transforme o Brasil em 100% Solarpunk.',
+    en: 'Master the Gratitude loop and transform Brazil into 100% Solarpunk.',
+  },
+  controlsTitle: {
+    pt: 'Controles',
+    en: 'Controls',
+  },
+  controlsMobile: {
+    pt: 'Arraste o polegar para mover • Botões inferiores: Loja & Dash',
+    en: 'Drag thumb to move • Bottom buttons: Shop & Dash',
+  },
+  controlsDesktop: {
+    pt: 'WASD / Setas: Mover • Espaço: Dash • 1/2/3: Loja • Esc: Pausa',
+    en: 'WASD / Arrows: Move • Space: Dash • 1/2/3: Shop • Esc: Pause',
+  },
+  howItWorksTitle: {
+    pt: 'A Regra de Ouro',
+    en: 'The Golden Rule',
+  },
+  howItWorks1: {
+    pt: 'Inimigos dão XP para suas armas — mas NÃO dão Gratidão.',
+    en: 'Enemies drop XP for your weapons — but NOT Gratitude.',
+  },
+  howItWorks2: {
+    pt: 'Resolva Problemas Cívicos no mapa para gerar Gratidão (✦) e deixar a cidade Solarpunk.',
+    en: 'Fix Civic Hotspots on the map to earn Gratitude (✦) and turn the city Solarpunk.',
+  },
+  howItWorks3: {
+    pt: 'Gaste Gratidão a qualquer momento para comprar Vida, Guarda-Costas e aprovar Leis reais.',
+    en: 'Spend Gratitude anytime to buy Life, Bodyguards, and pass real Laws.',
+  },
+  controlsHint: {
+    pt: 'Celular: Arraste o polegar • PC: WASD / Setas + Espaço (Dash) + 1/2/3 (Loja)',
+    en: 'Mobile: Drag thumb • PC: WASD / Arrows + Space (Dash) + 1/2/3 (Shop)',
+  },
+  solarpunkMeter: {
+    pt: 'Brasil Solarpunk',
+    en: 'Solarpunk Brazil',
+  },
+  gratitude: {
+    pt: 'Gratidão',
+    en: 'Gratitude',
+  },
+  lawsPassed: {
+    pt: 'Leis',
+    en: 'Laws',
+  },
+  score: {
+    pt: 'Pontos',
+    en: 'Score',
+  },
+  level: {
+    pt: 'Nv.',
+    en: 'Lv.',
+  },
+  dash: {
+    pt: 'DASH',
+    en: 'DASH',
+  },
+  shopHeal: {
+    pt: 'Vida + Escudo',
+    en: 'Life + Shield',
+  },
+  shopAlly: {
+    pt: 'Apoio Popular',
+    en: 'Hire Support',
+  },
+  shopLaw: {
+    pt: 'Aprovar Lei',
+    en: 'Pass Law',
+  },
+  levelUpTitle: {
+    pt: 'NOVO NÍVEL DE COMBATE!',
+    en: 'COMBAT LEVEL UP!',
+  },
+  levelUpSub: {
+    pt: 'Escolha uma arma ou melhoria para enfrentar lobistas e mercenários.',
+    en: 'Pick a weapon or upgrade to hold back lobbyists and mercenaries.',
+  },
+  passLawTitle: {
+    pt: 'CONGRESSO ABERTO — APROVE UMA LEI',
+    en: 'OPEN CONGRESS — PASS A LAW',
+  },
+  passLawSub: {
+    pt: 'Cada lei transforma o Brasil em tempo real e é inspirada em propostas públicas de gabriel-rodrigues.com.',
+    en: 'Each law transforms Brazil in real time and is inspired by open public proposals on gabriel-rodrigues.com.',
+  },
+  readProposal: {
+    pt: 'Ler proposta real ↗',
+    en: 'Read real proposal ↗',
+  },
+  newBadge: {
+    pt: 'NOVA',
+    en: 'NEW',
+  },
+  upgradeBadge: {
+    pt: 'UPGRADE',
+    en: 'UPGRADE',
+  },
+  paused: {
+    pt: 'PAUSADO',
+    en: 'PAUSED',
+  },
+  resume: {
+    pt: 'Continuar',
+    en: 'Resume',
+  },
+  restart: {
+    pt: 'Reiniciar',
+    en: 'Restart',
+  },
+  backToTitle: {
+    pt: 'Voltar ao Início',
+    en: 'Back to Title',
+  },
+  soundOn: {
+    pt: 'Som: Ligado',
+    en: 'Audio: On',
+  },
+  soundOff: {
+    pt: 'Som: Mudo',
+    en: 'Audio: Off',
+  },
+  activeWeapons: {
+    pt: 'Armas Ativas',
+    en: 'Active Weapons',
+  },
+  activeLaws: {
+    pt: 'Leis Aprovadas',
+    en: 'Passed Laws',
+  },
+  runOverTitle: {
+    pt: 'A LUTA CONTINUA!',
+    en: 'THE MISSION CONTINUES!',
+  },
+  solarpunkVictoryTitle: {
+    pt: 'BRASIL 100% SOLARPUNK!',
+    en: '100% SOLARPUNK BRAZIL!',
+  },
+  runOverSubtitle: {
+    pt: 'Os mercenários te derrubaram — mas cada lei aprovada mostrou que outro Brasil é possível.',
+    en: 'The mercenaries brought you down — yet every law passed proved a better Brazil is possible.',
+  },
+  solarpunkVictorySub: {
+    pt: 'Você atingiu 100% Solarpunk nesta jornada! Continue sobrevivendo pelo recorde ou compartilhe seu impacto.',
+    en: 'You reached 100% Solarpunk on this run! Keep surviving for a high score or share your impact.',
+  },
+  timeSurvived: {
+    pt: 'Tempo',
+    en: 'Time',
+  },
+  problemsFixed: {
+    pt: 'Problemas Resolvidos',
+    en: 'Problems Fixed',
+  },
+  enemiesDefeated: {
+    pt: 'Inimigos Derrotados',
+    en: 'Enemies Defeated',
+  },
+  gratitudeEarned: {
+    pt: 'Gratidão Gerada',
+    en: 'Gratitude Earned',
+  },
+  realDeeds: {
+    pt: 'Boas Ações Reais',
+    en: 'Real Good Deeds',
+  },
+  saveScoreTitle: {
+    pt: 'Salvar no Ranking Local',
+    en: 'Save to Local Leaderboard',
+  },
+  playerNamePlaceholder: {
+    pt: 'Seu nome (ex: Gabriel - GO)',
+    en: 'Your name (e.g. Gabriel - GO)',
+  },
+  saveScore: {
+    pt: 'Salvar',
+    en: 'Save',
+  },
+  savedScore: {
+    pt: 'Salvo!',
+    en: 'Saved!',
+  },
+  leaderboard: {
+    pt: 'Ranking Local (Pronto p/ Global)',
+    en: 'Local Leaderboard (Global-Ready)',
+  },
+  noScoresYet: {
+    pt: 'Nenhum recorde ainda. Seja o primeiro!',
+    en: 'No scores yet. Be the first!',
+  },
+  shareWhatsApp: {
+    pt: 'Compartilhar no WhatsApp',
+    en: 'Share on WhatsApp',
+  },
+  downloadCard: {
+    pt: 'Baixar Card PNG',
+    en: 'Download PNG Card',
+  },
+  playAgain: {
+    pt: 'Jogar Novamente',
+    en: 'Play Again',
+  },
+  civicHubTitle: {
+    pt: 'Central Cívica — Ações Reais',
+    en: 'Civic Hub — Real-World Action',
+  },
+  civicHubDesc: {
+    pt: 'Explore as propostas abertas de gabriel-rodrigues.com e registre boas ações reais para desbloquear visuais Solarpunk (100% cosméticos, sem pay-to-win).',
+    en: 'Explore open proposals from gabriel-rodrigues.com and log real-world good deeds to unlock Solarpunk cosmetics (100% cosmetic, zero pay-to-win).',
+  },
+  tabProposals: {
+    pt: 'Propostas Reais',
+    en: 'Real Proposals',
+  },
+  tabDeeds: {
+    pt: 'Registrar Boa Ação',
+    en: 'Log a Good Deed',
+  },
+  tabCosmetics: {
+    pt: 'Visuais Solarpunk',
+    en: 'Solarpunk Skins',
+  },
+  logDeedButton: {
+    pt: 'Registrar Boa Ação (+1)',
+    en: 'Log Good Deed (+1)',
+  },
+  deedLoggedToast: {
+    pt: 'Boa ação registrada! Obrigado por melhorar o Brasil real.',
+    en: 'Good deed logged! Thank you for making real Brazil better.',
+  },
+  markRead: {
+    pt: 'Marcar como lida (+1 Ação)',
+    en: 'Mark as read (+1 Deed)',
+  },
+  alreadyRead: {
+    pt: 'Proposta lida ✓',
+    en: 'Proposal read ✓',
+  },
+  equip: {
+    pt: 'Equipar',
+    en: 'Equip',
+  },
+  equipped: {
+    pt: 'Equipado ✓',
+    en: 'Equipped ✓',
+  },
+  lockedDeeds: {
+    pt: 'Requer boas ações:',
+    en: 'Requires good deeds:',
+  },
+  close: {
+    pt: 'Fechar',
+    en: 'Close',
+  },
+  bossIncoming: {
+    pt: 'CHEFE NA ÁREA!',
+    en: 'BOSS INCOMING!',
+  },
+  milestoneReached: {
+    pt: 'FASE SOLARPUNK ATINGIDA!',
+    en: 'SOLARPUNK TIER REACHED!',
+  },
+  fixingProblem: {
+    pt: 'RESOLVENDO...',
+    en: 'FIXING...',
+  },
+  problemSolved: {
+    pt: 'PROBLEMA RESOLVIDO!',
+    en: 'PROBLEM SOLVED!',
+  },
+  alliesCount: {
+    pt: 'Apoio',
+    en: 'Allies',
+  },
+  bestScore: {
+    pt: 'Recorde',
+    en: 'Best',
+  },
+  footerCredit: {
+    pt: 'Inspirado nas propostas abertas de gabriel-rodrigues.com',
+    en: 'Inspired by open public proposals at gabriel-rodrigues.com',
+  },
+} as const;

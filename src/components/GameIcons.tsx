@@ -1,0 +1,174 @@
+import type { WeaponId } from '../data/weapons';
+import type { LawId } from '../data/laws';
+import type { CosmeticId } from '../data/cosmetics';
+
+interface IconProps {
+  className?: string;
+}
+
+export type HeroPortraitMood = 'determined' | 'resolute' | 'victory' | 'coach';
+
+const PORTRAIT_SRC: Record<HeroPortraitMood, string> = {
+  determined: '/assets/portraits/gabriel_determined.png',
+  resolute: '/assets/portraits/gabriel_resolute.png',
+  victory: '/assets/portraits/gabriel_victory.png',
+  coach: '/assets/portraits/gabriel_coach.png',
+};
+
+const PORTRAIT_BG: Record<HeroPortraitMood, string> = {
+  determined: 'from-amber-300 via-yellow-200 to-emerald-300',
+  resolute: 'from-orange-300 via-amber-200 to-rose-200',
+  victory: 'from-yellow-300 via-lime-200 to-emerald-300',
+  coach: 'from-emerald-300 via-teal-200 to-sky-200',
+};
+
+/** Illustrated Comic Bust Portrait Badge of Gabriel for modal headers */
+export function HeroPortraitBadge({
+  mood,
+  className = 'w-16 h-16 sm:w-20 sm:h-20',
+}: {
+  mood: HeroPortraitMood;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`relative shrink-0 rounded-2xl bg-gradient-to-br ${PORTRAIT_BG[mood]} border-[3px] border-[#0d261e] shadow-[3px_4px_0_#0d261e] overflow-hidden ${className}`}
+    >
+      <div
+        className="absolute inset-0 opacity-20"
+        style={{
+          backgroundImage: 'radial-gradient(#0d261e 1.2px, transparent 1.2px)',
+          backgroundSize: '7px 7px',
+        }}
+      />
+      <img
+        src={PORTRAIT_SRC[mood]}
+        alt="Gabriel"
+        draggable={false}
+        className="relative z-10 w-full h-full object-contain object-bottom scale-[1.08] translate-y-0.5 select-none"
+      />
+    </div>
+  );
+}
+
+/** Custom hand-illustrated Comic-Solarpunk PNG icons */
+export function GratitudeCrestIcon({ className = 'w-5 h-5' }: IconProps) {
+  return (
+    <img
+      src="/assets/icons/icon_gratitude.png"
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={`object-contain select-none inline-block ${className}`}
+    />
+  );
+}
+
+export function SolarpunkSunIcon({ className = 'w-5 h-5' }: IconProps) {
+  return (
+    <img
+      src="/assets/icons/hud_mutirao.png"
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={`object-contain select-none inline-block ${className}`}
+    />
+  );
+}
+
+export type HudActionIconKind = 'heal' | 'allies' | 'law' | 'mutirao';
+
+const HUD_ICON_SRC: Record<HudActionIconKind, string> = {
+  heal: '/assets/icons/hud_heal.png',
+  allies: '/assets/icons/hud_allies.png',
+  law: '/assets/icons/hud_law.png',
+  mutirao: '/assets/icons/hud_mutirao.png',
+};
+
+export function HudActionComicIcon({
+  kind,
+  className = 'w-7 h-7',
+}: {
+  kind: HudActionIconKind;
+  className?: string;
+}) {
+  return (
+    <img
+      src={HUD_ICON_SRC[kind]}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={`object-contain select-none drop-shadow-[0_2px_0_rgba(13,38,30,0.45)] ${className}`}
+    />
+  );
+}
+
+const WEAPON_ICON_META: Record<WeaponId, { src: string; tray: string }> = {
+  solar_pulse: { src: '/assets/icons/weapon_solar_pulse.png', tray: 'bg-amber-200' },
+  transparency_beam: { src: '/assets/icons/weapon_transparency_beam.png', tray: 'bg-sky-200' },
+  dumont_blades: { src: '/assets/icons/weapon_dumont_blades.png', tray: 'bg-emerald-200' },
+  civic_nova: { src: '/assets/icons/weapon_civic_nova.png', tray: 'bg-lime-200' },
+  photovoltaic_cannon: { src: '/assets/icons/weapon_photovoltaic_cannon.png', tray: 'bg-orange-200' },
+};
+
+export function WeaponEmblem({ id, className = 'w-12 h-12' }: { id: WeaponId; className?: string }) {
+  const meta = WEAPON_ICON_META[id];
+  return (
+    <div
+      className={`shrink-0 rounded-2xl ${meta.tray} border-[2.5px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] p-1 flex items-center justify-center ${className}`}
+    >
+      <img
+        src={meta.src}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="w-full h-full object-contain select-none"
+      />
+    </div>
+  );
+}
+
+const LAW_ICON_META: Record<LawId, { src: string; tray: string }> = {
+  cartorio_digital: { src: '/assets/icons/law_digital_gov.png', tray: 'bg-emerald-200' },
+  sistema_brasil: { src: '/assets/icons/law_civic_shield.png', tray: 'bg-sky-200' },
+  desafio_dumont: { src: '/assets/icons/law_metro_mobility.png', tray: 'bg-amber-200' },
+  transparencia_radical: { src: '/assets/icons/law_open_budget.png', tray: 'bg-yellow-200' },
+  energia_solar: { src: '/assets/icons/law_solar_grid.png', tray: 'bg-amber-100' },
+  reindustrializacao_verde: { src: '/assets/icons/law_anti_cartel.png', tray: 'bg-teal-200' },
+  educacao_aberta: { src: '/assets/icons/law_tech_schools.png', tray: 'bg-indigo-200' },
+  cerrado_vivo: { src: '/assets/icons/law_sponge_city.png', tray: 'bg-lime-200' },
+};
+
+export function LawEmblem({ id, className = 'w-11 h-11' }: { id: LawId; className?: string }) {
+  const meta = LAW_ICON_META[id];
+  return (
+    <div
+      className={`shrink-0 rounded-2xl ${meta.tray} border-[2.5px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] p-1 flex items-center justify-center ${className}`}
+    >
+      <img
+        src={meta.src}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="w-full h-full object-contain select-none"
+      />
+    </div>
+  );
+}
+
+export function CosmeticEmblem({ id, className = 'w-10 h-10' }: { id: CosmeticId; className?: string }) {
+  const colors: Record<CosmeticId, [string, string]> = {
+    default: ['#059669', '#FACC15'],
+    ipe_cape: ['#CA8A04', '#FEF08A'],
+    cerrado_visor: ['#0284C7', '#7DD3FC'],
+    solar_aura: ['#16A34A', '#FDE047'],
+  };
+  const [c1, c2] = colors[id];
+  return (
+    <svg viewBox="0 0 40 40" className={className} fill="none">
+      <circle cx="20" cy="20" r="16.5" fill={c1} stroke="#0d261e" strokeWidth="3" />
+      <polygon points="20,8 31,20 20,32 9,20" fill={c2} stroke="#0d261e" strokeWidth="2.2" />
+      <circle cx="20" cy="20" r="3.8" fill="#FFFFFF" />
+    </svg>
+  );
+}

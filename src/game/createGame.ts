@@ -1,0 +1,65 @@
+import Phaser from 'phaser';
+import { BootScene } from './scenes/BootScene';
+import { ArenaScene } from './scenes/ArenaScene';
+
+export function getRenderDpr(): number {
+  if (typeof window === 'undefined') return 1;
+  return Math.min(window.devicePixelRatio || 1, 2);
+}
+
+export function createSolarpunkGame(parent: HTMLElement): Phaser.Game {
+  const dpr = getRenderDpr();
+  const w = Math.max(320, Math.round(parent.clientWidth * dpr));
+  const h = Math.max(320, Math.round(parent.clientHeight * dpr));
+
+  const config: Phaser.Types.Core.GameConfig = {
+    type: Phaser.AUTO,
+    parent,
+    width: w,
+    height: h,
+    backgroundColor: '#161e26',
+    pixelArt: false,
+    antialias: true,
+    scale: {
+      mode: Phaser.Scale.NONE,
+    },
+    physics: {
+      default: 'arcade',
+      arcade: {
+        debug: false,
+      },
+    },
+    scene: [BootScene, ArenaScene],
+  };
+
+  const game = new Phaser.Game(config);
+
+  const syncCanvasCss = () => {
+    const canvas = game.canvas;
+    if (canvas) {
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
+      canvas.style.display = 'block';
+    }
+  };
+  syncCanvasCss();
+
+  const onResize = () => {
+    const nextDpr = getRenderDpr();
+    const nw = Math.max(320, Math.round(parent.clientWidth * nextDpr));
+    const nh = Math.max(320, Math.round(parent.clientHeight * nextDpr));
+    if (nw !== game.scale.width || nh !== game.scale.height) {
+      game.scale.resize(nw, nh);
+      syncCanvasCss();
+    }
+  };
+
+  window.addEventListener('resize', onResize);
+  const origDestroy = game.destroy.bind(game);
+  game.destroy = (removeCanvas: boolean, noReturn?: boolean) => {
+    window.removeEventListener('resize', onResize);
+    origDestroy(removeCanvas, noReturn);
+  };
+
+  return game;
+}

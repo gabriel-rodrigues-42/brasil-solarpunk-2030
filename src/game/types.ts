@@ -1,0 +1,150 @@
+import type { LawId } from '../data/laws';
+import type { WeaponId } from '../data/weapons';
+import type { CosmeticId } from '../data/cosmetics';
+import type { AllyTypeId } from '../data/allies';
+import type { MetaUpgradeId } from '../data/metaUpgrades';
+import type { Lang } from '../i18n/translations';
+
+export interface ShopCosts {
+  healCost: number;
+  allyCost: number;
+  lawCost: number;
+  mutiraoCost: number;
+  canPassMoreLaws: boolean;
+  maxAlliesReached: boolean;
+  healUseful: boolean;
+  mutiraoReady: boolean;
+  mutiraoCooldownRatio: number;
+}
+
+export interface BossHudState {
+  namePt: string;
+  nameEn: string;
+  subtitlePt: string;
+  subtitleEn: string;
+  hp: number;
+  maxHp: number;
+}
+
+export interface ActiveFixState {
+  actionPt: string;
+  actionEn: string;
+  progress: number;
+}
+
+export type DistrictId = 'nw' | 'ne' | 'sw' | 'se';
+
+export interface DistrictHudState {
+  id: DistrictId;
+  namePt: string;
+  nameEn: string;
+  shortPt: string;
+  shortEn: string;
+  fixed: number;
+  target: number;
+  completed: boolean;
+}
+
+export interface AutoUpgradeToast {
+  weaponId: WeaponId;
+  labelPt: string;
+  labelEn: string;
+}
+
+export interface RadarPoint {
+  nx: number;
+  ny: number;
+  kind: 'hotspot' | 'boss';
+}
+
+export interface RadarState {
+  playerNx: number;
+  playerNy: number;
+  points: RadarPoint[];
+}
+
+export interface HudSnapshot {
+  hp: number;
+  maxHp: number;
+  shieldSec: number;
+  xp: number;
+  xpToNext: number;
+  level: number;
+  gratitude: number;
+  solarpunkPct: number;
+  score: number;
+  timeSurvivedSec: number;
+  enemiesDefeated: number;
+  problemsFixed: number;
+  alliesCount: number;
+  maxAllies: number;
+  activeAllies: AllyTypeId[];
+  dashCooldownRatio: number;
+  weapons: Partial<Record<WeaponId, number>>;
+  evolvedWeapons: WeaponId[];
+  lawsPassed: LawId[];
+  shop: ShopCosts;
+  boss: BossHudState | null;
+  activeFix: ActiveFixState | null;
+  bannerText: string | null;
+  vignetteText: string | null;
+  cityName: string;
+  radar: RadarState;
+  districts: DistrictHudState[];
+  currentDistrictId: DistrictId;
+  phase: 1 | 2 | 3;
+  autoUpgrade: boolean;
+  autoUpgradeToast: AutoUpgradeToast | null;
+}
+
+export interface WeaponChoiceOption {
+  weaponId: WeaponId;
+  nextLevel: number;
+  isNew: boolean;
+  willEvolve?: boolean;
+}
+
+export interface ChoiceModalPayload {
+  kind: 'weapon' | 'law';
+  weaponOptions?: WeaponChoiceOption[];
+  lawOptions?: LawId[];
+  rerollCost: number;
+  canReroll: boolean;
+  gratitude: number;
+}
+
+export interface ReviveOfferPayload {
+  cost: number;
+  gratitude: number;
+  canAfford: boolean;
+  causeOfDeathPt: string;
+  causeOfDeathEn: string;
+}
+
+export interface RunSummary {
+  score: number;
+  timeSurvivedSec: number;
+  solarpunkPct: number;
+  lawsPassed: LawId[];
+  problemsFixed: number;
+  enemiesDefeated: number;
+  gratitudeEarned: number;
+  metaGratitudeAwarded: number;
+  reachedSolarpunk100: boolean;
+  isVictoryEnd: boolean;
+  causeOfDeathPt: string;
+  causeOfDeathEn: string;
+  citySlug: string;
+  cityName: string;
+}
+
+export interface StartRunConfig {
+  cosmetic: CosmeticId;
+  lang: Lang;
+  citySlug: string;
+  cityName: string;
+  citySeed: number;
+  reduceShake: boolean;
+  autoUpgrade: boolean;
+  metaLevels: Record<MetaUpgradeId, number>;
+}

@@ -1,0 +1,483 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --app-h: 100dvh;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: var(--app-h, 100dvh);
+    max-height: var(--app-h, 100dvh);
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: 'Fredoka', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Lilita One', 'Fredoka', system-ui, sans-serif;
+    letter-spacing: 0.015em;
+  }
+}
+
+.app-viewport {
+  height: var(--app-h, 100dvh);
+  max-height: var(--app-h, 100dvh);
+}
+
+.safe-top {
+  padding-top: max(0.55rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(1.45rem, calc(env(safe-area-inset-bottom) + 0.9rem));
+}
+
+/* ===== BRAZILIAN COMIC-SOLARPUNK DESIGN SYSTEM (v4.0) ===== */
+
+/* Sunlit Warm Ivory Graphic-Novel Panel with subtle halftone paper grain & chunky ink border */
+.comic-panel {
+  position: relative;
+  background-color: #fbf4e2;
+  background-image:
+    radial-gradient(rgba(13, 38, 30, 0.065) 1.25px, transparent 1.25px),
+    linear-gradient(180deg, #fffaf0 0%, #f7ebd0 65%, #efe0bb 100%);
+  background-size: 12px 12px, 100% 100%;
+  color: #0d261e;
+  border: 3.5px solid #0d261e;
+  box-shadow:
+    0 9px 0 #0d261e,
+    0 20px 44px rgba(4, 16, 12, 0.72),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Authentic Brazilian Solarpunk Geometric Azulejo Diamond Tile Border */
+.comic-azulejo-strip {
+  height: 12px;
+  background-color: #059669;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Crect width='24' height='12' fill='%23059669'/%3E%3Cpolygon points='12,1 22,6 12,11 2,6' fill='%23facc15' stroke='%230d261e' stroke-width='1.4'/%3E%3Ccircle cx='12' cy='6' r='2.3' fill='%23fffaf0' stroke='%230d261e' stroke-width='1.1'/%3E%3Ccircle cx='0' cy='6' r='1.8' fill='%23fffaf0'/%3E%3Ccircle cx='24' cy='6' r='1.8' fill='%23fffaf0'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 24px 12px;
+  border-bottom: 2.5px solid #0d261e;
+}
+
+/* Tilted Graphic-Novel Header Ribbons */
+.comic-ribbon-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 55%, #eab308 100%);
+  color: #0d261e;
+  border: 3px solid #0d261e;
+  box-shadow: 3px 4px 0 #0d261e;
+  transform: rotate(-1.5deg);
+}
+
+.comic-ribbon-emerald {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: linear-gradient(180deg, #34d399 0%, #10b981 65%, #059669 100%);
+  color: #ffffff;
+  border: 3px solid #0d261e;
+  box-shadow: 3px 4px 0 #0d261e;
+  transform: rotate(-1.2deg);
+}
+
+.comic-ribbon-crimson {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: linear-gradient(180deg, #fb7185 0%, #e11d48 70%, #be123c 100%);
+  color: #fffbeb;
+  border: 3px solid #0d261e;
+  box-shadow: 3px 4px 0 #0d261e;
+  transform: rotate(-1.2deg);
+}
+
+/* Comic Dialogue Speech Bubble */
+.comic-speech {
+  position: relative;
+  background: #ffffff;
+  color: #0d261e;
+  border: 2.5px solid #0d261e;
+  box-shadow: 3px 3px 0 #0d261e;
+}
+.comic-speech::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  transform: translateY(-50%) rotate(45deg);
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  border-left: 2.5px solid #0d261e;
+  border-bottom: 2.5px solid #0d261e;
+}
+
+/* Chunky Sunlit Comic Cards (Level-up, Laws, Stats) */
+.comic-card {
+  background: linear-gradient(180deg, #fffdf8 0%, #f8eed8 100%);
+  color: #0d261e;
+  border: 3px solid #0d261e;
+  border-bottom-width: 6px;
+  box-shadow: inset 0 2px 0 #ffffff;
+  transition: transform 0.08s ease, border-bottom-width 0.08s ease, background-color 0.12s ease;
+}
+.comic-card:active:not(:disabled) {
+  transform: translateY(3px) scale(0.985);
+  border-bottom-width: 3px;
+}
+
+.comic-card-evolve {
+  background: linear-gradient(180deg, #fef9c3 0%, #fde047 65%, #f59e0b 100%);
+  color: #0d261e;
+  border: 3px solid #0d261e;
+  border-bottom-width: 6px;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.55), inset 0 2px 0 #fffbeb;
+  transition: transform 0.08s ease, border-bottom-width 0.08s ease;
+}
+.comic-card-evolve:active:not(:disabled) {
+  transform: translateY(3px) scale(0.985);
+  border-bottom-width: 3px;
+}
+
+.comic-stat-box {
+  background: #fffdf7;
+  color: #0d261e;
+  border: 2.5px solid #0d261e;
+  box-shadow: 0 3px 0 #0d261e;
+}
+
+/* Chunky Beveled Comic Game Buttons */
+.comic-btn-gold {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 48%, #f59e0b 100%);
+  color: #0d261e;
+  border: 3px solid #0d261e;
+  border-bottom: 6px solid #0d261e;
+  box-shadow:
+    0 8px 20px -4px rgba(245, 158, 11, 0.5),
+    inset 0 3px 0 rgba(255, 255, 255, 0.78);
+  transition: transform 0.08s ease, border-bottom-width 0.08s ease, filter 0.12s ease;
+}
+.comic-btn-gold:active:not(:disabled) {
+  transform: translateY(3px) scale(0.98);
+  border-bottom-width: 3px;
+}
+
+.comic-btn-emerald {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #6ee7b7 0%, #10b981 52%, #059669 100%);
+  color: #062118;
+  border: 3px solid #0d261e;
+  border-bottom: 6px solid #0d261e;
+  box-shadow:
+    0 7px 18px -4px rgba(16, 185, 129, 0.45),
+    inset 0 3px 0 rgba(255, 255, 255, 0.58);
+  transition: transform 0.08s ease, border-bottom-width 0.08s ease, filter 0.12s ease;
+}
+.comic-btn-emerald:active:not(:disabled) {
+  transform: translateY(3px) scale(0.98);
+  border-bottom-width: 3px;
+}
+
+.comic-btn-cream {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fffdf7 0%, #f5e6c4 100%);
+  color: #0d261e;
+  border: 3px solid #0d261e;
+  border-bottom: 5px solid #0d261e;
+  box-shadow:
+    0 6px 14px -4px rgba(4, 16, 12, 0.35),
+    inset 0 2px 0 #ffffff;
+  transition: transform 0.08s ease, border-bottom-width 0.08s ease;
+}
+.comic-btn-cream:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98);
+  border-bottom-width: 3px;
+}
+
+.comic-btn-ink {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #144d3c 0%, #0b2d23 100%);
+  color: #fffaf0;
+  border: 2.5px solid #0d261e;
+  border-bottom: 5px solid #071913;
+  box-shadow:
+    0 6px 14px -4px rgba(0, 0, 0, 0.45),
+    inset 0 2px 0 rgba(167, 243, 208, 0.28);
+  transition: transform 0.08s ease, border-bottom-width 0.08s ease;
+}
+.comic-btn-ink:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98);
+  border-bottom-width: 3px;
+}
+
+/* Live Gameplay Comic HUD Plaques */
+.comic-hud-plaque {
+  background: linear-gradient(180deg, rgba(255, 250, 238, 0.96) 0%, rgba(242, 228, 196, 0.96) 100%);
+  color: #0d261e;
+  border: 2.5px solid #0d261e;
+  box-shadow:
+    0 4px 0 #0d261e,
+    0 8px 18px rgba(0, 0, 0, 0.38),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* 100% Opaque Sunlit Parchment Disabled Comic Button (ZERO translucent dark SaaS look!) */
+.comic-btn-disabled {
+  background: linear-gradient(180deg, #f1e7d0 0%, #e1d1ae 100%);
+  color: #3a5449;
+  border: 2.5px solid #0d261e;
+  border-bottom: 5px solid #0d261e;
+  box-shadow:
+    0 5px 12px rgba(0, 0, 0, 0.28),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  cursor: not-allowed;
+}
+/* Dim only the painted icon, never the whole plaque */
+.comic-btn-disabled img {
+  filter: grayscale(55%);
+  opacity: 0.75;
+}
+
+
+/* Round Comic Dash Medallion */
+.arcade-dash-gold {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 32% 28%, #fef9c3 0%, #facc15 55%, #ea8a00 100%);
+  color: #0d261e;
+  border: 3.5px solid #0d261e;
+  box-shadow:
+    0 6px 0 #0d261e,
+    0 12px 22px rgba(245, 158, 11, 0.48),
+    inset 0 3px 0 rgba(255, 255, 255, 0.78);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.arcade-dash-gold:active:not(:disabled) {
+  transform: translateY(3px) scale(0.96);
+  box-shadow:
+    0 3px 0 #0d261e,
+    0 6px 12px rgba(245, 158, 11, 0.35);
+}
+
+/* Chunky Comic-Book Logo Outline & Hard Ink Extrusion */
+.game-logo-text {
+  font-family: 'Lilita One', system-ui, sans-serif;
+  -webkit-text-stroke: 2.5px #0d261e;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 5px 0 #0d261e) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
+}
+
+.game-title-shadow {
+  -webkit-text-stroke: 1.5px #0d261e;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 3px 0 #0d261e);
+}
+
+
+/* ===== GAMIFIED ANIMATIONS (GPU-Accelerated) ===== */
+
+@keyframes hero-breathe {
+  0%, 100% {
+    transform: translateY(2%) scale(1.03);
+  }
+  50% {
+    transform: translateY(0.5%) scale(1.07);
+  }
+}
+.animate-hero-breathe {
+  animation: hero-breathe 14s ease-in-out infinite;
+}
+
+@keyframes sunbeam-spin {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg) scale(1);
+    opacity: 0.24;
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(180deg) scale(1.08);
+    opacity: 0.36;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg) scale(1);
+    opacity: 0.24;
+  }
+}
+.animate-sunbeam {
+  animation: sunbeam-spin 36s linear infinite;
+}
+
+@keyframes petal-drift {
+  0% {
+    transform: translate3d(-10vw, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.92;
+  }
+  88% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(28vw, 108vh, 0) rotate(320deg);
+    opacity: 0;
+  }
+}
+.animate-petal-drift {
+  animation: petal-drift linear infinite;
+}
+
+@keyframes logo-bounce-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.76) rotate(-2deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.05) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(-1deg);
+  }
+}
+.animate-logo-pop {
+  animation: logo-bounce-in 0.65s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+@keyframes logo-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.animate-logo-float {
+  animation: logo-float 3.4s ease-in-out 0.65s infinite;
+}
+
+@keyframes dock-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-dock-up {
+  animation: dock-rise 0.52s cubic-bezier(0.2, 1.15, 0.32, 1) 0.14s both;
+}
+
+@keyframes modal-spring {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) translateY(16px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.animate-modal-pop {
+  animation: modal-spring 0.34s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+@keyframes card-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-card-pop {
+  animation: card-pop 0.36s cubic-bezier(0.22, 1.22, 0.36, 1) both;
+}
+
+@keyframes cta-breathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.025);
+  }
+}
+.animate-cta-pulse {
+  animation: cta-breathe 2.2s ease-in-out infinite;
+}
+
+@keyframes gold-glow {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.12);
+  }
+}
+.animate-gold-glow {
+  animation: gold-glow 1.8s ease-in-out infinite;
+}
+
+.btn-shine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 100%
+  );
+  transform: skewX(-20deg);
+  animation: shine-sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes shine-sweep {
+  0%, 62% {
+    left: -130%;
+  }
+  100% {
+    left: 160%;
+  }
+}
+
+/* Custom scrollbar for sunlit comic modals */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(13, 38, 30, 0.08);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(13, 38, 30, 0.35);
+  border-radius: 999px;
+}

@@ -1,0 +1,147 @@
+import { ArrowLeft, Smartphone, Monitor, ShieldCheck } from 'lucide-react';
+import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
+import {
+  GratitudeCrestIcon,
+  HeroPortraitBadge,
+  HudActionComicIcon,
+  SolarpunkSunIcon,
+  WeaponEmblem,
+} from './GameIcons';
+
+interface HowToPlayModalProps {
+  lang: Lang;
+  onClose: () => void;
+}
+
+export function HowToPlayModal({ lang, onClose }: HowToPlayModalProps) {
+  return (
+    <div
+      className="fixed inset-0 app-viewport w-full z-50 flex flex-col text-[#0d261e]"
+      style={{
+        backgroundColor: '#fbf4e2',
+        backgroundImage:
+          'radial-gradient(rgba(13, 38, 30, 0.06) 1.25px, transparent 1.25px), linear-gradient(180deg, #fffaf0 0%, #f3e4c3 100%)',
+        backgroundSize: '12px 12px, 100% 100%',
+      }}
+    >
+      <div className="comic-azulejo-strip shrink-0" />
+
+      {/* Sticky Comic Header */}
+      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 safe-top bg-[#efe0bb] border-b-[3px] border-[#0d261e]">
+        <button
+          type="button"
+          onClick={onClose}
+          className="comic-btn-cream inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4 text-[#0d261e]" />
+          <span>{lang === 'pt' ? 'Voltar' : 'Back'}</span>
+        </button>
+
+        <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 font-display text-sm sm:text-base">
+          {tText(UI_STRINGS.howToPlay, lang)}
+        </div>
+
+        <div className="w-16" />
+      </div>
+
+      {/* Scrollable Guide Body */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 max-w-xl w-full mx-auto space-y-3">
+        <div className="flex items-center gap-3">
+          <HeroPortraitBadge mood="coach" className="w-16 h-16" />
+          <div className="comic-speech flex-1 rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold leading-snug">
+            {tText(UI_STRINGS.howToPlaySubtitle, lang)}
+          </div>
+        </div>
+
+        {/* Step 1 */}
+        <div className="comic-stat-box rounded-2xl p-3.5 flex items-start gap-3">
+          <WeaponEmblem id="solar_pulse" className="w-12 h-12" />
+          <div>
+            <div className="text-[10px] font-black uppercase tracking-wider text-sky-800">
+              {lang === 'pt' ? '1. Combate & XP' : '1. Combat & XP'}
+            </div>
+            <p className="text-xs sm:text-sm text-[#0d261e] font-bold mt-0.5 leading-snug">
+              {tText(UI_STRINGS.howItWorks1, lang)}
+            </p>
+          </div>
+        </div>
+
+        {/* Step 2 */}
+        <div className="comic-stat-box rounded-2xl p-3.5 flex items-start gap-3 bg-[#fffbeb]">
+          <div className="w-12 h-12 rounded-2xl bg-amber-200 border-[2.5px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] flex items-center justify-center shrink-0 p-1.5">
+            <GratitudeCrestIcon className="w-full h-full" />
+          </div>
+          <div>
+            <div className="text-[10px] font-black uppercase tracking-wider text-amber-800">
+              {lang === 'pt' ? '2. Boas Ações = Gratidão' : '2. Good Actions = Gratitude'}
+            </div>
+            <p className="text-xs sm:text-sm text-[#0d261e] font-bold mt-0.5 leading-snug">
+              {tText(UI_STRINGS.howItWorks2, lang)}
+            </p>
+          </div>
+        </div>
+
+        {/* Step 3 */}
+        <div className="comic-stat-box rounded-2xl p-3.5 flex items-start gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-200 border-[2.5px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] flex items-center justify-center shrink-0 p-1.5">
+            <HudActionComicIcon kind="law" className="w-full h-full" />
+          </div>
+          <div>
+            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+              {lang === 'pt' ? '3. Vida, Apoio & Leis Reais' : '3. Life, Allies & Real Laws'}
+            </div>
+            <p className="text-xs sm:text-sm text-[#0d261e] font-bold mt-0.5 leading-snug">
+              {tText(UI_STRINGS.howItWorks3, lang)}
+            </p>
+          </div>
+        </div>
+
+        {/* Extra Tip */}
+        <div className="comic-stat-box rounded-2xl p-3.5 flex items-start gap-3 bg-emerald-50">
+          <div className="w-12 h-12 rounded-2xl bg-lime-200 border-[2.5px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] flex items-center justify-center shrink-0 p-1.5">
+            <SolarpunkSunIcon className="w-full h-full" />
+          </div>
+          <div>
+            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-800 flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>{lang === 'pt' ? 'Dica Pro: Física & Dash' : 'Pro Tip: Physics & Dash'}</span>
+            </div>
+            <p className="text-xs text-[#193d30] font-bold mt-0.5 leading-snug">
+              {lang === 'pt'
+                ? 'Use o Dash para atravessar e destruir barricadas de lobistas (dão XP + Gratidão extra!) e acompanhe os pontos dourados no mini-radar.'
+                : 'Dash straight through lobbyist barricades to shatter them for bonus XP & Gratitude, and track golden pings on the mini-radar.'}
+            </p>
+          </div>
+        </div>
+
+        {/* Controls */}
+        <div className="comic-stat-box rounded-2xl p-3.5 space-y-2 bg-[#fffdf7]">
+          <div className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+            {tText(UI_STRINGS.controlsTitle, lang)}
+          </div>
+          <div className="flex items-center gap-2 text-xs font-bold text-[#0d261e]">
+            <Smartphone className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>{tText(UI_STRINGS.controlsMobile, lang)}</span>
+          </div>
+          <div className="flex items-center gap-2 text-xs font-bold text-[#234d3e]">
+            <Monitor className="w-4 h-4 text-sky-700 shrink-0" />
+            <span>{tText(UI_STRINGS.controlsDesktop, lang)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Close CTA */}
+      <div className="shrink-0 px-4 py-3 safe-bottom bg-[#efe0bb] border-t-[3px] border-[#0d261e]">
+        <div className="max-w-xl mx-auto">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full comic-btn-gold rounded-2xl py-3 font-display text-lg cursor-pointer"
+          >
+            {lang === 'pt' ? 'Entendi — Bora Jogar!' : 'Got It — Let’s Play!'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,385 @@
+import { Volume2, VolumeX, Globe, Play, Trophy, Vibrate, Swords, Sparkles, MapPin } from 'lucide-react';
+import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
+import type { PlayerProfile } from '../services/storage';
+import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
+import { DISTRICTS } from '../data/districts';
+import { GratitudeCrestIcon, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
+
+interface TitleScreenProps {
+  lang: Lang;
+  profile: PlayerProfile;
+  city: BrazilianCityDef;
+  challenge: ActiveChallenge | null;
+  onToggleLang: () => void;
+  onToggleMute: () => void;
+  onToggleHaptics: () => void;
+  onToggleAutoUpgrade: () => void;
+  onPlay: () => void;
+  onOpenCivicHub: () => void;
+  onOpenHowToPlay: () => void;
+}
+
+const FLOATING_PETALS = [
+  { left: '8%', delay: '0s', dur: '8.5s', size: 12, color: '#fde047' },
+  { left: '22%', delay: '-2.2s', dur: '10.2s', size: 10, color: '#f472b6' },
+  { left: '38%', delay: '-4.8s', dur: '9.4s', size: 13, color: '#fde047' },
+  { left: '54%', delay: '-1.3s', dur: '11.0s', size: 9, color: '#86efac' },
+  { left: '68%', delay: '-6.1s', dur: '8.8s', size: 12, color: '#f472b6' },
+  { left: '82%', delay: '-3.4s', dur: '9.8s', size: 11, color: '#fde047' },
+  { left: '15%', delay: '-5.5s', dur: '12.2s', size: 9, color: '#fef08a' },
+  { left: '46%', delay: '-7.2s', dur: '10.6s', size: 11, color: '#f472b6' },
+  { left: '75%', delay: '-0.8s', dur: '9.1s', size: 10, color: '#fde047' },
+  { left: '91%', delay: '-4.0s', dur: '11.4s', size: 11, color: '#86efac' },
+];
+
+function AnimatedPetalsLayer() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden z-[4]" aria-hidden="true">
+      <div
+        className="animate-sunbeam absolute left-1/2 top-[38%] w-[560px] h-[560px] rounded-full"
+        style={{
+          background:
+            'repeating-conic-gradient(from 0deg, rgba(254,240,138,0.24) 0deg 14deg, transparent 14deg 36deg)',
+          maskImage: 'radial-gradient(circle, black 10%, transparent 66%)',
+          WebkitMaskImage: 'radial-gradient(circle, black 10%, transparent 66%)',
+        }}
+      />
+      {FLOATING_PETALS.map((p, idx) => (
+        <span
+          key={idx}
+          className="animate-petal-drift absolute top-0 block rounded-full shadow-sm"
+          style={{
+            left: p.left,
+            width: `${p.size}px`,
+            height: `${Math.round(p.size * 0.62)}px`,
+            backgroundColor: p.color,
+            animationDelay: p.delay,
+            animationDuration: p.dur,
+            boxShadow: `0 0 8px ${p.color}`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function TitleScreen({
+  lang,
+  profile,
+  city,
+  challenge,
+  onToggleLang,
+  onToggleMute,
+  onToggleHaptics,
+  onToggleAutoUpgrade,
+  onPlay,
+  onOpenCivicHub,
+  onOpenHowToPlay,
+}: TitleScreenProps) {
+  const totalMetaLevels = Object.values(profile.metaLevels).reduce((a, b) => a + b, 0);
+
+  const utilityBar = (
+    <div className="w-full flex items-center justify-between gap-2">
+      <a
+        href="https://gabriel-rodrigues.com/"
+        target="_blank"
+        rel="noreferrer"
+        className="comic-btn-cream inline-flex items-center gap-1.5 rounded-xl px-2.5 lg:px-3.5 py-1 lg:py-1.5 text-[11px] lg:text-xs font-black tracking-tight"
+      >
+        <SolarpunkSunIcon className="w-4 h-4 lg:w-5 lg:h-5 shrink-0" />
+        <span>gabriel-rodrigues.com</span>
+      </a>
+
+      <div className="flex items-center gap-1.5 lg:gap-2">
+        <button
+          type="button"
+          onClick={onToggleLang}
+          className="comic-btn-cream inline-flex items-center gap-1 rounded-xl px-2.5 lg:px-3 py-1.5 text-[11px] lg:text-xs font-black cursor-pointer"
+        >
+          <Globe className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-emerald-700" />
+          {lang === 'pt' ? 'PT' : 'EN'}
+        </button>
+        <button
+          type="button"
+          onClick={onToggleHaptics}
+          aria-label="Toggle Haptics"
+          className="comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5 lg:p-2 cursor-pointer"
+        >
+          <Vibrate
+            className={`w-4 h-4 ${profile.hapticsEnabled ? 'text-emerald-700' : 'text-slate-400'}`}
+          />
+        </button>
+        <button
+          type="button"
+          onClick={onToggleMute}
+          aria-label="Toggle Audio"
+          className="comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5 lg:p-2 cursor-pointer"
+        >
+          {profile.muted ? (
+            <VolumeX className="w-4 h-4 text-rose-600" />
+          ) : (
+            <Volume2 className="w-4 h-4 text-emerald-700" />
+          )}
+        </button>
+      </div>
+    </div>
+  );
+
+  const actionDock = (
+    <div className="animate-dock-up space-y-2.5 lg:space-y-3 w-full">
+      {/* Friend Challenge Comic Stamp (?desafio=...) */}
+      {challenge && (
+        <div className="comic-panel rounded-2xl px-3.5 py-2 text-center">
+          <div className="inline-flex items-center gap-1 text-[10px] lg:text-xs font-black uppercase tracking-wider text-rose-700">
+            <Swords className="w-3.5 h-3.5" />
+            <span>{lang === 'pt' ? 'DESAFIO RECEBIDO!' : 'FRIEND CHALLENGE!'}</span>
+          </div>
+          <p className="text-xs lg:text-sm font-extrabold text-[#0d261e]">
+            {lang === 'pt'
+              ? `${challenge.challengerName} fez ${challenge.targetScore.toLocaleString('pt-BR')} pts em ${city.name}. Consegue bater?`
+              : `${challenge.challengerName} scored ${challenge.targetScore.toLocaleString('en-US')} pts in ${city.name}. Can you beat it?`}
+          </p>
+        </div>
+      )}
+
+      {/* Mobile Compact Stamps */}
+      {(profile.bestScore > 0 || profile.metaGratitude > 0) && (
+        <div className="flex md:hidden items-center justify-center gap-2">
+          {profile.bestScore > 0 && (
+            <span className="comic-stat-box inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-black">
+              <Trophy className="w-3.5 h-3.5 text-amber-600" />
+              <span className="tabular-nums">
+                {profile.bestScore.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US')}
+              </span>
+            </span>
+          )}
+          <span className="comic-stat-box inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-black">
+            <GratitudeCrestIcon className="w-4 h-4" />
+            <span className="tabular-nums">{profile.metaGratitude}</span>
+          </span>
+        </div>
+      )}
+
+      {/* Primary Chunky Comic Play Button */}
+      <button
+        type="button"
+        onClick={onPlay}
+        className="w-full comic-btn-gold btn-shine animate-cta-pulse rounded-2xl py-3.5 lg:py-4 px-6 font-display text-2xl lg:text-3xl tracking-wide inline-flex items-center justify-center gap-2.5 cursor-pointer"
+      >
+        <Play className="w-6 h-6 lg:w-7 lg:h-7 fill-[#0d261e]" />
+        <span>{tText(UI_STRINGS.play, lang)}</span>
+      </button>
+
+      {/* Secondary Tactile Sunlit Cream Comic Buttons */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onClick={onOpenCivicHub}
+          className="comic-btn-cream rounded-2xl py-2.5 lg:py-3 px-2 lg:px-4 font-display text-[13px] sm:text-sm lg:text-base inline-flex items-center justify-center gap-1.5 lg:gap-2 cursor-pointer"
+        >
+          <HudActionComicIcon kind="law" className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 shrink-0" />
+          <span className="whitespace-nowrap">{tText(UI_STRINGS.civicHub, lang)}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenHowToPlay}
+          className="comic-btn-cream rounded-2xl py-2.5 lg:py-3 px-2 lg:px-4 font-display text-[13px] sm:text-sm lg:text-base inline-flex items-center justify-center gap-1.5 lg:gap-2 cursor-pointer"
+        >
+          <SolarpunkSunIcon className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 shrink-0" />
+          <span className="whitespace-nowrap">{tText(UI_STRINGS.howToPlay, lang)}</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 app-viewport z-30 overflow-hidden bg-[#102c22]">
+      {/* MOBILE PORTRAIT COMIC GAME COVER (< md) */}
+      <div className="md:hidden relative w-full h-full flex flex-col">
+        <img
+          src="/assets/hero-keyart.jpg"
+          alt="Brasil Solarpunk 2030"
+          className="animate-hero-breathe absolute inset-0 w-full h-full object-cover object-[50%_20%]"
+        />
+        <AnimatedPetalsLayer />
+
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[28%] bg-gradient-to-b from-[#0b231b]/75 via-[#0b231b]/30 to-transparent z-[5]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] bg-gradient-to-t from-[#091e17]/95 via-[#0b241c]/65 to-transparent z-[5]" />
+
+        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 pt-2 safe-top flex flex-col items-center">
+          {utilityBar}
+
+          <div className="mt-2.5 text-center animate-logo-pop">
+            <div className="animate-logo-float flex flex-col items-center">
+              <div className="comic-ribbon-emerald rounded-xl px-3 py-0.5 text-[10px] font-black tracking-widest uppercase">
+                <span>
+                  {lang === 'pt'
+                    ? `EDIÇÃO ${city.name.toUpperCase()} • ${city.uf}`
+                    : `${city.name.toUpperCase()} EDITION • ${city.uf}`}
+                </span>
+              </div>
+              <h1 className="game-logo-text mt-1.5 text-[34px] leading-[0.96] tracking-wide">
+                <span className="text-[#fffdf5] block">
+                  {lang === 'pt' ? 'BRASIL SOLARPUNK' : 'SOLARPUNK BRAZIL'}
+                </span>
+                <span className="text-[#fde047] text-[38px] inline-block -mt-0.5">2030</span>
+              </h1>
+              <p className="mt-1 inline-block rounded-lg bg-[#0d261e]/88 border-[2px] border-[#fde047] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#fffdf5] uppercase shadow-md">
+                {tText(UI_STRINGS.subtitle, lang)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex-1" />
+
+        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom">{actionDock}</div>
+      </div>
+
+      {/* DESKTOP WIDESCREEN BALANCED COMIC LOBBY (>= md) — ZERO empty right void! */}
+      <div className="hidden md:flex w-full h-full bg-[#fbf4e2]">
+        {/* Left Hero Art Panel (~47%) */}
+        <div className="w-[46%] lg:w-[47%] relative overflow-hidden border-r-[4px] border-[#0d261e] shrink-0">
+          <img
+            src="/assets/hero-keyart.jpg"
+            alt="Brasil Solarpunk 2030"
+            className="animate-hero-breathe w-full h-full object-cover object-top"
+          />
+          <AnimatedPetalsLayer />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#081c16]/85 to-transparent z-[5]" />
+          <div className="absolute bottom-5 left-5 right-5 z-10 flex items-center justify-between gap-2">
+            <div className="comic-ribbon-gold rounded-xl px-4 py-1.5 text-xs lg:text-sm font-black uppercase tracking-wider">
+              <MapPin className="w-4 h-4 shrink-0" />
+              <span>
+                {city.name} ({city.uf}) — {tText(city.tagline, lang)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Centered Comic Lobby Dashboard (~53%) */}
+        <div
+          className="flex-1 flex flex-col overflow-y-auto"
+          style={{
+            backgroundColor: '#fbf4e2',
+            backgroundImage:
+              'radial-gradient(rgba(13, 38, 30, 0.07) 1.4px, transparent 1.4px), linear-gradient(180deg, #fffaf0 0%, #f5e6c5 100%)',
+            backgroundSize: '14px 14px, 100% 100%',
+          }}
+        >
+          <div className="comic-azulejo-strip shrink-0" />
+
+          <div className="flex-1 w-full max-w-2xl mx-auto px-7 lg:px-12 py-6 lg:py-8 flex flex-col justify-between gap-5">
+            {utilityBar}
+
+            <div className="my-auto space-y-5 lg:space-y-6">
+              {/* Heroic Title Lockup */}
+              <div className="animate-logo-pop text-left">
+                <div className="comic-ribbon-emerald rounded-xl px-3.5 py-1 text-xs lg:text-sm font-black tracking-widest uppercase">
+                  <span>{tText(UI_STRINGS.subtitle, lang)}</span>
+                </div>
+                <h1 className="game-logo-text mt-3 text-5xl lg:text-6xl xl:text-[66px] leading-[0.95]">
+                  <span className="text-[#10b981] block">
+                    {lang === 'pt' ? 'BRASIL SOLARPUNK' : 'SOLARPUNK BRAZIL'}
+                  </span>
+                  <span className="text-[#facc15]">2030</span>
+                </h1>
+                <p className="mt-2.5 text-sm lg:text-base font-bold text-[#1d4537] leading-relaxed">
+                  {tText(UI_STRINGS.tagline, lang)}
+                </p>
+              </div>
+
+              {/* Editorial Daily Mission & 4-Districts Comic Dossier Card */}
+              <div className="comic-stat-box rounded-2xl p-4 lg:p-5 bg-[#fffdf7] space-y-3.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-200 border-2 border-[#0d261e] px-2.5 py-0.5 text-xs font-black text-[#0d261e]">
+                      <MapPin className="w-3.5 h-3.5" />
+                      {lang === 'pt' ? `Missão em ${city.name}` : `Mission in ${city.name}`}
+                    </span>
+                    <span className="text-xs font-extrabold text-[#2b5848]">
+                      {lang === 'pt' ? 'Ilumine 4 bairros • 3 Fases' : 'Liberate 4 districts • 3 Phases'}
+                    </span>
+                  </div>
+
+                  {/* Quick Auto-Build Toggle right in the Lobby */}
+                  <button
+                    type="button"
+                    onClick={onToggleAutoUpgrade}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] px-2.5 py-1 text-xs font-black cursor-pointer transition shadow-[0_2px_0_#0d261e] active:translate-y-0.5 ${
+                      profile.autoUpgrade
+                        ? 'bg-[#fde047] text-[#0d261e]'
+                        : 'bg-[#efe4c8] text-[#3a5449]'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>
+                      {lang === 'pt'
+                        ? `Auto-Upgrade: ${profile.autoUpgrade ? 'ON' : 'OFF'}`
+                        : `Auto-Build: ${profile.autoUpgrade ? 'ON' : 'OFF'}`}
+                    </span>
+                  </button>
+                </div>
+
+                {/* 2x2 Visual District Map Preview */}
+                <div className="grid grid-cols-2 gap-2">
+                  {DISTRICTS.map((d, idx) => (
+                    <div
+                      key={d.id}
+                      className="rounded-xl bg-[#fbf4e2] border-2 border-[#0d261e]/80 px-3 py-2 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+                          {lang === 'pt' ? `Bairro ${idx + 1}` : `District ${idx + 1}`}
+                        </div>
+                        <div className="font-display text-sm text-[#0d261e] truncate">
+                          {tText(d.name, lang)}
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-lg bg-[#fffdf7] border-2 border-[#0d261e] px-2 py-0.5 text-[11px] font-black text-amber-800">
+                        0/{d.targetFixes}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Progress Strip: Record, Banked Gratitude, Bairro Perks */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t-2 border-dashed border-[#0d261e]/15 text-xs font-black">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-1 text-[#0d261e]">
+                      <Trophy className="w-4 h-4 text-amber-600" />
+                      <span>
+                        {lang === 'pt' ? 'Recorde:' : 'Best:'}{' '}
+                        {profile.bestScore.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US')}
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-amber-800">
+                      <GratitudeCrestIcon className="w-4 h-4" />
+                      <span>{profile.metaGratitude}</span>
+                    </span>
+                  </div>
+                  <span className="text-emerald-800">
+                    {lang === 'pt'
+                      ? `Melhorias de Bairro: Nv. ${totalMetaLevels}`
+                      : `Neighborhood Perks: Lv. ${totalMetaLevels}`}
+                  </span>
+                </div>
+              </div>
+
+              {actionDock}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-[#2b5848]">
+              <span>
+                {lang === 'pt'
+                  ? 'WASD / Setas: Mover • Espaço: Dash • 1/2/3: Loja • M: Mapa • Esc: Pausa'
+                  : 'WASD / Arrows: Move • Space: Dash • 1/2/3: Shop • M: Map • Esc: Pause'}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

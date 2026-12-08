@@ -1,0 +1,55 @@
+import type { LocalizedText } from '../i18n/translations';
+
+export interface BossStageDef {
+  stage: number;
+  spawnAtSec: number;
+  isFinalBoss: boolean;
+  name: LocalizedText;
+  subtitle: LocalizedText;
+  baseHp: number;
+}
+
+/** 3 escalating civic-satire bosses tied cleanly to the 4-District & 3-Phase Mandato arc */
+export const BOSS_ROSTER: BossStageDef[] = [
+  {
+    stage: 1,
+    spawnAtSec: 75,
+    isFinalBoss: false,
+    name: { pt: 'O Despachante-Mor', en: 'The Grand Red-Tape Broker' },
+    subtitle: { pt: 'Chefe da Fase 1 • Guardião das Filas & Taxas', en: 'Phase 1 Boss • Keeper of Queues & Fees' },
+    baseHp: 2100,
+  },
+  {
+    stage: 2,
+    spawnAtSec: 185,
+    isFinalBoss: false,
+    name: { pt: 'O Barão do Aditivo', en: 'The Kickback Baron' },
+    subtitle: { pt: 'Chefe da Fase 2 • Mestre das Obras Superfaturadas', en: 'Phase 2 Boss • Master of Inflated Contracts' },
+    baseHp: 4400,
+  },
+  {
+    stage: 3,
+    spawnAtSec: 300,
+    isFinalBoss: true,
+    name: { pt: 'O Cartel da Burocracia', en: 'The Bureaucracy Cartel' },
+    subtitle: { pt: 'CHEFE FINAL • Derrote para 100% Solarpunk!', en: 'FINAL BOSS • Defeat for 100% Solarpunk!' },
+    baseHp: 7400,
+  },
+];
+
+export const GABRIEL_BARKS_LAW: LocalizedText[] = [
+  { pt: '“Isso aqui é luz do sol, não é lobby!”', en: '“That’s pure sunlight, not backroom lobbying!”' },
+  { pt: '“Medir, testar e consertar em público funciona!”', en: '“Measure, test, and fix in the open — it works!”' },
+  { pt: '“Menos papelada, mais futuro pro Brasil!”', en: '“Less red tape, more future for Brazil!”' },
+  { pt: '“Quando a regra é clara, o país avança!”', en: '“When the rules are transparent, the country moves!”' },
+];
+
+export const GABRIEL_BARKS_BOSS: LocalizedText[] = [
+  { pt: '“Acabou o monopólio da burocracia!”', en: '“The monopoly on red tape ends today!”' },
+  { pt: '“O Brasil merece transparência real!”', en: '“Brazil deserves real transparency!”' },
+];
+
+export const GABRIEL_BARKS_MUTIRAO: LocalizedText[] = [
+  { pt: '“MUTIRÃO SOLAR! Todo mundo junto!”', en: '“SOLAR MUTIRÃO! Everyone together!”' },
+  { pt: '“A força da gratidão limpa a cidade!”', en: '“The power of gratitude clears the streets!”' },
+];
