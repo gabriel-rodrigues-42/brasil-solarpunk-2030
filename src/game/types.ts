@@ -163,6 +163,8 @@ export interface ArsenalEntry {
 export interface StartRunConfig {
   /** Which map of the mandate ladder (see src/data/maps.ts). */
   mapId: MapId;
+  /** Maps already cleared (unlocks allies across maps). */
+  clearedMaps: MapId[];
   cosmetic: CosmeticId;
   lang: Lang;
   citySlug: string;

@@ -166,6 +166,7 @@ export function App() {
     const isMap1 = map.id === 'goiania';
     const startConfig: StartRunConfig = {
       mapId: map.id,
+      clearedMaps: profile.clearedMaps,
       cosmetic: profile.equippedCosmetic,
       lang: profile.lang,
       // Map 1 hosts the "city of the day"; later maps have their own city.
@@ -433,7 +434,10 @@ export function App() {
               <div className="font-display text-sm text-[#0d261e]">
                 {(() => {
                   const next = getMap(victorySummary.mapId).nextMap;
-                  if (!next) return profile.lang === 'pt' ? 'Mapa 3: Amazônia em Chamas — em breve' : 'Map 3: Amazon on Fire — coming soon';
+                  if (!next)
+                    return profile.lang === 'pt'
+                      ? 'Novos aliados em todos os mapas: Boto Guardião e Rede Comunitária! Mapa 3: Amazônia em Chamas — em breve'
+                      : 'New allies on every map: Guardian River Dolphin and Community Net! Map 3: Amazon on Fire — coming soon';
                   const n = getMap(next);
                   return profile.lang === 'pt'
                     ? `Desbloqueado! Mapa ${n.order}: ${n.mandate.pt} — "Jogar Novamente" já começa nele`

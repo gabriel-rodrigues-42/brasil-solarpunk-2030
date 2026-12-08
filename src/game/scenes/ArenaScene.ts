@@ -3,6 +3,7 @@ import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
 import type { AutoUpgradeToast, DistrictId, HudSnapshot, StartRunConfig } from '../types';
 import { MAPS, getMap, type MapDef } from '../../data/maps';
+import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
 import { registerSkinAnimations } from '../arena/mapArt';
 import { type WeaponId } from '../../data/weapons';
 import { type PassiveId } from '../../data/passives';
@@ -50,6 +51,8 @@ export class ArenaScene extends Phaser.Scene {
   reduceShake = false;
   /** The map being played (districts, deeds, bosses, art skin, hazard). */
   mapDef: MapDef = MAPS.goiania;
+  /** Ally hiring rotation for this run (base four + map-clear unlocks). */
+  allyPool: AllyDef[] = ALLIES;
   citySlug = 'goiania';
   cityName = 'Goiânia';
   citySeed = 20261207;
@@ -597,6 +600,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private beginRun(cfg: StartRunConfig, map: MapDef) {
     this.mapDef = map;
+    this.allyPool = allyPool(cfg.clearedMaps ?? []);
     this.applyGroundSkin();
     reseedRandom();
     soundEngine.unlock();

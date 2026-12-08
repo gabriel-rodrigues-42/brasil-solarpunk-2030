@@ -8,7 +8,7 @@ import type { WeaponId } from '../data/weapons';
 import { MAX_PASSIVE_SLOTS, PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import type { ReactNode } from 'react';
 import { LAWS, LAWS_BY_ID } from '../data/laws';
-import { ALLIES } from '../data/allies';
+import { ALLIES, RIVER_ALLIES } from '../data/allies';
 import { HeroPortraitBadge, LawEmblem, WeaponChip } from './GameIcons';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import { formatTime } from '../services/shareCard';
@@ -193,7 +193,7 @@ function PauseModalView({
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {hud.activeAllies.map((allyId, idx) => {
-                  const def = ALLIES.find((a) => a.id === allyId);
+                  const def = [...ALLIES, ...RIVER_ALLIES].find((a) => a.id === allyId);
                   if (!def) return null;
                   return (
                     <span
