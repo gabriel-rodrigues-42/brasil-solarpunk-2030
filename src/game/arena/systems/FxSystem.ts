@@ -21,14 +21,17 @@ export class FxSystem {
     this.s.hitStopMs = Math.max(this.s.hitStopMs, ms);
   }
 
-  showBanner(text: string) {
+  /** A big alert. `icon` (an emoji) and the headline before the first ':' or '!' feed the compact pill. */
+  showBanner(text: string, icon = '📣') {
     this.s.bannerText = text;
     this.s.bannerTimerMs = 2800;
+    this.s.alerts = [...this.s.alerts, { id: ++this.s.alertSeq, icon, text, short: alertHeadline(text), ms: 3000 }].slice(-2);
   }
 
   showVignette(text: string) {
     this.s.vignetteText = text;
     this.s.vignetteTimerMs = 3800;
+    if (this.s.newsLog[this.s.newsLog.length - 1] !== text) this.s.newsLog = [...this.s.newsLog, text].slice(-40);
   }
 
   spawnDebrisBurst(x: number, y: number, color: number, count: number, speed: number) {
@@ -249,4 +252,11 @@ export class FxSystem {
       }
     }
   }
+}
+
+/** "THE TIDE IS RISING! Get on the walkways!" -> "THE TIDE IS RISING" (cut to ~4 words). */
+export function alertHeadline(text: string): string {
+  const head = text.split(/[:!]/)[0].trim() || text;
+  const words = head.split(/\s+/);
+  return words.length > 4 ? `${words.slice(0, 4).join(' ')}…` : head;
 }

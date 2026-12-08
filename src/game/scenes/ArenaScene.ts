@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
-import type { AutoUpgradeToast, DistrictId, HudSnapshot, StartRunConfig } from '../types';
+import type { AutoUpgradeToast, DistrictId, HudAlert, HudSnapshot, StartRunConfig } from '../types';
 import { MAPS, SHARED_REWARD_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
 import { registerAllyAnimations, registerSkinAnimations } from '../arena/mapArt';
@@ -223,6 +223,9 @@ export class ArenaScene extends Phaser.Scene {
   bannerTimerMs = 0;
   vignetteText: string | null = null;
   vignetteTimerMs = 0;
+  alerts: (HudAlert & { ms: number })[] = [];
+  alertSeq = 0;
+  newsLog: string[] = [];
   autoUpgrade = true;
   autoUpgradeToast: AutoUpgradeToast | null = null;
   autoUpgradeToastMs = 0;
@@ -493,6 +496,7 @@ export class ArenaScene extends Phaser.Scene {
           this.lang === 'pt'
             ? 'PRORROGAÇÃO! 3 min — o bônus cresce a cada 30 s!'
             : 'OVERTIME! 3 min — the bonus grows every 30 s!',
+          '⏱️',
         );
         this.hud.emitHud();
       }),
@@ -747,6 +751,8 @@ export class ArenaScene extends Phaser.Scene {
     this.bannerTimerMs = 0;
     this.vignetteText = null;
     this.vignetteTimerMs = 0;
+    this.alerts = [];
+    this.newsLog = [];
     this.activeFix = null;
 
     // Map 3: the fire grid and one mining camp per district (after the layout, before the first deeds).
@@ -828,6 +834,10 @@ export class ArenaScene extends Phaser.Scene {
     if (this.vignetteTimerMs > 0) {
       this.vignetteTimerMs -= dtMs;
       if (this.vignetteTimerMs <= 0) this.vignetteText = null;
+    }
+    if (this.alerts.length) {
+      for (const a of this.alerts) a.ms -= dtMs;
+      this.alerts = this.alerts.filter((a) => a.ms > 0);
     }
     if (this.autoUpgradeToastMs > 0) {
       this.autoUpgradeToastMs -= dtMs;

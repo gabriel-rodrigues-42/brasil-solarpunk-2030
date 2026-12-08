@@ -349,7 +349,7 @@ export class FireSystem {
       this.burnAcc += PLAYER_BURN_DPS * dtSec;
       if (!this.warnedBurn) {
         this.warnedBurn = true;
-        this.s.fx.showBanner(this.s.lang === 'pt' ? 'O FOGO QUEIMA! Saia das chamas ou apague o foco!' : 'FIRE BURNS! Step out or put it out!');
+        this.s.fx.showBanner(this.s.lang === 'pt' ? 'O FOGO QUEIMA! Saia das chamas ou apague o foco!' : 'FIRE BURNS! Step out or put it out!', '🔥');
       }
       if (this.burnAcc >= 3) {
         const dmg = Math.round(this.burnAcc);
@@ -370,7 +370,7 @@ export class FireSystem {
       this.nextWindAtSec = t + WIND_PERIOD_SEC;
       const others = WINDS.filter((w) => w !== this.wind);
       this.wind = others[randInt(0, others.length - 1)];
-      this.s.fx.showBanner(this.s.lang === 'pt' ? `O VENTO VIROU: o fogo corre para o ${this.wind.pt}!` : `THE WIND TURNED: the fire runs ${this.wind.en}!`);
+      this.s.fx.showBanner(this.s.lang === 'pt' ? `O VENTO VIROU: o fogo corre para o ${this.wind.pt}!` : `THE WIND TURNED: the fire runs ${this.wind.en}!`, '🌬️');
     }
 
     const barao = this.s.enemies.some((e) => e.isBoss && e.bossDef?.isFinalBoss);
@@ -424,7 +424,7 @@ export class FireSystem {
     this.s.solarpunkPct = Math.max(0, this.s.solarpunkPct - weighted * DRAIN_PER_CELL * dtSec * (low ? 0.5 : 1));
     if (low && !this.warnedLow) {
       this.warnedLow = true;
-      this.s.fx.showBanner(this.s.lang === 'pt' ? 'A FLORESTA ESTÁ CAINDO! Apague focos e desmonte os garimpos!' : 'THE FOREST IS FALLING! Put out fires and shut down the camps!');
+      this.s.fx.showBanner(this.s.lang === 'pt' ? 'A FLORESTA ESTÁ CAINDO! Apague focos e desmonte os garimpos!' : 'THE FOREST IS FALLING! Put out fires and shut down the camps!', '🌲');
       soundEngine.playBossWarning();
     }
     this.atmosAcc += dtSec;
@@ -497,7 +497,7 @@ export class FireSystem {
     this.s.fx.showBanner(
       this.s.lang === 'pt'
         ? `GARIMPO DESMONTADO: ${d.name.pt.toUpperCase()}! Sem novos focos aqui (${left} restante${left === 1 ? '' : 's'})`
-        : `MINING CAMP SHUT DOWN: ${d.name.en.toUpperCase()}! No new fires here (${left} left)`,
+        : `MINING CAMP SHUT DOWN: ${d.name.en.toUpperCase()}! No new fires here (${left} left)`, '⛏️'
     );
     track('camp_down', { district: c.districtId, t: Math.round(this.s.timeSurvivedSec), left });
     this.s.mandate.addSolarpunkProgress(4, x, y, 360, false);
@@ -660,7 +660,7 @@ export class FireSystem {
     const y1 = py - Math.sin(ang) * L;
     const x2 = px + Math.cos(ang) * L;
     const y2 = py + Math.sin(ang) * L;
-    this.s.fx.showBanner(this.s.lang === 'pt' ? 'AVIÃO CONTRABANDISTA! Saia da linha vermelha!' : 'SMUGGLER PLANE! Get off the red line!');
+    this.s.fx.showBanner(this.s.lang === 'pt' ? 'AVIÃO CONTRABANDISTA! Saia da linha vermelha!' : 'SMUGGLER PLANE! Get off the red line!', '✈️');
     soundEngine.playBossWarning();
 
     const warn = this.s.add.graphics().setDepth(64);

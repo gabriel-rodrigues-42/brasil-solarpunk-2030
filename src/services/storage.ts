@@ -6,6 +6,15 @@ import type { MetaUpgradeId } from '../data/metaUpgrades';
 
 const STORAGE_KEY = 'brasil_solarpunk_profile_v2';
 
+/** Phones get compact notifications by default; desktop has room for the full text. */
+function isPhoneViewport(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
+  } catch {
+    return false;
+  }
+}
+
 export interface RealDeedEntry {
   id: string;
   category: string;
@@ -18,6 +27,8 @@ export interface PlayerProfile {
   muted: boolean;
   hapticsEnabled: boolean;
   reduceShake: boolean;
+  /** Alerts as icon pills and story lines as a 📜 log (default: on for phones). */
+  compactNotifs: boolean;
   autoUpgrade: boolean;
   playerName: string;
   equippedCosmetic: CosmeticId;
@@ -51,6 +62,7 @@ const DEFAULT_PROFILE: PlayerProfile = {
   muted: false,
   hapticsEnabled: true,
   reduceShake: false,
+  compactNotifs: isPhoneViewport(),
   autoUpgrade: true,
   playerName: '',
   equippedCosmetic: 'default',
@@ -86,6 +98,7 @@ export function loadProfile(): PlayerProfile {
       ...parsed,
       hapticsEnabled: parsed.hapticsEnabled ?? true,
       reduceShake: parsed.reduceShake ?? false,
+      compactNotifs: parsed.compactNotifs ?? isPhoneViewport(),
       autoUpgrade: parsed.autoUpgrade ?? true,
       metaGratitude: typeof parsed.metaGratitude === 'number' ? parsed.metaGratitude : 0,
       metaLevels: {

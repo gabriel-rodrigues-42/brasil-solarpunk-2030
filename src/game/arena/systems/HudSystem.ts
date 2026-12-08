@@ -106,6 +106,8 @@ export class HudSystem {
       activeFix: this.s.activeFix,
       bannerText: this.s.bannerText,
       vignetteText: this.s.vignetteText,
+      alerts: this.s.alerts.map(({ id, icon, text, short }) => ({ id, icon, text, short })),
+      news: this.s.newsLog,
       cityName: this.s.cityName,
       radar: {
         playerNx: this.s.player.x / WORLD_SIZE,

@@ -181,7 +181,7 @@ export class MandateSystem {
         this.s.time.delayedCall(2600, () => {
           if (!this.s.running) return;
           this.s.fx.showBanner(
-            this.s.lang === 'pt' ? 'O POVO ESTÁ COM VOCÊ: 1 reviver garantido!' : 'THE PEOPLE HAVE YOUR BACK: 1 free revive!',
+            this.s.lang === 'pt' ? 'O POVO ESTÁ COM VOCÊ: 1 reviver garantido!' : 'THE PEOPLE HAVE YOUR BACK: 1 free revive!', '🤝'
           );
           this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 160, 0x86efac, 520);
         });
@@ -189,7 +189,7 @@ export class MandateSystem {
       this.s.fx.showBanner(
         this.s.lang === 'pt'
           ? `${this.s.mapDef.hazard === 'fire' ? 'TERRITÓRIO PROTEGIDO' : 'BAIRRO ILUMINADO'}: ${dDef.name.pt.toUpperCase()} (${doneCount}/4)!`
-          : `${this.s.mapDef.hazard === 'fire' ? 'TERRITORY PROTECTED' : 'DISTRICT LIBERATED'}: ${dDef.name.en.toUpperCase()} (${doneCount}/4)!`,
+          : `${this.s.mapDef.hazard === 'fire' ? 'TERRITORY PROTECTED' : 'DISTRICT LIBERATED'}: ${dDef.name.en.toUpperCase()} (${doneCount}/4)!`, '🏘️'
       );
     }
     return dp;
@@ -232,7 +232,7 @@ export class MandateSystem {
       this.s.score += bonus;
       this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 180, 0xfacc15, 420);
       soundEngine.playGratitudeBurst();
-      this.s.fx.showBanner(this.s.lang === 'pt' ? `PRORROGAÇÃO: +${bonus} no banco!` : `OVERTIME: +${bonus} banked!`);
+      this.s.fx.showBanner(this.s.lang === 'pt' ? `PRORROGAÇÃO: +${bonus} no banco!` : `OVERTIME: +${bonus} banked!`, '⏱️');
     }
     if (elapsed >= OVERTIME_SEC) {
       track('overtime_end', { survived: true, bank: this.s.overtimeBank });

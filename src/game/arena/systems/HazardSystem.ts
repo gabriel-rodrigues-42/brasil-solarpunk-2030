@@ -173,7 +173,7 @@ export class HazardSystem {
     if (this.phase === 'dry' && t >= this.nextAtSec - FLOOD_WARN_SEC) {
       this.phase = 'warn';
       this.phaseLeftSec = FLOOD_WARN_SEC;
-      this.s.fx.showBanner(this.s.lang === 'pt' ? 'A MARÉ ESTÁ SUBINDO! Suba nas passarelas!' : 'THE TIDE IS RISING! Get on the walkways!');
+      this.s.fx.showBanner(this.s.lang === 'pt' ? 'A MARÉ ESTÁ SUBINDO! Suba nas passarelas!' : 'THE TIDE IS RISING! Get on the walkways!', '🌊');
       soundEngine.playBossWarning();
     } else if (this.phase === 'warn') {
       this.phaseLeftSec -= dtSec;
