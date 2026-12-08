@@ -163,3 +163,61 @@ Slot mapping (each enemy replaces a Map 1 role): escavadeira = melee rusher (lob
 |---|---|---|
 | `icon_floresta_em_pe.png` | 128² | A single strong green tree inside a round badge, half the badge glowing green and half ember-orange (the "forest standing" meter icon). |
 | `map_card_fire.png` | 640×360 PNG | A map-select card illustration: an Amazon horizon with smoke on one side and regrowing forest and a clear river on the other, and a federal task-force helicopter. No text. |
+
+## §3 Map 4: Brasília, the Congress finale (v5.6): full set, briefed 2026-12-08
+
+Folder: `public/assets/maps/congress/`. Palette: white concrete, cold bureaucratic grey and red-earth edges **→** recovering into green roofs, solar canopies and blue reflecting pools.
+
+**Tone guardrails:**
+- **No real politicians, parties, flags of parties, or logos.**
+- Villains are *roles* (rapporteur, power-broker, lobby boss), drawn as cartoon archetypes.
+- Public servants, voters and crowds are always friendly.
+- Buildings are *inspired by* modernist Brasília (domes, twin towers, pilotis), never exact replicas.
+
+### Ground and world
+
+| File | Size | Prompt |
+|---|---|---|
+| `tile_esplanada_grey.jpg` | 360² JPG | Seamless: pale concrete plaza slabs with expansion joints, dry yellowed lawn patches, cracked paint lines, a scattered paper document or two. |
+| `tile_esplanada_solar.jpg` | 360² JPG | The same layout recovered: lush green lawn strips between clean slabs, flower beds, solar-panel paving tiles glowing softly. |
+| `zone_bancada_neutral.png` | 256² | A top-down circular plenary floor marking: a ring of 12 small seat icons around a round podium emblem, neutral grey-white. Transparent background. |
+| `zone_bancada_ours.png` | 256² | The same ring glowing emerald and gold, seats filled with tiny green figures. |
+| `zone_bancada_lobby.png` | 256² | The same ring stained dark purple, seats filled with briefcase icons. |
+| `building_ministerio_grey.png` / `_solar.png` | 220² | A modernist slab ministry block on pilotis, 3/4 view: (grey) dull and stained, blinds closed; (solar) green roof garden, solar louvres, open windows with plants. |
+| `building_congresso_grey.png` / `_solar.png` | 220² | A low wide congress building with one bowl dome up and one dome down, twin slim towers behind (inspired by, not a replica): (grey) foggy and closed; (solar) vines, solar dome, crowd banners in green. |
+| `building_rodoviaria.png` | 220² | A busy modernist bus station platform with colourful city buses and street vendors. |
+| `prop_jabuti.png` | 128² | A cartoon tortoise (jabuti) sitting on top of a fence post, holding a rolled-up amendment scroll: the "hidden amendment" trap. |
+| `prop_jabuti_broken.png` | 128² | The same post empty, the scroll torn, a small sprout growing. |
+| `prop_budget_terminal.png` | 128² | A kiosk with a big screen showing a pie chart behind a padlock (closed budget). |
+| `prop_budget_terminal_open.png` | 128² | The same kiosk unlocked, the pie chart bright and readable, a small crowd icon. |
+| `prop_caravan_bus.png` | 220² | A green-and-yellow community caravan bus with banners of trees and suns (no text) and people waving from the windows. |
+| `prop_reflecting_pool.png` | 220² | A shallow rectangular reflecting pool with blue water and white edges. |
+
+### Enemies (512×256 sheets: walk + attack)
+
+| File | Prompt |
+|---|---|
+| `enemy_assessor_sheet.png` | (melee rusher slot) A frantic young staffer in a cheap grey suit and lanyard, arms full of folders, running. Frame 2: swinging a heavy binder. |
+| `enemy_lobista_mala_sheet.png` | (zone flipper) A slick lobbyist in a pinstripe suit carrying an overstuffed cash briefcase, sneaking. Frame 2: opening the briefcase, purple banknotes fluttering out. |
+| `enemy_seguranca_gabinete_sheet.png` | (frontal shield slot) A big office security guard in a black suit and earpiece, holding a riot shield made from a giant stamped "SIGILO" folder (the only text allowed). Frame 2: shield bash. |
+| `enemy_drone_fakenews_sheet.png` | (fast swarm slot) A small purple drone with a loudspeaker and a glitchy screen showing a broken-chain icon. Frame 2: blasting a distorted sound wave. |
+| `enemy_influencer_brasilia_sheet.png` | (aura buffer slot) A smug pundit filming himself with a selfie stick and ring light. Frame 2: holding the phone up, purple "like" sparkles around allies. |
+
+### Bosses (640×320 sheets: walk + attack)
+
+| File | Prompt |
+|---|---|
+| `boss_relator_fantasma_sheet.png` | "O Relator Fantasma": a pale, translucent rapporteur in a long grey coat made of paper pages, a quill behind his ear, half-faded at the edges. Frame 2: flinging glowing amendment pages that turn into tortoises. |
+| `boss_rei_centrao_sheet.png` | "O Rei do Centrão": a jovial, heavyset power-broker on a rolling golden office chair-throne, crown made of rubber stamps, cash bags hanging from the armrests. Frame 2: tossing a cash bag, coins bursting. |
+| `boss_dono_lobby_sheet.png` | "O Dono do Lobby" (final): a towering tycoon in a black-and-violet suit with a mechanical briefcase-backpack sprouting puppet strings that end in tiny marionettes. Frame 2: arms raised, a storm of violet banknotes swirling. |
+
+### Reward, ending and UI
+
+| File | Size | Prompt |
+|---|---|---|
+| `weapon_caneta_reforma.png` | 128² icon | A heroic golden fountain pen stamping a green round seal with a leaf, ink sparkles. |
+| `proj_lei_stamp.png` | 220² | A top-down glowing green round seal with a leaf emblem and a gold ring, slight motion blur. |
+| `icon_votos.png` | 128² | A round badge: a ballot box with a green check and a small sun (the vote meter icon). |
+| `ending_panel_1.jpg` … `ending_panel_4.jpg` | 640×640 JPG | Ending comic (no text): 1) the plenary erupting in green confetti as the vote passes; 2) Goiânia transformed: solar trams, green plazas; 3) Maré Alta and Serra do Fogo: clean river, regrown forest, brigadistas waving; 4) Gabriel signing the reform at a simple desk in front of a cheering diverse crowd. |
+| `map_card_congress.png` | 640×360 PNG | Map-select card: a modernist capital skyline at golden hour with domes and twin towers (inspired by), half grey fog, half solar-green, and a crowd on the lawn. No text. |
+

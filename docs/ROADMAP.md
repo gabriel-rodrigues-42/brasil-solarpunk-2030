@@ -27,7 +27,7 @@ Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 | Score | Deeds beat kills: kills ×0.4, fix 600, district 1500, law 800, boss 1500. |
 | Build | 4 weapon + 4 passive slots. 7 weapons, 6 passives. Every weapon evolves at Lv 5 with its paired passive or its law. |
 | Ship-readiness | CI (build + headless smoke) ✅. Pages deploy workflow ✅ (waits on Cloudflare setup). Absolute OG ✅. Cookieless PostHog ✅ (waits on key). |
-| PRs | #1–#15 merged (through v5.1 Maré Alta polish). v5.2 (Map 3, Serra do Fogo) in this PR. |
+| PRs | #1–#20 merged: through Map 3 (Serra do Fogo), the compact mobile UI, the clean title screen and the unit-frame HUD. v5.6 (Map 4, Brasília) is next. |
 
 ### Still open from v4.4 / v4.5
 
@@ -144,6 +144,19 @@ Gabriel: "once Map 3 is done, merge and tell me when it's live, so I can test Ma
 | 7 | Music | A toada de boi-bumbá variant of the procedural groove. |
 | 8 | Rewards | Clearing Map 3 unlocks the **Avião-Tanque** weapon and the **Brigadista** ally on every map. In Map 3 itself, the first 2 freed camps or worker pens each add a Brigadista; later ones leave gratitude. |
 
+
+
+### Interview 9 (Map 4 design, 2026-12-08)
+
+Gabriel: "where are the next maps? … anything else for the next roadmap?" Merged #19 and #20, then interviewed for Map 4.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Signature mechanic | **Win the vote with plenary zones.** Caucus zones (*bancadas*) you capture by standing in them; lobbyists flip them back. |
+| 2 | Vote rules | **Tug-of-war; lose at 0.** "Votos no plenário" starts at 30–45% depending on how you did on Maps 1–3. Held zones raise it and flipped zones lower it. Win at 100% plus the final boss down. Lose at 0% ("A reforma foi engavetada") or on death. |
+| 3 | Bosses | **The lobby trio**, as satire of roles, never of real people or parties: O Relator Fantasma, O Rei do Centrão, O Dono do Lobby. |
+| 4 | Ending | **4-panel ending comic and credits**, then the **"Mandato Livre"** endless mode unlocks. The clear reward is the **Caneta da Reforma** weapon. |
+| 5 | Art | **Gemini 4 Neon through a T3 delegate**, like Map 3. Briefs are in ART_BRIEFS §3; systems are built on placeholders first. |
 ## v5.0: Map framework (shipped in #14)
 
 Status 2026-12-08: done on the branch: `?seed=`, Map 1 baselines, the system split, `MapDef` + map select + unlocks, per-map leaderboard/history/analytics. Map 2 runs on tinted Map 1 art plus the flood tide; Gemini art is being generated.
@@ -266,9 +279,53 @@ Bot results: see the PR description. The original design follows.
 - Fire never covers more than about 35% of the map in bot runs with deeds being done; never unwinnable.
 - No console errors, and stable fps on a mid-range phone (fire drawn as one batched layer).
 
-## v5.3+: Map 4, Brasília (Congress finale)
+## v5.6 design: Map 4, Brasília (the Congress finale)
 
-Design in a later interview, after v5.2 telemetry. Working idea: the votes you win across Maps 1–3 become your power in a final session-of-Congress showdown.
+**Fantasy:** the reform you've built across 3 maps reaches the floor. You hold the caucuses, out-argue the lobby, and pass it.
+
+- **Biome:** modernist capital in white concrete.
+  - Wide lawns, reflecting pools, the twin towers and domes (as generic shapes; no exact replicas of trademarked architecture in the logo), and red dirt at the edges.
+  - The palette shifts from grey bureaucracy to solarpunk (green roofs, solar canopies over the Esplanada) as votes rise.
+- **Districts (4):** *Esplanada dos Ministérios*, *Congresso (Plenário)*, *Praça dos Três Poderes*, *Rodoviária* (the people's district: its zones count double).
+- **Caucus zones (8, two per district):**
+  - A ring (r ≈ 120 px). Standing inside for ~3 s captures it.
+  - While held, it raises votes each second.
+  - A **Lobista de mala** standing alone in a held zone flips it back after ~5 s (shown with a telegraph). Flipped zones lower votes.
+  - A district counts as liberated after both of its zones are held and its deeds are done.
+- **Vote meter ("Votos no plenário"):**
+  - Starts at 30%, plus up to 15% from performance on Maps 1–3. The exact formula is set at build time from saved per-map data.
+  - Deeds, bosses and laws add a lump of votes.
+  - At 0% you lose ("A reforma foi engavetada").
+- **Deeds:**
+  - **Audiência pública** (channel at a plaza; the crowd joins);
+  - **Derrubar jabuti** (destroy a hidden-amendment trap);
+  - **Abrir o orçamento** (a transparency terminal);
+  - **Caravana do povo** (bring a bus to the Rodoviária, which spawns supporters).
+- **Enemies:**
+  - **Assessor** (fast melee);
+  - **Lobista de mala** (heads for your held zones; priority target; drops extra gratitude);
+  - **Segurança de gabinete** (tank);
+  - **Drone de fake news** (ranged, erratic).
+- **Bosses** (same 1:00 / 2:30 / 4:30 floors, no chaining):
+  1. **O Relator Fantasma**: blinks invisible, drops "jabuti" traps that slow you.
+  2. **O Rei do Centrão**: flips 2 zones at once, throws cash bags that buy 3 enemies.
+  3. **O Dono do Lobby** (final boss): summons shadows of 3 earlier bosses, plus a cash-storm attack.
+- **Laws:** no map-specific laws until legal review links them to real proposals.
+- **Clear reward and ending:**
+  - **Caneta da Reforma**: a signing-pen weapon that stamps a "LEI" seal on enemies, dealing area damage and briefly stunning.
+  - A **4-panel ending comic**: Goiânia, Maré Alta and Serra do Fogo transformed, then the reform signed.
+  - Credits.
+  - Unlocks **Mandato Livre** (endless): any map, the threat keeps scaling, no victory, score only.
+- **Tone guardrails:**
+  - No real politicians, parties or logos.
+  - The villains are roles (rapporteur, power-broker, lobby boss).
+  - Voters and public servants are always on your side.
+
+**Exit check:**
+- The vote meter swings visibly both ways.
+- A clear takes 7–9 min.
+- Zones never flip faster than a focused player can retake them.
+- No console errors, and stable fps on a mid-range phone.
 
 ---
 
