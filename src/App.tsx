@@ -375,7 +375,7 @@ export function App() {
                 }}
                 className="comic-btn-emerald rounded-2xl py-2.5 font-display text-xs sm:text-sm cursor-pointer"
               >
-                {profile.lang === 'pt' ? 'Continuar no Modo Infinito (Recorde)' : 'Continue in Endless Mode'}
+                {profile.lang === 'pt' ? 'Prorrogação: +3 min, bônus a cada 30 s' : 'Overtime: +3 min, bonus every 30 s'}
               </button>
             </div>
             <div className="rounded-2xl border-2 border-dashed border-[#0d261e]/50 bg-sky-100/80 px-3 py-2 text-center">

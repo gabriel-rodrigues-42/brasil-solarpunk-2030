@@ -96,6 +96,10 @@ export interface HudSnapshot {
   phase: 1 | 2 | 3;
   /** "O povo te levanta": earned by liberating the 2nd district; auto-revives once. */
   reviveToken: 'locked' | 'ready' | 'used';
+  /** One-time contextual hint (first hotspot, chest, law, aim line, revive). */
+  hintText: string | null;
+  /** Prorrogação countdown and banked bonus; null outside overtime. */
+  overtime: { secLeft: number; bank: number } | null;
   autoUpgrade: boolean;
   autoUpgradeToast: AutoUpgradeToast | null;
 }
@@ -138,6 +142,20 @@ export interface RunSummary {
   causeOfDeathEn: string;
   citySlug: string;
   cityName: string;
+  /** Owned weapons with their share of total damage, best first ("Seu arsenal"). */
+  arsenal: ArsenalEntry[];
+  /** Damage dealt by allies, as a % of the total. */
+  allyDamagePct: number;
+  /** Prorrogação: points banked in overtime (0 if not played). */
+  overtimeBank: number;
+}
+
+export interface ArsenalEntry {
+  weaponId: WeaponId;
+  level: number;
+  evolved: boolean;
+  damage: number;
+  pct: number;
 }
 
 export interface StartRunConfig {

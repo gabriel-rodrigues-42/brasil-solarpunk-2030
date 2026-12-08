@@ -104,6 +104,7 @@ function GameHudView({
   onToggleAutoUpgrade,
 }: GameHudProps & { hud: HudSnapshot }) {
   const [mapOpen, setMapOpen] = useState(false);
+  const [dismissedHint, setDismissedHint] = useState<string | null>(null);
 
   // Press 'M' on desktop to toggle the expanded 4-District Map Legend!
   useEffect(() => {
@@ -193,11 +194,17 @@ function GameHudView({
                 <span>{Math.round(solarPct)}%</span>
               </span>
 
-              <span className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-emerald-200 border border-[#0d261e] px-2 py-0.5 text-[10px] lg:text-xs font-black text-[#0d261e] whitespace-nowrap">
-                {lang === 'pt'
-                  ? `Fase ${hud.phase}/3 • ${completedDistricts}/4 Bairros`
-                  : `Phase ${hud.phase}/3 • ${completedDistricts}/4 Zones`}
-              </span>
+              {hud.overtime ? (
+                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-300 border border-[#0d261e] px-2 py-0.5 text-[10px] lg:text-xs font-black text-[#0d261e] whitespace-nowrap animate-pulse">
+                  {lang === 'pt' ? 'PRORROGAÇÃO' : 'OVERTIME'} {formatTime(hud.overtime.secLeft)} • +{hud.overtime.bank}
+                </span>
+              ) : (
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-emerald-200 border border-[#0d261e] px-2 py-0.5 text-[10px] lg:text-xs font-black text-[#0d261e] whitespace-nowrap">
+                  {lang === 'pt'
+                    ? `Fase ${hud.phase}/3 • ${completedDistricts}/4 Bairros`
+                    : `Phase ${hud.phase}/3 • ${completedDistricts}/4 Zones`}
+                </span>
+              )}
 
               <span className="inline-flex items-center gap-1 text-amber-800 whitespace-nowrap">
                 <GratitudeCrestIcon className="w-4 h-4 lg:w-5 lg:h-5 shrink-0" />
@@ -518,6 +525,17 @@ function GameHudView({
           <div className="mx-auto max-w-md lg:max-w-lg rounded-2xl comic-hud-plaque px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-[#0d261e] text-center">
             {hud.vignetteText}
           </div>
+        )}
+
+        {/* One-time contextual hint (tap to dismiss) */}
+        {hud.hintText && hud.hintText !== dismissedHint && (
+          <button
+            type="button"
+            onClick={() => setDismissedHint(hud.hintText)}
+            className="pointer-events-auto mx-auto block max-w-md lg:max-w-lg rounded-2xl border-2 border-[#0d261e] bg-sky-100 shadow-[0_3px_0_#0d261e] px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-[#0d261e] text-center cursor-pointer"
+          >
+            {hud.hintText} <span className="opacity-60">✕</span>
+          </button>
         )}
 
         {/* Celebration / District Liberation Comic Ribbon */}

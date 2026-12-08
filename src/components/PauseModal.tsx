@@ -1,5 +1,6 @@
 import { Play, RotateCcw, Home, BookOpen, ShieldAlert, Sparkles } from 'lucide-react';
 import { ComicModal } from './ComicModal';
+import { FeedbackPanel } from './FeedbackPanel';
 import { useHudSnapshot } from '../game/hudStore';
 import type { HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
@@ -278,6 +279,7 @@ function PauseModalView({
               {tText(UI_STRINGS.backToTitle, lang)}
             </button>
           </div>
+          <FeedbackPanel lang={lang} where="pause" runSec={hud.timeSurvivedSec} score={hud.score} />
           <button
             type="button"
             onClick={onOpenHowToPlay}

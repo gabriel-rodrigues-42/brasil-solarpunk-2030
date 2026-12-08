@@ -27,7 +27,7 @@ Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 | Score | Deeds beat kills: kills ×0.4, fix 600, district 1500, law 800, boss 1500. |
 | Build | 4 weapon + 4 passive slots. 7 weapons, 6 passives. Every weapon evolves at Lv 5 with its paired passive or its law. |
 | Ship-readiness | CI (build + headless smoke) ✅. Pages deploy workflow ✅ (waits on Cloudflare setup). Absolute OG ✅. Cookieless PostHog ✅ (waits on key). |
-| PRs | #1–#7 merged. v4.6 (payoff & phases) in review. |
+| PRs | #1–#8 merged (v4.6 payoff & phases). v4.7 (beta-ready) in progress. |
 
 ### Still open from v4.4 / v4.5
 
@@ -82,6 +82,29 @@ Defaults (change any with a PR to this file):
 | 3 | Revive | **Earned by deeds**: liberating the 2nd district grants "O povo te levanta", one auto-revive per run (shown on the HUD). The Gratitude-cost revive is gone. |
 | 4 | Phases | Each boss kill opens a phase: a new enemy (Phase 2 **Influencer Pago** shields the crowd by −40%; Phase 3 **Tropa de Choque** blocks 75% of frontal shots), a new music layer (agogô, then surdo + caixa), and a light shift (dawn → noon → golden hour). |
 | 5 | Fairness | Mercenaries show a red aim line for 0.4 s before each shot. Dashing through a bullet shows "DESVIOU!" so players learn about the i-frames. |
+
+### Interview 4 (v4.7 "Beta-ready Map 1")
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Order | Make Map 1 beta-ready first, then start v5.0. |
+| 2 | Mercenaries | Only the 6 nearest on-screen mercenaries may shoot, and off-screen ones hold fire. Lobbyists wind up and lunge; bots dash in bursts. Deaths should come from more than one enemy type. |
+| 3 | Evolution pacing | The first boss chest gives +1 level, later chests +2. Target: first evolution around 2:30–3:00. |
+| 4 | Endless | Becomes **Prorrogação**: 3 min of fast-scaling overtime, +1000 × step banked every 30 s, then a clear victory end. "Next map" replaces it once v5.0 lands. |
+| 5 | Feedback | An in-game "Dar feedback" panel (fun 1–5, issue tags, optional text) on game-over and pause, sent as a PostHog event. No backend, no personal data. |
+| 6 | Onboarding | One-time contextual hints, remembered per device and dismissed by tapping: first hotspot, chest, affordable law, aim line, revive earned. |
+| 7 | Balance data | A "Seu arsenal" panel on game-over (each weapon's % of damage, ★ if evolved). The same data goes to analytics (`arsenal`) and the bot logs. |
+
+### Interview 5 (v5 scope)
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Release | **One big v5 release**: the framework and Map 2 merge together. |
+| 2 | Refactor | **Full system split** of `ArenaScene` into system classes (weapons, enemies, projectiles, pickups, bosses, hotspots, hazards, FX, HUD), not just the map-specific parts. |
+| 3 | Safety net | Add a `?seed=` option for replayable runs, record Map 1 baselines (bot/kite/idle) before refactoring, and land the refactor in small commits that each match the baseline within noise. |
+| 4 | Map 2 art | Gemini 4 Neon starts now, in parallel with the refactor, from new briefs in ART_BRIEFS.md. Tinted Map 1 placeholders until it lands. |
+| 5 | Carry-over | Each map is a fresh run (Lv 1, Solar Pulse). Only meta upgrades and cosmetics carry over. Map 2 starts slightly harder (threat base +15%). |
+| 6 | Map 2 bosses | Flood profiteers: **Rei do Aterro** (landfill/real-estate baron filling the mangroves), **Coronel da Balsa** (ferry monopolist who strands neighborhoods), **Governador-Sombra** (shadow broker selling off the water utility). |
 
 ---
 
