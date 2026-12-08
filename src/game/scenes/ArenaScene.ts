@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
 import type {
+  ArsenalEntry,
   AutoUpgradeToast,
   ChoiceModalPayload,
   DistrictId,
@@ -45,6 +46,40 @@ const MUTIRAO_COOLDOWN_MS = 35000;
 const CHEST_LEVELS = 2;
 const CHEST_TEXTURE_KEY = TEXTURE_KEYS.chestMandato;
 const AIM_TELEGRAPH_MS = 400;
+/** One-time contextual hints, remembered per device. */
+const HINTS_STORAGE_KEY = 'brasil_solarpunk_hints_v1';
+const HINT_MS = 6500;
+type HintId = 'hotspot' | 'chest' | 'law' | 'aim' | 'revive';
+const HINTS: Record<HintId, { pt: string; en: string }> = {
+  hotspot: {
+    pt: '💡 Fique dentro do círculo dourado para consertar o problema. Boas ações valem mais que abates!',
+    en: '💡 Stand inside the golden circle to fix the problem. Good deeds score more than kills!',
+  },
+  chest: {
+    pt: '💡 Baú do Mandato! Encoste nele para subir o nível das suas melhores armas.',
+    en: '💡 Mandate Chest! Touch it to level up your best weapons.',
+  },
+  law: {
+    pt: '💡 Você tem ✦ para aprovar uma LEI. Toque em "Lei" lá embaixo.',
+    en: '💡 You have enough ✦ to pass a LAW. Tap "Lei" below.',
+  },
+  aim: {
+    pt: '💡 Linha vermelha = tiro chegando. Use o DASH para atravessar a bala!',
+    en: '💡 Red line = incoming shot. DASH through the bullet!',
+  },
+  revive: {
+    pt: '💡 O povo está com você: se cair, você levanta uma vez com 75% de vida.',
+    en: '💡 The people have your back: if you fall, you get back up once with 75% HP.',
+  },
+};
+/** Prorrogação (post-victory overtime): fixed length, a growing bonus banked every step. */
+const OVERTIME_SEC = 180;
+const OVERTIME_STEP_SEC = 30;
+const OVERTIME_BANK_PER_STEP = 1000;
+const OVERTIME_THREAT_RATE = 1.6;
+/** At most this many mercenaries (the nearest on-screen ones) may shoot; the rest just advance. */
+const MAX_ACTIVE_SHOOTERS = 6;
+const LUNGE_WINDUP_MS = 380;
 /** Boss pacing: district triggers only fire after these run times (s), and bosses never chain. */
 const BOSS_MIN_AT_SEC = [60, 150, 270];
 const BOSS_MIN_GAP_SEC = 45;
@@ -108,6 +143,9 @@ interface EnemyEntity {
   exposedSec: number;
   /** Seed Bomb roots: >0 holds the enemy in place (bosses are only slowed). */
   rootedMs: number;
+  /** Melee lunge (lobbyist) / burst (bot): telegraph wind-up, then a short charge. */
+  windupMs: number;
+  lungeCdMs: number;
   /** Influencer shield: >0 cuts incoming damage by 40%. */
   shieldedMs: number;
   /** Influencer pulse cadence. */
@@ -136,6 +174,9 @@ interface BossArenaLock {
   label: Phaser.GameObjects.Text;
 }
 
+/** Damage attribution bucket: a weapon, the allies, or everything else (dash, Mutirão, revive...). */
+type DamageSource = WeaponId | 'ally' | 'other';
+
 interface ProjectileEntity {
   sprite: Phaser.GameObjects.Image;
   vx: number;
@@ -150,6 +191,8 @@ interface ProjectileEntity {
   trailTimer: number;
   chainLightning?: boolean;
   exposesEnemies?: boolean;
+  /** Who gets credit for this projectile's damage ("Seu arsenal" panel). */
+  source: DamageSource;
 }
 
 interface PickupEntity {
@@ -333,6 +376,9 @@ export class ArenaScene extends Phaser.Scene {
   private threatSec = 0;
   private bossesDefeated = 0;
   private chestsOpened = 0;
+  /** Current damage attribution; set before each weapon/ally/projectile deals damage. */
+  private dmgSource: DamageSource = 'other';
+  private damageBySource: Partial<Record<DamageSource, number>> = {};
   private lastFixAtSec = 0;
   private enemiesDefeated = 0;
   private problemsFixed = 0;
@@ -431,6 +477,12 @@ export class ArenaScene extends Phaser.Scene {
   /** Run time (s) when the last arena lock ended; a new lock can't start within ARENA_LOCK_COOLDOWN_SEC. */
   private lastArenaLockEndedAtSec = Number.NEGATIVE_INFINITY;
   private endlessBossTimerSec = 105;
+  private overtimeStartSec = 0;
+  private overtimeSteps = 0;
+  private overtimeBank = 0;
+  private hintsSeen = new Set<HintId>();
+  private hintText: string | null = null;
+  private hintTimerMs = 0;
   private hudEmitTimerMs = 0;
   private bannerText: string | null = null;
   private bannerTimerMs = 0;
@@ -705,12 +757,17 @@ export class ArenaScene extends Phaser.Scene {
       gameBus.on('cmd:pick_law', (lId) => this.applyLawChoice(lId)),
       gameBus.on('cmd:continue_endless', () => {
         this.endlessMode = true;
+        this.overtimeStartSec = this.timeSurvivedSec;
+        this.overtimeSteps = 0;
+        this.overtimeBank = 0;
+        this.endlessBossTimerSec = 40;
         this.paused = false;
         soundEngine.startMusic();
+        track('overtime_start', { t: Math.round(this.timeSurvivedSec) });
         this.showBanner(
           this.lang === 'pt'
-            ? 'MODO INFINITO ATIVADO! Busque o recorde!'
-            : 'ENDLESS MODE ACTIVE! Push for the high score!',
+            ? 'PRORROGAÇÃO! 3 min — o bônus cresce a cada 30 s!'
+            : 'OVERTIME! 3 min — the bonus grows every 30 s!',
         );
         this.emitHud();
       }),
@@ -997,6 +1054,11 @@ export class ArenaScene extends Phaser.Scene {
     this.reachedSolarpunk100 = false;
     this.victoryOffered = false;
     this.endlessMode = false;
+    this.overtimeSteps = 0;
+    this.overtimeBank = 0;
+    this.hintText = null;
+    this.hintTimerMs = 0;
+    this.loadHintsSeen();
     this.reviveToken = 'locked';
     this.lastDamageSourcePt = 'Lobistas & Mercenários';
     this.lastDamageSourceEn = 'Lobbyists & Mercenaries';
@@ -1005,6 +1067,8 @@ export class ArenaScene extends Phaser.Scene {
     this.threatSec = 0;
     this.bossesDefeated = 0;
     this.chestsOpened = 0;
+    this.damageBySource = {};
+    this.dmgSource = 'other';
     this.lastFixAtSec = 0;
     this.enemiesDefeated = 0;
     this.problemsFixed = 0;
@@ -1123,7 +1187,9 @@ export class ArenaScene extends Phaser.Scene {
   private openMandateChest(x: number, y: number) {
     this.chestsOpened++;
     const gained: string[] = [];
-    for (let n = 0; n < CHEST_LEVELS; n++) {
+    // The first chest is a taste (+1); later chests pay out in full, so evolution #1 lands ~2:30–3:00.
+    const levels = this.chestsOpened === 1 ? 1 : CHEST_LEVELS;
+    for (let n = 0; n < levels; n++) {
       const upgradable = WEAPONS.filter((w) => {
         const lv = this.weaponLevels[w.id] ?? 0;
         return lv > 0 && lv < w.maxLevel;
@@ -1137,7 +1203,8 @@ export class ArenaScene extends Phaser.Scene {
     }
 
     // Evolution catalyst: a maxed weapon whose pairing is still missing gets its paired item.
-    const passiveSlotsFree = this.ownedCount(this.passiveLevels) < MAX_PASSIVE_SLOTS;
+    // From the 2nd chest on: the first one stays a taste, so evolution #1 is earned by play (~2:30).
+    const passiveSlotsFree = this.chestsOpened >= 2 && this.ownedCount(this.passiveLevels) < MAX_PASSIVE_SLOTS;
     let catalyst: string | null = null;
     for (const w of WEAPONS) {
       if (!w.evolution || this.evolvedWeapons.has(w.id)) continue;
@@ -1651,7 +1718,9 @@ export class ArenaScene extends Phaser.Scene {
   ) {
     const cap = allowFinalUnlock || this.reachedSolarpunk100 ? 100 : 90;
     const prev = this.solarpunkPct;
-    this.solarpunkPct = Math.min(cap, this.solarpunkPct + amount);
+    // Never move backwards (a non-final gain used to clamp 98% down to the 90% pre-boss cap), and
+    // beating the final boss always completes the mandate, however much % the run had banked.
+    this.solarpunkPct = allowFinalUnlock ? 100 : Math.max(prev, Math.min(cap, prev + amount));
     this.updateAtmosphere(this.solarpunkPct);
     this.transformBuildingsNear(cx, cy, bloomRadius);
 
@@ -1829,6 +1898,8 @@ export class ArenaScene extends Phaser.Scene {
       shieldedMs: 0,
       pulseTimerMs: 0,
       baseTint: null,
+      windupMs: 0,
+      lungeCdMs: 0,
       pendingDmg: 0,
       dmgPopTimerMs: 0,
     });
@@ -1949,6 +2020,8 @@ export class ArenaScene extends Phaser.Scene {
       shieldedMs: 0,
       pulseTimerMs: Phaser.Math.Between(800, 1800),
       baseTint,
+      windupMs: 0,
+      lungeCdMs: Phaser.Math.Between(1500, 4000),
       pendingDmg: 0,
       dmgPopTimerMs: 0,
     });
@@ -2125,6 +2198,7 @@ export class ArenaScene extends Phaser.Scene {
     const exposedMult = enemy.exposedSec > 0 ? 1.3 : 1;
     const shieldMult = enemy.shieldedMs > 0 ? 0.6 : 1;
     const dmg = Math.max(1, Math.round(rawDamage * exposedMult * shieldMult));
+    this.damageBySource[this.dmgSource] = (this.damageBySource[this.dmgSource] ?? 0) + Math.min(dmg, Math.max(0, enemy.hp));
     enemy.hp -= dmg;
     enemy.flashTimer = 90;
     enemy.sprite.setTintFill(0xffffff);
@@ -2237,7 +2311,9 @@ export class ArenaScene extends Phaser.Scene {
       if (this.reviveToken === 'ready') {
         this.revivedByThePeople();
       } else {
-        this.finalizeRun(false);
+        if (this.endlessMode) track('overtime_end', { survived: false, bank: this.overtimeBank });
+        // Dying in overtime still ends a cleared mandate: it's a victory run.
+        this.finalizeRun(this.endlessMode);
       }
     }
   }
@@ -2272,7 +2348,18 @@ export class ArenaScene extends Phaser.Scene {
 
   private buildRunSummary(isVictoryEnd: boolean): RunSummary {
     const metaGratitudeAwarded = Math.max(5, Math.floor(this.gratitudeEarned * 0.1));
+    const totalDmg = Math.max(1, Object.values(this.damageBySource).reduce((a, b) => a + (b ?? 0), 0));
+    const arsenal: ArsenalEntry[] = (Object.entries(this.weaponLevels) as [WeaponId, number][])
+      .filter(([, lv]) => lv > 0)
+      .map(([weaponId, level]) => {
+        const damage = Math.round(this.damageBySource[weaponId] ?? 0);
+        return { weaponId, level, evolved: this.evolvedWeapons.has(weaponId), damage, pct: Math.round((damage / totalDmg) * 100) };
+      })
+      .sort((a, b) => b.damage - a.damage);
     return {
+      arsenal,
+      allyDamagePct: Math.round(((this.damageBySource.ally ?? 0) / totalDmg) * 100),
+      overtimeBank: this.overtimeBank,
       score: Math.round(this.score),
       timeSurvivedSec: this.timeSurvivedSec,
       solarpunkPct: this.solarpunkPct,
@@ -2298,6 +2385,12 @@ export class ArenaScene extends Phaser.Scene {
     soundEngine.stopMusic();
 
     const summary = this.buildRunSummary(isVictoryEnd);
+    track('arsenal', {
+      t: Math.round(this.timeSurvivedSec),
+      victory: isVictoryEnd,
+      ...Object.fromEntries(summary.arsenal.map((a) => [a.weaponId, a.pct])),
+      ally: summary.allyDamagePct,
+    });
     this.emitHud();
     gameBus.emit('run:gameover', summary);
   }
@@ -2354,8 +2447,10 @@ export class ArenaScene extends Phaser.Scene {
     this.updateSpawners(dtMs);
     this.updateWeapons(dtMs, dtSec);
     this.updateAllies(dtMs, dtSec);
+    this.dmgSource = 'other';
     this.updateEnemies(dtMs, dtSec);
     this.updateProjectiles(dtMs, dtSec);
+    this.dmgSource = 'other';
     this.updateHotspots(dtSec);
     this.updatePickups(dtMs, dtSec);
     this.updateVisualEffects(dtMs, dtSec);
@@ -2685,7 +2780,7 @@ export class ArenaScene extends Phaser.Scene {
     const steps = this.completedDistrictCount() + this.bossesDefeated;
     const stalled = this.timeSurvivedSec - this.lastFixAtSec > THREAT_STALL_AFTER_SEC;
     const rate = this.endlessMode
-      ? 1
+      ? OVERTIME_THREAT_RATE
       : Math.min(THREAT_MAX_RATE, THREAT_BASE_RATE + THREAT_RATE_PER_STEP * steps) + (stalled ? THREAT_STALL_BONUS : 0);
     this.threatSec = Math.max(this.threatSec + rate * dtSec, steps * THREAT_FLOOR_PER_STEP_SEC);
   }
@@ -2699,7 +2794,66 @@ export class ArenaScene extends Phaser.Scene {
     return this.timeSurvivedSec - this.lastBossDefeatedAtSec >= BOSS_MIN_GAP_SEC;
   }
 
+  /** Overtime clock: bank OVERTIME_BANK_PER_STEP × step every 30 s, and end the run cleanly at 3:00. */
+  private updateOvertime() {
+    const elapsed = this.timeSurvivedSec - this.overtimeStartSec;
+    const step = Math.floor(elapsed / OVERTIME_STEP_SEC);
+    if (step > this.overtimeSteps) {
+      this.overtimeSteps = step;
+      const bonus = OVERTIME_BANK_PER_STEP * step;
+      this.overtimeBank += bonus;
+      this.score += bonus;
+      this.spawnRing(this.player.x, this.player.y, 180, 0xfacc15, 420);
+      soundEngine.playGratitudeBurst();
+      this.showBanner(this.lang === 'pt' ? `PRORROGAÇÃO: +${bonus} no banco!` : `OVERTIME: +${bonus} banked!`);
+    }
+    if (elapsed >= OVERTIME_SEC) {
+      track('overtime_end', { survived: true, bank: this.overtimeBank });
+      this.finalizeRun(true);
+    }
+  }
+
+  private loadHintsSeen() {
+    try {
+      const raw = localStorage.getItem(HINTS_STORAGE_KEY);
+      this.hintsSeen = new Set(raw ? (JSON.parse(raw) as HintId[]) : []);
+    } catch {
+      this.hintsSeen = new Set();
+    }
+  }
+
+  /** Show a hint the first time its moment happens on this device. */
+  private showHintOnce(id: HintId) {
+    if (this.hintsSeen.has(id) || this.hintText) return;
+    this.hintsSeen.add(id);
+    try {
+      localStorage.setItem(HINTS_STORAGE_KEY, JSON.stringify([...this.hintsSeen]));
+    } catch {
+      // Private mode / blocked storage: the hint just shows again next run.
+    }
+    this.hintText = HINTS[id][this.lang];
+    this.hintTimerMs = HINT_MS;
+    track('hint', { id });
+  }
+
+  private updateHints(dtMs: number) {
+    if (this.hintTimerMs > 0) {
+      this.hintTimerMs -= dtMs;
+      if (this.hintTimerMs <= 0) this.hintText = null;
+    }
+    if (this.hintText) return;
+    if (this.hotspots.length > 0 && this.timeSurvivedSec > 2) this.showHintOnce('hotspot');
+    if (this.pickups.some((p) => p.kind === 'chest')) this.showHintOnce('chest');
+    if (this.passedLaws.length < LAWS.length && this.gratitude >= this.getLawCost()) this.showHintOnce('law');
+    if (this.reviveToken === 'ready') this.showHintOnce('revive');
+  }
+
   private updateSpawners(dtMs: number) {
+    this.updateHints(dtMs);
+    if (this.endlessMode) {
+      this.updateOvertime();
+      if (!this.running) return;
+    }
     const incompleteCount = DISTRICTS.length - this.completedDistrictCount();
     const desiredHotspots = incompleteCount > 0 ? Math.min(MAX_OPEN_HOTSPOTS, incompleteCount) : 3;
     // Always keep at least one deed on the map; the pacing gap only delays the second.
@@ -2730,7 +2884,7 @@ export class ArenaScene extends Phaser.Scene {
       } else if (this.endlessMode) {
         this.endlessBossTimerSec -= dtMs / 1000;
         if (this.endlessBossTimerSec <= 0 && this.bossGapElapsed()) {
-          this.endlessBossTimerSec = 95;
+          this.endlessBossTimerSec = 60;
           const idx = Math.floor(this.timeSurvivedSec / 95) % BOSS_ROSTER.length;
           this.queueTelegraphedBoss({ ...BOSS_ROSTER[idx], isFinalBoss: false });
         }
@@ -2804,9 +2958,12 @@ export class ArenaScene extends Phaser.Scene {
 
   private updateWeapons(dtMs: number, dtSec: number) {
     const rate = this.fireRateMult;
+    this.dmgSource = 'ciclovia_solar';
     this.updateCicloviaSolar(dtMs, rate);
+    this.dmgSource = 'seed_bomb';
     this.updateSeedBomb(dtMs, rate);
 
+    this.dmgSource = 'solar_pulse';
     // 1. Pulso Solar (smooth extra bolts at L2 & L4 + Evolution: Rede Elétrica Nacional chain lightning!)
     const solarLv = this.weaponLevels.solar_pulse ?? 0;
     if (solarLv > 0) {
@@ -2854,6 +3011,7 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
 
+    this.dmgSource = 'transparency_beam';
     // 2. Raio de Transparência (Evolution: Portal da Transparência exposes enemies +30% dmg!)
     const beamLv = this.weaponLevels.transparency_beam ?? 0;
     if (beamLv > 0) {
@@ -2890,6 +3048,7 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
 
+    this.dmgSource = 'dumont_blades';
     // 3. Drones Dumont (Evolution: Frota Dumont Turbo)
     const bladeLv = this.weaponLevels.dumont_blades ?? 0;
     if (bladeLv > 0) {
@@ -2929,6 +3088,7 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
 
+    this.dmgSource = 'civic_nova';
     // 4. Onda Cívica
     const novaLv = this.weaponLevels.civic_nova ?? 0;
     if (novaLv > 0) {
@@ -2944,6 +3104,7 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
 
+    this.dmgSource = 'photovoltaic_cannon';
     // 5. Canhão Fotovoltaico
     const mortarLv = this.weaponLevels.photovoltaic_cannon ?? 0;
     if (mortarLv > 0) {
@@ -3012,10 +3173,12 @@ export class ArenaScene extends Phaser.Scene {
       trailTimer: 0,
       chainLightning,
       exposesEnemies,
+      source: this.dmgSource,
     });
   }
 
   private updateAllies(dtMs: number, dtSec: number) {
+    this.dmgSource = 'ally';
     const n = this.allies.length;
     for (let i = 0; i < n; i++) {
       const a = this.allies[i];
@@ -3119,7 +3282,7 @@ export class ArenaScene extends Phaser.Scene {
     }
 
     const trailEvolved = this.evolvedWeapons.has('ciclovia_solar');
-    const r = 24 * this.areaMult * (trailEvolved ? 1.3 : 1);
+    const r = 30 * this.areaMult * (trailEvolved ? 1.3 : 1);
     const g = this.trailGfx;
     g.clear();
     for (const seg of this.trailSegs) {
@@ -3136,7 +3299,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.trailTickMs > 0) return;
     this.trailTickMs = 250;
     const dmg =
-      WEAPONS_BY_ID.ciclovia_solar.baseDamage * (1 + (lv - 1) * 0.25) * this.damageMult * 0.25 * (trailEvolved ? 1.6 : 1);
+      WEAPONS_BY_ID.ciclovia_solar.baseDamage * (1 + (lv - 1) * 0.25) * this.damageMult * 0.5 * (trailEvolved ? 1.6 : 1); // v4.7: was 0.25, the trail dealt ~1% of damage
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       const reach = r + e.radius;
@@ -3184,6 +3347,9 @@ export class ArenaScene extends Phaser.Scene {
           if (!this.running) return;
           this.spawnRing(tx, ty, radius, 0x84cc16, 320);
           this.spawnDebrisBurst(tx, ty, 0x65a30d, 8, 150);
+          // Tween callbacks run outside updateWeapons: credit the bomb explicitly.
+          const prevSource = this.dmgSource;
+          this.dmgSource = 'seed_bomb';
           for (let i = this.enemies.length - 1; i >= 0; i--) {
             const e = this.enemies[i];
             if (Math.hypot(e.sprite.x - tx, e.sprite.y - ty) <= radius + e.radius) {
@@ -3191,6 +3357,7 @@ export class ArenaScene extends Phaser.Scene {
               this.damageEnemy(e, i, dmg);
             }
           }
+          this.dmgSource = prevSource;
         },
       });
     }
@@ -3198,6 +3365,16 @@ export class ArenaScene extends Phaser.Scene {
 
   private updateEnemies(dtMs: number, dtSec: number) {
     this.aimGfx.clear();
+    // Shooter cap: only the nearest on-screen mercenaries get to fire.
+    const view = this.cameras.main.worldView;
+    const shooters = new Set<number>(
+      this.enemies
+        .filter((e) => !e.isBoss && ENEMIES[e.kind].shoots && view.contains(e.sprite.x, e.sprite.y))
+        .map((e) => ({ id: e.id, d: Math.hypot(e.sprite.x - this.player.x, e.sprite.y - this.player.y) }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, MAX_ACTIVE_SHOOTERS)
+        .map((x) => x.id),
+    );
     const bulletDmg = 7 + Math.floor((this.threatSec / 60) * 1.1);
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -3287,7 +3464,33 @@ export class ArenaScene extends Phaser.Scene {
         e.sprite.anims.resume();
       }
 
-      if (e.isBoss && e.bossChargeTimer > 0) {
+      // Melee threats: lobbyists wind up and lunge, bots dash in bursts (phase pressure beyond bullets).
+      if (!e.isBoss && (e.kind === 'lobbyist' || e.kind === 'disinfo_bot') && e.rootedMs <= 0) {
+        e.lungeCdMs -= dtMs;
+        const lunger = e.kind === 'lobbyist';
+        const minThreat = lunger ? 50 : 70;
+        if (e.windupMs > 0) {
+          e.windupMs -= dtMs;
+          moveVx *= 0.15;
+          moveVy *= 0.15;
+          e.sprite.setScale(e.baseScale * 1.12, e.baseScale * 0.88);
+          if (e.windupMs <= 0) {
+            const spd = lunger ? 300 : 330;
+            e.bossChargeTimer = lunger ? 300 : 420;
+            e.bossChargeVx = nx * spd;
+            e.bossChargeVy = ny * spd;
+          }
+        } else if (e.bossChargeTimer <= 0 && e.lungeCdMs <= 0 && this.threatSec > minThreat && dist > 70 && dist < (lunger ? 170 : 260)) {
+          e.lungeCdMs = lunger ? Phaser.Math.Between(3800, 5600) : Phaser.Math.Between(3000, 4500);
+          e.windupMs = lunger ? LUNGE_WINDUP_MS : 220;
+          if (e.flashTimer <= 0) {
+            e.sprite.setTint(0xfca5a5);
+            e.flashTimer = e.windupMs;
+          }
+        }
+      }
+
+      if (e.bossChargeTimer > 0) {
         e.bossChargeTimer -= dtMs;
         moveVx = e.bossChargeVx;
         moveVy = e.bossChargeVy;
@@ -3348,10 +3551,14 @@ export class ArenaScene extends Phaser.Scene {
       // Shooting & 3 Telegraphed Boss Attack Patterns!
       const def = ENEMIES[e.kind];
       if (def.shoots && def.shootCooldownMs) {
-        e.shootTimer -= dtMs;
-        if (!e.isBoss && e.shootTimer > 0 && e.shootTimer <= AIM_TELEGRAPH_MS && dist < 560) {
+        const mayShoot = e.isBoss || shooters.has(e.id);
+        // Capped/off-screen mercenaries hold their shot (timer parks just above the telegraph window).
+        if (mayShoot) e.shootTimer -= dtMs;
+        else e.shootTimer = Math.max(e.shootTimer, AIM_TELEGRAPH_MS + 300);
+        if (!e.isBoss && mayShoot && e.shootTimer > 0 && e.shootTimer <= AIM_TELEGRAPH_MS && dist < 560) {
           // Fair mercenaries: a red aim line for the last 0.4 s before each shot.
           const k = 1 - e.shootTimer / AIM_TELEGRAPH_MS;
+          if (!this.hintsSeen.has('aim')) this.showHintOnce('aim');
           const len = Math.min(dist, 340);
           this.aimGfx.lineStyle(1.5 + k * 2, 0xef4444, 0.25 + k * 0.55);
           this.aimGfx.lineBetween(e.sprite.x, e.sprite.y - 14, e.sprite.x + nx * len, e.sprite.y - 14 + ny * len);
@@ -3410,12 +3617,14 @@ export class ArenaScene extends Phaser.Scene {
       fromEnemy: true,
       hitIds: new Set(),
       trailTimer: 0,
+      source: 'other',
     });
   }
 
   private updateProjectiles(dtMs: number, dtSec: number) {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
+      this.dmgSource = p.source;
       p.lifeMs -= dtMs;
       p.sprite.x += p.vx * dtSec;
       p.sprite.y += p.vy * dtSec;
@@ -3721,7 +3930,7 @@ export class ArenaScene extends Phaser.Scene {
             this.xp -= this.xpToNext;
             this.level++;
             this.triggerPose('victory', 650);
-            this.xpToNext = Math.round(this.xpToNext * 1.22 + 22); // gentler than 1.28+25: 8 slots need more level-ups
+            this.xpToNext = Math.round(this.xpToNext * 1.24 + 24); // v4.7: a touch steeper so evolution #1 lands ~2:30, not ~1:45
             this.openWeaponLevelUpModal();
           }
         } else {
@@ -3893,6 +4102,13 @@ export class ArenaScene extends Phaser.Scene {
       currentDistrictId: getDistrictIdForPos(this.player.x, this.player.y, HALF_WORLD),
       phase: this.currentPhase(),
       reviveToken: this.reviveToken,
+      hintText: this.hintText,
+      overtime: this.endlessMode
+        ? {
+            secLeft: Math.max(0, Math.ceil(OVERTIME_SEC - (this.timeSurvivedSec - this.overtimeStartSec))),
+            bank: this.overtimeBank,
+          }
+        : null,
       autoUpgrade: this.autoUpgrade,
       autoUpgradeToast: this.autoUpgradeToast,
     };

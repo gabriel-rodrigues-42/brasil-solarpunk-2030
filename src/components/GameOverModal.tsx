@@ -12,8 +12,11 @@ import {
   HudActionComicIcon,
   LawEmblem,
   SolarpunkSunIcon,
+  WeaponEmblem,
 } from './GameIcons';
+import { WEAPONS_BY_ID } from '../data/weapons';
 import { track } from '../services/analytics';
+import { FeedbackPanel } from './FeedbackPanel';
 
 interface GameOverModalProps {
   summary: RunSummary;
@@ -102,8 +105,8 @@ export function GameOverModal({
 
   const subText = summary.isVictoryEnd
     ? lang === 'pt'
-      ? `Transformamos ${summary.cityName} em 100% Solarpunk! Compartilhe seu card e desafie amigos.`
-      : `We transformed ${summary.cityName} into 100% Solarpunk! Share your card & challenge friends.`
+      ? `Transformamos ${summary.cityName} em 100% Solarpunk!${summary.overtimeBank > 0 ? ` Prorrogação: +${summary.overtimeBank} pts no banco.` : ''} Compartilhe seu card e desafie amigos.`
+      : `We transformed ${summary.cityName} into 100% Solarpunk!${summary.overtimeBank > 0 ? ` Overtime: +${summary.overtimeBank} pts banked.` : ''} Share your card & challenge friends.`
     : lang === 'pt'
       ? `Derrubado por: ${summary.causeOfDeathPt}. Cada reforma deixou ${summary.cityName} mais Solarpunk!`
       : `Defeated by: ${summary.causeOfDeathEn}. Every reform brought ${summary.cityName} closer to Solarpunk!`;
@@ -216,6 +219,40 @@ export function GameOverModal({
           </div>
         </div>
 
+        {summary.arsenal.length > 0 && (
+          <div className="comic-stat-box rounded-2xl p-3 space-y-1.5 bg-[#fffdf7]">
+            <div className="text-xs font-black text-[#0d261e]">{lang === 'pt' ? 'Seu arsenal' : 'Your arsenal'}</div>
+            {summary.arsenal.map((a) => {
+              const def = WEAPONS_BY_ID[a.weaponId];
+              const name = tText(a.evolved && def.evolution ? def.evolution.name : def.name, lang);
+              return (
+                <div key={a.weaponId} className="flex items-center gap-2">
+                  <WeaponEmblem id={a.weaponId} className="w-7 h-7 rounded-lg border-2 shadow-none p-0.5" />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-[#0d261e]">
+                      <span className="truncate">
+                        {name} <span className="text-emerald-800">{a.evolved ? '★' : `Nv${a.level}`}</span>
+                      </span>
+                      <span className="tabular-nums">{a.pct}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[#0d261e]/15 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${a.evolved ? 'bg-amber-400' : 'bg-emerald-500'}`}
+                        style={{ width: `${Math.max(2, a.pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            {summary.allyDamagePct > 0 && (
+              <div className="text-[10px] font-bold text-[#1c4234] text-right">
+                {lang === 'pt' ? `Aliados: ${summary.allyDamagePct}%` : `Allies: ${summary.allyDamagePct}%`}
+              </div>
+            )}
+          </div>
+        )}
+
         {summary.lawsPassed.length > 0 && (
           <div className="flex flex-wrap justify-center gap-1.5">
             {summary.lawsPassed.map((id) => {
@@ -236,6 +273,8 @@ export function GameOverModal({
             })}
           </div>
         )}
+
+        <FeedbackPanel lang={lang} where="gameover" runSec={summary.timeSurvivedSec} score={summary.score} />
 
         {/* Save to Ranking */}
         <div className="comic-stat-box rounded-2xl p-3 space-y-2 bg-[#fffdf7]">

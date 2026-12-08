@@ -52,7 +52,7 @@ const STATE = `(() => {
     boss: s.enemies.some((e) => e.isBoss), lock: s.bossArenaLock ? Math.ceil(s.bossArenaLock.timerMs / 1000) : null, enemies: s.enemies.length, allies: s.allies.length,
     laws: s.passedLaws.length, weapons: JSON.stringify(s.weaponLevels), passives: JSON.stringify(s.passiveLevels ?? {}), cause: s.lastDamageSourceEn, fps: Math.round(g.loop.actualFps),
     px: p.x, py: p.y,
-    evolved: s.evolvedWeapons ? s.evolvedWeapons.size : 0, chests: s.chestsOpened ?? 0, token: s.reviveToken ?? null,
+    dmg: JSON.stringify(Object.fromEntries(Object.entries(s.damageBySource ?? {}).map(([k, v]) => [k, Math.round(v)]))), evolved: s.evolvedWeapons ? s.evolvedWeapons.size : 0, chests: s.chestsOpened ?? 0, token: s.reviveToken ?? null,
     hs: s.hotspots.map((h) => [h.x, h.y]),
     ch: s.pickups.filter((p) => p.kind === 'chest').map((p) => [p.sprite.x, p.sprite.y]),
     en: s.enemies.map((e) => [e.sprite.x, e.sprite.y, e.isBoss ? 1 : 0]),
@@ -72,7 +72,7 @@ while ((Date.now() - t0) / 1000 < wallSec) {
     const pick = (re) => { const b = btns.find((x) => re.test(x.textContent)); if (b) { b.click(); return true; } return false; };
     if (/Aprovar|\\bPass\\b/.test(txt) && pick(/^\\s*(Aprovar|Pass)\\s*$/)) return 'law';
     if (pick(/Reviver|Revive/)) return 'revive';
-    if (pick(/Modo Infinito|Endless/)) return 'victory';
+    if (pick(/Prorroga|Overtime|Modo Infinito|Endless/)) return 'victory';
     if (/Jogar Novamente|Play Again|Nova Jornada/i.test(txt) && !window.__game.scene.getScene('ArenaScene').running) return 'gameover';
     return null;
   })()`);
