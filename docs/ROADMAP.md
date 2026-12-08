@@ -37,7 +37,7 @@ Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 | `POSTHOG_KEY` repo variable | Gabriel | ⏳ |
 | Legal review of real names, proposals and party references | Gabriel | ⏳ before going public |
 | Closed beta: 10–20 players on Map 1; read the death and district funnels | Gabriel + Claude | ⏳ right after deploy, runs alongside v5.0 |
-| Real icon art for Ciclovia Solar and Bomba de Sementes | Gemini (Antigravity) | ⏳ brief in ART_BRIEFS.md (§0) |
+| Real icon art for Ciclovia Solar and Bomba de Sementes | Gemini 4 Neon (Antigravity, delegated from T3) | ✅ |
 | Evolution exit check: no weapon above 35% of total damage over 5 bot runs | Claude | ⏳ needs per-weapon damage logging |
 
 ---
