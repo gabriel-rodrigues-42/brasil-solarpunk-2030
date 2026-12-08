@@ -135,7 +135,7 @@ Gabriel: "once Map 3 is done, merge and tell me when it's live, so I can test Ma
 
 | # | Topic | Default |
 |---|---|---|
-| 1 | Camps | A destructible structure every weapon can hit (auto-aim picks it only within ~330 px, after nearer threats). Walking near one calls 3 armed guards (28 s cooldown). |
+| 1 | Camps | A destructible structure every weapon can hit (auto-aim picks it only within ~330 px, after nearer threats). From 1:00, walking near one calls 2 armed guards (35 s cooldown). |
 | 2 | Forest meter | Starts at **45%**. Each burning cell drains it, twice as fast in Terra Indígena, and at half speed below 15%. Deeds, camps, bosses and replanting raise it. 0% = "A floresta caiu" (loss). |
 | 3 | Fire grid | 96 px cells. A cell burns for ~20 s, then turns to ash. Wind turns every 60 s and biases the spread. Hard ceiling of 32% of the map on fire, and an open deed is a firebreak. |
 | 4 | Enemy fire behaviour | Enemies ignore fire (no path-finding). Wrecked excavators sometimes leave their cell burning. |

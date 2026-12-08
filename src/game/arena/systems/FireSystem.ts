@@ -35,7 +35,9 @@ const MAX_BURN_SHARE = 0.32;
 const CAMP_IGNITE_MIN_SEC = 7;
 const CAMP_IGNITE_MAX_SEC = 11;
 const CAMP_GUARD_RANGE = 430;
-const CAMP_GUARD_CD_SEC = 28;
+const CAMP_GUARD_CD_SEC = 35;
+/** No camp guards in the opening minute (bots died to them at 0:45–0:58). */
+const CAMP_GUARDS_FROM_SEC = 60;
 /** Meter % lost per second for each burning cell. */
 const DRAIN_PER_CELL = 0.005;
 /** Below this the drain halves: losing the forest should be rare, and readable well before 0. */
@@ -449,10 +451,10 @@ export class FireSystem {
         this.igniteNear(c.x, c.y, 4);
       }
       c.guardCdSec -= dtSec;
-      if (c.guardCdSec <= 0 && Math.hypot(this.s.player.x - c.x, this.s.player.y - c.y) < CAMP_GUARD_RANGE) {
+      if (c.guardCdSec <= 0 && this.s.timeSurvivedSec >= CAMP_GUARDS_FROM_SEC && Math.hypot(this.s.player.x - c.x, this.s.player.y - c.y) < CAMP_GUARD_RANGE) {
         c.guardCdSec = CAMP_GUARD_CD_SEC;
-        for (let k = 0; k < 3; k++) {
-          const ang = (k / 3) * Math.PI * 2;
+        for (let k = 0; k < 2; k++) {
+          const ang = (k / 2) * Math.PI * 2;
           this.s.enemySys.spawnEnemy('mercenary', false, { x: c.x + Math.cos(ang) * 90, y: c.y + Math.sin(ang) * 90 });
         }
         this.s.fx.spawnFloatingText(c.x, c.y - 90, this.s.lang === 'pt' ? 'SEGURANÇAS DO GARIMPO!' : 'CAMP GUARDS!', '#f87171', 15);
