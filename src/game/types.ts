@@ -94,6 +94,8 @@ export interface HudSnapshot {
   districts: DistrictHudState[];
   currentDistrictId: DistrictId;
   phase: 1 | 2 | 3;
+  /** "O povo te levanta": earned by liberating the 2nd district; auto-revives once. */
+  reviveToken: 'locked' | 'ready' | 'used';
   autoUpgrade: boolean;
   autoUpgradeToast: AutoUpgradeToast | null;
 }
@@ -119,14 +121,6 @@ export interface ChoiceModalPayload {
   rerollCost: number;
   canReroll: boolean;
   gratitude: number;
-}
-
-export interface ReviveOfferPayload {
-  cost: number;
-  gratitude: number;
-  canAfford: boolean;
-  causeOfDeathPt: string;
-  causeOfDeathEn: string;
 }
 
 export interface RunSummary {

@@ -1,7 +1,6 @@
 import type {
   ChoiceModalPayload,
   HudSnapshot,
-  ReviveOfferPayload,
   RunSummary,
   StartRunConfig,
 } from './types';
@@ -15,7 +14,6 @@ type EventMap = {
   // Phaser -> React
   'hud:update': HudSnapshot;
   'modal:choice': ChoiceModalPayload;
-  'modal:revive': ReviveOfferPayload;
   'modal:victory': RunSummary;
   'run:gameover': RunSummary;
   'scene:ready': void;
@@ -32,8 +30,6 @@ type EventMap = {
   'cmd:pick_weapon': WeaponId;
   'cmd:pick_passive': PassiveId;
   'cmd:pick_law': LawId;
-  'cmd:accept_revive': void;
-  'cmd:decline_revive': void;
   'cmd:continue_endless': void;
   'cmd:finish_victory': void;
   'cmd:set_cosmetic': CosmeticId;

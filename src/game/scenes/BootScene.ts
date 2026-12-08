@@ -7,6 +7,8 @@ const SPRITE_SHEETS: [string, string, number][] = [
   [TEXTURE_KEYS.enemyLobbyist, 'lobbyist_sheet', 256],
   [TEXTURE_KEYS.enemyMercenary, 'mercenary_sheet', 256],
   [TEXTURE_KEYS.enemyBot, 'disinfo_bot_sheet', 256],
+  [TEXTURE_KEYS.enemyInfluencer, 'influencer_sheet', 256],
+  [TEXTURE_KEYS.enemyEnforcer, 'enforcer_sheet', 256],
   [TEXTURE_KEYS.enemyBoss, 'boss_baron_sheet', 320],
   [TEXTURE_KEYS.allyBodyguard, 'ally_bodyguard_sheet', 256],
   [TEXTURE_KEYS.allyVolunteer, 'ally_volunteer_sheet', 256],
@@ -42,6 +44,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image(TEXTURE_KEYS.treeIpeYellow, '/assets/sprites/tree_ipe_yellow.png');
     this.load.image(TEXTURE_KEYS.treeIpePink, '/assets/sprites/tree_ipe_pink.png');
     this.load.image(TEXTURE_KEYS.propBarricade, '/assets/sprites/prop_barricade.png');
+
+    // Boss payoff chest (Baú do Mandato)
+    this.load.image(TEXTURE_KEYS.chestMandato, '/assets/icons/chest_mandato.png');
   }
 
   create() {
@@ -74,6 +79,9 @@ export class BootScene extends Phaser.Scene {
     def('enemy_mercenary_run', TEXTURE_KEYS.enemyMercenary, [0], 4);
     def('enemy_bot_hover', TEXTURE_KEYS.enemyBot, [0, 1], 6);
     def('enemy_boss_walk', TEXTURE_KEYS.enemyBoss, [0], 4);
+    // Phase-pack enemies: frame [1] is the action pose (influencer pulse, enforcer shield block)
+    def('enemy_influencer_run', TEXTURE_KEYS.enemyInfluencer, [0], 4);
+    def('enemy_enforcer_run', TEXTURE_KEYS.enemyEnforcer, [0], 4);
 
     // Support Ally Animations
     def('ally_bodyguard_act', TEXTURE_KEYS.allyBodyguard, [0, 1], 4.5);

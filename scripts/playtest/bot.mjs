@@ -52,7 +52,9 @@ const STATE = `(() => {
     boss: s.enemies.some((e) => e.isBoss), lock: s.bossArenaLock ? Math.ceil(s.bossArenaLock.timerMs / 1000) : null, enemies: s.enemies.length, allies: s.allies.length,
     laws: s.passedLaws.length, weapons: JSON.stringify(s.weaponLevels), passives: JSON.stringify(s.passiveLevels ?? {}), cause: s.lastDamageSourceEn, fps: Math.round(g.loop.actualFps),
     px: p.x, py: p.y,
+    evolved: s.evolvedWeapons ? s.evolvedWeapons.size : 0, chests: s.chestsOpened ?? 0, token: s.reviveToken ?? null,
     hs: s.hotspots.map((h) => [h.x, h.y]),
+    ch: s.pickups.filter((p) => p.kind === 'chest').map((p) => [p.sprite.x, p.sprite.y]),
     en: s.enemies.map((e) => [e.sprite.x, e.sprite.y, e.isBoss ? 1 : 0]),
   };
 })()`;
@@ -77,13 +79,15 @@ while ((Date.now() - t0) / 1000 < wallSec) {
   if (modal === 'revive') revives++;
   const st = await ev(STATE);
   if (!st) { await sleep(500); continue; }
+  if (st.token === 'used' && revives === 0) { revives = 1; bossEvents.push({ t: st.t, event: 'revive_token' }); }
+  if (st.evolved > (globalThis.__evo ?? 0)) { globalThis.__evo = st.evolved; bossEvents.push({ t: st.t, event: 'evolution', n: st.evolved }); }
   reachedSec = st.t;
   if (st.boss !== prevBoss) { bossEvents.push({ t: st.t, event: st.boss ? 'boss_spawn' : 'boss_down', bossIdx: st.bossIdx, districts: st.districts }); prevBoss = st.boss; }
   if ((st.lock === null) !== (prevLock === null)) bossEvents.push({ t: st.t, event: st.lock === null ? 'lock_end' : 'lock_start', secs: st.lock });
   prevLock = st.lock;
   if (st.t - lastLog >= 15) {
     lastLog = st.t;
-    const { hs, en, px, py, cause, ...rest } = st;
+    const { hs, en, ch, px, py, cause, ...rest } = st;
     rest.hotspots = hs.length; log.push(rest); console.log(JSON.stringify(rest));
     if ([30, 60, 120, 180, 240, 300, 360].some((m) => Math.abs(st.t - m) < 8)) await shot(`t${st.t}`);
   }
@@ -92,6 +96,7 @@ while ((Date.now() - t0) / 1000 < wallSec) {
     let tx = st.px, ty = st.py;
     const near = st.en.filter(([x, y]) => Math.hypot(x - st.px, y - st.py) < 150);
     if (st.hs.length) { const h = st.hs.reduce((a, b) => (Math.hypot(a[0] - st.px, a[1] - st.py) < Math.hypot(b[0] - st.px, b[1] - st.py) ? a : b)); tx = h[0]; ty = h[1]; }
+    if (st.ch.length && !st.boss) { tx = st.ch[0][0]; ty = st.ch[0][1]; } // boss chest first
     let dx = tx - st.px, dy = ty - st.py;
     if ((!st.hs.length || st.hp < st.maxHp * 0.4) && near.length) { // no deed to do, or low HP: kite away from the crowd
       const cx = near.reduce((a, e) => a + e[0], 0) / near.length, cy = near.reduce((a, e) => a + e[1], 0) / near.length;
@@ -117,6 +122,7 @@ while ((Date.now() - t0) / 1000 < wallSec) {
   await sleep(150);
 }
 await setHeld(new Set());
-fs.writeFileSync(`${out}/${mode}_log.json`, JSON.stringify({ mode, deadAt, deathCause, reachedSec, revives, errors, bossEvents, log }, null, 1));
+const last = log[log.length - 1] ?? {};
+fs.writeFileSync(`${out}/${mode}_log.json`, JSON.stringify({ mode, deadAt, deathCause, reachedSec, revives, evolved: globalThis.__evo ?? 0, chests: last.chests, errors, bossEvents, log }, null, 1));
 console.log(JSON.stringify({ mode, deadAt, reachedSec, revives, bossEvents, errors: errors.slice(0, 5) }));
 ws.close();

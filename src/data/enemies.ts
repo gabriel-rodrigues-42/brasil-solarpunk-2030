@@ -1,6 +1,6 @@
 import type { LocalizedText } from '../i18n/translations';
 
-export type EnemyKind = 'lobbyist' | 'mercenary' | 'disinfo_bot' | 'boss_baron';
+export type EnemyKind = 'lobbyist' | 'mercenary' | 'disinfo_bot' | 'influencer' | 'enforcer' | 'boss_baron';
 
 export interface EnemyDef {
   kind: EnemyKind;
@@ -53,6 +53,32 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     xpValue: 15,
     scoreValue: 35,
     radius: 13,
+    shoots: false,
+  },
+  influencer: {
+    // Phase 2+: keeps its distance and pulses a shield (−40% damage taken) onto nearby enemies.
+    kind: 'influencer',
+    textureKey: 'enemy_influencer',
+    name: { pt: 'Influencer Pago', en: 'Paid Influencer' },
+    baseHp: 54,
+    baseSpeed: 74,
+    contactDamage: 8,
+    xpValue: 26,
+    scoreValue: 70,
+    radius: 15,
+    shoots: false,
+  },
+  enforcer: {
+    // Phase 3+: riot shield blocks ~75% of frontal projectile damage. AOE/trail/bombs hit in full.
+    kind: 'enforcer',
+    textureKey: 'enemy_enforcer',
+    name: { pt: 'Tropa de Choque', en: 'Riot Enforcer' },
+    baseHp: 120,
+    baseSpeed: 60,
+    contactDamage: 18,
+    xpValue: 30,
+    scoreValue: 80,
+    radius: 19,
     shoots: false,
   },
   boss_baron: {
