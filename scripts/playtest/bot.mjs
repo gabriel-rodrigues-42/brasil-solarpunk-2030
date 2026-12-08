@@ -33,9 +33,11 @@ const setHeld = async (want) => {
 await send('Runtime.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 430, height: 932, deviceScaleFactor: 1, mobile: false });
 await send('Page.navigate', { url: `${process.env.PLAYTEST_URL ?? 'http://localhost:5173'}/?mute=1` });
-await sleep(4000);
-await ev(`[...document.querySelectorAll('button')].find(b => /JOGAR|PLAY/i.test(b.textContent))?.click()`);
-await sleep(2500);
+// Cold Vite dev servers (CI) can take a while: wait up to 60 s for the PLAY button, then for the run to start.
+const PLAY = `[...document.querySelectorAll('button')].find(b => /JOGAR|PLAY/i.test(b.textContent))`;
+for (let i = 0; i < 120 && !(await ev(`Boolean(${PLAY})`)); i++) await sleep(500);
+await ev(`${PLAY}?.click()`);
+for (let i = 0; i < 60 && !(await ev(`Boolean(window.__game?.scene.getScene('ArenaScene')?.running)`)); i++) await sleep(500);
 
 const STATE = `(() => {
   const g = window.__game; if (!g) return null;

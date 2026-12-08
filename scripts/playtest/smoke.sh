@@ -3,6 +3,7 @@
 # Needs a dev server (window.__game is dev-only) at $PLAYTEST_URL (default http://localhost:5173).
 set -euo pipefail
 out=${1:-playtest-out}
+mkdir -p "$out"
 "$(dirname "$0")/run.sh" kite 60 "$out" | tee "$out/smoke.txt"
 node -e '
 const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
