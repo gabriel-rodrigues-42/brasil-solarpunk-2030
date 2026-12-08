@@ -19,6 +19,7 @@ export class WeaponSystem {
     this.updateSeedBomb(dtMs, rate);
     this.s.dmgSource = 'aviao_tanque';
     this.updateAviaoTanque(dtMs, rate);
+    this.updateCanetaReforma(dtMs, rate);
 
     this.s.dmgSource = 'solar_pulse';
     // 1. Pulso Solar (smooth extra bolts at L2 & L4 + Evolution: Rede Elétrica Nacional chain lightning!)
@@ -392,6 +393,57 @@ export class WeaponSystem {
    * Avião-Tanque (Map 3 reward): a water bomber strafes a line through the nearest enemy. Everything
    * under the curtain takes damage, and every fire it crosses goes out.
    */
+  /** Caneta da Reforma (Map 4 reward): stamps "LEI" on the densest nearby group — area damage + a short stun. */
+  updateCanetaReforma(dtMs: number, rate: number) {
+    const lv = this.s.weaponLevels.caneta_reforma ?? 0;
+    if (lv === 0) return;
+    this.s.weaponCooldowns.caneta_reforma -= dtMs * rate;
+    if (this.s.weaponCooldowns.caneta_reforma > 0) return;
+    const reach = 520;
+    const near = this.s.enemies.filter((e) => Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y) < reach);
+    if (near.length === 0) {
+      this.s.weaponCooldowns.caneta_reforma = 400;
+      return;
+    }
+    const def = WEAPONS_BY_ID.caneta_reforma;
+    this.s.weaponCooldowns.caneta_reforma = def.baseCooldownMs * Math.pow(0.9, lv - 1);
+    const R = (95 + lv * 10) * this.s.areaMult;
+    // Densest spot among the nearest dozen.
+    let best = near[0];
+    let bestCount = -1;
+    for (const c of near.slice(0, 12)) {
+      let n = 0;
+      for (const o of near) if (Math.hypot(o.sprite.x - c.sprite.x, o.sprite.y - c.sprite.y) <= R) n++;
+      if (n > bestCount) {
+        bestCount = n;
+        best = c;
+      }
+    }
+    const cx = best.sprite.x;
+    const cy = best.sprite.y;
+    const dmg = def.baseDamage * (1 + (lv - 1) * 0.25) * this.s.damageMult;
+    if (this.s.textures.exists('congress_lei_stamp')) {
+      const stamp = this.s.add.image(cx, cy, 'congress_lei_stamp').setDisplaySize(R * 2.4, R * 2.4).setDepth(31).setAlpha(0);
+      const target = stamp.scale;
+      stamp.setScale(target * 1.6);
+      this.s.tweens.add({ targets: stamp, scale: target, alpha: 0.95, duration: 140, ease: 'Quad.easeIn' });
+      this.s.tweens.add({ targets: stamp, alpha: 0, delay: 360, duration: 380, onComplete: () => stamp.destroy() });
+    } else {
+      this.s.fx.spawnRing(cx, cy, R, 0x34d399, 360);
+    }
+    this.s.fx.safeShake(70, 0.003);
+    const prevSource = this.s.dmgSource;
+    this.s.dmgSource = 'caneta_reforma';
+    for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+      const e = this.s.enemies[i];
+      if (Math.hypot(e.sprite.x - cx, e.sprite.y - cy) <= R + e.radius) {
+        e.rootedMs = Math.max(e.rootedMs, 550);
+        this.s.enemySys.damageEnemy(e, i, dmg);
+      }
+    }
+    this.s.dmgSource = prevSource;
+  }
+
   updateAviaoTanque(dtMs: number, rate: number) {
     const lv = this.s.weaponLevels.aviao_tanque ?? 0;
     if (lv === 0) return;

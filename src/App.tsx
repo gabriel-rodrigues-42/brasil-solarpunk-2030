@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyCap, isTypingTarget } from './components/KeyCap';
 import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
-import { Trophy } from 'lucide-react';
+import { Trophy, ArrowRight } from 'lucide-react';
+import { MAP_REWARDS, type RewardChip } from './data/rewards';
 import { createSolarpunkGame } from './game/createGame';
 import { gameBus } from './game/eventBus';
 import type {
@@ -21,7 +22,7 @@ import { GameOverModal } from './components/GameOverModal';
 import { CivicHubModal } from './components/CivicHubModal';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { RunHistoryModal } from './components/RunHistoryModal';
-import { getMap, type MapId } from './data/maps';
+import { getMap, ENDING_PANELS, type MapId } from './data/maps';
 import { recordRun, syncPending } from './services/runHistory';
 import { HeroPortraitBadge } from './components/GameIcons';
 import { LAWS_BY_ID, type LawId } from './data/laws';
@@ -52,6 +53,24 @@ export function App() {
   const [paused, setPaused] = useState(false);
   const [choice, setChoice] = useState<ChoiceModalPayload | null>(null);
   const [victorySummary, setVictorySummary] = useState<RunSummary | null>(null);
+  /** Rewards earned by this clear (first clear only), revealed one chip at a time on the victory card. */
+  const [victoryRewards, setVictoryRewards] = useState<RewardChip[]>([]);
+  const [revealed, setRevealed] = useState(0);
+  /** "Next map" on the victory card: finish this run, then start the next map straight away. */
+  const autoNextRef = useRef(false);
+  useEffect(() => {
+    if (!victorySummary) {
+      setRevealed(0);
+      return;
+    }
+    const timers = victoryRewards.map((_, i) =>
+      window.setTimeout(() => {
+        setRevealed(i + 1);
+        soundEngine.playGratitudeBurst();
+      }, 500 + i * 420),
+    );
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [victorySummary, victoryRewards]);
 
   // Victory modal keys: Enter finishes & shares, O starts the Prorrogação.
   useEffect(() => {
@@ -113,9 +132,17 @@ export function App() {
         setVictorySummary(vic);
         // Clearing a map unlocks the next one and makes it the default Play target.
         updateProfile((prev) => {
-          const clearedMaps = prev.clearedMaps.includes(vic.mapId) ? prev.clearedMaps : [...prev.clearedMaps, vic.mapId];
+          const first = !prev.clearedMaps.includes(vic.mapId);
+          const reward = MAP_REWARDS[vic.mapId];
+          setVictoryRewards(first ? reward.chips : []);
+          const clearedMaps = first ? [...prev.clearedMaps, vic.mapId] : prev.clearedMaps;
           const next = getMap(vic.mapId).nextMap;
-          return { ...prev, clearedMaps, selectedMap: next ?? prev.selectedMap };
+          return {
+            ...prev,
+            clearedMaps,
+            selectedMap: next ?? prev.selectedMap,
+            metaGratitude: prev.metaGratitude + (first ? reward.gratitude : 0),
+          };
         });
       }),
       gameBus.on('run:gameover', (runSummary) => {
@@ -124,6 +151,10 @@ export function App() {
         setPaused(false);
         setSummary(runSummary);
         setScreen('gameover');
+        if (autoNextRef.current) {
+          autoNextRef.current = false;
+          window.setTimeout(() => setAutoStart((n) => n + 1), 0);
+        }
         recordRun(runSummary, runSummary.mapId);
         updateProfile((prev) => ({
           ...prev,
@@ -168,7 +199,8 @@ export function App() {
     const isMap1 = map.id === 'goiania';
     const startConfig: StartRunConfig = {
       mapId: map.id,
-      clearedMaps: profile.clearedMaps,
+      // Dev/bot only: `?cleared=goiania,river` plays as if those maps were cleared (ladder rewards).
+      clearedMaps: (import.meta.env.DEV && (new URLSearchParams(location.search).get('cleared')?.split(',') as MapId[] | undefined)) || profile.clearedMaps,
       cosmetic: profile.equippedCosmetic,
       lang: profile.lang,
       // Map 1 hosts the "city of the day"; later maps have their own city.
@@ -178,6 +210,7 @@ export function App() {
       reduceShake: profile.reduceShake,
       autoUpgrade: profile.autoUpgrade,
       metaLevels: profile.metaLevels,
+      freeMandate: profile.freeMandate && profile.clearedMaps.includes('congress'),
     };
     if (sceneReadyRef.current) {
       gameBus.emit('cmd:start', startConfig);
@@ -185,6 +218,13 @@ export function App() {
       pendingStartConfigRef.current = startConfig;
     }
   };
+  // The victory card's "Next map" button: once the finished run lands on the summary, start the next map.
+  const [autoStart, setAutoStart] = useState(0);
+  useEffect(() => {
+    if (autoStart > 0) startRun();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
+
 
   const toggleLang = () => {
     soundEngine.playUiClick();
@@ -213,6 +253,12 @@ export function App() {
     const next = !profile.reduceShake;
     updateProfile((p) => ({ ...p, reduceShake: next }));
     gameBus.emit('cmd:set_reduce_shake', next);
+  };
+
+  const toggleFreeMandate = () => {
+    soundEngine.playUiClick();
+    haptics.trigger('tap');
+    updateProfile((p) => ({ ...p, freeMandate: !p.freeMandate }));
   };
 
   const toggleCompactNotifs = () => {
@@ -334,6 +380,7 @@ export function App() {
           onToggleMute={toggleMute}
           onToggleHaptics={toggleHaptics}
           onToggleAutoUpgrade={toggleAutoUpgrade}
+          onToggleFreeMandate={toggleFreeMandate}
           onPlay={startRun}
           onOpenCivicHub={() => {
             haptics.trigger('tap');
@@ -398,7 +445,7 @@ export function App() {
               <HeroPortraitBadge mood="victory" className="w-20 h-20" />
               <div className="flex-1 min-w-0">
                 <div className="text-[11px] font-black uppercase tracking-wider text-emerald-800">
-                  100% SOLARPUNK • {victorySummary.cityName}
+                  100% {getMap(victorySummary.mapId).progressLabel[profile.lang].toUpperCase()} • {victorySummary.cityName}
                 </div>
                 <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-xl font-display mt-1">
                   {profile.lang === 'pt' ? 'MANDATO CONCLUÍDO!' : 'MANDATE COMPLETE!'}
@@ -408,7 +455,57 @@ export function App() {
                 </div>
               </div>
             </div>
+            {victoryRewards.length > 0 && (
+              <div className="rounded-2xl border-[3px] border-[#0d261e] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] shadow-[0_3px_0_#0d261e] p-3">
+                <div className="text-center text-[11px] font-black uppercase tracking-widest text-amber-900 mb-2">
+                  {profile.lang === 'pt' ? '🎁 Recompensas desbloqueadas' : '🎁 Rewards unlocked'}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {victoryRewards.map((chip, i) => (
+                    <div
+                      key={i}
+                      className={`flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] bg-[#fffaf0] px-2 py-1.5 transition-all duration-300 ${
+                        i < revealed ? 'opacity-100 scale-100' : 'opacity-0 scale-75'
+                      } ${i < revealed ? 'animate-modal-pop' : ''}`}
+                    >
+                      <span className="text-lg leading-none" aria-hidden>
+                        {chip.icon}
+                      </span>
+                      <span className="text-[11px] sm:text-xs font-black text-[#0d261e] leading-tight">{chip.text[profile.lang]}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-center text-[10px] font-bold text-amber-900/80">
+                  {profile.lang === 'pt' ? 'Valem em todos os mapas, para sempre.' : 'They apply on every map, for good.'}
+                </p>
+              </div>
+            )}
             <div className="flex flex-col gap-2">
+              {(() => {
+                const next = getMap(victorySummary.mapId).nextMap;
+                if (!next) return null;
+                const n = getMap(next);
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      autoNextRef.current = true;
+                      setVictorySummary(null);
+                      gameBus.emit('cmd:finish_victory');
+                    }}
+                    style={{ backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.92), rgba(13,38,30,0.35)), url(${n.card})` }}
+                    className="relative w-full rounded-2xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-4 py-3 text-left cursor-pointer animate-cta-pulse"
+                  >
+                    <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a]">
+                      {profile.lang === 'pt' ? `Próximo: Mapa ${n.order}` : `Next: Map ${n.order}`}
+                    </div>
+                    <div className="font-display text-xl text-white inline-flex items-center gap-2">
+                      {n.mandate[profile.lang]} • {n.cityName}
+                      <ArrowRight className="w-5 h-5" />
+                    </div>
+                  </button>
+                );
+              })()}
               <button
                 type="button"
                 onClick={() => {
@@ -435,6 +532,30 @@ export function App() {
                 <KeyCap>O</KeyCap>
               </button>
             </div>
+            {victorySummary.mapId === 'congress' && (
+              <div className="space-y-2">
+                <div className="text-center text-[11px] font-black uppercase tracking-widest text-emerald-800">
+                  {profile.lang === 'pt' ? 'Fim do mandato' : 'The end of the mandate'}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {ENDING_PANELS.map((src, i) => (
+                    <img
+                      key={src}
+                      src={src}
+                      alt=""
+                      className="w-full aspect-square object-cover rounded-xl border-[3px] border-[#0d261e] animate-modal-pop"
+                      style={{ animationDelay: `${i * 220}ms`, animationFillMode: 'backwards' }}
+                    />
+                  ))}
+                </div>
+                <p className="text-center text-[11px] font-bold text-[#2b5244] leading-snug">
+                  {profile.lang === 'pt'
+                    ? 'Brasil Solarpunk 2030 — um jogo de Gabriel Rodrigues. Obrigado por jogar até o fim!'
+                    : 'Brasil Solarpunk 2030 — a game by Gabriel Rodrigues. Thanks for playing to the end!'}
+                </p>
+              </div>
+            )}
+            {victoryRewards.length === 0 && !getMap(victorySummary.mapId).nextMap && (
             <div className="rounded-2xl border-2 border-dashed border-[#0d261e]/50 bg-sky-100/80 px-3 py-2 text-center">
               <div className="text-[10px] font-black uppercase tracking-wider text-sky-900">
                 {profile.lang === 'pt' ? 'Próximo mandato' : 'Next mandate'}
@@ -451,6 +572,7 @@ export function App() {
                 })()}
               </div>
             </div>
+            )}
           </div>
         </ComicModal>
       )}

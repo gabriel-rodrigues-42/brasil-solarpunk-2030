@@ -32,7 +32,7 @@ const setHeld = async (want) => {
 
 await send('Runtime.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 430, height: 932, deviceScaleFactor: 1, mobile: false });
-await send('Page.navigate', { url: `${process.env.PLAYTEST_URL ?? 'http://localhost:5173'}/?mute=1${process.env.SEED ? `&seed=${process.env.SEED}` : ''}${process.env.MAP ? `&map=${process.env.MAP}` : ''}` });
+await send('Page.navigate', { url: `${process.env.PLAYTEST_URL ?? 'http://localhost:5173'}/?mute=1${process.env.SEED ? `&seed=${process.env.SEED}` : ''}${process.env.MAP ? `&map=${process.env.MAP}` : ''}${process.env.CLEARED ? `&cleared=${process.env.CLEARED}` : ''}` });
 // Cold Vite dev servers (CI) can take a while: wait up to 60 s for the PLAY button, then for the run to start.
 const PLAY = `[...document.querySelectorAll('button')].find(b => /JOGAR|PLAY/i.test(b.textContent))`;
 for (let i = 0; i < 120 && !(await ev(`Boolean(${PLAY})`)); i++) await sleep(500);
@@ -61,6 +61,9 @@ const STATE = `(() => {
     burn: s.fire?.active ? Math.round(s.fire.burnShare * 100) : undefined,
     peakBurn: s.fire?.active ? Math.round(s.fire.peakBurnShare * 100) : undefined,
     inFire: s.fire?.active ? s.fire.isBurning(p.x, p.y) : false,
+    // Map 4: caucus zones [x, y, ours?, flip progress] and how many we hold.
+    zones: s.vote?.active ? s.vote.zones.map((z) => [z.x, z.y, z.state === 'ours' ? 1 : 0, z.flip]) : [],
+    held: s.vote?.active ? s.vote.heldCount : undefined,
   };
 })()`;
 const log = []; let lastLog = -99; let lastShop = 0; let deadAt = null; let revives = 0; let deathCause = null;
@@ -92,7 +95,7 @@ while ((Date.now() - t0) / 1000 < wallSec) {
   prevLock = st.lock;
   if (st.t - lastLog >= 15) {
     lastLog = st.t;
-    const { hs, en, ch, px, py, cause, camps, inFire, ...rest } = st;
+    const { hs, en, ch, px, py, cause, camps, inFire, zones, ...rest } = st;
     rest.hotspots = hs.length;
     if (st.burn !== undefined) rest.camps = camps.length; log.push(rest); console.log(JSON.stringify(rest));
     if ([30, 60, 120, 180, 240, 300, 360].some((m) => Math.abs(st.t - m) < 8)) await shot(`t${st.t}`);
@@ -107,6 +110,14 @@ while ((Date.now() - t0) / 1000 < wallSec) {
       const c = st.camps.reduce((a, b) => (Math.hypot(a[0] - st.px, a[1] - st.py) < Math.hypot(b[0] - st.px, b[1] - st.py) ? a : b));
       const dc = Math.hypot(c[0] - st.px, c[1] - st.py);
       if (!st.hs.length || dc < Math.hypot(tx - st.px, ty - st.py) * 0.8) { tx = c[0] + ((st.px - c[0]) / Math.max(1, dc)) * 170; ty = c[1] + ((st.py - c[1]) / Math.max(1, dc)) * 170; }
+    }
+    // Map 4: defend a zone being flipped, else take the nearest zone we don't hold if it's closer than the deed.
+    if (st.zones.length) {
+      const dist = (z) => Math.hypot(z[0] - st.px, z[1] - st.py);
+      const threatened = st.zones.filter((z) => z[2] === 1 && z[3] > 0.15).sort((a, b) => dist(a) - dist(b))[0];
+      const open = st.zones.filter((z) => z[2] === 0).sort((a, b) => dist(a) - dist(b))[0];
+      const pick = threatened ?? open;
+      if (pick && (!st.hs.length || threatened || dist(pick) < Math.hypot(tx - st.px, ty - st.py) * 1.1)) { tx = pick[0]; ty = pick[1]; }
     }
     if (st.ch.length && !st.boss) { tx = st.ch[0][0]; ty = st.ch[0][1]; } // boss chest first
     let dx = tx - st.px, dy = ty - st.py;

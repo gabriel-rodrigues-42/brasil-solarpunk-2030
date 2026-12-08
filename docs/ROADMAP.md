@@ -157,6 +157,20 @@ Gabriel: "where are the next maps? … anything else for the next roadmap?" Merg
 | 3 | Bosses | **The lobby trio**, as satire of roles, never of real people or parties: O Relator Fantasma, O Rei do Centrão, O Dono do Lobby. |
 | 4 | Ending | **4-panel ending comic and credits**, then the **"Mandato Livre"** endless mode unlocks. The clear reward is the **Caneta da Reforma** weapon. |
 | 5 | Art | **Gemini 4 Neon through a T3 delegate**, like Map 3. Briefs are in ART_BRIEFS §3; systems are built on placeholders first. |
+
+### Interview 10 (rewards and celebration, 2026-12-08)
+
+Gabriel: "when we win a map there is no celebration or prize … start with 2 allies and +2 per map … so the player feels they're getting stronger."
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Reward ladder | **Allies, a perk and gratitude on each first clear, valid on every map.** Start with 2 ally slots. Map 1: 4 slots, the revive ready every run, +150 ✦. Map 2: 6 slots, a 5th item slot, +250 ✦. Map 3: 8 slots, +10% damage, +400 ✦. Map 4: Caneta da Reforma, Mandato Livre, the golden suit, +600 ✦. The data lives in `src/data/rewards.ts`. |
+| 2 | Celebration | **Reward reveal sequence.** Confetti, a fanfare and the victory pose in game; then the victory card pops each reward chip in with a sparkle, and a "Next: Map N →" button over that map's card art starts the next map straight away. |
+| 3 | Map 1 card | **A new Gemini illustration** with no text (`maps/goiania/map_card_goiania.jpg`). |
+
+Map 4 bot results, playing as if Maps 1–3 were cleared:
+- kite bot: cleared at about 5:45; held 3–8 caucuses; the vote swung both ways.
+- aggressive bot: died at 4:33 to lobbyists with the vote at 79%.
 ## v5.0: Map framework (shipped in #14)
 
 Status 2026-12-08: done on the branch: `?seed=`, Map 1 baselines, the system split, `MapDef` + map select + unlocks, per-map leaderboard/history/analytics. Map 2 runs on tinted Map 1 art plus the flood tide; Gemini art is being generated.
@@ -279,7 +293,7 @@ Bot results: see the PR description. The original design follows.
 - Fire never covers more than about 35% of the map in bot runs with deeds being done; never unwinnable.
 - No console errors, and stable fps on a mid-range phone (fire drawn as one batched layer).
 
-## v5.6 design: Map 4, Brasília (the Congress finale)
+## v5.6: Map 4, Brasília (the Congress finale), built in this PR
 
 **Fantasy:** the reform you've built across 3 maps reaches the floor. You hold the caucuses, out-argue the lobby, and pass it.
 

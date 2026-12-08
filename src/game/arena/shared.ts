@@ -25,8 +25,12 @@ export const AIM_TELEGRAPH_MS = 400;
 /** One-time contextual hints, remembered per device. */
 export const HINTS_STORAGE_KEY = 'brasil_solarpunk_hints_v1';
 export const HINT_MS = 6500;
-export type HintId = 'hotspot' | 'chest' | 'law' | 'aim' | 'revive';
+export type HintId = 'hotspot' | 'chest' | 'law' | 'aim' | 'revive' | 'caucus';
 export const HINTS: Record<HintId, { pt: string; en: string }> = {
+  caucus: {
+    pt: '💡 Fique 3 s num anel de bancada para conquistá-lo: bancadas suas somam votos. Lobistas de mala (roxo) tentam comprá-las de volta!',
+    en: '💡 Stand in a caucus ring for 3 s to win it: your caucuses add votes. Briefcase lobbyists (purple) try to buy them back!',
+  },
   hotspot: {
     pt: '💡 Fique dentro do círculo dourado para consertar o problema. Boas ações valem mais que abates!',
     en: '💡 Stand inside the golden circle to fix the problem. Good deeds score more than kills!',
@@ -134,6 +138,8 @@ export interface EnemyEntity {
   // Merged damage popup accumulator
   pendingDmg: number;
   dmgPopTimerMs: number;
+  /** Map 4: a Lobista de mala walks to this caucus zone instead of chasing the player. */
+  zoneTarget?: { x: number; y: number } | null;
 }
 
 export interface PendingBossSpawn {

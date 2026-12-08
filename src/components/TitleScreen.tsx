@@ -23,6 +23,7 @@ interface TitleScreenProps {
   onOpenHowToPlay: () => void;
   onOpenHistory: () => void;
   onSelectMap: (id: MapId) => void;
+  onToggleFreeMandate: () => void;
 }
 
 const FLOATING_PETALS = [
@@ -83,6 +84,7 @@ export function TitleScreen({
   onOpenHowToPlay,
   onOpenHistory,
   onSelectMap,
+  onToggleFreeMandate,
 }: TitleScreenProps) {
   const onEnter = useCallback(
     (e: KeyboardEvent) => {
@@ -99,6 +101,21 @@ export function TitleScreen({
   const missionCity = selectedMapDef.id === 'goiania' ? city.name : selectedMapDef.cityName;
 
   const [menuOpen, setMenuOpen] = useState(false);
+  // Mandato Livre (endless), unlocked by clearing Map 4.
+  const freeMandateToggle = profile.clearedMaps.includes('congress') ? (
+    <button
+      type="button"
+      onClick={onToggleFreeMandate}
+      aria-pressed={profile.freeMandate}
+      className={`w-full rounded-xl border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-3 py-1.5 font-display text-sm inline-flex items-center justify-center gap-2 cursor-pointer ${
+        profile.freeMandate ? 'bg-violet-300 text-[#0d261e]' : 'bg-[#fffaf0] text-[#0d261e]/80'
+      }`}
+    >
+      <span aria-hidden>♾</span>
+      {lang === 'pt' ? 'Mandato Livre (sem fim)' : 'Free Mandate (endless)'}
+      <span className="rounded-md bg-[#0d261e] px-1.5 text-[10px] font-black text-[#fde047]">{profile.freeMandate ? 'ON' : 'OFF'}</span>
+    </button>
+  ) : null;
   // Phone map picker: cycle through the unlocked maps of the mandate ladder.
   const openMaps = MAP_LADDER.filter((id) => isMapUnlocked(id, profile.clearedMaps));
   const cycleMap = (dir: 1 | -1) => {
@@ -193,6 +210,8 @@ export function TitleScreen({
           ))}
         </div>
       )}
+
+      {freeMandateToggle}
 
       {/* Primary Chunky Comic Play Button */}
       <button
@@ -394,6 +413,8 @@ export function TitleScreen({
               </button>
             </div>
           )}
+
+          {freeMandateToggle}
 
           <button
             type="button"

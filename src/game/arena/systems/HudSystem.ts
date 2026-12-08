@@ -4,7 +4,7 @@ import { getDistrictIdForPos } from '../../../data/districts';
 import { ENEMIES } from '../../../data/enemies';
 import { type WeaponId } from '../../../data/weapons';
 import { LAWS } from '../../../data/laws';
-import { WORLD_SIZE, HALF_WORLD, MAX_ALLIES, MUTIRAO_COST, MUTIRAO_COOLDOWN_MS, OVERTIME_SEC } from '../shared';
+import { WORLD_SIZE, HALF_WORLD, MUTIRAO_COST, MUTIRAO_COOLDOWN_MS, OVERTIME_SEC } from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** HUD snapshots and the end-of-run summary. */
@@ -53,6 +53,7 @@ export class HudSystem {
     for (const e of this.s.enemies) {
       if (e.kind === 'camp') radarPoints.push({ nx: e.sprite.x / WORLD_SIZE, ny: e.sprite.y / WORLD_SIZE, kind: 'camp' });
     }
+    if (this.s.vote.active) radarPoints.push(...this.s.vote.radarPoints());
     if (activeBoss) {
       radarPoints.push({
         nx: activeBoss.sprite.x / WORLD_SIZE,
@@ -62,7 +63,7 @@ export class HudSystem {
     }
 
     const snapshot: HudSnapshot = {
-      meter: { label: this.s.mapDef.progressLabel, icon: this.s.mapDef.hazard === 'fire' ? 'forest' : 'sun' },
+      meter: { label: this.s.mapDef.progressLabel, icon: this.s.mapDef.hazard === 'fire' ? 'forest' : this.s.mapDef.hazard === 'vote' ? 'votes' : 'sun' },
       hp: Math.ceil(this.s.hp),
       maxHp: this.s.maxHp,
       shieldSec: this.s.shieldSec,
@@ -76,7 +77,8 @@ export class HudSystem {
       enemiesDefeated: this.s.enemiesDefeated,
       problemsFixed: this.s.problemsFixed,
       alliesCount: this.s.allies.length,
-      maxAllies: MAX_ALLIES,
+      maxAllies: this.s.maxAllies,
+      maxPassives: this.s.maxPassiveSlots,
       activeAllies: this.s.allies.map((a) => a.def.id),
       dashCooldownRatio: 1 - this.s.dashCooldownLeftMs / this.s.dashCooldownMaxMs,
       weapons: { ...this.s.weaponLevels },
@@ -89,7 +91,7 @@ export class HudSystem {
         lawCost: this.s.progression.getLawCost(),
         mutiraoCost: MUTIRAO_COST,
         canPassMoreLaws: this.s.passedLaws.length < LAWS.length,
-        maxAlliesReached: this.s.allies.length >= MAX_ALLIES,
+        maxAlliesReached: this.s.allies.length >= this.s.maxAllies,
         healUseful: this.s.progression.isHealUseful(),
         mutiraoReady: this.s.mutiraoCooldownLeftMs <= 0 && this.s.gratitude >= MUTIRAO_COST,
         mutiraoCooldownRatio: 1 - this.s.mutiraoCooldownLeftMs / MUTIRAO_COOLDOWN_MS,

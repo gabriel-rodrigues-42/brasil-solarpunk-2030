@@ -66,7 +66,10 @@ export function GratitudeCrestIcon({ className = 'w-5 h-5' }: IconProps) {
 }
 
 /** The run's main meter icon: the Solarpunk sun, or Map 3's "Floresta em pé" badge. */
-export function MeterIcon({ icon, className = 'w-5 h-5' }: { icon: 'sun' | 'forest'; className?: string }) {
+export function MeterIcon({ icon, className = 'w-5 h-5' }: { icon: 'sun' | 'forest' | 'votes'; className?: string }) {
+  if (icon === 'votes') {
+    return <img src="/assets/maps/congress/icon_votos.png" alt="" aria-hidden="true" draggable={false} className={`object-contain select-none ${className}`} />;
+  }
   if (icon === 'forest') {
     return <img src="/assets/maps/fire/icon_floresta_em_pe.png" alt="" aria-hidden="true" draggable={false} className={`object-contain select-none ${className}`} />;
   }
@@ -121,6 +124,7 @@ const WEAPON_ICON_META: Record<WeaponId, { src: string; tray: string }> = {
   ciclovia_solar: { src: '/assets/icons/weapon_ciclovia_solar.png', tray: 'bg-yellow-200' },
   seed_bomb: { src: '/assets/icons/weapon_seed_bomb.png', tray: 'bg-lime-200' },
   aviao_tanque: { src: '/assets/icons/weapon_aviao_tanque.png', tray: 'bg-sky-200' },
+  caneta_reforma: { src: '/assets/icons/weapon_caneta_reforma.png', tray: 'bg-emerald-200' },
 };
 
 export function WeaponEmblem({ id, className = 'w-12 h-12' }: { id: WeaponId; className?: string }) {
@@ -202,6 +206,7 @@ export function CosmeticEmblem({ id, className = 'w-10 h-10' }: { id: CosmeticId
     ipe_cape: ['#CA8A04', '#FEF08A'],
     cerrado_visor: ['#0284C7', '#7DD3FC'],
     solar_aura: ['#16A34A', '#FDE047'],
+    mandato_dourado: ['#B45309', '#FDE047'],
   };
   const [c1, c2] = colors[id];
   return (

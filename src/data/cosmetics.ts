@@ -1,6 +1,6 @@
 import type { LocalizedText } from '../i18n/translations';
 
-export type CosmeticId = 'default' | 'ipe_cape' | 'cerrado_visor' | 'solar_aura';
+export type CosmeticId = 'default' | 'ipe_cape' | 'cerrado_visor' | 'solar_aura' | 'mandato_dourado';
 
 export interface CosmeticDef {
   id: CosmeticId;
@@ -10,6 +10,10 @@ export interface CosmeticDef {
   requiredDeeds: number;
   ringColor: number;
   trailColor: number;
+  /** Unlocked by clearing this map instead of by real-world deeds. */
+  requiresMap?: string;
+  /** Tints Gabriel's sprite (the golden suit). */
+  playerTint?: number;
 }
 
 export const COSMETICS: CosmeticDef[] = [
@@ -72,6 +76,20 @@ export const COSMETICS: CosmeticDef[] = [
     requiredDeeds: 5,
     ringColor: 0x4ade80,
     trailColor: 0xfacc15,
+  },
+  {
+    id: 'mandato_dourado',
+    icon: '🥇',
+    name: { pt: 'Traje Dourado do Mandato', en: 'Golden Mandate Suit' },
+    description: {
+      pt: 'Para quem aprovou a reforma em Brasília: Gabriel em ouro, com rastro dourado.',
+      en: 'For those who passed the reform in Brasília: Gabriel in gold, with a golden trail.',
+    },
+    requiredDeeds: 0,
+    requiresMap: 'congress',
+    ringColor: 0xfacc15,
+    trailColor: 0xfde047,
+    playerTint: 0xffe39a,
   },
 ];
 

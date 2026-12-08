@@ -64,7 +64,7 @@ export interface AutoUpgradeToast {
 export interface RadarPoint {
   nx: number;
   ny: number;
-  kind: 'hotspot' | 'boss' | 'camp';
+  kind: 'hotspot' | 'boss' | 'camp' | 'zone' | 'zone_ours' | 'zone_lobby';
 }
 
 export interface RadarState {
@@ -75,7 +75,7 @@ export interface RadarState {
 
 export interface HudSnapshot {
   /** The map's main meter: its name and icon ("Solarpunk" sun, or Map 3's "Floresta em pé"). */
-  meter: { label: LocalizedText; icon: 'sun' | 'forest' };
+  meter: { label: LocalizedText; icon: 'sun' | 'forest' | 'votes' };
   hp: number;
   maxHp: number;
   shieldSec: number;
@@ -90,6 +90,7 @@ export interface HudSnapshot {
   problemsFixed: number;
   alliesCount: number;
   maxAllies: number;
+  maxPassives: number;
   activeAllies: AllyTypeId[];
   dashCooldownRatio: number;
   weapons: Partial<Record<WeaponId, number>>;
@@ -188,4 +189,6 @@ export interface StartRunConfig {
   reduceShake: boolean;
   autoUpgrade: boolean;
   metaLevels: Record<MetaUpgradeId, number>;
+  /** Mandato Livre: no victory screen; the run keeps escalating until you fall. */
+  freeMandate?: boolean;
 }

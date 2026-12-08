@@ -4,7 +4,7 @@ import { TEXTURE_KEYS } from '../../assetManifest';
 import { gameBus } from '../../eventBus';
 import type { ChoiceModalPayload, WeaponChoiceOption, PassiveChoiceOption } from '../../types';
 import { WEAPONS, WEAPONS_BY_ID, type WeaponId } from '../../../data/weapons';
-import { MAX_PASSIVE_SLOTS, MAX_WEAPON_SLOTS, PASSIVES, PASSIVES_BY_ID, PASSIVE_PER_LEVEL, type PassiveId } from '../../../data/passives';
+import { MAX_WEAPON_SLOTS, PASSIVES, PASSIVES_BY_ID, PASSIVE_PER_LEVEL, type PassiveId } from '../../../data/passives';
 import { LAWS, LAWS_BY_ID, type LawId } from '../../../data/laws';
 import type { AllyDef } from '../../../data/allies';
 import { rand } from '../../../services/seed';
@@ -12,7 +12,7 @@ import { GABRIEL_BARKS_LAW, GABRIEL_BARKS_MUTIRAO } from '../../../data/barks';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
 import { track } from '../../../services/analytics';
-import { MAX_ALLIES, MUTIRAO_COST, MUTIRAO_COOLDOWN_MS, CHEST_LEVELS, SCORE_LAW } from '../shared';
+import { MUTIRAO_COST, MUTIRAO_COOLDOWN_MS, CHEST_LEVELS, SCORE_LAW } from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Level-up cards, laws, shop, Mandate Chests and weapon evolutions. */
@@ -69,7 +69,7 @@ export class ProgressionSystem {
 
     // Evolution catalyst: a maxed weapon whose pairing is still missing gets its paired item.
     // From the 2nd chest on: the first one stays a taste, so evolution #1 is earned by play (~2:30).
-    const passiveSlotsFree = this.s.chestsOpened >= 2 && this.ownedCount(this.s.passiveLevels) < MAX_PASSIVE_SLOTS;
+    const passiveSlotsFree = this.s.chestsOpened >= 2 && this.ownedCount(this.s.passiveLevels) < this.s.maxPassiveSlots;
     let catalyst: string | null = null;
     for (const w of WEAPONS) {
       if (!w.evolution || this.s.evolvedWeapons.has(w.id)) continue;
@@ -149,7 +149,7 @@ export class ProgressionSystem {
 
   tryBuyAlly() {
     if (!this.s.running || this.s.paused) return;
-    if (this.s.allies.length >= MAX_ALLIES) return;
+    if (this.s.allies.length >= this.s.maxAllies) return;
     const cost = this.getAllyCost();
     if (this.s.gratitude < cost) return;
 
@@ -160,7 +160,7 @@ export class ProgressionSystem {
 
   /** Adds an ally to the squad (hired, or freed from a Map 3 camp). */
   spawnAlly(def: AllyDef, x: number, y: number) {
-    if (this.s.allies.length >= MAX_ALLIES) return;
+    if (this.s.allies.length >= this.s.maxAllies) return;
     const texMap: Record<AllyDef['id'], string> = {
       bodyguard: TEXTURE_KEYS.allyBodyguard,
       solar_volunteer: TEXTURE_KEYS.allyVolunteer,
@@ -484,7 +484,7 @@ export class ProgressionSystem {
   }
 
   getPassiveCandidates(): PassiveChoiceOption[] {
-    const slotsFull = this.ownedCount(this.s.passiveLevels) >= MAX_PASSIVE_SLOTS;
+    const slotsFull = this.ownedCount(this.s.passiveLevels) >= this.s.maxPassiveSlots;
     return PASSIVES.flatMap((p) => {
       const cur = this.s.passiveLevels[p.id] ?? 0;
       if ((cur === 0 && slotsFull) || cur >= p.maxLevel) return [];

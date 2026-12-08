@@ -29,6 +29,8 @@ export interface PlayerProfile {
   reduceShake: boolean;
   /** Alerts as icon pills and story lines as a 📜 log (default: on for phones). */
   compactNotifs: boolean;
+  /** Mandato Livre (endless, unlocked by clearing Map 4): runs never end in victory. */
+  freeMandate: boolean;
   autoUpgrade: boolean;
   playerName: string;
   equippedCosmetic: CosmeticId;
@@ -63,6 +65,7 @@ const DEFAULT_PROFILE: PlayerProfile = {
   hapticsEnabled: true,
   reduceShake: false,
   compactNotifs: isPhoneViewport(),
+  freeMandate: false,
   autoUpgrade: true,
   playerName: '',
   equippedCosmetic: 'default',

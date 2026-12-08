@@ -75,16 +75,52 @@ export class MandateSystem {
       haptics.trigger('law');
       this.s.cameras.main.flash(420, 250, 235, 130);
 
-      if (!this.s.victoryOffered) {
+      if (this.s.freeMandate && !this.s.victoryOffered) {
+        // Mandato Livre: no victory card — the mandate keeps going, and so does the lobby.
+        this.s.victoryOffered = true;
+        this.s.fire.celebrate();
+        this.s.vote.celebrate();
+        this.s.endlessMode = true;
+        this.s.overtimeStartSec = this.s.timeSurvivedSec;
+        this.s.overtimeSteps = 0;
+        this.s.overtimeBank = 0;
+        this.s.endlessBossTimerSec = 40;
+        track('free_mandate_100', { t: Math.round(this.s.timeSurvivedSec), map: this.s.mapDef.order });
+        this.s.fx.showBanner(this.s.lang === 'pt' ? 'MANDATO LIVRE! Até onde você aguenta?' : 'FREE MANDATE! How long can you last?', '♾️');
+      } else if (!this.s.victoryOffered) {
         this.s.victoryOffered = true;
         this.s.victoryHold = true;
-        this.s.paused = true;
+        // The world keeps moving for the celebration (Gabriel is shielded), then pauses for the card.
+        this.s.shieldSec = Math.max(this.s.shieldSec, 6);
         this.s.playerSys.triggerPose('victory', 2800);
         soundEngine.stopMusic();
         this.s.fire.celebrate();
-        gameBus.emit('modal:victory', this.s.hud.buildRunSummary(true));
+        this.s.vote.celebrate();
+        this.celebrateVictory();
+        const summary = this.s.hud.buildRunSummary(true);
+        // Let the confetti and the fanfare land before the victory card opens.
+        window.setTimeout(() => {
+          if (!this.s.running) return;
+          this.s.paused = true;
+          gameBus.emit('modal:victory', summary);
+        }, 1700);
       }
     }
+  }
+
+  /** Map cleared: confetti bursts around Gabriel, golden rings and a three-note fanfare. */
+  private celebrateVictory() {
+    const { x, y } = this.s.player;
+    const colors = [0xfde047, 0x34d399, 0xf472b6, 0x38bdf8, 0xffffff];
+    for (let k = 0; k < 5; k++) {
+      this.s.time.delayedCall(k * 220, () => {
+        const ang = (k / 5) * Math.PI * 2;
+        this.s.fx.spawnDebrisBurst(x + Math.cos(ang) * 70, y - 40 + Math.sin(ang) * 40, colors[k], 16, 320);
+        this.s.fx.spawnRing(x, y, 120 + k * 70, colors[k], 520);
+      });
+    }
+    [0, 260, 560].forEach((ms) => this.s.time.delayedCall(ms, () => soundEngine.playGratitudeBurst()));
+    this.s.fx.showBanner(this.s.lang === 'pt' ? 'MANDATO CONCLUÍDO!' : 'MANDATE COMPLETE!', '🏆');
   }
 
   spawnCivicHotspot(nearCenter: boolean, preferredDistrict?: DistrictId) {
@@ -122,7 +158,8 @@ export class MandateSystem {
       const tooCloseToHotspot = this.s.hotspots.some((h) => Math.hypot(h.x - x, h.y - y) < 230);
       const tooCloseToCenter = Math.hypot(x - HALF_WORLD, y - HALF_WORLD) < 185;
       const tooCloseToCamp = this.s.enemies.some((e) => e.kind === 'camp' && Math.hypot(e.sprite.x - x, e.sprite.y - y) < 230);
-      if (!tooCloseToBuilding && !tooCloseToHotspot && !tooCloseToCenter && !tooCloseToCamp) break;
+      const tooCloseToZone = this.s.vote.nearZone(x, y);
+      if (!tooCloseToBuilding && !tooCloseToHotspot && !tooCloseToCenter && !tooCloseToCamp && !tooCloseToZone) break;
     }
 
     const ring = this.s.add.graphics().setDepth(7);
@@ -188,8 +225,8 @@ export class MandateSystem {
       }
       this.s.fx.showBanner(
         this.s.lang === 'pt'
-          ? `${this.s.mapDef.hazard === 'fire' ? 'TERRITÓRIO PROTEGIDO' : 'BAIRRO ILUMINADO'}: ${dDef.name.pt.toUpperCase()} (${doneCount}/4)!`
-          : `${this.s.mapDef.hazard === 'fire' ? 'TERRITORY PROTECTED' : 'DISTRICT LIBERATED'}: ${dDef.name.en.toUpperCase()} (${doneCount}/4)!`, '🏘️'
+          ? `${this.s.mapDef.hazard === 'fire' ? 'TERRITÓRIO PROTEGIDO' : this.s.mapDef.hazard === 'vote' ? 'APOIO GARANTIDO' : 'BAIRRO ILUMINADO'}: ${dDef.name.pt.toUpperCase()} (${doneCount}/4)!`
+          : `${this.s.mapDef.hazard === 'fire' ? 'TERRITORY PROTECTED' : this.s.mapDef.hazard === 'vote' ? 'SUPPORT SECURED' : 'DISTRICT LIBERATED'}: ${dDef.name.en.toUpperCase()} (${doneCount}/4)!`, '🏘️'
       );
     }
     return dp;
@@ -234,7 +271,7 @@ export class MandateSystem {
       soundEngine.playGratitudeBurst();
       this.s.fx.showBanner(this.s.lang === 'pt' ? `PRORROGAÇÃO: +${bonus} no banco!` : `OVERTIME: +${bonus} banked!`, '⏱️');
     }
-    if (elapsed >= OVERTIME_SEC) {
+    if (elapsed >= OVERTIME_SEC && !this.s.freeMandate) {
       track('overtime_end', { survived: true, bank: this.s.overtimeBank });
       this.s.finalizeRun(true);
     }
@@ -311,6 +348,7 @@ export class MandateSystem {
         this.s.problemsFixed++;
         if (def.drainsFlood) this.s.hazard.drainAround(hx, hy, true);
         if (def.fireEffect) this.s.fire.onDeedDone(def.fireEffect, h);
+        if (def.voteEffect) this.s.vote.onDeedDone(def.voteEffect, h);
         this.s.playerSys.triggerPose('victory', 680);
 
         const dp = this.creditDistrictFix(dId, hx, hy);

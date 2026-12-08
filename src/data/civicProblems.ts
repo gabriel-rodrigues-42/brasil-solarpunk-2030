@@ -16,10 +16,18 @@ export type CivicProblemId =
   | 'apagar_foco'
   | 'replantar'
   | 'libertar_trabalhadores'
-  | 'afundar_balsa';
+  | 'afundar_balsa'
+  // Map 4 (Brasília)
+  | 'audiencia_publica'
+  | 'derrubar_jabuti'
+  | 'abrir_orcamento'
+  | 'caravana_do_povo';
 
 /** Map 3: what a finished deed does to the fire grid (FireSystem). */
 export type FireDeedEffect = 'extinguish' | 'replant' | 'free_workers' | 'sink_dredge';
+
+/** Map 4: what a finished deed does on the floor (VoteSystem). */
+export type VoteDeedEffect = 'hearing' | 'jabuti' | 'budget' | 'caravan';
 
 export interface CivicProblemDef {
   id: CivicProblemId;
@@ -37,6 +45,10 @@ export interface CivicProblemDef {
   propKey?: string;
   /** Map 3: what finishing it does to the forest. */
   fireEffect?: FireDeedEffect;
+  /** Map 4: what finishing it does to the vote. */
+  voteEffect?: VoteDeedEffect;
+  /** Map 4: the prop left behind once it's done (texture key). */
+  doneKey?: string;
 }
 
 export const CIVIC_PROBLEMS: CivicProblemDef[] = [
@@ -287,5 +299,74 @@ export const FIRE_CIVIC_PROBLEMS: CivicProblemDef[] = [
     fixDurationSec: 2.6,
     propKey: 'fire_dredge_raft',
     fireEffect: 'sink_dredge',
+  },
+];
+
+/** Map 4 deeds: a public hearing, a hidden amendment to take down, a budget to open, the people's caravan. */
+export const CONGRESS_CIVIC_PROBLEMS: CivicProblemDef[] = [
+  {
+    id: 'audiencia_publica',
+    beaconKey: 'beacon_community',
+    color: 0x4ade80,
+    title: { pt: 'Audiência Pública', en: 'Public Hearing' },
+    actionLabel: { pt: 'Abrindo a audiência...', en: 'Opening the hearing...' },
+    vignette: {
+      pt: 'Audiência lotada! Professoras, entregadores e agricultores falaram — e os deputados ouviram.',
+      en: 'Packed hearing! Teachers, couriers and farmers spoke up — and the deputies listened.',
+    },
+    baseGratitude: 17,
+    solarpunkGain: 1.5,
+    fixDurationSec: 2.5,
+    voteEffect: 'hearing',
+  },
+  {
+    id: 'derrubar_jabuti',
+    beaconKey: 'beacon_audit',
+    color: 0xfb923c,
+    title: { pt: 'Jabuti no Projeto', en: 'Hidden Amendment' },
+    actionLabel: { pt: 'Derrubando o jabuti...', en: 'Striking the hidden amendment...' },
+    vignette: {
+      pt: 'Jabuti derrubado! A emenda escondida que isentava os amigos do relator caiu.',
+      en: "Amendment struck! The hidden clause exempting the rapporteur's friends is gone.",
+    },
+    baseGratitude: 16,
+    solarpunkGain: 1.3,
+    fixDurationSec: 2.4,
+    propKey: 'congress_jabuti',
+    doneKey: 'congress_jabuti_broken',
+    voteEffect: 'jabuti',
+  },
+  {
+    id: 'abrir_orcamento',
+    beaconKey: 'beacon_cartorio',
+    color: 0xfacc15,
+    title: { pt: 'Orçamento Secreto', en: 'Secret Budget' },
+    actionLabel: { pt: 'Abrindo o orçamento...', en: 'Opening the budget...' },
+    vignette: {
+      pt: 'Orçamento aberto! Cada real agora tem nome, endereço e prestação de contas.',
+      en: 'Budget opened! Every real now has a name, an address and a receipt.',
+    },
+    baseGratitude: 17,
+    solarpunkGain: 1.4,
+    fixDurationSec: 2.6,
+    propKey: 'congress_terminal',
+    doneKey: 'congress_terminal_open',
+    voteEffect: 'budget',
+  },
+  {
+    id: 'caravana_do_povo',
+    beaconKey: 'beacon_river',
+    color: 0x38bdf8,
+    title: { pt: 'Caravana do Povo', en: "People's Caravan" },
+    actionLabel: { pt: 'Recebendo a caravana...', en: 'Welcoming the caravan...' },
+    vignette: {
+      pt: 'A caravana chegou! Gente de Goiânia, Maré Alta e Serra do Fogo lotou o gramado.',
+      en: 'The caravan arrived! People from Goiânia, Maré Alta and Serra do Fogo packed the lawn.',
+    },
+    baseGratitude: 18,
+    solarpunkGain: 1.2,
+    fixDurationSec: 2.6,
+    propKey: 'congress_bus',
+    voteEffect: 'caravan',
   },
 ];

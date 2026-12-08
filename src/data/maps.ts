@@ -1,8 +1,8 @@
 import type { LocalizedText } from '../i18n/translations';
 import type { DistrictId } from '../game/types';
 import { DISTRICTS, type DistrictDef } from './districts';
-import { CIVIC_PROBLEMS, RIVER_CIVIC_PROBLEMS, FIRE_CIVIC_PROBLEMS, type CivicProblemDef } from './civicProblems';
-import { BOSS_ROSTER, RIVER_BOSS_ROSTER, FIRE_BOSS_ROSTER, type BossStageDef } from './barks';
+import { CIVIC_PROBLEMS, RIVER_CIVIC_PROBLEMS, FIRE_CIVIC_PROBLEMS, CONGRESS_CIVIC_PROBLEMS, type CivicProblemDef } from './civicProblems';
+import { BOSS_ROSTER, RIVER_BOSS_ROSTER, FIRE_BOSS_ROSTER, CONGRESS_BOSS_ROSTER, type BossStageDef } from './barks';
 import { TEXTURE_KEYS } from '../game/assetManifest';
 import type { MusicStyle } from '../services/audio';
 
@@ -10,7 +10,7 @@ import type { MusicStyle } from '../services/audio';
  * The mandate ladder. A MapDef is everything that makes a map different; the scene and its systems
  * read it instead of hard-coding Map 1. Adding a map = a MapDef (+ art files listed in `art`).
  */
-export type MapId = 'goiania' | 'river' | 'fire';
+export type MapId = 'goiania' | 'river' | 'fire' | 'congress';
 
 export interface MapArtFile {
   /** Texture key the game uses for this map. */
@@ -42,7 +42,7 @@ export interface MapDef {
   skins: Partial<Record<string, string>>;
   /** Art files that exist for this map (filled in as art lands); loaded when the map starts. */
   art: MapArtFile[];
-  hazard: 'flood' | 'fire' | null;
+  hazard: 'flood' | 'fire' | 'vote' | null;
   /** Where the main meter starts (Map 3's forest starts half standing). */
   startPct: number;
   music: MusicStyle;
@@ -100,6 +100,48 @@ const FIRE_ART: MapArtFile[] = [
   { key: 'fire_boss_barao', path: `${F}boss_barao_mercurio_sheet.png`, frame: 320 },
 ];
 
+const CONGRESS_DISTRICTS = withDistrictNames({
+  nw: { name: { pt: 'Esplanada dos Ministérios', en: 'Ministries Esplanade' }, shortName: { pt: 'Esplanada', en: 'Esplanade' } },
+  ne: { name: { pt: 'Congresso (Plenário)', en: 'Congress (Floor)' }, shortName: { pt: 'Plenário', en: 'Floor' } },
+  sw: { name: { pt: 'Rodoviária do Povo', en: "People's Bus Station" }, shortName: { pt: 'Rodoviária', en: 'Bus Station' } },
+  se: { name: { pt: 'Praça dos Três Poderes', en: 'Three Powers Square' }, shortName: { pt: '3 Poderes', en: '3 Powers' } },
+});
+
+const C = '/assets/maps/congress/';
+/** Map 4 art (all landed 2026-12-08, Gemini 4 Neon). */
+const CONGRESS_ART: MapArtFile[] = [
+  { key: 'congress_tile_grey', path: `${C}tile_esplanada_grey.jpg` },
+  { key: 'congress_tile_solar', path: `${C}tile_esplanada_solar.jpg` },
+  { key: 'congress_zone_neutral', path: `${C}zone_bancada_neutral.png` },
+  { key: 'congress_zone_ours', path: `${C}zone_bancada_ours.png` },
+  { key: 'congress_zone_lobby', path: `${C}zone_bancada_lobby.png` },
+  { key: 'congress_ministerio_grey', path: `${C}building_ministerio_grey.png` },
+  { key: 'congress_ministerio_solar', path: `${C}building_ministerio_solar.png` },
+  { key: 'congress_congresso_grey', path: `${C}building_congresso_grey.png` },
+  { key: 'congress_congresso_solar', path: `${C}building_congresso_solar.png` },
+  { key: 'congress_rodoviaria', path: `${C}building_rodoviaria.png` },
+  { key: 'congress_jabuti', path: `${C}prop_jabuti.png` },
+  { key: 'congress_jabuti_broken', path: `${C}prop_jabuti_broken.png` },
+  { key: 'congress_terminal', path: `${C}prop_budget_terminal.png` },
+  { key: 'congress_terminal_open', path: `${C}prop_budget_terminal_open.png` },
+  { key: 'congress_bus', path: `${C}prop_caravan_bus.png` },
+  { key: 'congress_pool', path: `${C}prop_reflecting_pool.png` },
+  { key: 'congress_enemy_assessor', path: `${C}enemy_assessor_sheet.png`, frame: 256 },
+  { key: 'congress_enemy_lobista', path: `${C}enemy_lobista_mala_sheet.png`, frame: 256 },
+  { key: 'congress_enemy_seguranca', path: `${C}enemy_seguranca_gabinete_sheet.png`, frame: 256 },
+  { key: 'congress_enemy_drone', path: `${C}enemy_drone_fakenews_sheet.png`, frame: 256 },
+  { key: 'congress_enemy_influencer', path: `${C}enemy_influencer_brasilia_sheet.png`, frame: 256 },
+  { key: 'congress_boss_relator', path: `${C}boss_relator_fantasma_sheet.png`, frame: 320 },
+  { key: 'congress_boss_centrao', path: `${C}boss_rei_centrao_sheet.png`, frame: 320 },
+  { key: 'congress_boss_lobby', path: `${C}boss_dono_lobby_sheet.png`, frame: 320 },
+];
+
+/** Art any map may use once Map 4 is cleared (the Caneta da Reforma's stamp). */
+export const CANETA_ART: MapArtFile[] = [{ key: 'congress_lei_stamp', path: `${C}proj_lei_stamp.png` }];
+
+/** Map 4's ending comic (shown on the victory card). */
+export const ENDING_PANELS = [1, 2, 3, 4].map((n) => `${C}ending_panel_${n}.jpg`);
+
 /** Art any map may use once its reward is unlocked (the Avião-Tanque's water curtain). */
 export const SHARED_REWARD_ART: MapArtFile[] = [
   { key: 'fire_water_curtain', path: `${F}proj_water_curtain.png` },
@@ -155,7 +197,7 @@ export const MAPS: Record<MapId, MapDef> = {
     hazard: null,
     startPct: 0,
     music: 'baiao',
-    card: '/assets/og-card.jpg',
+    card: '/assets/maps/goiania/map_card_goiania.jpg',
     victoryLine: {
       pt: 'Derrotamos o Cartel da Burocracia e iluminamos {city} inteira (+3.000 pts)!',
       en: 'We defeated the Bureaucracy Cartel and transformed all of {city} (+3,000 pts)!',
@@ -245,18 +287,60 @@ export const MAPS: Record<MapId, MapDef> = {
       en: "We brought down the Mercury Baron: {city}'s forest is standing and the river runs clean (+3,000 pts)!",
     },
     rewardLine: {
-      pt: 'Recompensa em todos os mapas: a arma Avião-Tanque e o aliado Brigadista! Mapa 4: Brasília — em breve',
-      en: 'Reward on every map: the Water Bomber weapon and the Brigadista ally! Map 4: Brasília — coming soon',
+      pt: 'Recompensa em todos os mapas: a arma Avião-Tanque e o aliado Brigadista!',
+      en: 'Reward on every map: the Water Bomber weapon and the Brigadista ally!',
+    },
+    nextMap: 'congress',
+  },
+  congress: {
+    id: 'congress',
+    order: 4,
+    mandate: { pt: 'Presidência', en: 'Presidency' },
+    cityName: 'Brasília',
+    progressLabel: { pt: 'Votos no plenário', en: 'Floor votes' },
+    districts: CONGRESS_DISTRICTS,
+    districtsById: byId(CONGRESS_DISTRICTS),
+    civicProblems: CONGRESS_CIVIC_PROBLEMS,
+    bosses: CONGRESS_BOSS_ROSTER,
+    threatMult: 1.28,
+    fallbackTint: 0xe2e8f0,
+    skins: {
+      [TEXTURE_KEYS.cityBlockDark]: 'congress_tile_grey',
+      [TEXTURE_KEYS.cityBlockSolar]: 'congress_tile_solar',
+      [TEXTURE_KEYS.buildingGreyA]: 'congress_ministerio_grey',
+      [TEXTURE_KEYS.buildingSolarA]: 'congress_ministerio_solar',
+      [TEXTURE_KEYS.buildingGreyB]: 'congress_congresso_grey',
+      [TEXTURE_KEYS.buildingSolarB]: 'congress_congresso_solar',
+      [TEXTURE_KEYS.buildingGreyC]: 'congress_ministerio_grey',
+      [TEXTURE_KEYS.buildingSolarC]: 'congress_ministerio_solar',
+      [TEXTURE_KEYS.propBarricade]: 'congress_pool',
+      [TEXTURE_KEYS.enemyLobbyist]: 'congress_enemy_assessor',
+      [TEXTURE_KEYS.enemyMercenary]: 'congress_enemy_drone',
+      [TEXTURE_KEYS.enemyBot]: 'congress_enemy_drone',
+      [TEXTURE_KEYS.enemyInfluencer]: 'congress_enemy_influencer',
+      [TEXTURE_KEYS.enemyEnforcer]: 'congress_enemy_seguranca',
+    },
+    art: CONGRESS_ART,
+    hazard: 'vote',
+    startPct: 30,
+    music: 'baiao',
+    card: '/assets/maps/congress/map_card_congress.jpg',
+    victoryLine: {
+      pt: 'A reforma passou! Derrubamos o Dono do Lobby e o plenário votou com o povo (+3.000 pts)!',
+      en: 'The reform passed! We took down the Lobby Boss and the floor voted with the people (+3,000 pts)!',
+    },
+    rewardLine: {
+      pt: 'Recompensa em todos os mapas: a arma Caneta da Reforma! E agora: Mandato Livre (modo sem fim) na tela inicial.',
+      en: 'Reward on every map: the Reform Pen weapon! And now: Free Mandate (endless mode) on the title screen.',
     },
     nextMap: null,
   },
 };
 
-export const MAP_LADDER: MapId[] = ['goiania', 'river', 'fire'];
+export const MAP_LADDER: MapId[] = ['goiania', 'river', 'fire', 'congress'];
 
 /** Ladder entries that aren't playable yet, shown on the map select. */
 export const MAP_TEASERS: { order: number; mandate: LocalizedText; name: LocalizedText; style: 'silhouette' | 'locked'; card?: string }[] = [
-  { order: 4, mandate: { pt: 'Presidência', en: 'Presidency' }, name: { pt: 'Brasília', en: 'Brasília' }, style: 'silhouette', card: '/assets/maps/river/map_card_locked.jpg' },
 ];
 
 /** Map 1 is always open; every other map opens when the previous one on the ladder is cleared. */
