@@ -177,10 +177,10 @@ const LAW_ICON_META: Record<LawId, { src: string; tray: string }> = {
   sistema_brasil: { src: '/assets/icons/law_civic_shield.png', tray: 'bg-sky-200' },
   desafio_dumont: { src: '/assets/icons/law_metro_mobility.png', tray: 'bg-amber-200' },
   transparencia_radical: { src: '/assets/icons/law_open_budget.png', tray: 'bg-yellow-200' },
-  energia_solar: { src: '/assets/icons/law_solar_grid.png', tray: 'bg-amber-100' },
-  reindustrializacao_verde: { src: '/assets/icons/law_anti_cartel.png', tray: 'bg-teal-200' },
-  educacao_aberta: { src: '/assets/icons/law_tech_schools.png', tray: 'bg-indigo-200' },
-  cerrado_vivo: { src: '/assets/icons/law_sponge_city.png', tray: 'bg-lime-200' },
+  energia_solar: { src: '/assets/icons/law_sponge_city.png', tray: 'bg-amber-100' },
+  reindustrializacao_verde: { src: '/assets/icons/law_green_industry.png', tray: 'bg-teal-200' },
+  educacao_aberta: { src: '/assets/icons/law_housing.png', tray: 'bg-indigo-200' },
+  cerrado_vivo: { src: '/assets/icons/law_green_street.png', tray: 'bg-lime-200' },
 };
 
 export function LawEmblem({ id, className = 'w-11 h-11' }: { id: LawId; className?: string }) {

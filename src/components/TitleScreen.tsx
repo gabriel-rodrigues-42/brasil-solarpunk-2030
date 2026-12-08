@@ -256,6 +256,7 @@ export function TitleScreen({
       <div className="md:hidden relative w-full h-full flex flex-col">
         <img
           src="/assets/hero-keyart.jpg"
+          fetchPriority="high"
           alt="Brasil Solarpunk 2030"
           className="animate-hero-breathe absolute inset-0 w-full h-full object-cover object-[50%_20%]"
         />
@@ -416,6 +417,7 @@ export function TitleScreen({
         <div className="w-[46%] lg:w-[47%] relative overflow-hidden border-r-[4px] border-[#0d261e] shrink-0">
           <img
             src="/assets/hero-keyart.jpg"
+          fetchPriority="high"
             alt="Brasil Solarpunk 2030"
             className="animate-hero-breathe w-full h-full object-cover object-top"
           />

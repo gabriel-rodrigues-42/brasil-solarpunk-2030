@@ -27,7 +27,7 @@ Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 | Score | Deeds beat kills: kills ×0.4, fix 600, district 1500, law 800, boss 1500. |
 | Build | 4 weapon + 4 passive slots. 7 weapons, 6 passives. Every weapon evolves at Lv 5 with its paired passive or its law. |
 | Ship-readiness | CI (build + headless smoke) ✅. Pages deploy workflow ✅ (waits on Cloudflare setup). Absolute OG ✅. Cookieless PostHog ✅ (waits on key). |
-| PRs | #1–#22 merged (through v5.7 desktop UI). #23 (v5.8: skins, hub, water bolt) awaits merge. Next: v5.9 Beta-ready (4 PRs from the Gemini audit). |
+| PRs | #1–#28 merged, through v5.9 Beta-ready (all 10 Gemini audit items). Next: the closed beta (needs the PostHog `phc_` key), then the legal review and the public launch. |
 
 ### Still open from v4.4 / v4.5
 
@@ -407,16 +407,24 @@ Everything below ships before inviting the 20 closed-beta players (Interview 11,
    - A distinct Map 4 shooter drone (new art).
    - No forest drain during Overtime.
 
-### PR D: polish (audit 10)
+### PR D: polish (audit 10), done in #28
 - Law metadata: list the evolution on all 7 evolving laws, and fix the mismatched icons.
 - Map-aware death causes, minimap legend and share card.
 - `fetchPriority="high"` on `hero-keyart.jpg`.
 - Audio: a Map 4 groove (procedural), distinct alert tones, and a fade on `stopMusic()` to remove the click.
 
-### Then
-- **Closed beta:** about 20 players on the live site, with a working PostHog Project key (`phc_`). Read the death, district and map-clear funnels and the in-game feedback.
-- **Legal review** of real names, proposals and party references.
-- **Public launch.**
+### Then (after v5.9, owned by Gabriel)
+
+All 4 audit PRs shipped (#25–#28). What's left before the public launch needs people, not code:
+
+| Step | Owner | Needs | Status |
+|---|---|---|---|
+| PostHog Project key (`phc_…`) in Cloudflare **Builds** → `VITE_POSTHOG_KEY`; revoke the `phx_` personal key that reached the bundle | Gabriel | PostHog account | ⏳ |
+| `SITE_URL` = `https://solarpunk2030.gabriel-rodrigues.com` in Cloudflare Builds | Gabriel | Cloudflare | ⏳ |
+| Closed beta: about 20 invited players on the live site | Gabriel | the analytics key above | ⏳ ready to start |
+| Read the death, district and map-clear funnels, plus in-game feedback; then a balance pass | Claude + Gabriel | 1–2 weeks of beta data | ⏳ |
+| Legal review of real names, proposals and party references | Gabriel | a lawyer | ⏳ before going public |
+| Public launch | Gabriel | all of the above | ⏳ |
 
 ---
 

@@ -676,7 +676,7 @@ export class FireSystem {
     const x2 = px + Math.cos(ang) * L;
     const y2 = py + Math.sin(ang) * L;
     this.s.fx.showBanner(this.s.lang === 'pt' ? 'AVIÃO CONTRABANDISTA! Saia da linha vermelha!' : 'SMUGGLER PLANE! Get off the red line!', '✈️');
-    soundEngine.playBossWarning();
+    soundEngine.playAlert('plane');
 
     const warn = this.s.add.graphics().setDepth(64);
     let warnLeft = PLANE_WARN_MS;

@@ -181,7 +181,7 @@ export class HazardSystem {
       this.phase = 'warn';
       this.phaseLeftSec = FLOOD_WARN_SEC;
       this.s.fx.showBanner(this.s.lang === 'pt' ? 'A MARÉ ESTÁ SUBINDO! Suba nas passarelas!' : 'THE TIDE IS RISING! Get on the walkways!', '🌊');
-      soundEngine.playBossWarning();
+      soundEngine.playAlert('tide');
     } else if (this.phase === 'warn') {
       this.phaseLeftSec -= dtSec;
       if (this.phaseLeftSec <= 0) {

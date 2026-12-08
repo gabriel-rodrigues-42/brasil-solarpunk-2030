@@ -255,7 +255,7 @@ export class VoteSystem {
   private flipZone(z: Zone) {
     const wasOurs = z.state === 'ours';
     this.setZoneState(z, 'lobby');
-    soundEngine.playBossWarning();
+    soundEngine.playAlert('flip');
     this.s.fx.spawnFloatingText(z.x, z.y - ZONE_R, this.s.lang === 'pt' ? 'BANCADA COMPRADA!' : 'CAUCUS BOUGHT!', '#c4b5fd', 17);
     if (wasOurs) {
       const d = this.s.mapDef.districtsById[z.districtId];

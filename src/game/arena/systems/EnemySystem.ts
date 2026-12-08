@@ -629,7 +629,7 @@ export class EnemySystem {
       e.sprite.rotation = knockSpeed > 70 ? Phaser.Math.Clamp(e.vxKnock * 0.0014, -0.35, 0.35) : 0;
 
       if (dist < e.radius + 17) {
-        const label = e.bossDef?.name ?? ENEMIES[e.kind].name;
+        const label = e.bossDef?.name ?? (this.s.mapDef.enemyNames as Record<string, { pt: string; en: string }> | undefined)?.[e.kind] ?? ENEMIES[e.kind].name;
         this.s.playerSys.damagePlayer(e.damage, label.pt, label.en);
       }
 
