@@ -577,43 +577,47 @@ function GameHudView({
           )}
         </div>
 
-        {/* Right: Chunky Comic Round DASH Button */}
-        <button
-          type="button"
-          onClick={onDash}
-          disabled={!dashReady}
-          className={`pointer-events-auto relative w-[72px] h-[72px] sm:w-[84px] sm:h-[84px] lg:w-[96px] lg:h-[96px] rounded-full flex flex-col items-center justify-center font-display shrink-0 mb-0.5 ${
-            dashReady
-              ? 'arcade-dash-gold cursor-pointer'
-              : 'comic-btn-disabled'
-          }`}
-        >
-          {!dashReady && (
-            <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 60 60">
-              <circle cx="30" cy="30" r={dashR} stroke="rgba(13,38,30,0.16)" strokeWidth="4" fill="none" />
-              <circle
-                cx="30"
-                cy="30"
-                r={dashR}
-                stroke="#059669"
-                strokeWidth="4"
-                fill="none"
-                strokeDasharray={dashCirc}
-                strokeDashoffset={dashOffset}
-                strokeLinecap="round"
-              />
-            </svg>
-          )}
-          <Zap
-            className={`w-6 h-6 lg:w-8 lg:h-8 ${
-              dashReady ? 'fill-[#0d261e] text-[#0d261e]' : 'text-[#3a5449]'
+        {/* Right: Chunky Comic Round DASH Button (key badge sits outside: the button clips its overflow) */}
+        <div className="pointer-events-auto relative shrink-0 mb-0.5">
+          <KeyCap className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 h-6 px-1.5 text-[11px]">
+            {lang === 'pt' ? 'Espaço' : 'Space'}
+          </KeyCap>
+          <button
+            type="button"
+            onClick={onDash}
+            disabled={!dashReady}
+            className={`pointer-events-auto relative w-[72px] h-[72px] sm:w-[84px] sm:h-[84px] lg:w-[96px] lg:h-[96px] rounded-full flex flex-col items-center justify-center font-display ${
+              dashReady
+                ? 'arcade-dash-gold cursor-pointer'
+                : 'comic-btn-disabled'
             }`}
-          />
-          <span className="text-[11px] lg:text-sm tracking-wider leading-none mt-0.5">
-            {tText(UI_STRINGS.dash, lang)}
-          </span>
-          <KeyCap className="absolute -top-2 left-1/2 -translate-x-1/2">{lang === 'pt' ? 'Espaço' : 'Space'}</KeyCap>
-        </button>
+          >
+            {!dashReady && (
+              <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 60 60">
+                <circle cx="30" cy="30" r={dashR} stroke="rgba(13,38,30,0.16)" strokeWidth="4" fill="none" />
+                <circle
+                  cx="30"
+                  cy="30"
+                  r={dashR}
+                  stroke="#059669"
+                  strokeWidth="4"
+                  fill="none"
+                  strokeDasharray={dashCirc}
+                  strokeDashoffset={dashOffset}
+                  strokeLinecap="round"
+                />
+              </svg>
+            )}
+            <Zap
+              className={`w-6 h-6 lg:w-8 lg:h-8 ${
+                dashReady ? 'fill-[#0d261e] text-[#0d261e]' : 'text-[#3a5449]'
+              }`}
+            />
+            <span className="text-[11px] lg:text-sm tracking-wider leading-none mt-0.5">
+              {tText(UI_STRINGS.dash, lang)}
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );
