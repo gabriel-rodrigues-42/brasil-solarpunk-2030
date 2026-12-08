@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { KeyCap } from './KeyCap';
 import { Pause, Shield, Heart, Zap, MapPin, Sparkles, Check, Map as MapIcon, X } from 'lucide-react';
 import { useHudSnapshot } from '../game/hudStore';
 import type { DistrictId, HudSnapshot } from '../game/types';
@@ -71,9 +72,7 @@ function DockButton({ hotkey, kind, enabled, activeClass, onClick, label, cost }
         enabled ? `${activeClass} cursor-pointer` : 'comic-btn-disabled'
       }`}
     >
-      <span className="hidden sm:block absolute top-1.5 left-2.5 text-[10px] lg:text-xs font-black opacity-60">
-        {hotkey}
-      </span>
+      <KeyCap className="absolute top-1 left-1.5">{String(hotkey)}</KeyCap>
       <HudActionComicIcon kind={kind} className="w-7 h-7 sm:w-8 sm:h-8 lg:w-10 lg:h-10 mb-0.5" />
       <span className="font-display text-xs sm:text-sm lg:text-base leading-none whitespace-nowrap">{label}</span>
       <span
@@ -613,6 +612,7 @@ function GameHudView({
           <span className="text-[11px] lg:text-sm tracking-wider leading-none mt-0.5">
             {tText(UI_STRINGS.dash, lang)}
           </span>
+          <KeyCap className="absolute -top-2 left-1/2 -translate-x-1/2">{lang === 'pt' ? 'Espaço' : 'Space'}</KeyCap>
         </button>
       </div>
     </div>

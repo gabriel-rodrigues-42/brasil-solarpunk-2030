@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { formatScore } from '../services/shareCard';
 import { Play, Trophy, Swords, Sparkles, MapPin } from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
@@ -78,6 +80,17 @@ export function TitleScreen({
   onOpenCivicHub,
   onOpenHowToPlay,
 }: TitleScreenProps) {
+  const onEnter = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && openModalCount() === 0) {
+        e.preventDefault();
+        onPlay();
+      }
+    },
+    [onPlay],
+  );
+  useHotkeys(onEnter);
+
   const totalMetaLevels = Object.values(profile.metaLevels).reduce((a, b) => a + b, 0);
 
   const utilityBar = (
@@ -148,6 +161,7 @@ export function TitleScreen({
       >
         <Play className="w-6 h-6 lg:w-7 lg:h-7 fill-[#0d261e]" />
         <span>{tText(UI_STRINGS.play, lang)}</span>
+        <KeyCap className="ml-1">Enter</KeyCap>
       </button>
 
       {/* Secondary Tactile Sunlit Cream Comic Buttons */}

@@ -1,3 +1,5 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { KeyCap, useHotkeys } from './KeyCap';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { ComicModal } from './ComicModal';
 import type { ChoiceModalPayload } from '../game/types';
@@ -34,6 +36,35 @@ export function ChoiceModal({
   onOpenProposalLink,
 }: ChoiceModalProps) {
   const isLaw = choice.kind === 'law';
+
+  // Keyboard: 1..n picks the n-th card (weapons, then items; or laws), R rerolls.
+  const picks: (() => void)[] = isLaw
+    ? (choice.lawOptions ?? []).map((id) => () => onPickLaw(id))
+    : [
+        ...(choice.weaponOptions ?? []).map((o) => () => onPickWeapon(o.weaponId)),
+        ...(choice.passiveOptions ?? []).map((o) => () => onPickPassive(o.passiveId)),
+      ];
+  // Ignore keys for a moment after the cards appear, so a shop keypress (1–4) can't pick a card by accident.
+  const shownAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, [choice]);
+  const onHotkey = useCallback(
+    (e: KeyboardEvent) => {
+      if (performance.now() - shownAt.current < 400) return;
+      const n = Number(e.key);
+      if (Number.isInteger(n) && n >= 1 && n <= picks.length) {
+        e.preventDefault();
+        picks[n - 1]();
+      } else if ((e.key === 'r' || e.key === 'R') && choice.canReroll) {
+        e.preventDefault();
+        onReroll();
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [choice, onPickWeapon, onPickPassive, onPickLaw, onReroll],
+  );
+  useHotkeys(onHotkey);
 
   return (
     <ComicModal
@@ -86,10 +117,11 @@ export function ChoiceModal({
                   type="button"
                   onClick={() => onPickWeapon(opt.weaponId)}
                   style={{ animationDelay: `${idx * 70}ms` }}
-                  className={`animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer ${
+                  className={`relative animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer ${
                     opt.willEvolve ? 'comic-card-evolve' : 'comic-card hover:bg-[#fffef9]'
                   }`}
                 >
+                  <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>
                   {/* Top Icon + Status Badge row so title ALWAYS gets 100% full card width! */}
                   <div className="flex md:w-full items-center justify-between gap-2 shrink-0">
                     <WeaponEmblem id={opt.weaponId} className="w-14 h-14 lg:w-16 lg:h-16" />
@@ -147,8 +179,9 @@ export function ChoiceModal({
                   type="button"
                   onClick={() => onPickPassive(opt.passiveId)}
                   style={{ animationDelay: `${((choice.weaponOptions?.length ?? 0) + idx) * 70}ms` }}
-                  className="animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer comic-card hover:bg-[#fffef9]"
+                  className="relative animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer comic-card hover:bg-[#fffef9]"
                 >
+                  <KeyCap className="absolute top-1.5 left-1.5">{String((choice.weaponOptions?.length ?? 0) + idx + 1)}</KeyCap>
                   <div className="flex md:w-full items-center justify-between gap-2 shrink-0">
                     <span
                       className="w-14 h-14 lg:w-16 lg:h-16 rounded-2xl border-[3px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] grid place-items-center text-3xl lg:text-4xl"
@@ -199,8 +232,9 @@ export function ChoiceModal({
                 <div
                   key={lawId}
                   style={{ animationDelay: `${idx * 70}ms` }}
-                  className="animate-card-pop comic-card flex flex-col justify-between rounded-2xl p-4 lg:p-5"
+                  className="relative animate-card-pop comic-card flex flex-col justify-between rounded-2xl p-4 lg:p-5"
                 >
+                  <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>
                   <button
                     type="button"
                     onClick={() => onPickLaw(lawId)}
@@ -269,6 +303,7 @@ choice.canReroll ? 'comic-btn-cream cursor-pointer' : 'comic-btn-disabled'
         >
           <RefreshCw className="w-4 h-4" />
           <span>{lang === 'pt' ? 'Sortear novamente' : 'Reroll'}</span>
+          <KeyCap>R</KeyCap>
           <span className="inline-flex items-center gap-0.5 font-black text-amber-800">
             <GratitudeCrestIcon className="w-4 h-4" />
             {choice.rerollCost}
