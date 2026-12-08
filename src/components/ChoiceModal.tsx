@@ -69,7 +69,7 @@ export function ChoiceModal({
   return (
     <ComicModal
       overlayClassName="p-3 sm:p-6"
-      panelClassName="max-w-4xl max-h-[calc(var(--app-h,100dvh)-2rem)] flex flex-col"
+      panelClassName="max-w-4xl flex flex-col"
     >
       {/* Illustrated Gabriel Portrait + Comic Speech Header */}
       <div className="shrink-0 px-4 sm:px-6 pt-4 pb-3.5 border-b-[2.5px] border-[#0d261e]/15 bg-[#fffdf7]/70">

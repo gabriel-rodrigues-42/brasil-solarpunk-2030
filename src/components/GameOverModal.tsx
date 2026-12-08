@@ -127,7 +127,7 @@ export function GameOverModal({
   return (
     <ComicModal
       overlayClassName="p-3 sm:p-5 safe-top safe-bottom"
-      panelClassName="max-w-xl max-h-[calc(var(--app-h,100dvh)-2.25rem)] flex flex-col"
+      panelClassName="max-w-xl flex flex-col"
     >
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
         {/* Illustrated Gabriel Victory / Resolute Comic Header */}

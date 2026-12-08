@@ -76,8 +76,8 @@ export function FeedbackPanel({
 
   return (
     <div className="rounded-2xl border-2 border-[#0d261e] bg-[#fffdf7] p-3 space-y-2 text-[#0d261e]">
-      <div className="text-xs font-black">{pt ? 'Quão divertido foi?' : 'How fun was it?'}</div>
-      <div className="flex justify-between gap-1">
+      <div className="text-sm font-black">{pt ? 'Quão divertido foi?' : 'How fun was it?'}</div>
+      <div className="flex justify-between gap-1.5">
         {RATINGS.map((emoji, i) => (
           <button
             key={emoji}
@@ -85,7 +85,7 @@ export function FeedbackPanel({
             aria-label={`${i + 1}/5`}
             aria-pressed={fun === i + 1}
             onClick={() => setFun(i + 1)}
-            className={`flex-1 rounded-xl border-2 border-[#0d261e] py-1 text-xl cursor-pointer ${
+            className={`flex-1 min-h-[48px] rounded-xl border-2 border-[#0d261e] py-1.5 text-2xl cursor-pointer ${
               fun === i + 1 ? 'bg-amber-300 shadow-[0_2px_0_#0d261e]' : 'bg-white opacity-70'
             }`}
           >
@@ -93,14 +93,15 @@ export function FeedbackPanel({
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-1">
+      <div className="text-sm font-black pt-1">{pt ? 'Algo atrapalhou?' : 'Anything get in the way?'}</div>
+      <div className="flex flex-wrap gap-2">
         {ISSUES.map((it) => (
           <button
             key={it.id}
             type="button"
             aria-pressed={issues.includes(it.id)}
             onClick={() => toggleIssue(it.id)}
-            className={`rounded-lg border-[1.5px] border-[#0d261e] px-2 py-0.5 text-[11px] font-bold cursor-pointer ${
+            className={`min-h-[40px] rounded-xl border-2 border-[#0d261e] px-3 py-1.5 text-sm font-bold cursor-pointer ${
               issues.includes(it.id) ? 'bg-sky-300' : 'bg-white'
             }`}
           >
@@ -111,16 +112,22 @@ export function FeedbackPanel({
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value.slice(0, MAX_TEXT))}
-        rows={2}
+        rows={3}
         maxLength={MAX_TEXT}
+        enterKeyHint="send"
+        // Keep the box above the phone keyboard once it opens.
+        onFocus={(e) => {
+          const el = e.currentTarget;
+          window.setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320);
+        }}
         placeholder={pt ? 'Algo mais? (não escreva dados pessoais)' : 'Anything else? (no personal info, please)'}
-        className="w-full rounded-xl border-2 border-[#0d261e] bg-white px-2 py-1 text-xs font-semibold resize-none"
+        className="w-full rounded-xl border-2 border-[#0d261e] bg-white px-3 py-2 text-base font-semibold leading-snug resize-none"
       />
       <button
         type="button"
         disabled={fun === null}
         onClick={send}
-        className="comic-btn-emerald w-full rounded-2xl font-display py-2 text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        className="comic-btn-emerald w-full min-h-[48px] rounded-2xl font-display py-2.5 text-base cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {pt ? 'Enviar' : 'Send'}
       </button>

@@ -1,14 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { KeyCap } from './KeyCap';
+import { KeyCap, isTypingTarget } from './KeyCap';
+import { UiScale } from './UiScale';
 import { Pause, Shield, Heart, Zap, Check, Map as MapIcon, X } from 'lucide-react';
 import { useHudSnapshot } from '../game/hudStore';
 import type { DistrictId, HudSnapshot } from '../game/types';
-import type { WeaponId } from '../data/weapons';
-import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { formatTime, formatScore } from '../services/shareCard';
-import { LAWS } from '../data/laws';
-import { GratitudeCrestIcon, HudActionComicIcon, MeterIcon, WeaponChip, WeaponEmblem, type HudActionIconKind } from './GameIcons';
+import { GratitudeCrestIcon, HudActionComicIcon, MeterIcon, WeaponEmblem, type HudActionIconKind } from './GameIcons';
 
 interface GameHudProps {
   lang: Lang;
@@ -159,6 +157,7 @@ function GameHudView({
   // Press 'M' on desktop to toggle the expanded 4-District Map Legend!
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isTypingTarget(e)) return;
       if (e.key === 'm' || e.key === 'M') {
         setMapOpen((prev) => !prev);
       }
@@ -188,10 +187,10 @@ function GameHudView({
   >;
   const completedDistricts = hud.districts.filter((d) => d.completed).length;
   const currentDistrict = districtsById[hud.currentDistrictId];
-  const activeWeapons = Object.entries(hud.weapons) as [WeaponId, number][];
 
   return (
-    <div className="fixed inset-0 app-viewport w-full z-20 pointer-events-none flex flex-col justify-between px-2.5 sm:px-5 lg:px-7">
+    <div className="fixed inset-0 app-viewport w-full z-20 pointer-events-none overflow-hidden">
+      <UiScale className="flex flex-col justify-between px-2.5 sm:px-5 lg:px-7">
       {/* TOP BAR — Responsive Mobile + Larger Desktop-Scale Comic HUD Plaques */}
       <div className="safe-top flex flex-col gap-2 max-w-6xl w-full mx-auto">
         {/* Unit frame: minimap (top-left, uncovered) • portrait with XP ring • HP, ✦ and mission stats • pause */}
@@ -427,77 +426,7 @@ function GameHudView({
           </button>
         </div>
 
-        {/* LIVE BUILD STRIP (desktop only; auto-upgrade lives in the pause menu) */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center flex-wrap gap-1.5">
-
-            {/* Desktop Live Weapon Arsenal Strip */}
-            <div className="hidden md:flex items-center flex-wrap gap-1.5">
-              {activeWeapons.map(([id, lv]) => {
-                const evolved = hud.evolvedWeapons.includes(id);
-                return (
-                  <WeaponChip
-                    key={id}
-                    id={id}
-                    level={lv}
-                    evolved={evolved}
-                    lang={lang}
-                    className={`shadow-[0_2px_0_#0d261e] px-2 py-0.5 ${evolved ? 'bg-amber-300' : 'bg-[#fffaf0]/95'}`}
-                  />
-                );
-              })}
-              {(Object.entries(hud.passives) as [PassiveId, number][]).map(([id, lv]) => (
-                <span
-                  key={id}
-                  title={tText(PASSIVES_BY_ID[id].name, lang)}
-                  className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-1.5 py-0.5 text-xs font-black text-[#0d261e] bg-orange-100"
-                >
-                  <span aria-hidden>{PASSIVES_BY_ID[id].icon}</span>
-                  {lv}
-                </span>
-              ))}
-              {hud.reviveToken !== 'locked' && (
-                <span
-                  title={
-                    lang === 'pt'
-                      ? 'O povo te levanta: 1 reviver grátis (ganho ao libertar 2 bairros)'
-                      : 'The people lift you up: 1 free revive (earned by liberating 2 districts)'
-                  }
-                  className={`inline-flex items-center gap-1 rounded-xl border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-1.5 py-0.5 text-xs font-black text-[#0d261e] ${
-                    hud.reviveToken === 'ready' ? 'bg-lime-300 animate-pulse' : 'bg-stone-300 opacity-60 line-through'
-                  }`}
-                >
-                  <TokenPovoIcon />
-                  {lang === 'pt' ? 'Reviver' : 'Revive'}
-                </span>
-              )}
-              {hud.lawsPassed.length > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-200 border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-2.5 py-0.5 text-xs font-black text-[#0d261e]">
-                  {tText(UI_STRINGS.lawsPassed, lang)}: {hud.lawsPassed.length}/{LAWS.length}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Desktop 4-District Mini Status Chips (always glanceable without opening map!) */}
-          <div className="hidden lg:flex items-center gap-1.5 shrink-0">
-            {hud.districts.map((d) => (
-              <span
-                key={d.id}
-                className={`inline-flex items-center gap-1 rounded-xl border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-2 py-0.5 text-[11px] font-black ${
-                  d.completed
-                    ? 'bg-emerald-300 text-[#0d261e]'
-                    : hud.currentDistrictId === d.id
-                      ? 'bg-[#fef3c7] text-[#0d261e]'
-                      : 'bg-[#fffaf0]/92 text-[#325145]'
-                }`}
-              >
-                <span>{tText(d.short, lang)}</span>
-                <span className="text-emerald-900">{d.completed ? '✓' : `${d.fixed}/${d.target}`}</span>
-              </span>
-            ))}
-          </div>
-        </div>
+        {/* The build (weapons, items, revive, laws) lives in the pause menu; districts on the minimap. */}
 
         {/* Non-Blocking Auto-Upgrade Toast Banner */}
         {hud.autoUpgradeToast && !hud.boss && !compactNotifs && (
@@ -727,21 +656,8 @@ function GameHudView({
           </div>
         </div>
       </div>
+      </UiScale>
     </div>
   );
 }
 
-/** "O povo te levanta" token art, with an emoji fallback until the PNG ships. */
-function TokenPovoIcon() {
-  const [failed, setFailed] = useState(false);
-  if (failed) return <span aria-hidden>✊</span>;
-  return (
-    <img
-      src="/assets/icons/token_povo.png"
-      alt=""
-      aria-hidden
-      className="w-4 h-4 object-contain"
-      onError={() => setFailed(true)}
-    />
-  );
-}

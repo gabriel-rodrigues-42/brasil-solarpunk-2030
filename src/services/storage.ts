@@ -4,16 +4,10 @@ import type { CosmeticId } from '../data/cosmetics';
 import type { LawId } from '../data/laws';
 import type { MetaUpgradeId } from '../data/metaUpgrades';
 
+import type { UiSize } from './uiScale';
+
 const STORAGE_KEY = 'brasil_solarpunk_profile_v2';
 
-/** Phones get compact notifications by default; desktop has room for the full text. */
-function isPhoneViewport(): boolean {
-  try {
-    return typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
-  } catch {
-    return false;
-  }
-}
 
 export interface RealDeedEntry {
   id: string;
@@ -31,6 +25,10 @@ export interface PlayerProfile {
   compactNotifs: boolean;
   /** Mandato Livre (endless, unlocked by clearing Map 4): runs never end in victory. */
   freeMandate: boolean;
+  /** Desktop UI size (phones always use 1×). */
+  uiSize: UiSize;
+  /** The player switched compact notifications themselves (otherwise it follows the default: on). */
+  compactNotifsChosen?: boolean;
   autoUpgrade: boolean;
   playerName: string;
   equippedCosmetic: CosmeticId;
@@ -64,8 +62,9 @@ const DEFAULT_PROFILE: PlayerProfile = {
   muted: false,
   hapticsEnabled: true,
   reduceShake: false,
-  compactNotifs: isPhoneViewport(),
+  compactNotifs: true,
   freeMandate: false,
+  uiSize: 'auto',
   autoUpgrade: true,
   playerName: '',
   equippedCosmetic: 'default',
@@ -101,7 +100,9 @@ export function loadProfile(): PlayerProfile {
       ...parsed,
       hapticsEnabled: parsed.hapticsEnabled ?? true,
       reduceShake: parsed.reduceShake ?? false,
-      compactNotifs: parsed.compactNotifs ?? isPhoneViewport(),
+      // Compact notifications are the default everywhere now (v5.7), unless the player chose otherwise.
+      compactNotifs: parsed.compactNotifsChosen ? (parsed.compactNotifs ?? true) : true,
+      uiSize: parsed.uiSize ?? 'auto',
       autoUpgrade: parsed.autoUpgrade ?? true,
       metaGratitude: typeof parsed.metaGratitude === 'number' ? parsed.metaGratitude : 0,
       metaLevels: {

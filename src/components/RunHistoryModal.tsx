@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Cloud, CloudOff, Copy, Trophy, Skull } from 'lucide-react';
 import type { Lang } from '../i18n/translations';
+import { UiScale } from './UiScale';
 import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { WeaponEmblem } from './GameIcons';
 import { MAPS } from '../data/maps';
@@ -242,7 +243,7 @@ export function RunHistoryModal({ lang, onClose }: RunHistoryModalProps) {
 
   return (
     <div
-      className="fixed inset-0 app-viewport w-full z-50 flex flex-col text-[#0d261e] animate-modal-pop"
+      className="fixed inset-0 app-viewport w-full z-50 text-[#0d261e] animate-modal-pop overflow-hidden"
       style={{
         backgroundColor: '#fbf4e2',
         backgroundImage:
@@ -250,6 +251,7 @@ export function RunHistoryModal({ lang, onClose }: RunHistoryModalProps) {
         backgroundSize: '12px 12px, 100% 100%',
       }}
     >
+      <UiScale className="flex flex-col">
       <div className="comic-azulejo-strip shrink-0" />
       <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 safe-top bg-[#efe0bb] border-b-[3px] border-[#0d261e]">
         <button
@@ -312,6 +314,7 @@ export function RunHistoryModal({ lang, onClose }: RunHistoryModalProps) {
 
         <SyncPanel lang={lang} status={status} />
       </div>
+      </UiScale>
     </div>
   );
 }

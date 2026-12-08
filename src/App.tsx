@@ -4,6 +4,7 @@ import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
 import { Trophy, ArrowRight } from 'lucide-react';
 import { MAP_REWARDS, type RewardChip } from './data/rewards';
+import { useUiScale, type UiSize } from './services/uiScale';
 import { createSolarpunkGame } from './game/createGame';
 import { gameBus } from './game/eventBus';
 import type {
@@ -171,6 +172,8 @@ export function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (screen !== 'playing' || choice || victorySummary || civicHubOpen || howToPlayOpen) return;
+      // Typing "p" in the feedback box must not resume the game.
+      if (isTypingTarget(e) && e.key !== 'Escape') return;
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
         setPaused((prev) => {
           const next = !prev;
@@ -255,6 +258,12 @@ export function App() {
     gameBus.emit('cmd:set_reduce_shake', next);
   };
 
+  useUiScale(profile.uiSize);
+  const setUiSize = (uiSize: UiSize) => {
+    soundEngine.playUiClick();
+    updateProfile((p) => ({ ...p, uiSize }));
+  };
+
   const toggleFreeMandate = () => {
     soundEngine.playUiClick();
     haptics.trigger('tap');
@@ -263,7 +272,7 @@ export function App() {
 
   const toggleCompactNotifs = () => {
     haptics.trigger('tap');
-    updateProfile((p) => ({ ...p, compactNotifs: !p.compactNotifs }));
+    updateProfile((p) => ({ ...p, compactNotifs: !p.compactNotifs, compactNotifsChosen: true }));
   };
 
   const toggleAutoUpgrade = () => {
@@ -439,7 +448,7 @@ export function App() {
 
       {/* 100% Solarpunk Victory Climax Modal — Comic-Solarpunk Style */}
       {screen === 'playing' && victorySummary && (
-        <ComicModal panelClassName="max-w-md">
+        <ComicModal panelClassName="max-w-md overflow-y-auto">
           <div className="p-5 space-y-4">
             <div className="flex items-center gap-3">
               <HeroPortraitBadge mood="victory" className="w-20 h-20" />
@@ -585,6 +594,8 @@ export function App() {
           reduceShake={profile.reduceShake}
           compactNotifs={profile.compactNotifs}
           onToggleCompactNotifs={toggleCompactNotifs}
+          uiSize={profile.uiSize}
+          onSetUiSize={setUiSize}
           autoUpgrade={profile.autoUpgrade}
           onResume={() => handlePauseToggle(false)}
           onRestart={startRun}
