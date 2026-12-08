@@ -1,5 +1,7 @@
-import { Volume2, VolumeX, Globe, Play, Trophy, Vibrate, Swords, Sparkles, MapPin } from 'lucide-react';
+import { formatScore } from '../services/shareCard';
+import { Play, Trophy, Swords, Sparkles, MapPin } from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
+import { SettingsQuickButtons } from './SettingsQuickButtons';
 import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
 import { DISTRICTS } from '../data/districts';
@@ -90,38 +92,16 @@ export function TitleScreen({
         <span>gabriel-rodrigues.com</span>
       </a>
 
-      <div className="flex items-center gap-1.5 lg:gap-2">
-        <button
-          type="button"
-          onClick={onToggleLang}
-          className="comic-btn-cream inline-flex items-center gap-1 rounded-xl px-2.5 lg:px-3 py-1.5 text-[11px] lg:text-xs font-black cursor-pointer"
-        >
-          <Globe className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-emerald-700" />
-          {lang === 'pt' ? 'PT' : 'EN'}
-        </button>
-        <button
-          type="button"
-          onClick={onToggleHaptics}
-          aria-label="Toggle Haptics"
-          className="comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5 lg:p-2 cursor-pointer"
-        >
-          <Vibrate
-            className={`w-4 h-4 ${profile.hapticsEnabled ? 'text-emerald-700' : 'text-slate-400'}`}
-          />
-        </button>
-        <button
-          type="button"
-          onClick={onToggleMute}
-          aria-label="Toggle Audio"
-          className="comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5 lg:p-2 cursor-pointer"
-        >
-          {profile.muted ? (
-            <VolumeX className="w-4 h-4 text-rose-600" />
-          ) : (
-            <Volume2 className="w-4 h-4 text-emerald-700" />
-          )}
-        </button>
-      </div>
+      <SettingsQuickButtons
+        lang={lang}
+        muted={profile.muted}
+        hapticsEnabled={profile.hapticsEnabled}
+        onToggleLang={onToggleLang}
+        onToggleHaptics={onToggleHaptics}
+        onToggleMute={onToggleMute}
+        responsive
+        className="gap-1.5 lg:gap-2"
+      />
     </div>
   );
 
@@ -149,7 +129,7 @@ export function TitleScreen({
             <span className="comic-stat-box inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-black">
               <Trophy className="w-3.5 h-3.5 text-amber-600" />
               <span className="tabular-nums">
-                {profile.bestScore.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US')}
+                {formatScore(profile.bestScore, lang)}
               </span>
             </span>
           )}
@@ -360,7 +340,7 @@ export function TitleScreen({
                       <Trophy className="w-4 h-4 text-amber-600" />
                       <span>
                         {lang === 'pt' ? 'Recorde:' : 'Best:'}{' '}
-                        {profile.bestScore.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US')}
+                        {formatScore(profile.bestScore, lang)}
                       </span>
                     </span>
                     <span className="inline-flex items-center gap-1 text-amber-800">

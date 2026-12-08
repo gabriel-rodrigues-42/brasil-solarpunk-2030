@@ -2,11 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Pause, Shield, Heart, Zap, MapPin, Sparkles, Check, Map as MapIcon, X } from 'lucide-react';
 import { useHudSnapshot } from '../game/hudStore';
 import type { DistrictId, HudSnapshot } from '../game/types';
-import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
+import type { WeaponId } from '../data/weapons';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
-import { formatTime } from '../services/shareCard';
+import { formatTime, formatScore } from '../services/shareCard';
 import { LAWS } from '../data/laws';
-import { GratitudeCrestIcon, HudActionComicIcon, SolarpunkSunIcon, WeaponEmblem, type HudActionIconKind } from './GameIcons';
+import { GratitudeCrestIcon, HudActionComicIcon, SolarpunkSunIcon, WeaponChip, WeaponEmblem, type HudActionIconKind } from './GameIcons';
 
 interface GameHudProps {
   lang: Lang;
@@ -212,13 +212,13 @@ function GameHudView({
               <span className="shrink-0">{formatTime(hud.timeSurvivedSec)}</span>
               <span className="hidden sm:inline-flex items-center gap-0.5 text-emerald-900 truncate">
                 <MapPin className="w-3 h-3 lg:w-3.5 lg:h-3.5 shrink-0 text-emerald-700" />
-                {currentDistrict ? (lang === 'pt' ? currentDistrict.namePt : currentDistrict.nameEn) : hud.cityName}
+                {currentDistrict ? tText(currentDistrict.name, lang) : hud.cityName}
               </span>
               <span className="sm:hidden text-emerald-900 font-black whitespace-nowrap">
                 F{hud.phase}•{completedDistricts}/4
               </span>
               <span className="text-amber-800 font-black truncate">
-                {hud.score.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US')}
+                {formatScore(hud.score, lang)}
               </span>
             </div>
           </div>
@@ -320,7 +320,7 @@ function GameHudView({
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-display text-xs text-[#0d261e] truncate">
-                            {lang === 'pt' ? d.shortPt : d.shortEn}
+                            {tText(d.short, lang)}
                           </span>
                           <span className="text-[10px] font-black text-emerald-900 shrink-0">
                             {d.completed ? '✓' : `${d.fixed}/${d.target}`}
@@ -370,19 +370,16 @@ function GameHudView({
             {/* Desktop Live Weapon Arsenal Strip */}
             <div className="hidden md:flex items-center flex-wrap gap-1.5">
               {activeWeapons.map(([id, lv]) => {
-                const def = WEAPONS_BY_ID[id];
                 const evolved = hud.evolvedWeapons.includes(id);
                 return (
-                  <span
+                  <WeaponChip
                     key={id}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-2 py-0.5 text-xs font-extrabold ${
-                      evolved ? 'bg-amber-300 text-[#0d261e]' : 'bg-[#fffaf0]/95 text-[#0d261e]'
-                    }`}
-                  >
-                    <WeaponEmblem id={id} className="w-5 h-5 rounded-md border-[1.5px] shadow-none p-0.5" />
-                    <span>{evolved && def.evolution ? tText(def.evolution.name, lang) : tText(def.name, lang)}</span>
-                    <span className="text-emerald-800 font-black">{evolved ? '★' : `Nv.${lv}`}</span>
-                  </span>
+                    id={id}
+                    level={lv}
+                    evolved={evolved}
+                    lang={lang}
+                    className={`shadow-[0_2px_0_#0d261e] px-2 py-0.5 ${evolved ? 'bg-amber-300' : 'bg-[#fffaf0]/95'}`}
+                  />
                 );
               })}
               {hud.lawsPassed.length > 0 && (
@@ -406,7 +403,7 @@ function GameHudView({
                       : 'bg-[#fffaf0]/92 text-[#325145]'
                 }`}
               >
-                <span>{lang === 'pt' ? d.shortPt : d.shortEn}</span>
+                <span>{tText(d.short, lang)}</span>
                 <span className="text-emerald-900">{d.completed ? '✓' : `${d.fixed}/${d.target}`}</span>
               </span>
             ))}
@@ -425,7 +422,7 @@ function GameHudView({
                 {lang === 'pt' ? 'AUTO-UPGRADE ATIVADO' : 'AUTO-UPGRADE'}
               </div>
               <div className="font-display text-sm lg:text-base text-[#0d261e] leading-tight">
-                {lang === 'pt' ? hud.autoUpgradeToast.labelPt : hud.autoUpgradeToast.labelEn}
+                {tText(hud.autoUpgradeToast.label, lang)}
               </div>
             </div>
           </div>
@@ -436,15 +433,15 @@ function GameHudView({
           <div className="w-full max-w-md lg:max-w-lg mx-auto rounded-2xl bg-gradient-to-b from-rose-600 to-red-700 border-[3px] border-[#0d261e] shadow-[0_5px_0_#0d261e] px-3.5 lg:px-5 py-2 text-white">
             <div className="flex justify-between items-baseline text-xs lg:text-sm font-black mb-0.5">
               <span className="font-display truncate uppercase tracking-wide text-sm lg:text-base game-title-shadow">
-                {lang === 'pt' ? hud.boss.namePt : hud.boss.nameEn}
+                {tText(hud.boss.name, lang)}
               </span>
               <span className="tabular-nums shrink-0 ml-2">
                 {hud.boss.hp}/{hud.boss.maxHp}
               </span>
             </div>
-            {(hud.boss.subtitlePt || hud.boss.subtitleEn) && (
+            {hud.boss.subtitle && (
               <div className="text-[11px] lg:text-xs font-bold text-yellow-200 mb-1 truncate">
-                {lang === 'pt' ? hud.boss.subtitlePt : hud.boss.subtitleEn}
+                {tText(hud.boss.subtitle, lang)}
               </div>
             )}
             <div className="relative w-full h-3 lg:h-3.5 bg-[#0d261e] rounded-full overflow-hidden border border-[#0d261e]">
@@ -462,7 +459,7 @@ function GameHudView({
           <div className="w-full max-w-xs lg:max-w-sm mx-auto rounded-2xl comic-hud-plaque px-3.5 py-1.5 lg:py-2">
             <div className="flex justify-between text-xs lg:text-sm font-black text-[#0d261e] mb-1">
               <span className="truncate">
-                {lang === 'pt' ? hud.activeFix.actionPt : hud.activeFix.actionEn}
+                {tText(hud.activeFix.action, lang)}
               </span>
               <span className="tabular-nums ml-2 text-emerald-800">
                 {Math.round(hud.activeFix.progress * 100)}%

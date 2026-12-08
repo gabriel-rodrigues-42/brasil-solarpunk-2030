@@ -1,3 +1,4 @@
+import type { LocalizedText } from '../i18n/translations';
 import type { LawId } from '../data/laws';
 import type { WeaponId } from '../data/weapons';
 import type { CosmeticId } from '../data/cosmetics';
@@ -18,17 +19,14 @@ export interface ShopCosts {
 }
 
 export interface BossHudState {
-  namePt: string;
-  nameEn: string;
-  subtitlePt: string;
-  subtitleEn: string;
+  name: LocalizedText;
+  subtitle: LocalizedText | null;
   hp: number;
   maxHp: number;
 }
 
 export interface ActiveFixState {
-  actionPt: string;
-  actionEn: string;
+  action: LocalizedText;
   progress: number;
 }
 
@@ -36,10 +34,8 @@ export type DistrictId = 'nw' | 'ne' | 'sw' | 'se';
 
 export interface DistrictHudState {
   id: DistrictId;
-  namePt: string;
-  nameEn: string;
-  shortPt: string;
-  shortEn: string;
+  name: LocalizedText;
+  short: LocalizedText;
   fixed: number;
   target: number;
   completed: boolean;
@@ -47,8 +43,7 @@ export interface DistrictHudState {
 
 export interface AutoUpgradeToast {
   weaponId: WeaponId;
-  labelPt: string;
-  labelEn: string;
+  label: LocalizedText;
 }
 
 export interface RadarPoint {

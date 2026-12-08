@@ -1284,8 +1284,9 @@ export class ArenaScene extends Phaser.Scene {
 
       const best = scored[0].opt;
       const def = WEAPONS_BY_ID[best.weaponId];
-      const namePt = best.willEvolve && def.evolution ? def.evolution.name.pt : def.name.pt;
-      const nameEn = best.willEvolve && def.evolution ? def.evolution.name.en : def.name.en;
+      const name = best.willEvolve && def.evolution ? def.evolution.name : def.name;
+      const namePt = name.pt;
+      const nameEn = name.en;
       const labelPt = best.willEvolve
         ? `★ ${namePt} (EVOLUÍDA!)`
         : best.isNew
@@ -1299,8 +1300,7 @@ export class ArenaScene extends Phaser.Scene {
 
       this.autoUpgradeToast = {
         weaponId: best.weaponId,
-        labelPt,
-        labelEn,
+        label: { pt: labelPt, en: labelEn },
       };
       this.autoUpgradeToastMs = 2800;
       this.applyWeaponChoice(best.weaponId);
@@ -3038,8 +3038,7 @@ export class ArenaScene extends Phaser.Scene {
         const rate = (1 / effectiveDuration) * this.fixSpeedMult * volunteerBonus;
         h.progress = Math.min(1, h.progress + rate * dtSec);
         currentFix = {
-          actionPt: h.def.actionLabel.pt,
-          actionEn: h.def.actionLabel.en,
+          action: h.def.actionLabel,
           progress: h.progress,
         };
       } else if (h.progress > 0) {
@@ -3311,10 +3310,8 @@ export class ArenaScene extends Phaser.Scene {
       },
       boss: activeBoss
         ? {
-            namePt: activeBoss.bossDef?.name.pt ?? ENEMIES[activeBoss.kind].name.pt,
-            nameEn: activeBoss.bossDef?.name.en ?? ENEMIES[activeBoss.kind].name.en,
-            subtitlePt: activeBoss.bossDef?.subtitle.pt ?? '',
-            subtitleEn: activeBoss.bossDef?.subtitle.en ?? '',
+            name: activeBoss.bossDef?.name ?? ENEMIES[activeBoss.kind].name,
+            subtitle: activeBoss.bossDef?.subtitle ?? null,
             hp: activeBoss.hp,
             maxHp: activeBoss.maxHp,
           }
@@ -3330,10 +3327,8 @@ export class ArenaScene extends Phaser.Scene {
       },
       districts: DISTRICTS.map((d) => ({
         id: d.id,
-        namePt: d.name.pt,
-        nameEn: d.name.en,
-        shortPt: d.shortName.pt,
-        shortEn: d.shortName.en,
+        name: d.name,
+        short: d.shortName,
         fixed: this.districtProgress[d.id].fixed,
         target: d.targetFixes,
         completed: this.districtProgress[d.id].completed,

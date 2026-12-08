@@ -7,6 +7,11 @@ export function formatTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+/** Score/number with the player's locale grouping (1.234 in PT, 1,234 in EN). */
+export function formatScore(n: number, lang: Lang): string {
+  return n.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US');
+}
+
 export function buildChallengeGameUrl(summary: RunSummary, playerName: string): string {
   const base =
     typeof window !== 'undefined'
@@ -23,7 +28,7 @@ export function buildChallengeGameUrl(summary: RunSummary, playerName: string): 
 
 export function buildShareText(summary: RunSummary, playerName: string, lang: Lang): string {
   const gameUrl = buildChallengeGameUrl(summary, playerName);
-  const pts = summary.score.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US');
+  const pts = formatScore(summary.score, lang);
   const pct = Math.round(summary.solarpunkPct);
 
   if (lang === 'pt') {
@@ -182,7 +187,7 @@ export function generateShareCardDataUrl(
   const stats = [
     {
       label: lang === 'pt' ? 'PONTUAÇÃO' : 'SCORE',
-      value: summary.score.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US'),
+      value: formatScore(summary.score, lang),
       accent: '#fde047',
     },
     {

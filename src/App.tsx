@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
 import { Sparkles, Trophy } from 'lucide-react';
 import { createSolarpunkGame } from './game/createGame';
@@ -334,103 +335,97 @@ export function App() {
 
       {/* Emergency 1x Revive Offer Modal — Comic-Solarpunk Style */}
       {screen === 'playing' && reviveOffer && (
-        <div className="fixed inset-0 app-viewport z-40 flex items-center justify-center bg-[#071812]/80 backdrop-blur-sm p-4">
-          <div className="animate-modal-pop w-full max-w-sm rounded-3xl comic-panel overflow-hidden">
-            <div className="comic-azulejo-strip" />
-            <div className="p-5 space-y-4">
-              <div className="flex items-center gap-3">
-                <HeroPortraitBadge mood="resolute" className="w-18 h-18" />
-                <div className="flex-1 min-w-0">
-                  <div className="comic-ribbon-crimson rounded-xl px-3 py-0.5 text-base font-display">
-                    {profile.lang === 'pt' ? 'SEGUNDA CHANCE!' : 'SECOND CHANCE!'}
-                  </div>
-                  <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">
-                    {profile.lang === 'pt'
-                      ? `Derrubado por ${reviveOffer.causeOfDeathPt}. Use sua Gratidão para voltar com 75% HP e Escudo!`
-                      : `Defeated by ${reviveOffer.causeOfDeathEn}. Spend Gratitude to rise with 75% HP & Shield!`}
-                  </div>
+        <ComicModal panelClassName="max-w-sm">
+          <div className="p-5 space-y-4">
+            <div className="flex items-center gap-3">
+              <HeroPortraitBadge mood="resolute" className="w-18 h-18" />
+              <div className="flex-1 min-w-0">
+                <div className="comic-ribbon-crimson rounded-xl px-3 py-0.5 text-base font-display">
+                  {profile.lang === 'pt' ? 'SEGUNDA CHANCE!' : 'SECOND CHANCE!'}
+                </div>
+                <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">
+                  {profile.lang === 'pt'
+                    ? `Derrubado por ${reviveOffer.causeOfDeathPt}. Use sua Gratidão para voltar com 75% HP e Escudo!`
+                    : `Defeated by ${reviveOffer.causeOfDeathEn}. Spend Gratitude to rise with 75% HP & Shield!`}
                 </div>
               </div>
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReviveOffer(null);
-                    gameBus.emit('cmd:accept_revive');
-                  }}
-                  className="comic-btn-gold rounded-2xl py-3 font-display text-base inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>{profile.lang === 'pt' ? 'Reviver agora' : 'Revive now'}</span>
-                  <GratitudeCrestIcon className="w-4 h-4" />
-                  <span>{reviveOffer.cost}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReviveOffer(null);
-                    gameBus.emit('cmd:decline_revive');
-                  }}
-                  className="comic-btn-cream rounded-2xl py-2.5 font-display text-xs cursor-pointer"
-                >
-                  {profile.lang === 'pt' ? 'Encerrar jornada' : 'End run'}
-                </button>
-              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReviveOffer(null);
+                  gameBus.emit('cmd:accept_revive');
+                }}
+                className="comic-btn-gold rounded-2xl py-3 font-display text-base inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>{profile.lang === 'pt' ? 'Reviver agora' : 'Revive now'}</span>
+                <GratitudeCrestIcon className="w-4 h-4" />
+                <span>{reviveOffer.cost}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setReviveOffer(null);
+                  gameBus.emit('cmd:decline_revive');
+                }}
+                className="comic-btn-cream rounded-2xl py-2.5 font-display text-xs cursor-pointer"
+              >
+                {profile.lang === 'pt' ? 'Encerrar jornada' : 'End run'}
+              </button>
             </div>
           </div>
-        </div>
+        </ComicModal>
       )}
 
       {/* 100% Solarpunk Victory Climax Modal — Comic-Solarpunk Style */}
       {screen === 'playing' && victorySummary && (
-        <div className="fixed inset-0 app-viewport z-40 flex items-center justify-center bg-[#071812]/80 backdrop-blur-sm p-4">
-          <div className="animate-modal-pop w-full max-w-md rounded-3xl comic-panel overflow-hidden">
-            <div className="comic-azulejo-strip" />
-            <div className="p-5 space-y-4">
-              <div className="flex items-center gap-3">
-                <HeroPortraitBadge mood="victory" className="w-20 h-20" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-[11px] font-black uppercase tracking-wider text-emerald-800">
-                    100% SOLARPUNK • {victorySummary.cityName}
-                  </div>
-                  <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-xl font-display mt-1">
-                    {profile.lang === 'pt' ? 'MANDATO CONCLUÍDO!' : 'MANDATE COMPLETE!'}
-                  </div>
-                  <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">
-                    {profile.lang === 'pt'
-                      ? `Derrotamos o Cartel da Burocracia e iluminamos ${victorySummary.cityName} inteira (+3.000 pts)!`
-                      : `We defeated the Bureaucracy Cartel and transformed all of ${victorySummary.cityName} (+3,000 pts)!`}
-                  </div>
+        <ComicModal panelClassName="max-w-md">
+          <div className="p-5 space-y-4">
+            <div className="flex items-center gap-3">
+              <HeroPortraitBadge mood="victory" className="w-20 h-20" />
+              <div className="flex-1 min-w-0">
+                <div className="text-[11px] font-black uppercase tracking-wider text-emerald-800">
+                  100% SOLARPUNK • {victorySummary.cityName}
+                </div>
+                <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-xl font-display mt-1">
+                  {profile.lang === 'pt' ? 'MANDATO CONCLUÍDO!' : 'MANDATE COMPLETE!'}
+                </div>
+                <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">
+                  {profile.lang === 'pt'
+                    ? `Derrotamos o Cartel da Burocracia e iluminamos ${victorySummary.cityName} inteira (+3.000 pts)!`
+                    : `We defeated the Bureaucracy Cartel and transformed all of ${victorySummary.cityName} (+3,000 pts)!`}
                 </div>
               </div>
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setVictorySummary(null);
-                    gameBus.emit('cmd:finish_victory');
-                  }}
-                  className="comic-btn-gold rounded-2xl py-3 font-display text-base inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Trophy className="w-5 h-5" />
-                  <span>
-                    {profile.lang === 'pt' ? 'Finalizar & Compartilhar Vitória' : 'Finish & Share Victory'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setVictorySummary(null);
-                    gameBus.emit('cmd:continue_endless');
-                  }}
-                  className="comic-btn-emerald rounded-2xl py-2.5 font-display text-xs sm:text-sm cursor-pointer"
-                >
-                  {profile.lang === 'pt' ? 'Continuar no Modo Infinito (Recorde)' : 'Continue in Endless Mode'}
-                </button>
-              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setVictorySummary(null);
+                  gameBus.emit('cmd:finish_victory');
+                }}
+                className="comic-btn-gold rounded-2xl py-3 font-display text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Trophy className="w-5 h-5" />
+                <span>
+                  {profile.lang === 'pt' ? 'Finalizar & Compartilhar Vitória' : 'Finish & Share Victory'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVictorySummary(null);
+                  gameBus.emit('cmd:continue_endless');
+                }}
+                className="comic-btn-emerald rounded-2xl py-2.5 font-display text-xs sm:text-sm cursor-pointer"
+              >
+                {profile.lang === 'pt' ? 'Continuar no Modo Infinito (Recorde)' : 'Continue in Endless Mode'}
+              </button>
             </div>
           </div>
-        </div>
+        </ComicModal>
       )}
 
       {screen === 'playing' && paused && !choice && !reviveOffer && !victorySummary && (

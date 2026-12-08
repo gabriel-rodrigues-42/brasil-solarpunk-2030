@@ -1,0 +1,47 @@
+import { Globe, Vibrate, Volume2, VolumeX } from 'lucide-react';
+import type { Lang } from '../i18n/translations';
+
+interface SettingsQuickButtonsProps {
+  lang: Lang;
+  muted: boolean;
+  hapticsEnabled: boolean;
+  onToggleLang: () => void;
+  onToggleHaptics: () => void;
+  onToggleMute: () => void;
+  /** Grow the buttons at the `lg` breakpoint (title lobby); the pause modal stays compact. */
+  responsive?: boolean;
+  className?: string;
+}
+
+/** Language / haptics / audio toggles shared by the title lobby and the pause menu. */
+export function SettingsQuickButtons({
+  lang,
+  muted,
+  hapticsEnabled,
+  onToggleLang,
+  onToggleHaptics,
+  onToggleMute,
+  responsive = false,
+  className = '',
+}: SettingsQuickButtonsProps) {
+  const lg = (cls: string) => (responsive ? ` ${cls}` : '');
+  const iconBtn = `comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5${lg('lg:p-2')} cursor-pointer`;
+  return (
+    <div className={`flex items-center ${className}`}>
+      <button
+        type="button"
+        onClick={onToggleLang}
+        className={`comic-btn-cream inline-flex items-center gap-1 rounded-xl ${responsive ? 'px-2.5 lg:px-3' : 'px-2'} py-1.5 text-[11px]${lg('lg:text-xs')} font-black cursor-pointer`}
+      >
+        <Globe className={`w-3.5 h-3.5${lg('lg:w-4 lg:h-4')} text-emerald-700`} />
+        {lang === 'pt' ? 'PT' : 'EN'}
+      </button>
+      <button type="button" onClick={onToggleHaptics} aria-label="Toggle Haptics" className={iconBtn}>
+        <Vibrate className={`w-4 h-4 ${hapticsEnabled ? 'text-emerald-700' : 'text-slate-400'}`} />
+      </button>
+      <button type="button" onClick={onToggleMute} aria-label="Toggle Audio" className={iconBtn}>
+        {muted ? <VolumeX className="w-4 h-4 text-rose-600" /> : <Volume2 className="w-4 h-4 text-emerald-700" />}
+      </button>
+    </div>
+  );
+}
