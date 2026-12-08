@@ -284,6 +284,43 @@
   filter: drop-shadow(0 5px 0 #0d261e) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
 }
 
+.game-logo-light {
+  font-family: 'Lilita One', system-ui, sans-serif;
+  color: #ffffff;
+  -webkit-text-stroke: 3px #047857;
+  paint-order: stroke fill;
+  /* Hard green extrusion only: no grey halo on the ivory lobby */
+  filter: drop-shadow(0 4px 0 #065f46);
+}
+
+/* Yellow paint splash behind a word (used for 2030 on the desktop title) */
+.logo-splash {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+  padding: 0.1em 0.55em 0.16em;
+  font-size: 1.06em;
+}
+.logo-splash::before {
+  content: '';
+  position: absolute;
+  inset: -0.14em -0.22em -0.08em;
+  z-index: -1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100'%3E%3Cg transform='translate(4 5)' fill='%23d97706'%3E%3Cpath d='M18 52C10 30 38 12 70 16C92 4 128 6 146 18C172 14 194 34 186 56C196 76 170 94 140 88C118 98 80 98 62 88C34 94 8 78 18 52Z'/%3E%3C/g%3E%3Cg fill='%23facc15'%3E%3Cpath d='M18 52C10 30 38 12 70 16C92 4 128 6 146 18C172 14 194 34 186 56C196 76 170 94 140 88C118 98 80 98 62 88C34 94 8 78 18 52Z'/%3E%3Ccircle cx='7' cy='22' r='5'/%3E%3Ccircle cx='193' cy='86' r='6'/%3E%3Ccircle cx='180' cy='9' r='3.5'/%3E%3Ccircle cx='24' cy='92' r='3'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  transform: rotate(-3deg);
+}
+
+.comic-ribbon-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #fffdf7;
+  color: #047857;
+  border: 2.5px solid #047857;
+  box-shadow: 3px 3px 0 #047857;
+  transform: rotate(-1.2deg);
+}
+
 .game-title-shadow {
   -webkit-text-stroke: 1.5px #0d261e;
   paint-order: stroke fill;
