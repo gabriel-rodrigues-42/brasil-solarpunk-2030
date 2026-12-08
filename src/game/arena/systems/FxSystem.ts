@@ -1,0 +1,252 @@
+import Phaser from 'phaser';
+import { LAWS } from '../../../data/laws';
+import { randFloat, randInt } from '../../../services/seed';
+import { soundEngine } from '../../../services/audio';
+import { haptics } from '../../../services/haptics';
+import { track } from '../../../services/analytics';
+import { HINTS_STORAGE_KEY, HINT_MS, HintId, HINTS } from '../shared';
+import type { ArenaScene } from '../../scenes/ArenaScene';
+
+/** Screen shake, hit-stop, banners, vignettes, particles, floating text, rings, hints. */
+export class FxSystem {
+  constructor(readonly s: ArenaScene) {}
+
+  safeShake(duration: number, intensity: number) {
+    if (this.s.reduceShake) return;
+    this.s.cameras.main.shake(duration, intensity);
+  }
+
+  triggerHitStop(ms: number) {
+    if (this.s.reduceShake) return;
+    this.s.hitStopMs = Math.max(this.s.hitStopMs, ms);
+  }
+
+  showBanner(text: string) {
+    this.s.bannerText = text;
+    this.s.bannerTimerMs = 2800;
+  }
+
+  showVignette(text: string) {
+    this.s.vignetteText = text;
+    this.s.vignetteTimerMs = 3800;
+  }
+
+  spawnDebrisBurst(x: number, y: number, color: number, count: number, speed: number) {
+    if (this.s.debris.length > 90) return;
+    for (let i = 0; i < count; i++) {
+      const ang = randFloat(0, Math.PI * 2);
+      const spd = randFloat(speed * 0.45, speed);
+      const sz = randInt(4, 8);
+      const obj =
+        i % 2 === 0
+          ? this.s.add.rectangle(x, y, sz, sz * 0.75, color).setDepth(30)
+          : this.s.add.circle(x, y, sz * 0.48, color).setDepth(30);
+      this.s.debris.push({
+        obj,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        vz: randFloat(110, 210),
+        z: 4,
+        rotSpeed: randFloat(-10, 10),
+        lifeMs: randInt(300, 520),
+        maxLifeMs: 520,
+      });
+    }
+  }
+
+  spawnFloatingText(x: number, y: number, msg: string, color: string, size = 15) {
+    if (this.s.floatingTexts.length > 30) return;
+    const pooled = this.s.floatingTextPool.pop();
+    const text = pooled
+      ? pooled.setPosition(x, y).setColor(color).setFontSize(size).setText(msg).setAlpha(1).setVisible(true)
+      : this.s.add
+          .text(x, y, msg, {
+            fontFamily: 'Lilita One, Fredoka, system-ui, sans-serif',
+            fontSize: `${size}px`,
+            fontStyle: '900',
+            color,
+            stroke: '#051410',
+            strokeThickness: 4,
+          })
+          .setOrigin(0.5)
+          .setDepth(75);
+    this.s.floatingTexts.push({ text, vy: -52, lifeMs: 740, maxLifeMs: 740 });
+  }
+
+  spawnRing(x: number, y: number, maxRadius: number, color: number, durationMs: number) {
+    const gfx = this.s.ringGfxPool.pop()?.setVisible(true) ?? this.s.add.graphics().setDepth(32);
+    this.s.rings.push({ gfx, x, y, maxRadius, color, lifeMs: durationMs, maxLifeMs: durationMs });
+  }
+
+  spawnLightningBolt(x1: number, y1: number, x2: number, y2: number) {
+    const gfx = this.s.add.graphics().setDepth(36);
+    gfx.lineStyle(3.5, 0xfde047, 0.95);
+    const midX = (x1 + x2) / 2 + randInt(-16, 16);
+    const midY = (y1 + y2) / 2 + randInt(-16, 16);
+    gfx.beginPath();
+    gfx.moveTo(x1, y1);
+    gfx.lineTo(midX, midY);
+    gfx.lineTo(x2, y2);
+    gfx.strokePath();
+    this.s.lightningLines.push({ gfx, lifeMs: 140, maxLifeMs: 140 });
+  }
+
+  triggerShockwave(
+    cx: number,
+    cy: number,
+    radius: number,
+    damage: number,
+    knockback: number,
+    color: number,
+    heavyFeel: boolean,
+  ) {
+    this.spawnRing(cx, cy, radius, color, 340);
+    soundEngine.playExplosion();
+    // Juice hygiene: only heavy player explosions trigger shake/crit haptic, not every minor ally flash!
+    if (heavyFeel) {
+      haptics.trigger('crit');
+      this.safeShake(110, 0.0045);
+    }
+
+    const scorch = this.s.add.circle(cx, cy, radius * 0.4, color, 0.14).setDepth(3);
+    this.s.decals.push({ obj: scorch, lifeMs: 5500, maxLifeMs: 5500 });
+
+    for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+      const e = this.s.enemies[i];
+      const dx = e.sprite.x - cx;
+      const dy = e.sprite.y - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= radius + e.radius) {
+        const nx = dist > 0.1 ? dx / dist : 1;
+        const ny = dist > 0.1 ? dy / dist : 0;
+        // Bosses have 95% knockback resistance!
+        const kbResist = e.isBoss ? 0.05 : e.isElite ? 0.35 : 1;
+        e.vxKnock += nx * knockback * kbResist;
+        e.vyKnock += ny * knockback * kbResist;
+        this.s.enemySys.damageEnemy(e, i, damage);
+      }
+    }
+
+    for (let pi = this.s.props.length - 1; pi >= 0; pi--) {
+      const prop = this.s.props[pi];
+      if (Math.hypot(prop.x - cx, prop.y - cy) <= radius + prop.radius) {
+        this.s.world.damageProp(prop, pi, damage);
+      }
+    }
+  }
+
+  loadHintsSeen() {
+    try {
+      const raw = localStorage.getItem(HINTS_STORAGE_KEY);
+      this.s.hintsSeen = new Set(raw ? (JSON.parse(raw) as HintId[]) : []);
+    } catch {
+      this.s.hintsSeen = new Set();
+    }
+  }
+
+  /** Show a hint the first time its moment happens on this device. */
+  showHintOnce(id: HintId) {
+    if (this.s.hintsSeen.has(id) || this.s.hintText) return;
+    this.s.hintsSeen.add(id);
+    try {
+      localStorage.setItem(HINTS_STORAGE_KEY, JSON.stringify([...this.s.hintsSeen]));
+    } catch {
+      // Private mode / blocked storage: the hint just shows again next run.
+    }
+    this.s.hintText = HINTS[id][this.s.lang];
+    this.s.hintTimerMs = HINT_MS;
+    track('hint', { id });
+  }
+
+  updateHints(dtMs: number) {
+    if (this.s.hintTimerMs > 0) {
+      this.s.hintTimerMs -= dtMs;
+      if (this.s.hintTimerMs <= 0) this.s.hintText = null;
+    }
+    if (this.s.hintText) return;
+    if (this.s.hotspots.length > 0 && this.s.timeSurvivedSec > 2) this.showHintOnce('hotspot');
+    if (this.s.pickups.some((p) => p.kind === 'chest')) this.showHintOnce('chest');
+    if (this.s.passedLaws.length < LAWS.length && this.s.gratitude >= this.s.progression.getLawCost()) this.showHintOnce('law');
+    if (this.s.reviveToken === 'ready') this.showHintOnce('revive');
+  }
+
+  updateVisualEffects(dtMs: number, dtSec: number) {
+    for (let i = this.s.debris.length - 1; i >= 0; i--) {
+      const d = this.s.debris[i];
+      d.lifeMs -= dtMs;
+      d.vz -= 640 * dtSec;
+      d.z += d.vz * dtSec;
+      if (d.z < 0) {
+        d.z = 0;
+        d.vz = -d.vz * 0.45;
+        d.vx *= 0.72;
+        d.vy *= 0.72;
+      }
+      d.obj.x += d.vx * dtSec;
+      d.obj.y += d.vy * dtSec - d.vz * dtSec * 0.28;
+      d.obj.rotation += d.rotSpeed * dtSec;
+      d.obj.setAlpha(Math.max(0, d.lifeMs / d.maxLifeMs));
+      if (d.lifeMs <= 0) {
+        d.obj.destroy();
+        this.s.debris.splice(i, 1);
+      }
+    }
+
+    for (let i = this.s.ghosts.length - 1; i >= 0; i--) {
+      const g = this.s.ghosts[i];
+      g.lifeMs -= dtMs;
+      g.sprite.setAlpha(Math.max(0, (g.lifeMs / g.maxLifeMs) * 0.52));
+      if (g.lifeMs <= 0) {
+        g.sprite.destroy();
+        this.s.ghosts.splice(i, 1);
+      }
+    }
+
+    for (let i = this.s.decals.length - 1; i >= 0; i--) {
+      const d = this.s.decals[i];
+      d.lifeMs -= dtMs;
+      d.obj.setAlpha(Math.max(0, (d.lifeMs / d.maxLifeMs) * 0.28));
+      if (d.lifeMs <= 0) {
+        d.obj.destroy();
+        this.s.decals.splice(i, 1);
+      }
+    }
+
+    for (let i = this.s.floatingTexts.length - 1; i >= 0; i--) {
+      const f = this.s.floatingTexts[i];
+      f.lifeMs -= dtMs;
+      f.text.y += f.vy * dtSec;
+      f.text.setAlpha(Math.max(0, f.lifeMs / f.maxLifeMs));
+      if (f.lifeMs <= 0) {
+        f.text.setVisible(false);
+        this.s.floatingTextPool.push(f.text);
+        this.s.floatingTexts.splice(i, 1);
+      }
+    }
+
+    for (let i = this.s.rings.length - 1; i >= 0; i--) {
+      const r = this.s.rings[i];
+      r.lifeMs -= dtMs;
+      const t = 1 - Math.max(0, r.lifeMs / r.maxLifeMs);
+      const curR = Phaser.Math.Linear(14, r.maxRadius, t);
+      r.gfx.clear();
+      r.gfx.lineStyle(4.5 * (1 - t) + 1, r.color, Math.max(0, 0.9 * (1 - t)));
+      r.gfx.strokeCircle(r.x, r.y, curR);
+      if (r.lifeMs <= 0) {
+        r.gfx.clear().setVisible(false);
+        this.s.ringGfxPool.push(r.gfx);
+        this.s.rings.splice(i, 1);
+      }
+    }
+
+    for (let i = this.s.lightningLines.length - 1; i >= 0; i--) {
+      const l = this.s.lightningLines[i];
+      l.lifeMs -= dtMs;
+      l.gfx.setAlpha(Math.max(0, l.lifeMs / l.maxLifeMs));
+      if (l.lifeMs <= 0) {
+        l.gfx.destroy();
+        this.s.lightningLines.splice(i, 1);
+      }
+    }
+  }
+}
