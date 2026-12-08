@@ -7,5 +7,7 @@
     "directory": "./dist",
     // Unknown paths fall back to index.html (share links with query strings, deep links).
     "not_found_handling": "single-page-application"
-  }
+  },
+  // PR builds run `npx wrangler preview`, which requires this block (it can stay empty).
+  "previews": {}
 }
