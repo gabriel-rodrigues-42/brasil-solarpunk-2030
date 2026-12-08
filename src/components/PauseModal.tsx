@@ -92,7 +92,7 @@ function PauseModalView({
 
   return (
     <ComicModal overlayClassName="p-3.5" panelClassName="max-w-md max-h-[calc(var(--app-h,100dvh)-2rem)] flex flex-col">
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5">
         {/* Comic Header with Gabriel Coach Portrait + Utility Buttons */}
         <div className="flex items-center gap-3">
           <HeroPortraitBadge mood="coach" className="w-16 h-16" />
@@ -251,47 +251,51 @@ function PauseModalView({
           />
         </div>
 
+      </div>
+
+      {/* Pinned footer: the main actions stay within thumb reach */}
+      <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 sm:px-5 pt-3 pb-3">
         {/* Action Buttons */}
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={onResume}
-            className="comic-btn-gold w-full inline-flex items-center justify-center gap-2 rounded-2xl font-display py-3 text-lg cursor-pointer"
-          >
-            <Play className="w-5 h-5 fill-[#0d261e]" />
-            {tText(UI_STRINGS.resume, lang)}
-          </button>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col gap-2">
             <button
               type="button"
-              onClick={onRestart}
-              className="comic-btn-cream inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 text-sm cursor-pointer"
+              onClick={onResume}
+              className="comic-btn-gold w-full inline-flex items-center justify-center gap-2 rounded-2xl font-display py-3 text-lg cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4" />
-              {tText(UI_STRINGS.restart, lang)}
+              <Play className="w-5 h-5 fill-[#0d261e]" />
+              {tText(UI_STRINGS.resume, lang)}
             </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onRestart}
+                className="comic-btn-cream inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 text-sm cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                {tText(UI_STRINGS.restart, lang)}
+              </button>
+              <button
+                type="button"
+                onClick={onQuitToTitle}
+                className="comic-btn-cream inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 text-sm cursor-pointer"
+              >
+                <Home className="w-4 h-4" />
+                {tText(UI_STRINGS.backToTitle, lang)}
+              </button>
+            </div>
+            <FeedbackPanel lang={lang} where="pause" runSec={hud.timeSurvivedSec} score={hud.score} />
             <button
               type="button"
-              onClick={onQuitToTitle}
-              className="comic-btn-cream inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 text-sm cursor-pointer"
+              onClick={onOpenHowToPlay}
+              className="comic-btn-ink w-full inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2 text-xs cursor-pointer"
             >
-              <Home className="w-4 h-4" />
-              {tText(UI_STRINGS.backToTitle, lang)}
+              <BookOpen className="w-3.5 h-3.5 text-yellow-300" />
+              {tText(UI_STRINGS.howToPlay, lang)}
             </button>
+            <p className="text-[10px] leading-snug text-center font-semibold text-[#0d261e]/70 px-1">
+              {tText(UI_STRINGS.privacyNote, lang)}
+            </p>
           </div>
-          <FeedbackPanel lang={lang} where="pause" runSec={hud.timeSurvivedSec} score={hud.score} />
-          <button
-            type="button"
-            onClick={onOpenHowToPlay}
-            className="comic-btn-ink w-full inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2 text-xs cursor-pointer"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-yellow-300" />
-            {tText(UI_STRINGS.howToPlay, lang)}
-          </button>
-          <p className="text-[10px] leading-snug text-center font-semibold text-[#0d261e]/70 px-1">
-            {tText(UI_STRINGS.privacyNote, lang)}
-          </p>
-        </div>
       </div>
     </ComicModal>
   );
