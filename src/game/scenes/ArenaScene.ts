@@ -523,6 +523,7 @@ export class ArenaScene extends Phaser.Scene {
     this.pickups = [];
     this.hotspots.forEach((h) => {
       h.beacon.destroy();
+      h.prop?.destroy();
       h.ring.destroy();
       h.label.destroy();
     });
@@ -600,6 +601,8 @@ export class ArenaScene extends Phaser.Scene {
 
   private beginRun(cfg: StartRunConfig, map: MapDef) {
     this.mapDef = map;
+    soundEngine.stopMusic();
+    soundEngine.setMusicStyle(map.music);
     this.allyPool = allyPool(cfg.clearedMaps ?? []);
     this.applyGroundSkin();
     reseedRandom();

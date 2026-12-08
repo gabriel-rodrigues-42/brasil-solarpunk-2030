@@ -197,6 +197,8 @@ export interface HotspotEntity {
   ring: Phaser.GameObjects.Graphics;
   label: Phaser.GameObjects.Text;
   pulsePhase: number;
+  /** Map art under the beacon (Map 2: a clogged drain), removed when fixed. */
+  prop?: Phaser.GameObjects.Image;
 }
 
 export interface AllyEntity {

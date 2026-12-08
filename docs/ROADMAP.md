@@ -117,7 +117,19 @@ Defaults (change any with a PR to this file):
 
 ---
 
-## v5.0: Map framework (in progress on `v5-maps`)
+### Interview 7 (after v5 merged, 2026-12-08)
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Map 2 city | A **fictional** name, so the corrupt-governor satire never reads as a real state: **Maré Alta**. |
+| 2 | Next release | **v5.1 polish first**, then Map 3. |
+| 3 | River allies | Flood-themed. **Boto Guardião** attacks 2× faster and 2× harder while the tide is up. **Rede Comunitária** snares enemies near the player for 1.5 s and still blocks bullets. |
+| 4 | Map 2 music | A carimbó variant of the procedural groove. |
+| 5 | Map 3 forest meter | "Floresta em pé" at 0% loses the run, but it's tuned to be rare (fire under ~35% of the map while deeds are being done). |
+| 6 | Map 3 names | Keep the roadmap names. The fictional region is **Serra do Fogo**. |
+| 7 | Map 3 art | Gemini starts now, in parallel with v5.1. |
+
+## v5.0: Map framework (shipped in #14)
 
 Status 2026-12-08: done on the branch: `?seed=`, Map 1 baselines, the system split, `MapDef` + map select + unlocks, per-map leaderboard/history/analytics. Map 2 runs on tinted Map 1 art plus the flood tide; Gemini art is being generated.
 
@@ -149,7 +161,7 @@ Goal: the game knows what "a map" is, and Map 1 runs on that framework with no b
 - `smoke.sh` passes.
 - Adding an empty `MapDef` gives a playable tinted map with no scene edits.
 
-## v5.1: Map 2, the Amazon river capital (State government)
+## Map 2 design: the Amazon river capital, Maré Alta (State Government; shipped in #14)
 
 - **Biome:** palafitas, floating market, açaí boats, mangrove palette. 4 districts.
 - **Flood tide:**
@@ -164,6 +176,15 @@ Goal: the game knows what "a map" is, and Map 1 runs on that framework with no b
 **Exit check:**
 - A first-time player clears it in 7–9 min in about 30–40% of attempts.
 - The flood is named as "what makes Map 2 different" in at least half of beta feedback.
+
+## v5.1: Map 2 polish (done in this PR)
+
+- Rename to Maré Alta.
+- Stilt walkways drawn along the two dry roads.
+- Clogged drain props under drain-garden hotspots; a planted garden stays after each fix.
+- Map-select cards.
+- Carimbó music.
+- Flood-themed river allies.
 
 ## v5.2: Map 3, Amazônia em chamas (federal task force)
 

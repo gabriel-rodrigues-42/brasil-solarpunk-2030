@@ -100,7 +100,7 @@ These are river variants of the Map 1 roster, with the same roles and silhouette
 
 ---
 
-## §2 Map 3: Amazônia em chamas (v5.2)
+## §2 Map 3: Amazônia em chamas, region "Serra do Fogo" (v5.2): full set, briefed 2026-12-08
 
 Folder: `public/assets/maps/fire/`. Palette: smoke orange, ember red and ash grey **→** recovering into deep forest green, with clear river blue.
 
@@ -133,6 +133,10 @@ Folder: `public/assets/maps/fire/`. Palette: smoke orange, ember red and ash gre
 | `enemy_seguranca_sheet.png` | An armed security guard for the illegal camp: black tactical vest, cap, bandana mask, rifle (stylised, toy-like, not realistic). Frame 2: firing, with a muzzle flash. |
 | `enemy_drone_sheet.png` | A matte-black quadcopter surveillance drone with a red eye camera. Frame 2: tilted, with a spotlight beam. |
 | `plane_smuggler.png` (220², single) | A small single-engine bush plane, seen from above, dirty white with a gold stripe. Used for fly-overs. |
+| `enemy_certificador_sheet.png` | (influencer slot, aura buffer) A smug fake "green certifier" in a safari vest covered in fake eco-badges, holding up a stamp and a tablet. Frame 2: stamping the air, with green fake-seal sparkles. |
+| `enemy_blindado_sheet.png` | (enforcer slot, frontal shield) A guard behind a big riveted steel plate cut from a mining machine, with a hard hat. Frame 2: shield bash, dust burst. |
+
+Slot mapping (each enemy replaces a Map 1 role): escavadeira = melee rusher (lobbyist), segurança = shooter (mercenary), drone = fast swarm (disinfo bot), certificador = aura buffer (influencer), blindado = frontal shield (enforcer). The plane is a hazard, not a walking enemy.
 
 ### Bosses (640×320 sheets: walk + attack)
 

@@ -7,6 +7,9 @@
  */
 
 const PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+/** Carimbó banjo line: G mixolydian, bright and folky (Map 2, river capital). */
+const CARIMBO_HZ = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99];
+export type MusicStyle = 'baiao' | 'carimbo';
 const MAX_CONCURRENT_VOICES = 20;
 
 class SoundEngine {
@@ -38,6 +41,7 @@ class SoundEngine {
   private solarpunkPct = 0;
   /** Run phase (1–3): each boss kill stacks another groove layer. */
   private musicPhase = 1;
+  private musicStyle: MusicStyle = 'baiao';
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -68,6 +72,11 @@ class SoundEngine {
 
   isMuted(): boolean {
     return this.muted || this.forceSilent;
+  }
+
+  /** Per-map groove: Map 1 baião, Map 2 carimbó. Takes effect on the next startMusic(). */
+  setMusicStyle(style: MusicStyle) {
+    this.musicStyle = style;
   }
 
   /** Phase 2 adds an agogô bell call; phase 3 adds a driving surdo + caixa backbeat. */
@@ -194,9 +203,10 @@ class SoundEngine {
       if (!this.ambientRunning || this.muted || this.forceSilent || !this.ctx || this.ctx.state !== 'running') {
         return;
       }
-      this.playBrazilianGrooveStep(this.grooveStep);
+      if (this.musicStyle === 'carimbo') this.playCarimboStep(this.grooveStep);
+      else this.playBrazilianGrooveStep(this.grooveStep);
       this.grooveStep = (this.grooveStep + 1) % 16;
-    }, 139);
+    }, this.musicStyle === 'carimbo' ? 126 : 139);
 
     this.scheduleNextBirdChirp();
   }
@@ -251,6 +261,29 @@ class SoundEngine {
       const note = PENTATONIC_HZ[(Math.floor(this.solarpunkPct / 12) + step) % PENTATONIC_HZ.length] * 0.5;
       this.playPluck(note, 0.42, 0.025 + solar * 0.018);
     }
+  }
+
+  /**
+   * Carimbó (Pará): curimbó hand-drum on the "1" and the push before the "3", maracas on every
+   * 8th, a folky banjo riff; phase 2 adds a reco-reco scrape, phase 3 a low drum on every beat.
+   */
+  private playCarimboStep(step: number) {
+    const solar = this.solarpunkPct / 100;
+    if (step === 0 || step === 7 || step === 8 || step === 11) {
+      this.playSubThump(step === 0 || step === 8 ? 170 : 230, 80, 0.12, 0.048 + solar * 0.02);
+    }
+    if (step % 2 === 0) {
+      const accent = step % 4 === 2 ? 0.04 : 0.024;
+      this.playFilteredNoise(0.035, 5200, 3400, 'bandpass', accent, 2.8);
+    }
+    if (step === 2 || step === 6 || step === 10 || step === 13) {
+      const note = CARIMBO_HZ[(step + this.musicPhase * 2 + Math.floor(this.solarpunkPct / 20)) % CARIMBO_HZ.length];
+      this.playPluck(note, 0.14, 0.02 + solar * 0.012);
+    }
+    if (this.musicPhase >= 2 && (step === 4 || step === 12)) {
+      this.playFilteredNoise(0.09, 3000, 1800, 'bandpass', 0.032, 3.2);
+    }
+    if (this.musicPhase >= 3 && step % 4 === 0) this.playSubThump(110, 50, 0.16, 0.045);
   }
 
   private scheduleNextBirdChirp() {

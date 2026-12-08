@@ -11,6 +11,8 @@ import { WORLD_SIZE, HALF_WORLD, OVERTIME_SEC, OVERTIME_STEP_SEC, OVERTIME_BANK_
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Civic hotspots, district progress, the Solarpunk meter, phases, threat clock and overtime. */
+
+const DRAIN_BROKEN_KEY = 'river_drain_broken';
 export class MandateSystem {
   constructor(readonly s: ArenaScene) {}
 
@@ -137,7 +139,12 @@ export class MandateSystem {
       .setOrigin(0.5)
       .setDepth(65);
 
+    const prop =
+      def.drainsFlood && this.s.textures.exists(DRAIN_BROKEN_KEY)
+        ? this.s.add.image(x, y + 10, DRAIN_BROKEN_KEY).setDepth(3.5).setScale(0.9)
+        : undefined;
     this.s.hotspots.push({
+      prop,
       id: this.s.nextId++,
       districtId: targetDistrictId,
       def,
@@ -262,12 +269,13 @@ export class MandateSystem {
         const def = h.def;
         const dId = h.districtId;
         h.beacon.destroy();
+        h.prop?.destroy();
         h.ring.destroy();
         h.label.destroy();
         this.s.hotspots.splice(i, 1);
 
         this.s.problemsFixed++;
-        if (def.drainsFlood) this.s.hazard.drainAround(hx, hy);
+        if (def.drainsFlood) this.s.hazard.drainAround(hx, hy, true);
         this.s.playerSys.triggerPose('victory', 680);
 
         // Track named District completion!

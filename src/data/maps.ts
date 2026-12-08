@@ -4,6 +4,7 @@ import { DISTRICTS, type DistrictDef } from './districts';
 import { CIVIC_PROBLEMS, RIVER_CIVIC_PROBLEMS, type CivicProblemDef } from './civicProblems';
 import { BOSS_ROSTER, RIVER_BOSS_ROSTER, type BossStageDef } from './barks';
 import { TEXTURE_KEYS } from '../game/assetManifest';
+import type { MusicStyle } from '../services/audio';
 
 /**
  * The mandate ladder. A MapDef is everything that makes a map different; the scene and its systems
@@ -42,6 +43,9 @@ export interface MapDef {
   /** Art files that exist for this map (filled in as art lands); loaded when the map starts. */
   art: MapArtFile[];
   hazard: 'flood' | null;
+  music: MusicStyle;
+  /** Map-select card art (16:9). */
+  card: string;
   victoryLine: LocalizedText;
   nextMap: MapId | null;
 }
@@ -105,6 +109,8 @@ export const MAPS: Record<MapId, MapDef> = {
     skins: {},
     art: [],
     hazard: null,
+    music: 'baiao',
+    card: '/assets/og-card.jpg',
     victoryLine: {
       pt: 'Derrotamos o Cartel da Burocracia e iluminamos {city} inteira (+3.000 pts)!',
       en: 'We defeated the Bureaucracy Cartel and transformed all of {city} (+3,000 pts)!',
@@ -115,7 +121,7 @@ export const MAPS: Record<MapId, MapDef> = {
     id: 'river',
     order: 2,
     mandate: { pt: 'Governo do Estado', en: 'State Government' },
-    cityName: 'Porto Açaí',
+    cityName: 'Maré Alta',
     progressLabel: { pt: 'Solarpunk', en: 'Solarpunk' },
     districts: RIVER_DISTRICTS,
     districtsById: byId(RIVER_DISTRICTS),
@@ -143,6 +149,8 @@ export const MAPS: Record<MapId, MapDef> = {
     },
     art: RIVER_ART_ALL.filter((f) => RIVER_ART_READY.includes(f.path.slice(R.length))),
     hazard: 'flood',
+    music: 'carimbo',
+    card: '/assets/maps/river/map_card_river.jpg',
     victoryLine: {
       pt: 'Derrubamos o Governador-Sombra e a água voltou a ser do povo de {city} (+3.000 pts)!',
       en: "We toppled the Shadow Governor and {city}'s water belongs to the people again (+3,000 pts)!",
@@ -154,8 +162,8 @@ export const MAPS: Record<MapId, MapDef> = {
 export const MAP_LADDER: MapId[] = ['goiania', 'river'];
 
 /** Ladder entries that aren't playable yet, shown on the map select. */
-export const MAP_TEASERS: { order: number; mandate: LocalizedText; name: LocalizedText; style: 'silhouette' | 'locked' }[] = [
-  { order: 3, mandate: { pt: 'Força-Tarefa Federal', en: 'Federal Task Force' }, name: { pt: 'Amazônia em Chamas', en: 'Amazon on Fire' }, style: 'silhouette' },
+export const MAP_TEASERS: { order: number; mandate: LocalizedText; name: LocalizedText; style: 'silhouette' | 'locked'; card?: string }[] = [
+  { order: 3, mandate: { pt: 'Força-Tarefa Federal', en: 'Federal Task Force' }, name: { pt: 'Amazônia em Chamas', en: 'Amazon on Fire' }, style: 'silhouette', card: '/assets/maps/river/map_card_locked.jpg' },
   { order: 4, mandate: { pt: 'Presidência', en: 'Presidency' }, name: { pt: 'Brasília', en: 'Brasília' }, style: 'locked' },
 ];
 

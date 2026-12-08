@@ -25,6 +25,11 @@ const PLAYER_SLOW = 0.62;
 const ENEMY_SLOW = 0.7;
 const DRAIN_RADIUS_CELLS = 1;
 const WATER_KEY = 'river_flood_water';
+const WALKWAY_KEY = 'river_walkway';
+/** City blocks are centred on 180 + 360k, so roads run along multiples of 360: one each side of the plaza. */
+const WALK_X = HALF_WORLD - 180;
+const WALK_Y = HALF_WORLD + 180;
+const DRAIN_FIXED_KEY = 'river_drain_fixed';
 
 type Phase = 'dry' | 'warn' | 'up';
 
@@ -37,6 +42,8 @@ export class HazardSystem {
   private level = 0;
   private gfx: Phaser.GameObjects.Graphics | null = null;
   private waterTiles: Phaser.GameObjects.TileSprite[] = [];
+  /** Walkways and fixed drain gardens: map dressing that lives for the run. */
+  private props: Phaser.GameObjects.Image[] = [];
 
   constructor(readonly s: ArenaScene) {}
 
@@ -59,12 +66,13 @@ export class HazardSystem {
         const cx = (gx + 0.5) * CELL;
         const cy = (gy + 0.5) * CELL;
         const nearPlaza = Math.hypot(cx - HALF_WORLD, cy - HALF_WORLD) < CELL * 2.2;
-        // Stilt walkways: the two avenues through the plaza stay dry.
-        const walkway = Math.abs(cx - HALF_WORLD) < CELL * 0.6 || Math.abs(cy - HALF_WORLD) < CELL * 0.6;
+        // Stilt walkways: the two roads beside the plaza stay dry.
+        const walkway = Math.abs(cx - WALK_X) < CELL || Math.abs(cy - WALK_Y) < CELL;
         this.wet.push(!nearPlaza && !walkway && rng() < WET_SHARE);
       }
     }
     this.gfx = this.s.add.graphics().setDepth(3);
+    this.placeWalkways();
     if (this.s.textures.exists(WATER_KEY)) {
       for (let i = 0; i < this.wet.length; i++) {
         if (!this.wet[i]) continue;
@@ -86,6 +94,8 @@ export class HazardSystem {
     this.gfx = null;
     this.waterTiles.forEach((t) => t.destroy());
     this.waterTiles = [];
+    this.props.forEach((p) => p.destroy());
+    this.props = [];
     this.wet = [];
   }
 
@@ -93,6 +103,11 @@ export class HazardSystem {
     const gx = Phaser.Math.Clamp(Math.floor(x / CELL), 0, GRID - 1);
     const gy = Phaser.Math.Clamp(Math.floor(y / CELL), 0, GRID - 1);
     return gy * GRID + gx;
+  }
+
+  /** True while the tide is up (Boto Guardião's power window). */
+  get tideUp() {
+    return this.active && this.level > 0.5;
   }
 
   isFlooded(x: number, y: number) {
@@ -106,8 +121,11 @@ export class HazardSystem {
   }
 
   /** A drainage fix at (x, y): dry the surrounding cells for the rest of the run. */
-  drainAround(x: number, y: number) {
+  drainAround(x: number, y: number, showGarden = false) {
     if (!this.active) return;
+    if (showGarden && this.s.textures.exists(DRAIN_FIXED_KEY)) {
+      this.props.push(this.s.add.image(x, y + 10, DRAIN_FIXED_KEY).setDepth(3.5).setScale(0.9));
+    }
     const c = this.cellAt(x, y);
     const gx = c % GRID;
     const gy = Math.floor(c / GRID);
@@ -131,6 +149,21 @@ export class HazardSystem {
     });
     if (dried > 0) {
       this.s.fx.spawnFloatingText(x, y - 60, this.s.lang === 'pt' ? 'MARÉ CONTIDA AQUI!' : 'FLOOD HELD BACK HERE!', '#7dd3fc', 15);
+    }
+  }
+
+  /** Stilt walkways along the two dry avenues (they stay above the tide). */
+  private placeWalkways() {
+    if (!this.s.textures.exists(WALKWAY_KEY)) return;
+    const STEP = 200;
+    const clearOfPlaza = (x: number, y: number) => Math.hypot(x - HALF_WORLD, y - HALF_WORLD) > 300;
+    for (let p = STEP / 2; p < WORLD_SIZE; p += STEP) {
+      if (clearOfPlaza(p, WALK_Y)) {
+        this.props.push(this.s.add.image(p, WALK_Y, WALKWAY_KEY).setDepth(2.6).setScale(0.95));
+      }
+      if (clearOfPlaza(WALK_X, p)) {
+        this.props.push(this.s.add.image(WALK_X, p, WALKWAY_KEY).setDepth(2.6).setScale(0.95).setAngle(90));
+      }
     }
   }
 
