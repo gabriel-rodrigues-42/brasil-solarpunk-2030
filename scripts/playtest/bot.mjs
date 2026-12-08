@@ -32,7 +32,7 @@ const setHeld = async (want) => {
 
 await send('Runtime.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 430, height: 932, deviceScaleFactor: 1, mobile: false });
-await send('Page.navigate', { url: `${process.env.PLAYTEST_URL ?? 'http://localhost:5173'}/?mute=1${process.env.SEED ? `&seed=${process.env.SEED}` : ''}` });
+await send('Page.navigate', { url: `${process.env.PLAYTEST_URL ?? 'http://localhost:5173'}/?mute=1${process.env.SEED ? `&seed=${process.env.SEED}` : ''}${process.env.MAP ? `&map=${process.env.MAP}` : ''}` });
 // Cold Vite dev servers (CI) can take a while: wait up to 60 s for the PLAY button, then for the run to start.
 const PLAY = `[...document.querySelectorAll('button')].find(b => /JOGAR|PLAY/i.test(b.textContent))`;
 for (let i = 0; i < 120 && !(await ev(`Boolean(${PLAY})`)); i++) await sleep(500);

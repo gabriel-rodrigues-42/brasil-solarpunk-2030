@@ -162,7 +162,9 @@ export function App() {
     setSummary(null);
     setPaused(false);
     setScreen('playing');
-    const map = getMap(profile.selectedMap);
+    // Dev/bot only: `?map=<id>` plays any map regardless of unlocks.
+    const devMap = import.meta.env.DEV ? new URLSearchParams(location.search).get('map') : null;
+    const map = getMap(devMap ?? profile.selectedMap);
     const isMap1 = map.id === 'goiania';
     const startConfig: StartRunConfig = {
       mapId: map.id,
