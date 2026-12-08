@@ -108,8 +108,10 @@ Logs and screenshots go to `playtest-out/` (gitignored). `<mode>_log.json` inclu
 
 Analytics are cookieless:
 - the visitor id lives in memory only, so a reload counts as a new visitor;
-- there are no person profiles, and analytics stores nothing on the device;
-- events are gameplay-only (for example `run_start`, `district_done`, `boss_spawn`, `death`, `arsenal`, `hint`, `feedback`, `share_click`, `proposal_open`). The optional feedback text asks players not to include personal data;
+- there are no person profiles, and analytics stores nothing on the device (posthog-js runs with in-memory persistence);
+- only gameplay events are sent (for example `run_start`, `district_done`, `boss_spawn`, `death`, `arsenal`, `hint`, `feedback`, `share_click`, `proposal_open`), plus crash reports for uncaught errors. The optional feedback text asks players not to include personal data;
+- autocapture, pageviews, session replay and surveys are disabled in code, whatever the PostHog dashboard says;
+- the SDK is lazy-loaded only when `VITE_POSTHOG_KEY` is set at build time, and never in dev or `?mute=1` bot runs;
 - one-time hints remember what you've seen in localStorage, on this device only, and that is never sent anywhere.
 
 The pause menu tells players this.
