@@ -264,17 +264,16 @@ export function TitleScreen({
 
             <div className="my-auto space-y-5 lg:space-y-6">
               {/* Heroic Title Lockup */}
-              <div className="animate-logo-pop text-left">
-                <div className="comic-ribbon-emerald rounded-xl px-3.5 py-1 text-xs lg:text-sm font-black tracking-widest uppercase">
+              <div className="animate-logo-pop flex flex-col items-center text-center">
+                <div className="comic-ribbon-outline rounded-xl px-3.5 py-1 text-xs lg:text-sm font-black tracking-widest uppercase">
                   <span>{tText(UI_STRINGS.subtitle, lang)}</span>
                 </div>
-                <h1 className="game-logo-text mt-3 text-5xl lg:text-6xl xl:text-[66px] leading-[0.95]">
-                  <span className="text-[#10b981] block">
-                    {tText(UI_STRINGS.titleMain, lang)}
-                  </span>
-                  <span className="text-[#facc15]">2030</span>
+                {/* White comic lettering with a green ink border; only 2030 gets a yellow paint splash */}
+                <h1 className="game-logo-light mt-3.5 text-5xl lg:text-6xl xl:text-[68px] leading-[0.98]">
+                  <span className="block">{tText(UI_STRINGS.titleMain, lang)}</span>
+                  <span className="logo-splash mt-1">2030</span>
                 </h1>
-                <p className="mt-2.5 text-sm lg:text-base font-bold text-[#1d4537] leading-relaxed">
+                <p className="mt-3.5 max-w-md text-sm lg:text-base font-bold text-[#1d4537] leading-relaxed">
                   {tText(UI_STRINGS.tagline, lang)}
                 </p>
               </div>
