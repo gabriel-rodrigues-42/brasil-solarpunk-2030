@@ -1,6 +1,6 @@
 import type { LocalizedText } from '../i18n/translations';
 
-export type EnemyKind = 'lobbyist' | 'mercenary' | 'disinfo_bot' | 'influencer' | 'enforcer' | 'boss_baron';
+export type EnemyKind = 'lobbyist' | 'mercenary' | 'disinfo_bot' | 'influencer' | 'enforcer' | 'boss_baron' | 'camp';
 
 export interface EnemyDef {
   kind: EnemyKind;
@@ -94,5 +94,18 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     shoots: true,
     shootCooldownMs: 1800,
     isBoss: true,
+  },
+  camp: {
+    // Map 3: an illegal mining camp. A stationary structure: weapons wear it down; it never moves or touches.
+    kind: 'camp',
+    textureKey: 'fire_camp',
+    name: { pt: 'Garimpo Ilegal', en: 'Illegal Mining Camp' },
+    baseHp: 1500,
+    baseSpeed: 0,
+    contactDamage: 0,
+    xpValue: 60,
+    scoreValue: 400,
+    radius: 58,
+    shoots: false,
   },
 };

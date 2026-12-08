@@ -1,4 +1,4 @@
-import { skinAnimKey } from '../mapArt';
+import { allySheetAnimKey } from '../mapArt';
 import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../../assetManifest';
 import { gameBus } from '../../eventBus';
@@ -155,7 +155,12 @@ export class ProgressionSystem {
 
     this.s.gratitude -= cost;
     const pool = this.s.allyPool;
-    const def = pool[this.s.allies.length % pool.length];
+    this.spawnAlly(pool[this.s.allies.length % pool.length], this.s.player.x, this.s.player.y);
+  }
+
+  /** Adds an ally to the squad (hired, or freed from a Map 3 camp). */
+  spawnAlly(def: AllyDef, x: number, y: number) {
+    if (this.s.allies.length >= MAX_ALLIES) return;
     const texMap: Record<AllyDef['id'], string> = {
       bodyguard: TEXTURE_KEYS.allyBodyguard,
       solar_volunteer: TEXTURE_KEYS.allyVolunteer,
@@ -163,6 +168,7 @@ export class ProgressionSystem {
       journalist: TEXTURE_KEYS.allyJournalist,
       boto: TEXTURE_KEYS.allyDrone,
       rede: TEXTURE_KEYS.allyVolunteer,
+      brigadista: TEXTURE_KEYS.allyVolunteer,
     };
     const animMap: Record<AllyDef['id'], string> = {
       bodyguard: 'ally_bodyguard_act',
@@ -171,26 +177,27 @@ export class ProgressionSystem {
       journalist: 'ally_journalist_act',
       boto: 'ally_drone_act',
       rede: 'ally_volunteer_act',
+      brigadista: 'ally_volunteer_act',
     };
-    // River allies wear their own sheet once it lands, else a tinted stand-in.
-    const ownSheet = def.id === 'boto' ? 'river_ally_boto' : def.id === 'rede' ? 'river_ally_rede' : null;
-    const useOwn = ownSheet !== null && this.s.anims.exists(skinAnimKey(ownSheet, animMap[def.id]));
+    // Map-reward allies wear their own sheet once it's loaded, else a tinted stand-in.
+    const ownSheet = def.sheet?.key ?? null;
+    const useOwn = ownSheet !== null && this.s.anims.exists(allySheetAnimKey(ownSheet));
     const baseScale = 0.25;
-    const shadow = this.s.add.image(this.s.player.x, this.s.player.y + 16, TEXTURE_KEYS.shadowOval).setScale(0.64).setDepth(5);
+    const shadow = this.s.add.image(x, y + 16, TEXTURE_KEYS.shadowOval).setScale(0.64).setDepth(5);
     const sprite = this.s.add
-      .sprite(this.s.player.x, this.s.player.y, useOwn ? ownSheet! : texMap[def.id], 0)
+      .sprite(x, y, useOwn ? ownSheet! : texMap[def.id], 0)
       .setScale(baseScale)
       .setOrigin(0.5, 0.78)
       .setDepth(22);
-    sprite.play(useOwn ? skinAnimKey(ownSheet!, animMap[def.id]) : animMap[def.id]);
+    sprite.play(useOwn ? allySheetAnimKey(ownSheet!) : animMap[def.id]);
     if (ownSheet && !useOwn) sprite.setTint(def.color);
     const angle = (this.s.allies.length / Math.max(1, this.s.allies.length + 1)) * Math.PI * 2;
     this.s.allies.push({ def, sprite, shadow, baseScale, angle, fireTimer: 260 });
 
     soundEngine.playHireAlly();
     haptics.trigger('gratitude');
-    this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 92, def.color, 360);
-    this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 36, `+ ${def.name[this.s.lang]}!`, '#fef08a', 16);
+    this.s.fx.spawnRing(x, y, 92, def.color, 360);
+    this.s.fx.spawnFloatingText(x, y - 36, `+ ${def.name[this.s.lang]}!`, '#fef08a', 16);
     this.s.hud.emitHud();
   }
 
@@ -453,6 +460,7 @@ export class ProgressionSystem {
     const candidates: WeaponChoiceOption[] = [];
     const slotsFull = this.ownedCount(this.s.weaponLevels) >= MAX_WEAPON_SLOTS;
     for (const w of WEAPONS) {
+      if (w.unlockedBy && !this.s.clearedMaps.includes(w.unlockedBy)) continue;
       const cur = this.s.weaponLevels[w.id] ?? 0;
       if (cur === 0 && slotsFull) continue;
       if (cur < w.maxLevel) {

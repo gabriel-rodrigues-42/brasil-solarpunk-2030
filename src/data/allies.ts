@@ -1,6 +1,6 @@
 import type { LocalizedText } from '../i18n/translations';
 
-export type AllyTypeId = 'bodyguard' | 'solar_volunteer' | 'audit_drone' | 'journalist' | 'boto' | 'rede';
+export type AllyTypeId = 'bodyguard' | 'solar_volunteer' | 'audit_drone' | 'journalist' | 'boto' | 'rede' | 'brigadista';
 
 export interface AllyDef {
   id: AllyTypeId;
@@ -12,6 +12,8 @@ export interface AllyDef {
   damage: number;
   orbitRadius: number;
   blocksBullets: boolean;
+  /** The ally's own 2-frame sheet (512×256), loaded at run start once the ally is unlocked. */
+  sheet?: { key: string; path: string };
 }
 
 export const ALLIES: AllyDef[] = [
@@ -100,6 +102,7 @@ export const RIVER_ALLIES: AllyDef[] = [
     damage: 26,
     orbitRadius: 80,
     blocksBullets: false,
+    sheet: { key: 'river_ally_boto', path: '/assets/maps/river/ally_boto_sheet.png' },
   },
   {
     id: 'rede',
@@ -111,10 +114,31 @@ export const RIVER_ALLIES: AllyDef[] = [
     damage: 22,
     orbitRadius: 58,
     blocksBullets: true,
+    sheet: { key: 'river_ally_rede', path: '/assets/maps/river/ally_rede_sheet.png' },
   },
 ];
 
+/** Earned by clearing Map 3 (and freed from the mining camps while playing it): puts out nearby fires. */
+export const BRIGADISTA: AllyDef = {
+  id: 'brigadista',
+  icon: '🚒',
+  color: 0xfacc15,
+  name: { pt: 'Brigadista', en: 'Forest Firefighter' },
+  role: { pt: 'Jato d\'água: apaga focos perto dele e empurra inimigos.', en: 'Water jet: puts out nearby fires and pushes enemies back.' },
+  fireCooldownMs: 820,
+  damage: 22,
+  orbitRadius: 76,
+  blocksBullets: false,
+  sheet: { key: 'fire_ally_brigadista', path: '/assets/maps/fire/ally_brigadista_sheet.png' },
+};
+
 /** Hiring rotation for a run: the base four, plus map-clear unlocks. */
 export function allyPool(clearedMaps: readonly string[]): AllyDef[] {
-  return clearedMaps.includes('river') ? [...ALLIES, ...RIVER_ALLIES] : ALLIES;
+  const pool = [...ALLIES];
+  if (clearedMaps.includes('river')) pool.push(...RIVER_ALLIES);
+  if (clearedMaps.includes('fire')) pool.push(BRIGADISTA);
+  return pool;
 }
+
+/** Every ally that has its own sheet (for loading and animation setup). */
+export const ALLY_SHEETS = [...RIVER_ALLIES, BRIGADISTA].flatMap((a) => (a.sheet ? [a.sheet] : []));

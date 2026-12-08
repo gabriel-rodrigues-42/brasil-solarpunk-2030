@@ -9,7 +9,8 @@ export type WeaponId =
   | 'civic_nova'
   | 'photovoltaic_cannon'
   | 'ciclovia_solar'
-  | 'seed_bomb';
+  | 'seed_bomb'
+  | 'aviao_tanque';
 
 export interface WeaponEvolutionDef {
   /** Evolves at max level with EITHER this law passed (civic route) OR this passive owned (build route). */
@@ -30,6 +31,8 @@ export interface WeaponDef {
   baseDamage: number;
   baseCooldownMs: number;
   evolution?: WeaponEvolutionDef;
+  /** Only offered once this map has been cleared (a map reward, kept for every map). */
+  unlockedBy?: string;
 }
 
 export const WEAPONS: WeaponDef[] = [
@@ -238,6 +241,24 @@ export const WEAPONS: WeaponDef[] = [
         en: 'EVOLUTION: +1 bomb and roots that hold for 2.5 s!',
       },
     },
+  },
+  {
+    id: 'aviao_tanque',
+    icon: '✈️',
+    color: '#38bdf8',
+    name: { pt: 'Avião-Tanque', en: 'Water Bomber' },
+    description: {
+      pt: 'Um avião de combate a incêndio despeja uma cortina d\'água em linha: dano em quem estiver nela e apaga todo fogo que cruzar.',
+      en: 'A firefighting plane drops a water curtain in a line: damages everything under it and puts out every fire it crosses.',
+    },
+    upgradeDesc: {
+      pt: '+25% dano, cortina mais larga e passadas mais frequentes.',
+      en: '+25% damage, a wider curtain and more frequent passes.',
+    },
+    maxLevel: 5,
+    baseDamage: 60,
+    baseCooldownMs: 5200,
+    unlockedBy: 'fire',
   },
 ];
 

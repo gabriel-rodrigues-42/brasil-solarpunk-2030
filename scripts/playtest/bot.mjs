@@ -55,7 +55,12 @@ const STATE = `(() => {
     dmg: JSON.stringify(Object.fromEntries(Object.entries(s.damageBySource ?? {}).map(([k, v]) => [k, Math.round(v)]))), evolved: s.evolvedWeapons ? s.evolvedWeapons.size : 0, chests: s.chestsOpened ?? 0, token: s.reviveToken ?? null,
     hs: s.hotspots.map((h) => [h.x, h.y]),
     ch: s.pickups.filter((p) => p.kind === 'chest').map((p) => [p.sprite.x, p.sprite.y]),
-    en: s.enemies.map((e) => [e.sprite.x, e.sprite.y, e.isBoss ? 1 : 0]),
+    en: s.enemies.filter((e) => e.kind !== 'camp').map((e) => [e.sprite.x, e.sprite.y, e.isBoss ? 1 : 0]),
+    // Map 3: live mining camps, the share of the map on fire (now / peak) and whether we stand in fire.
+    camps: s.enemies.filter((e) => e.kind === 'camp').map((e) => [e.sprite.x, e.sprite.y]),
+    burn: s.fire?.active ? Math.round(s.fire.burnShare * 100) : undefined,
+    peakBurn: s.fire?.active ? Math.round(s.fire.peakBurnShare * 100) : undefined,
+    inFire: s.fire?.active ? s.fire.isBurning(p.x, p.y) : false,
   };
 })()`;
 const log = []; let lastLog = -99; let lastShop = 0; let deadAt = null; let revives = 0; let deathCause = null;
@@ -87,8 +92,9 @@ while ((Date.now() - t0) / 1000 < wallSec) {
   prevLock = st.lock;
   if (st.t - lastLog >= 15) {
     lastLog = st.t;
-    const { hs, en, ch, px, py, cause, ...rest } = st;
-    rest.hotspots = hs.length; log.push(rest); console.log(JSON.stringify(rest));
+    const { hs, en, ch, px, py, cause, camps, inFire, ...rest } = st;
+    rest.hotspots = hs.length;
+    if (st.burn !== undefined) rest.camps = camps.length; log.push(rest); console.log(JSON.stringify(rest));
     if ([30, 60, 120, 180, 240, 300, 360].some((m) => Math.abs(st.t - m) < 8)) await shot(`t${st.t}`);
   }
   if (!st.running || modal === 'gameover' || st.t >= maxSec) { deadAt = st.t; deathCause = st.t >= maxSec ? null : st.cause; await shot('end'); break; }
@@ -96,6 +102,12 @@ while ((Date.now() - t0) / 1000 < wallSec) {
     let tx = st.px, ty = st.py;
     const near = st.en.filter(([x, y]) => Math.hypot(x - st.px, y - st.py) < 150);
     if (st.hs.length) { const h = st.hs.reduce((a, b) => (Math.hypot(a[0] - st.px, a[1] - st.py) < Math.hypot(b[0] - st.px, b[1] - st.py) ? a : b)); tx = h[0]; ty = h[1]; }
+    // Map 3: a live camp closer than the nearest deed gets shut down first (stand off ~170 px so weapons reach it).
+    if (st.camps.length) {
+      const c = st.camps.reduce((a, b) => (Math.hypot(a[0] - st.px, a[1] - st.py) < Math.hypot(b[0] - st.px, b[1] - st.py) ? a : b));
+      const dc = Math.hypot(c[0] - st.px, c[1] - st.py);
+      if (!st.hs.length || dc < Math.hypot(tx - st.px, ty - st.py) * 0.8) { tx = c[0] + ((st.px - c[0]) / Math.max(1, dc)) * 170; ty = c[1] + ((st.py - c[1]) / Math.max(1, dc)) * 170; }
+    }
     if (st.ch.length && !st.boss) { tx = st.ch[0][0]; ty = st.ch[0][1]; } // boss chest first
     let dx = tx - st.px, dy = ty - st.py;
     if ((!st.hs.length || st.hp < st.maxHp * 0.4) && near.length) { // no deed to do, or low HP: kite away from the crowd

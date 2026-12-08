@@ -11,7 +11,15 @@ export type CivicProblemId =
   | 'drain_garden'
   | 'river_cleanup'
   | 'clinic_boat'
-  | 'school_boat';
+  | 'school_boat'
+  // Map 3 (forest frontier)
+  | 'apagar_foco'
+  | 'replantar'
+  | 'libertar_trabalhadores'
+  | 'afundar_balsa';
+
+/** Map 3: what a finished deed does to the fire grid (FireSystem). */
+export type FireDeedEffect = 'extinguish' | 'replant' | 'free_workers' | 'sink_dredge';
 
 export interface CivicProblemDef {
   id: CivicProblemId;
@@ -25,6 +33,10 @@ export interface CivicProblemDef {
   fixDurationSec: number;
   /** Map 2: fixing it permanently dries the flood around the spot. */
   drainsFlood?: boolean;
+  /** Map prop drawn at the spot while the deed is open (texture key; skipped if not loaded). */
+  propKey?: string;
+  /** Map 3: what finishing it does to the forest. */
+  fireEffect?: FireDeedEffect;
 }
 
 export const CIVIC_PROBLEMS: CivicProblemDef[] = [
@@ -166,6 +178,7 @@ export const RIVER_CIVIC_PROBLEMS: CivicProblemDef[] = [
     solarpunkGain: 1.1,
     fixDurationSec: 2.4,
     drainsFlood: true,
+    propKey: 'river_drain_broken',
   },
   {
     id: 'river_cleanup',
@@ -208,5 +221,71 @@ export const RIVER_CIVIC_PROBLEMS: CivicProblemDef[] = [
     baseGratitude: 15,
     solarpunkGain: 0.9,
     fixDurationSec: 2.4,
+  },
+];
+
+/** Map 3 deeds: put out a fire, replant, free workers, sink a dredge. */
+export const FIRE_CIVIC_PROBLEMS: CivicProblemDef[] = [
+  {
+    id: 'apagar_foco',
+    beaconKey: 'beacon_river',
+    color: 0x38bdf8,
+    title: { pt: 'Foco de Incêndio', en: 'Wildfire Front' },
+    actionLabel: { pt: 'Apagando o foco...', en: 'Putting out the fire...' },
+    vignette: {
+      pt: 'Fogo apagado! A brigada da vila segurou a linha antes de chegar na roça.',
+      en: "Fire's out! The village brigade held the line before it reached the fields.",
+    },
+    baseGratitude: 16,
+    solarpunkGain: 1.4,
+    fixDurationSec: 2.3,
+    fireEffect: 'extinguish',
+  },
+  {
+    id: 'replantar',
+    beaconKey: 'beacon_community',
+    color: 0x4ade80,
+    title: { pt: 'Clareira Queimada', en: 'Burnt Clearing' },
+    actionLabel: { pt: 'Replantando mudas nativas...', en: 'Planting native saplings...' },
+    vignette: {
+      pt: 'Mil mudas de castanheira e açaí no chão. A floresta volta a respirar!',
+      en: 'A thousand Brazil-nut and açaí saplings planted. The forest breathes again!',
+    },
+    baseGratitude: 15,
+    solarpunkGain: 1.6,
+    fixDurationSec: 2.5,
+    fireEffect: 'replant',
+  },
+  {
+    id: 'libertar_trabalhadores',
+    beaconKey: 'beacon_cartorio',
+    color: 0xfacc15,
+    title: { pt: 'Trabalhadores Presos no Garimpo', en: 'Workers Held at the Mine' },
+    actionLabel: { pt: 'Abrindo o cercado...', en: 'Opening the pen...' },
+    vignette: {
+      pt: 'Libertados! Seu Raimundo e a turma viraram brigadistas com carteira assinada.',
+      en: 'Freed! Seu Raimundo and his crew are now brigadistas with real contracts.',
+    },
+    baseGratitude: 18,
+    solarpunkGain: 1.1,
+    fixDurationSec: 2.6,
+    propKey: 'fire_worker_pen',
+    fireEffect: 'free_workers',
+  },
+  {
+    id: 'afundar_balsa',
+    beaconKey: 'beacon_audit',
+    color: 0xfb923c,
+    title: { pt: 'Balsa de Garimpo no Rio', en: 'Mining Dredge on the River' },
+    actionLabel: { pt: 'Inutilizando a balsa...', en: 'Disabling the dredge...' },
+    vignette: {
+      pt: 'Balsa desligada: sem mercúrio, o rio clareou e os peixes voltaram!',
+      en: 'Dredge shut down: no more mercury, the river cleared and the fish came back!',
+    },
+    baseGratitude: 17,
+    solarpunkGain: 1.3,
+    fixDurationSec: 2.6,
+    propKey: 'fire_dredge_raft',
+    fireEffect: 'sink_dredge',
   },
 ];

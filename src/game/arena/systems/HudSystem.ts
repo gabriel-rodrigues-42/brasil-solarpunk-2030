@@ -50,6 +50,9 @@ export class HudSystem {
       ny: h.y / WORLD_SIZE,
       kind: 'hotspot',
     }));
+    for (const e of this.s.enemies) {
+      if (e.kind === 'camp') radarPoints.push({ nx: e.sprite.x / WORLD_SIZE, ny: e.sprite.y / WORLD_SIZE, kind: 'camp' });
+    }
     if (activeBoss) {
       radarPoints.push({
         nx: activeBoss.sprite.x / WORLD_SIZE,
@@ -59,6 +62,7 @@ export class HudSystem {
     }
 
     const snapshot: HudSnapshot = {
+      meter: { label: this.s.mapDef.progressLabel, icon: this.s.mapDef.hazard === 'fire' ? 'forest' : 'sun' },
       hp: Math.ceil(this.s.hp),
       maxHp: this.s.maxHp,
       shieldSec: this.s.shieldSec,

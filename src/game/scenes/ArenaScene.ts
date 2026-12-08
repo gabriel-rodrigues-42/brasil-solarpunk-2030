@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
 import type { AutoUpgradeToast, DistrictId, HudSnapshot, StartRunConfig } from '../types';
-import { MAPS, getMap, type MapDef } from '../../data/maps';
+import { MAPS, SHARED_REWARD_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
-import { registerSkinAnimations } from '../arena/mapArt';
+import { registerAllyAnimations, registerSkinAnimations } from '../arena/mapArt';
 import { type WeaponId } from '../../data/weapons';
 import { type PassiveId } from '../../data/passives';
 import { type LawId } from '../../data/laws';
@@ -27,6 +27,7 @@ import { PickupSystem } from '../arena/systems/PickupSystem';
 import { PlayerSystem } from '../arena/systems/PlayerSystem';
 import { HudSystem } from '../arena/systems/HudSystem';
 import { HazardSystem } from '../arena/systems/HazardSystem';
+import { FireSystem } from '../arena/systems/FireSystem';
 
 export class ArenaScene extends Phaser.Scene {
   // Systems (src/game/arena/systems): behaviour lives there, run state lives here.
@@ -42,6 +43,7 @@ export class ArenaScene extends Phaser.Scene {
   readonly playerSys = new PlayerSystem(this);
   readonly hud = new HudSystem(this);
   readonly hazard = new HazardSystem(this);
+  readonly fire = new FireSystem(this);
 
   running = false;
   paused = false;
@@ -53,6 +55,8 @@ export class ArenaScene extends Phaser.Scene {
   mapDef: MapDef = MAPS.goiania;
   /** Ally hiring rotation for this run (base four + map-clear unlocks). */
   allyPool: AllyDef[] = ALLIES;
+  /** Maps this player has cleared (unlocks map-reward allies and weapons). */
+  clearedMaps: string[] = [];
   citySlug = 'goiania';
   cityName = 'Goiânia';
   citySeed = 20261207;
@@ -164,6 +168,7 @@ export class ArenaScene extends Phaser.Scene {
     photovoltaic_cannon: 0,
     ciclovia_solar: 0,
     seed_bomb: 0,
+    aviao_tanque: 0,
   };
   orbitBladeSprites: Phaser.GameObjects.Image[] = [];
   /** Ciclovia Solar trail segments, drawn into one ground-level Graphics. */
@@ -560,19 +565,29 @@ export class ArenaScene extends Phaser.Scene {
   /** Loads the map's own art (if any is listed and not loaded yet), then starts the run. */
   startNewRun(cfg: StartRunConfig) {
     const map = getMap(cfg.mapId);
-    const missing = map.art.filter((f) => !this.textures.exists(f.key));
-    if (missing.length === 0) {
+    const cleared = cfg.clearedMaps ?? [];
+    // The map's own art, plus the sheets of unlocked reward allies and the reward weapon's art.
+    const allySheets = allyPool(cleared).flatMap((a) => (a.sheet ? [a.sheet] : []));
+    const wanted: MapArtFile[] = [
+      ...map.art,
+      ...allySheets.map((sh) => ({ key: sh.key, path: sh.path, frame: 256 })),
+      ...(cleared.includes('fire') ? SHARED_REWARD_ART : []),
+    ];
+    const missing = wanted.filter((f, i) => !this.textures.exists(f.key) && wanted.findIndex((g) => g.key === f.key) === i);
+    const ready = () => {
+      registerSkinAnimations(this, map);
+      registerAllyAnimations(this, allySheets.map((sh) => sh.key));
       this.beginRun(cfg, map);
+    };
+    if (missing.length === 0) {
+      ready();
       return;
     }
     for (const f of missing) {
       if (f.frame) this.load.spritesheet(f.key, f.path, { frameWidth: f.frame, frameHeight: f.frame });
       else this.load.image(f.key, f.path);
     }
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      registerSkinAnimations(this, map);
-      this.beginRun(cfg, map);
-    });
+    this.load.once(Phaser.Loader.Events.COMPLETE, ready);
     this.load.start();
   }
 
@@ -603,7 +618,8 @@ export class ArenaScene extends Phaser.Scene {
     this.mapDef = map;
     soundEngine.stopMusic();
     soundEngine.setMusicStyle(map.music);
-    this.allyPool = allyPool(cfg.clearedMaps ?? []);
+    this.clearedMaps = [...(cfg.clearedMaps ?? [])];
+    this.allyPool = allyPool(this.clearedMaps);
     this.applyGroundSkin();
     reseedRandom();
     soundEngine.unlock();
@@ -626,7 +642,6 @@ export class ArenaScene extends Phaser.Scene {
     this.clearRunEntities();
     this.world.buildCityLayout(this.citySeed);
     this.hazard.reset(this.citySeed);
-    this.world.updateAtmosphere(0);
 
     // Apply permanent Projetos de Bairro meta perks
     const clinicLv = cfg.metaLevels.solar_clinic ?? 0;
@@ -654,7 +669,8 @@ export class ArenaScene extends Phaser.Scene {
     this.level = 1;
     this.gratitude = seedLv * 10;
     this.gratitudeEarned = seedLv * 10;
-    this.solarpunkPct = 0;
+    this.solarpunkPct = map.startPct;
+    this.world.updateAtmosphere(map.startPct);
     this.reachedSolarpunk100 = false;
     this.victoryOffered = false;
     this.victoryHold = false;
@@ -712,6 +728,7 @@ export class ArenaScene extends Phaser.Scene {
       photovoltaic_cannon: 900,
       ciclovia_solar: 0,
       seed_bomb: 800,
+      aviao_tanque: 2500,
     };
 
     this.dashTimerMs = 0;
@@ -731,6 +748,9 @@ export class ArenaScene extends Phaser.Scene {
     this.vignetteText = null;
     this.vignetteTimerMs = 0;
     this.activeFix = null;
+
+    // Map 3: the fire grid and one mining camp per district (after the layout, before the first deeds).
+    this.fire.reset();
 
     // Open with 2 civic objectives (NW close to spawn for instant action); the rest refill on the pacing gap.
     this.mandate.spawnCivicHotspot(true, 'nw');
@@ -819,6 +839,8 @@ export class ArenaScene extends Phaser.Scene {
     }
 
     this.hazard.update(dtSec);
+    this.fire.update(dtSec);
+    if (!this.running) return;
     this.playerSys.updatePlayerMovement(dtSec, dtMs);
     this.world.updateBuildingOcclusion();
     this.playerSys.updatePlayerAuraAndPointer();

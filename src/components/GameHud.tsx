@@ -8,7 +8,7 @@ import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { formatTime, formatScore } from '../services/shareCard';
 import { LAWS } from '../data/laws';
-import { GratitudeCrestIcon, HudActionComicIcon, SolarpunkSunIcon, WeaponChip, WeaponEmblem, type HudActionIconKind } from './GameIcons';
+import { GratitudeCrestIcon, HudActionComicIcon, MeterIcon, WeaponChip, WeaponEmblem, type HudActionIconKind } from './GameIcons';
 
 interface GameHudProps {
   lang: Lang;
@@ -206,9 +206,17 @@ function GameHudView({
           {/* Center: Phase + Districts + Solarpunk % + Gratitude + Timer/Score */}
           <div className="flex-1 min-w-0 max-w-[200px] sm:max-w-[300px] lg:max-w-[400px] h-[76px] sm:h-[88px] lg:h-[96px] rounded-2xl comic-hud-plaque px-2.5 sm:px-3.5 lg:px-4 py-2 flex flex-col justify-between overflow-hidden">
             <div className="flex items-center justify-between gap-1 text-sm sm:text-base font-black tabular-nums">
-              <span className="inline-flex items-center gap-1 text-emerald-900 whitespace-nowrap">
-                <SolarpunkSunIcon className="w-4 h-4 lg:w-5 lg:h-5 shrink-0" />
+              <span
+                className={`inline-flex items-center gap-1 whitespace-nowrap ${
+                  hud.meter.icon === 'forest' && solarPct < 25 ? 'text-rose-700 animate-pulse' : 'text-emerald-900'
+                }`}
+                title={hud.meter.label[lang]}
+              >
+                <MeterIcon icon={hud.meter.icon} className="w-4 h-4 lg:w-5 lg:h-5 shrink-0" />
                 <span>{Math.round(solarPct)}%</span>
+                {hud.meter.icon === 'forest' && (
+                  <span className="hidden sm:inline text-[10px] lg:text-xs font-black uppercase tracking-wide">{hud.meter.label[lang]}</span>
+                )}
               </span>
 
               {hud.overtime ? (
@@ -284,7 +292,9 @@ function GameHudView({
                   className={`absolute rounded-full -translate-x-1/2 -translate-y-1/2 border border-[#0d261e] ${
                     pt.kind === 'boss'
                       ? 'w-2.5 h-2.5 lg:w-3.5 lg:h-3.5 bg-rose-500 animate-pulse'
-                      : 'w-2 h-2 lg:w-2.5 lg:h-2.5 bg-amber-400 shadow-[0_0_4px_#f59e0b]'
+                      : pt.kind === 'camp'
+                        ? 'w-2.5 h-2.5 lg:w-3 lg:h-3 rounded-sm bg-orange-600'
+                        : 'w-2 h-2 lg:w-2.5 lg:h-2.5 bg-amber-400 shadow-[0_0_4px_#f59e0b]'
                   }`}
                   style={{ left: `${pt.nx * 100}%`, top: `${pt.ny * 100}%` }}
                 />

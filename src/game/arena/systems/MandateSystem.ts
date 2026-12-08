@@ -12,7 +12,6 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Civic hotspots, district progress, the Solarpunk meter, phases, threat clock and overtime. */
 
-const DRAIN_BROKEN_KEY = 'river_drain_broken';
 export class MandateSystem {
   constructor(readonly s: ArenaScene) {}
 
@@ -82,6 +81,7 @@ export class MandateSystem {
         this.s.paused = true;
         this.s.playerSys.triggerPose('victory', 2800);
         soundEngine.stopMusic();
+        this.s.fire.celebrate();
         gameBus.emit('modal:victory', this.s.hud.buildRunSummary(true));
       }
     }
@@ -121,7 +121,8 @@ export class MandateSystem {
       const tooCloseToBuilding = this.s.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < 118);
       const tooCloseToHotspot = this.s.hotspots.some((h) => Math.hypot(h.x - x, h.y - y) < 230);
       const tooCloseToCenter = Math.hypot(x - HALF_WORLD, y - HALF_WORLD) < 185;
-      if (!tooCloseToBuilding && !tooCloseToHotspot && !tooCloseToCenter) break;
+      const tooCloseToCamp = this.s.enemies.some((e) => e.kind === 'camp' && Math.hypot(e.sprite.x - x, e.sprite.y - y) < 230);
+      if (!tooCloseToBuilding && !tooCloseToHotspot && !tooCloseToCenter && !tooCloseToCamp) break;
     }
 
     const ring = this.s.add.graphics().setDepth(7);
@@ -140,8 +141,8 @@ export class MandateSystem {
       .setDepth(65);
 
     const prop =
-      def.drainsFlood && this.s.textures.exists(DRAIN_BROKEN_KEY)
-        ? this.s.add.image(x, y + 10, DRAIN_BROKEN_KEY).setDepth(3.5).setScale(0.9)
+      def.propKey && this.s.textures.exists(def.propKey)
+        ? this.s.add.image(x, y + 10, def.propKey).setDepth(3.5).setScale(def.propKey === 'fire_dredge_raft' ? 0.62 : 0.9)
         : undefined;
     this.s.hotspots.push({
       prop,
@@ -159,6 +160,39 @@ export class MandateSystem {
       label,
       pulsePhase: randFloat(0, Math.PI * 2),
     });
+    this.s.fire.onDeedSpawned(this.s.hotspots[this.s.hotspots.length - 1]);
+  }
+
+  /** One deed (or a Map 3 camp) done in a district: count it, and liberate the district at its target. */
+  creditDistrictFix(dId: DistrictId, hx: number, hy: number) {
+    const dp = this.s.districtProgress[dId];
+    const dDef = this.s.mapDef.districtsById[dId];
+    dp.fixed++;
+    if (!dp.completed && dp.fixed >= dDef.targetFixes) {
+      dp.completed = true;
+      track('district_done', { district: dId, t: Math.round(this.s.timeSurvivedSec), n: this.completedDistrictCount(), map: this.s.mapDef.order });
+      this.s.world.transformDistrictBuildings(dId);
+      this.s.score += SCORE_DISTRICT;
+      this.s.playerSys.triggerPose('victory', 950);
+      this.addSolarpunkProgress(8, hx, hy, 560, false);
+      const doneCount = this.completedDistrictCount();
+      if (doneCount >= 2 && this.s.reviveToken === 'locked') {
+        this.s.reviveToken = 'ready';
+        this.s.time.delayedCall(2600, () => {
+          if (!this.s.running) return;
+          this.s.fx.showBanner(
+            this.s.lang === 'pt' ? 'O POVO ESTÁ COM VOCÊ: 1 reviver garantido!' : 'THE PEOPLE HAVE YOUR BACK: 1 free revive!',
+          );
+          this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 160, 0x86efac, 520);
+        });
+      }
+      this.s.fx.showBanner(
+        this.s.lang === 'pt'
+          ? `${this.s.mapDef.hazard === 'fire' ? 'TERRITÓRIO PROTEGIDO' : 'BAIRRO ILUMINADO'}: ${dDef.name.pt.toUpperCase()} (${doneCount}/4)!`
+          : `${this.s.mapDef.hazard === 'fire' ? 'TERRITORY PROTECTED' : 'DISTRICT LIBERATED'}: ${dDef.name.en.toUpperCase()} (${doneCount}/4)!`,
+      );
+    }
+    return dp;
   }
 
   /** Allocation-free count; called from per-frame spawner logic. */
@@ -276,36 +310,10 @@ export class MandateSystem {
 
         this.s.problemsFixed++;
         if (def.drainsFlood) this.s.hazard.drainAround(hx, hy, true);
+        if (def.fireEffect) this.s.fire.onDeedDone(def.fireEffect, h);
         this.s.playerSys.triggerPose('victory', 680);
 
-        // Track named District completion!
-        const dp = this.s.districtProgress[dId];
-        const dDef = this.s.mapDef.districtsById[dId];
-        dp.fixed++;
-        if (!dp.completed && dp.fixed >= dDef.targetFixes) {
-          dp.completed = true;
-          track('district_done', { district: dId, t: Math.round(this.s.timeSurvivedSec), n: this.completedDistrictCount(), map: this.s.mapDef.order });
-          this.s.world.transformDistrictBuildings(dId);
-          this.s.score += SCORE_DISTRICT;
-          this.s.playerSys.triggerPose('victory', 950);
-          this.addSolarpunkProgress(8, hx, hy, 560, false);
-          const doneCount = this.completedDistrictCount();
-          if (doneCount >= 2 && this.s.reviveToken === 'locked') {
-            this.s.reviveToken = 'ready';
-            this.s.time.delayedCall(2600, () => {
-              if (!this.s.running) return;
-              this.s.fx.showBanner(
-                this.s.lang === 'pt' ? 'O POVO ESTÁ COM VOCÊ: 1 reviver garantido!' : 'THE PEOPLE HAVE YOUR BACK: 1 free revive!',
-              );
-              this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 160, 0x86efac, 520);
-            });
-          }
-          this.s.fx.showBanner(
-            this.s.lang === 'pt'
-              ? `BAIRRO ILUMINADO: ${dDef.name.pt.toUpperCase()} (${doneCount}/4)!`
-              : `DISTRICT LIBERATED: ${dDef.name.en.toUpperCase()} (${doneCount}/4)!`,
-          );
-        }
+        const dp = this.creditDistrictFix(dId, hx, hy);
         const totalGratitude = Math.round(def.baseGratitude * this.s.gratitudeMult);
         const starCount = 4;
         const baseStar = Math.floor(totalGratitude / starCount);

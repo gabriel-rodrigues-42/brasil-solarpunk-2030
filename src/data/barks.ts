@@ -90,3 +90,37 @@ export const RIVER_BOSS_ROSTER: BossStageDef[] = [
     tint: 0x7dd3fc,
   },
 ];
+
+/** Map 3 bosses: the financiers behind the illegal gold mining. */
+export const FIRE_BOSS_ROSTER: BossStageDef[] = [
+  {
+    stage: 1,
+    spawnAtSec: 120,
+    isFinalBoss: false,
+    name: { pt: 'O Atravessador do Ouro', en: 'The Gold Middleman' },
+    subtitle: { pt: 'Chefe da Fase 1 • Compra o ouro sem perguntar de onde veio', en: 'Phase 1 Boss • Buys the gold, never asks where it came from' },
+    baseHp: 2200,
+    sheetKey: 'fire_boss_atravessador',
+    tint: 0xfde68a,
+  },
+  {
+    stage: 2,
+    spawnAtSec: 270,
+    isFinalBoss: false,
+    name: { pt: 'O Patrão do Fogo', en: 'The Fire Boss' },
+    subtitle: { pt: 'Chefe da Fase 2 • Anda no fogo e deixa rastro de chamas', en: 'Phase 2 Boss • Walks through fire, leaves a trail of flames' },
+    baseHp: 7000,
+    sheetKey: 'fire_boss_patrao',
+    tint: 0xfb923c,
+  },
+  {
+    stage: 3,
+    spawnAtSec: 400,
+    isFinalBoss: true,
+    name: { pt: 'O Barão do Mercúrio', en: 'The Mercury Baron' },
+    subtitle: { pt: 'CHEFE FINAL • Financia o garimpo e chama os aviões. Derrote para 100%!', en: 'FINAL BOSS • Bankrolls the mines and calls in the planes. Defeat for 100%!' },
+    baseHp: 12800,
+    sheetKey: 'fire_boss_barao',
+    tint: 0xcbd5e1,
+  },
+];
