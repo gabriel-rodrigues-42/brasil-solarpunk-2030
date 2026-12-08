@@ -116,8 +116,9 @@ export class HazardSystem {
 
   /** Movement multiplier at a spot (1 = unaffected). */
   speedMult(x: number, y: number, isPlayer: boolean) {
-    if (!this.isFlooded(x, y)) return 1;
-    return isPlayer ? PLAYER_SLOW : ENEMY_SLOW;
+    const trap = this.s.vote.slowMult(x, y, isPlayer);
+    if (!this.isFlooded(x, y)) return trap;
+    return trap * (isPlayer ? PLAYER_SLOW : ENEMY_SLOW);
   }
 
   /** A drainage fix at (x, y): dry the surrounding cells for the rest of the run. */

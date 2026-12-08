@@ -5,7 +5,7 @@ import { useHudSnapshot } from '../game/hudStore';
 import type { HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { WeaponId } from '../data/weapons';
-import { MAX_PASSIVE_SLOTS, PASSIVES_BY_ID, type PassiveId } from '../data/passives';
+import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import type { ReactNode } from 'react';
 import { LAWS, LAWS_BY_ID } from '../data/laws';
 import { ALLIES, BRIGADISTA, RIVER_ALLIES } from '../data/allies';
@@ -170,7 +170,7 @@ function PauseModalView({
           {Object.keys(hud.passives).length > 0 && (
             <div>
               <div className="text-[10px] font-black uppercase tracking-wider text-orange-800 mb-1.5">
-                {lang === 'pt' ? 'Itens' : 'Items'} ({Object.keys(hud.passives).length}/{MAX_PASSIVE_SLOTS})
+                {lang === 'pt' ? 'Itens' : 'Items'} ({Object.keys(hud.passives).length}/{hud.maxPassives})
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(Object.entries(hud.passives) as [PassiveId, number][]).map(([id, lv]) => (

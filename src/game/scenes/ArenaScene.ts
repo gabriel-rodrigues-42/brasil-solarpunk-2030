@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
 import type { AutoUpgradeToast, DistrictId, HudAlert, HudSnapshot, StartRunConfig } from '../types';
-import { MAPS, SHARED_REWARD_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
+import { MAPS, SHARED_REWARD_ART, CANETA_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
 import { registerAllyAnimations, registerSkinAnimations } from '../arena/mapArt';
 import { type WeaponId } from '../../data/weapons';
@@ -28,6 +28,10 @@ import { PlayerSystem } from '../arena/systems/PlayerSystem';
 import { HudSystem } from '../arena/systems/HudSystem';
 import { HazardSystem } from '../arena/systems/HazardSystem';
 import { FireSystem } from '../arena/systems/FireSystem';
+import { VoteSystem } from '../arena/systems/VoteSystem';
+import { COSMETICS_BY_ID } from '../../data/cosmetics';
+import { allyCapFor, damageBonusFor, passiveSlotsFor, startsWithRevive } from '../../data/rewards';
+import { MAX_PASSIVE_SLOTS } from '../../data/passives';
 
 export class ArenaScene extends Phaser.Scene {
   // Systems (src/game/arena/systems): behaviour lives there, run state lives here.
@@ -44,6 +48,7 @@ export class ArenaScene extends Phaser.Scene {
   readonly hud = new HudSystem(this);
   readonly hazard = new HazardSystem(this);
   readonly fire = new FireSystem(this);
+  readonly vote = new VoteSystem(this);
 
   running = false;
   paused = false;
@@ -100,6 +105,8 @@ export class ArenaScene extends Phaser.Scene {
   /** True while the victory modal is open: nothing may unpause the world until the player picks. */
   victoryHold = false;
   endlessMode = false;
+  /** Mandato Livre: no victory card; at 100% the run rolls straight into endless escalation. */
+  freeMandate = false;
   /** Revive token earned by deeds (2nd district liberated). */
   reviveToken: 'locked' | 'ready' | 'used' = 'locked';
   lastDamageSourcePt = 'Lobistas & Mercenários';
@@ -141,6 +148,9 @@ export class ArenaScene extends Phaser.Scene {
   moveSpeedMult = 1;
   dashShockwave = false;
   damageMult = 1;
+  /** Ladder rewards (see data/rewards.ts): ally slots and item slots grow with every map cleared. */
+  maxAllies = 2;
+  maxPassiveSlots = MAX_PASSIVE_SLOTS;
   xpMult = 1;
   hpRegenPerSec = 0;
   extraProjectiles = 0;
@@ -169,6 +179,7 @@ export class ArenaScene extends Phaser.Scene {
     ciclovia_solar: 0,
     seed_bomb: 0,
     aviao_tanque: 0,
+    caneta_reforma: 0,
   };
   orbitBladeSprites: Phaser.GameObjects.Image[] = [];
   /** Ciclovia Solar trail segments, drawn into one ground-level Graphics. */
@@ -503,6 +514,7 @@ export class ArenaScene extends Phaser.Scene {
       gameBus.on('cmd:finish_victory', () => this.finalizeRun(true)),
       gameBus.on('cmd:set_cosmetic', (c) => {
         this.cosmetic = c;
+        this.applyCosmeticTint();
       }),
       gameBus.on('cmd:set_lang', (l) => {
         this.lang = l;
@@ -576,6 +588,7 @@ export class ArenaScene extends Phaser.Scene {
       ...map.art,
       ...allySheets.map((sh) => ({ key: sh.key, path: sh.path, frame: 256 })),
       ...(cleared.includes('fire') ? SHARED_REWARD_ART : []),
+      ...(cleared.includes('congress') ? CANETA_ART : []),
     ];
     const missing = wanted.filter((f, i) => !this.textures.exists(f.key) && wanted.findIndex((g) => g.key === f.key) === i);
     const ready = () => {
@@ -593,6 +606,13 @@ export class ArenaScene extends Phaser.Scene {
     }
     this.load.once(Phaser.Loader.Events.COMPLETE, ready);
     this.load.start();
+  }
+
+  /** The golden suit tints Gabriel; every other outfit leaves him as drawn. */
+  applyCosmeticTint() {
+    const tint = COSMETICS_BY_ID[this.cosmetic]?.playerTint;
+    if (tint) this.player?.setTint(tint);
+    else this.player?.clearTint();
   }
 
   /** Map 1 key → this map's texture when it's loaded, else the Map 1 key. */
@@ -629,6 +649,7 @@ export class ArenaScene extends Phaser.Scene {
     soundEngine.unlock();
     this.lang = cfg.lang;
     this.cosmetic = cfg.cosmetic;
+    this.applyCosmeticTint();
     this.citySlug = cfg.citySlug;
     this.cityName = cfg.cityName;
     this.citySeed = cfg.citySeed;
@@ -679,12 +700,15 @@ export class ArenaScene extends Phaser.Scene {
     this.victoryOffered = false;
     this.victoryHold = false;
     this.endlessMode = false;
+    this.freeMandate = Boolean(cfg.freeMandate);
     this.overtimeSteps = 0;
     this.overtimeBank = 0;
     this.hintText = null;
     this.hintTimerMs = 0;
     this.fx.loadHintsSeen();
-    this.reviveToken = 'locked';
+    this.reviveToken = startsWithRevive(this.clearedMaps) ? 'ready' : 'locked';
+    this.maxAllies = allyCapFor(this.clearedMaps);
+    this.maxPassiveSlots = passiveSlotsFor(this.clearedMaps);
     this.lastDamageSourcePt = 'Lobistas & Mercenários';
     this.lastDamageSourceEn = 'Lobbyists & Mercenaries';
     this.score = 0;
@@ -709,7 +733,7 @@ export class ArenaScene extends Phaser.Scene {
     this.moveSpeedMult = 1 + bikeLv * 0.05;
     this.dashCooldownMaxMs = Math.round(BASE_DASH_COOLDOWN_MS * Math.pow(0.9, bikeLv));
     this.dashShockwave = false;
-    this.damageMult = 1;
+    this.damageMult = damageBonusFor(this.clearedMaps);
     this.xpMult = 1;
     this.hpRegenPerSec = 0;
     this.extraProjectiles = 0;
@@ -733,6 +757,7 @@ export class ArenaScene extends Phaser.Scene {
       ciclovia_solar: 0,
       seed_bomb: 800,
       aviao_tanque: 2500,
+      caneta_reforma: 1800,
     };
 
     this.dashTimerMs = 0;
@@ -757,6 +782,7 @@ export class ArenaScene extends Phaser.Scene {
 
     // Map 3: the fire grid and one mining camp per district (after the layout, before the first deeds).
     this.fire.reset();
+    this.vote.reset();
 
     // Open with 2 civic objectives (NW close to spawn for instant action); the rest refill on the pacing gap.
     this.mandate.spawnCivicHotspot(true, 'nw');
@@ -850,6 +876,7 @@ export class ArenaScene extends Phaser.Scene {
 
     this.hazard.update(dtSec);
     this.fire.update(dtSec);
+    if (this.running) this.vote.update(dtSec);
     if (!this.running) return;
     this.playerSys.updatePlayerMovement(dtSec, dtMs);
     this.world.updateBuildingOcclusion();

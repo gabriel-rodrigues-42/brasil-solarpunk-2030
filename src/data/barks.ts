@@ -124,3 +124,37 @@ export const FIRE_BOSS_ROSTER: BossStageDef[] = [
     tint: 0xcbd5e1,
   },
 ];
+
+/** Map 4 bosses: the lobby trio (roles, never real people). */
+export const CONGRESS_BOSS_ROSTER: BossStageDef[] = [
+  {
+    stage: 1,
+    spawnAtSec: 120,
+    isFinalBoss: false,
+    name: { pt: 'O Relator Fantasma', en: 'The Ghost Rapporteur' },
+    subtitle: { pt: 'Chefe da Fase 1 • Some do mapa e esconde jabutis no texto', en: 'Phase 1 Boss • Vanishes and hides amendments in the bill' },
+    baseHp: 2300,
+    sheetKey: 'congress_boss_relator',
+    tint: 0xcbd5e1,
+  },
+  {
+    stage: 2,
+    spawnAtSec: 270,
+    isFinalBoss: false,
+    name: { pt: 'O Rei do Centrão', en: 'The Kingmaker' },
+    subtitle: { pt: 'Chefe da Fase 2 • Vira bancadas e compra capangas com malas de dinheiro', en: 'Phase 2 Boss • Flips caucuses and buys henchmen with cash bags' },
+    baseHp: 7200,
+    sheetKey: 'congress_boss_centrao',
+    tint: 0xfde68a,
+  },
+  {
+    stage: 3,
+    spawnAtSec: 400,
+    isFinalBoss: true,
+    name: { pt: 'O Dono do Lobby', en: 'The Lobby Boss' },
+    subtitle: { pt: 'CHEFE FINAL • Puxa as cordinhas de todos os chefes. Derrote para aprovar a reforma!', en: 'FINAL BOSS • Pulls every boss\'s strings. Defeat him to pass the reform!' },
+    baseHp: 13500,
+    sheetKey: 'congress_boss_lobby',
+    tint: 0xc4b5fd,
+  },
+];

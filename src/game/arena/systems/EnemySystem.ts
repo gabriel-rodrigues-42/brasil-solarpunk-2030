@@ -216,6 +216,7 @@ export class EnemySystem {
         this.s.fire.onCampDestroyed(enemy.id, ex, ey);
         return;
       }
+      this.s.vote.onEnemyKilled(enemy);
       // Map 3: a wrecked excavator sometimes leaves its cell burning.
       if (enemy.kind === 'lobbyist' && rand() < 0.12) this.s.fire.igniteAt(ex, ey);
 
@@ -512,11 +513,13 @@ export class EnemySystem {
       e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + walkBob), 0.2);
       if (e.kind === 'camp') continue; // structures don't move, shoot or touch
 
-      const dx = this.s.player.x - e.sprite.x;
-      const dy = this.s.player.y - e.sprite.y;
+      // Map 4: a Lobista de mala heads for its caucus zone (and waits there) instead of chasing you.
+      const zt = e.zoneTarget;
+      const dx = (zt ? zt.x : this.s.player.x) - e.sprite.x;
+      const dy = (zt ? zt.y : this.s.player.y) - e.sprite.y;
       const dist = Math.max(1, Math.hypot(dx, dy));
-      let nx = dx / dist;
-      let ny = dy / dist;
+      let nx = zt && dist < 40 ? 0 : dx / dist;
+      let ny = zt && dist < 40 ? 0 : dy / dist;
 
       if (e.kind === 'disinfo_bot') {
         const wave = Math.sin(this.s.timeSurvivedSec * 6.5 + e.wobbleSeed) * 0.58;
@@ -547,7 +550,7 @@ export class EnemySystem {
       }
 
       // Melee threats: lobbyists wind up and lunge, bots dash in bursts (phase pressure beyond bullets).
-      if (!e.isBoss && (e.kind === 'lobbyist' || e.kind === 'disinfo_bot') && e.rootedMs <= 0) {
+      if (!e.isBoss && !e.zoneTarget && (e.kind === 'lobbyist' || e.kind === 'disinfo_bot') && e.rootedMs <= 0) {
         e.lungeCdMs -= dtMs;
         const lunger = e.kind === 'lobbyist';
         const minThreat = lunger ? 50 : 70;

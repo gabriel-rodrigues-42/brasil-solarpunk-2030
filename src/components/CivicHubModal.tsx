@@ -456,7 +456,8 @@ export function CivicHubModal({
           {tab === 'cosmetics' && (
             <div className="grid grid-cols-2 gap-2.5">
               {COSMETICS.map((cos) => {
-                const unlocked = deedsCount >= cos.requiredDeeds;
+                const mapLocked = Boolean(cos.requiresMap && !profile.clearedMaps.includes(cos.requiresMap as never));
+                const unlocked = deedsCount >= cos.requiredDeeds && !mapLocked;
                 const equipped = profile.equippedCosmetic === cos.id;
                 return (
                   <div
@@ -474,7 +475,11 @@ export function CivicHubModal({
                         <CosmeticEmblem id={cos.id} className="w-9 h-9" />
                         <span className="text-[10px] font-black text-amber-800 inline-flex items-center gap-0.5">
                           <Sparkles className="w-3 h-3" />
-                          {cos.requiredDeeds === 0
+                          {mapLocked
+                            ? lang === 'pt'
+                              ? 'Mapa 4'
+                              : 'Map 4'
+                            : cos.requiredDeeds === 0
                             ? lang === 'pt'
                               ? 'Livre'
                               : 'Free'
@@ -505,7 +510,11 @@ export function CivicHubModal({
                         ? tText(UI_STRINGS.equipped, lang)
                         : unlocked
                           ? tText(UI_STRINGS.equip, lang)
-                          : `${cos.requiredDeeds} ${lang === 'pt' ? 'ações' : 'deeds'}`}
+                          : mapLocked
+                            ? lang === 'pt'
+                              ? 'Vença o Mapa 4'
+                              : 'Clear Map 4'
+                            : `${cos.requiredDeeds} ${lang === 'pt' ? 'ações' : 'deeds'}`}
                     </button>
                   </div>
                 );

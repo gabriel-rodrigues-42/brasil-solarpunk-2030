@@ -6,7 +6,7 @@ import { getDistrictIdForPos } from '../../../data/districts';
 import { BRIGADISTA } from '../../../data/allies';
 import type { FireDeedEffect } from '../../../data/civicProblems';
 import type { DistrictId } from '../../types';
-import { WORLD_SIZE, HALF_WORLD, MAX_ALLIES, type HotspotEntity } from '../shared';
+import { WORLD_SIZE, HALF_WORLD, type HotspotEntity } from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /**
@@ -522,7 +522,7 @@ export class FireSystem {
         });
       }
     }
-    if (this.s.allies.length < MAX_ALLIES && this.freedBrigadistas < MAX_FREED_BRIGADISTAS) {
+    if (this.s.allies.length < this.s.maxAllies && this.freedBrigadistas < MAX_FREED_BRIGADISTAS) {
       this.freedBrigadistas++;
       this.s.progression.spawnAlly(BRIGADISTA, x, y);
     } else {

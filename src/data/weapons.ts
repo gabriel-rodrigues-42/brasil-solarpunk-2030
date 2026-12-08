@@ -10,7 +10,8 @@ export type WeaponId =
   | 'photovoltaic_cannon'
   | 'ciclovia_solar'
   | 'seed_bomb'
-  | 'aviao_tanque';
+  | 'aviao_tanque'
+  | 'caneta_reforma';
 
 export interface WeaponEvolutionDef {
   /** Evolves at max level with EITHER this law passed (civic route) OR this passive owned (build route). */
@@ -259,6 +260,24 @@ export const WEAPONS: WeaponDef[] = [
     baseDamage: 60,
     baseCooldownMs: 5200,
     unlockedBy: 'fire',
+  },
+  {
+    id: 'caneta_reforma',
+    icon: '🖋️',
+    color: '#34d399',
+    name: { pt: 'Caneta da Reforma', en: 'Reform Pen' },
+    description: {
+      pt: 'A caneta carimba LEI no grupo mais denso de inimigos: dano em área e atordoa por um instante.',
+      en: 'The pen stamps LAW on the densest group of enemies: area damage and a brief stun.',
+    },
+    upgradeDesc: {
+      pt: '+25% dano, carimbo maior e mais frequente.',
+      en: '+25% damage, a bigger and more frequent stamp.',
+    },
+    maxLevel: 5,
+    baseDamage: 48,
+    baseCooldownMs: 3000,
+    unlockedBy: 'congress',
   },
 ];
 
