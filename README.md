@@ -38,7 +38,7 @@ URL flags:
 index.html                 Meta/OG tags (%SITE_URL% is filled in at build time by vite.config.ts)
 vite.config.ts             SITE_URL plugin, hashed bundles in /build, manual chunks (phaser, react)
 public/
-  _headers                 Cloudflare Pages cache rules (/build immutable, /assets 1 day)
+  _headers                 Cloudflare static-asset cache rules (/build immutable, /assets 1 day)
   assets/                  Unhashed art: sprites, tiles, portraits, icons, og-card.jpg, hero-keyart.jpg
 src/
   main.tsx                 React root, viewport-height sync, analytics init
@@ -67,7 +67,7 @@ src/
     shareCard.ts           1080×1080 share-card PNG, Web Share / WhatsApp
     storage.ts             Persistent meta progress and settings
 scripts/playtest/          Headless, muted Chrome bots (see below)
-.github/workflows/         ci.yml (build + smoke), deploy.yml (Cloudflare Pages)
+.github/workflows/         ci.yml (build + smoke); deploys run on Cloudflare Workers Builds
 .claude/skills/            Vendored Phaser agent skills (phaser-core, phaser-arcade-physics)
 docs/                      ROADMAP.md and audits/
 ```
@@ -91,47 +91,28 @@ Logs and screenshots go to `playtest-out/` (gitignored). `<mode>_log.json` inclu
 ## CI and deploy
 
 - **`ci.yml`** runs on every PR and every push to `main`: `npm ci`, typecheck and build, then the headless smoke run. Playtest output is uploaded as an artifact.
-- **`deploy.yml`** builds and deploys `dist/` to Cloudflare Pages:
-  - production on every push to `main`;
-  - a preview URL, commented on the PR, for each PR from this repo.
-  - It skips cleanly until the Cloudflare secrets exist.
+- **Deploys** run on **Cloudflare Workers Builds**, connected to this GitHub repo:
+  - every push to `main` builds with `npm run build` and deploys with `npx wrangler deploy`, using `wrangler.jsonc` (static assets from `dist/`, single-page-app fallback). Without that file, `wrangler deploy` fails because it doesn't know what to upload;
+  - the live URL is `https://brasil-solarpunk-2030.gabrielr47.workers.dev` until a custom domain is added.
 
-### Cloudflare Pages setup (one time)
+### Cloudflare settings (Workers & Pages → `brasil-solarpunk-2030` → Settings → Build)
 
-1. **Create the Pages project.**
-   1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Upload assets** ("Direct Upload").
-   2. Name it exactly **`brasil-solarpunk-2030`**.
-   3. Upload any folder once (for example a local `npm run build` → `dist/`) to finish creating it. GitHub Actions does every deploy after that.
-2. **Create an API token.**
-   1. Go to **My Profile → API Tokens → Create Token → Custom token**.
-   2. Permission: **Account → Cloudflare Pages → Edit**, scoped to your account.
-   3. Copy the token.
-3. **Find your account ID.** It's in the right sidebar of **Workers & Pages**, or in the dashboard URL.
-4. **Add GitHub secrets.** In the repo, go to **Settings → Secrets and variables → Actions → New repository secret**:
-   - `CLOUDFLARE_API_TOKEN`: the token from step 2;
-   - `CLOUDFLARE_ACCOUNT_ID`: the ID from step 3.
-5. **Add the custom domain.**
-   1. In Pages, open `brasil-solarpunk-2030` → **Custom domains → Set up a custom domain** → `jogo.gabriel-rodrigues.com`.
-   2. If `gabriel-rodrigues.com` is on Cloudflare DNS, the record is created for you.
-   3. Otherwise, add this record at your DNS provider: **CNAME `jogo` → `brasil-solarpunk-2030.pages.dev`**.
-   4. Wait for the certificate to go "Active". This usually takes minutes.
-6. **Optional: set repo variables** under **Settings → Secrets and variables → Actions → Variables**:
-   - `SITE_URL`: only if you use a different domain. It's baked into `og:image` / `og:url`, so WhatsApp previews work.
-   - `POSTHOG_KEY`: a PostHog project API key, which turns analytics on.
-     - Without it, the deployed game sends nothing.
-     - EU cloud projects also need `VITE_POSTHOG_HOST=https://eu.i.posthog.com` added to the build env in `deploy.yml`.
-7. **Deploy.** Re-run the latest **Deploy (Cloudflare Pages)** workflow on `main` (Actions tab), or push a commit. Then check:
-   - `https://jogo.gabriel-rodrigues.com` loads;
-   - a pasted link shows the preview card in WhatsApp (or check it with the Facebook Sharing Debugger).
+- **Build variables** (all optional, baked in at build time):
+  - `SITE_URL`: the public origin used in `og:image` / `og:url`, so WhatsApp previews work. It defaults to `https://jogo.gabriel-rodrigues.com`. **Set it to the workers.dev URL until that domain is live**, or the previews will point at a domain that doesn't exist yet.
+  - `VITE_POSTHOG_KEY`: a PostHog project API key, which turns analytics on. Without it, the deployed game sends nothing.
+  - `VITE_POSTHOG_HOST`: only for EU cloud projects (`https://eu.i.posthog.com`).
+- **Custom domain:** **Settings → Domains & Routes → Add → Custom domain** → `jogo.gabriel-rodrigues.com`. If the zone is on Cloudflare DNS, the record and certificate are created for you. Then remove the `SITE_URL` override, or set it to the new domain.
+- **Check after deploying:** the game loads, and a pasted link shows the preview card in WhatsApp (or check it with the Facebook Sharing Debugger).
 
 ## Privacy
 
 Analytics are cookieless:
 - the visitor id lives in memory only, so a reload counts as a new visitor;
 - there are no person profiles, and analytics stores nothing on the device (posthog-js runs with in-memory persistence);
-- only gameplay events are sent (for example `run_start`, `district_done`, `boss_spawn`, `death`, `map_clear`, `share_click`, `proposal_open`), plus crash reports for uncaught errors;
+- only gameplay events are sent (for example `run_start`, `district_done`, `boss_spawn`, `death`, `arsenal`, `hint`, `feedback`, `share_click`, `proposal_open`), plus crash reports for uncaught errors. The optional feedback text asks players not to include personal data;
 - autocapture, pageviews, session replay and surveys are disabled in code, whatever the PostHog dashboard says;
-- the SDK is lazy-loaded only when `VITE_POSTHOG_KEY` is set at build time, and never in dev or `?mute=1` bot runs.
+- the SDK is lazy-loaded only when `VITE_POSTHOG_KEY` is set at build time, and never in dev or `?mute=1` bot runs;
+- one-time hints remember what you've seen in localStorage, on this device only, and that is never sent anywhere.
 
 The pause menu tells players this.
 

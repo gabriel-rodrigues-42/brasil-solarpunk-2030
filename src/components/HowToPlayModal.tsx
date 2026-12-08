@@ -71,6 +71,12 @@ export function HowToPlayModal({ lang, onClose }: HowToPlayModalProps) {
           </div>
         </div>
 
+        <p className="hidden pointer-fine:block text-[11px] text-center font-bold text-[#0d261e]/80">
+          {lang === 'pt'
+            ? '⌨ Teclado: WASD move, Espaço/Shift dash, 1–4 loja, 1/2/3 escolhe carta, Esc pausa. Lista completa no botão ⌨ das configurações.'
+            : '⌨ Keyboard: WASD move, Space/Shift dash, 1–4 shop, 1/2/3 pick a card, Esc pause. Full list under the ⌨ settings button.'}
+        </p>
+
         {/* Step 2 */}
         <div className="comic-stat-box rounded-2xl p-3.5 flex items-start gap-3 bg-[#fffbeb]">
           <div className="w-12 h-12 rounded-2xl bg-amber-200 border-[2.5px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] flex items-center justify-center shrink-0 p-1.5">

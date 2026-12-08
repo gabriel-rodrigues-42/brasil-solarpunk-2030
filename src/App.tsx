@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { KeyCap, isTypingTarget } from './components/KeyCap';
 import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
 import { Trophy } from 'lucide-react';
@@ -48,6 +49,23 @@ export function App() {
   const [paused, setPaused] = useState(false);
   const [choice, setChoice] = useState<ChoiceModalPayload | null>(null);
   const [victorySummary, setVictorySummary] = useState<RunSummary | null>(null);
+
+  // Victory modal keys: Enter finishes & shares, O starts the Prorrogação.
+  useEffect(() => {
+    if (!victorySummary) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || isTypingTarget(e)) return;
+      if (e.key === 'Enter') {
+        setVictorySummary(null);
+        gameBus.emit('cmd:finish_victory');
+      } else if (e.key === 'o' || e.key === 'O') {
+        setVictorySummary(null);
+        gameBus.emit('cmd:continue_endless');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [victorySummary]);
   const [summary, setSummary] = useState<RunSummary | null>(null);
   const [prevBestBeforeRun, setPrevBestBeforeRun] = useState(0);
   const [civicHubOpen, setCivicHubOpen] = useState(false);
@@ -366,6 +384,7 @@ export function App() {
                 <span>
                   {profile.lang === 'pt' ? 'Finalizar & Compartilhar Vitória' : 'Finish & Share Victory'}
                 </span>
+                <KeyCap>Enter</KeyCap>
               </button>
               <button
                 type="button"
@@ -375,7 +394,8 @@ export function App() {
                 }}
                 className="comic-btn-emerald rounded-2xl py-2.5 font-display text-xs sm:text-sm cursor-pointer"
               >
-                {profile.lang === 'pt' ? 'Prorrogação: +3 min, bônus a cada 30 s' : 'Overtime: +3 min, bonus every 30 s'}
+                {profile.lang === 'pt' ? 'Prorrogação: +3 min, bônus a cada 30 s' : 'Overtime: +3 min, bonus every 30 s'}{' '}
+                <KeyCap>O</KeyCap>
               </button>
             </div>
             <div className="rounded-2xl border-2 border-dashed border-[#0d261e]/50 bg-sky-100/80 px-3 py-2 text-center">

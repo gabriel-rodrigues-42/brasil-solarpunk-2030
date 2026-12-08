@@ -110,6 +110,9 @@ const HOTSPOT_GAP_PER_DISTRICT_SEC = 4;
 const HOTSPOT_EMPTY_GAP_SEC = 4;
 /** Repairs are a held channel: base durations in civicProblems.ts are scaled by this. */
 const FIX_TIME_MULT = 1.8;
+/** Late-game fixes stay doable: never longer than this (base × escalation was reaching ~9 s). */
+const FIX_MAX_SEC = 6;
+const HOTSPOT_HIT_PAUSE_MS = 400;
 const BOSS_TELEGRAPH_MS = 4000;
 const ARENA_LOCK_MS = 15000;
 const ARENA_LOCK_COOLDOWN_SEC = 45;
@@ -212,6 +215,8 @@ interface HotspotEntity {
   radius: number;
   progress: number;
   contestedSpawned: boolean;
+  /** Hit while fixing: filling freezes (never rewinds) for this long. */
+  stunMs: number;
   beacon: Phaser.GameObjects.Image;
   ring: Phaser.GameObjects.Graphics;
   label: Phaser.GameObjects.Text;
@@ -660,6 +665,11 @@ export class ArenaScene extends Phaser.Scene {
         THREE: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.THREE),
         FOUR: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR),
       };
+      // Desktop-friendly aliases (listed in the Controles tab, src/data/controls.ts).
+      const kb = this.input.keyboard;
+      kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT).on('down', () => this.tryDash());
+      kb.addKey(Phaser.Input.Keyboard.KeyCodes.Q).on('down', () => this.tryTriggerMutirao());
+      kb.addKey(Phaser.Input.Keyboard.KeyCodes.L).on('down', () => this.tryOpenLawShop());
 
       this.wasd.SPACE.on('down', () => this.tryDash());
       this.wasd.ONE.on('down', () => this.tryBuyHeal());
@@ -1830,6 +1840,7 @@ export class ArenaScene extends Phaser.Scene {
       radius: 76,
       progress: 0,
       contestedSpawned: false,
+      stunMs: 0,
       beacon,
       ring,
       label,
@@ -2300,10 +2311,11 @@ export class ArenaScene extends Phaser.Scene {
     this.player.setScale(this.playerBaseScale * 1.26, this.playerBaseScale * 0.76);
     this.spawnFloatingText(this.player.x, this.player.y - 34, `-${amount}`, '#f87171', 18);
 
-    // Being hit while fixing a Civic Hotspot pushes progress back slightly
+    // Being hit while fixing a Civic Hotspot pauses it briefly; progress never goes backwards from hits
+    // (the old -18% per hit made late-game fixes impossible under constant fire).
     for (const h of this.hotspots) {
       if (Math.hypot(this.player.x - h.x, this.player.y - h.y) <= h.radius) {
-        h.progress = Math.max(0, h.progress - 0.18);
+        h.stunMs = HOTSPOT_HIT_PAUSE_MS;
       }
     }
 
@@ -3784,9 +3796,13 @@ export class ArenaScene extends Phaser.Scene {
           }
         }
 
-        const effectiveDuration = (h.def.fixDurationSec * FIX_TIME_MULT + 0.6 * this.completedDistrictCount()) * escalationMult;
+        const effectiveDuration = Math.min(
+          FIX_MAX_SEC,
+          (h.def.fixDurationSec * FIX_TIME_MULT + 0.6 * this.completedDistrictCount()) * escalationMult,
+        );
         const rate = (1 / effectiveDuration) * this.fixSpeedMult * volunteerBonus;
-        h.progress = Math.min(1, h.progress + rate * dtSec);
+        if (h.stunMs > 0) h.stunMs -= dtSec * 1000;
+        else h.progress = Math.min(1, h.progress + rate * dtSec);
         currentFix = {
           action: h.def.actionLabel,
           progress: h.progress,
@@ -3803,7 +3819,7 @@ export class ArenaScene extends Phaser.Scene {
       h.ring.strokeCircle(h.x, h.y, h.radius + pulse);
 
       if (h.progress > 0.01) {
-        h.ring.lineStyle(7, 0xfde047, 1);
+        h.ring.lineStyle(7, h.stunMs > 0 ? 0xef4444 : 0xfde047, 1);
         h.ring.beginPath();
         h.ring.arc(h.x, h.y, h.radius - 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * h.progress, false);
         h.ring.strokePath();
