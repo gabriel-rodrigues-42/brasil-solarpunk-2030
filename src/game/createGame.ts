@@ -23,6 +23,8 @@ export function createSolarpunkGame(parent: HTMLElement): Phaser.Game {
     scale: {
       mode: Phaser.Scale.NONE,
     },
+    // Joystick finger + a second finger on DASH/shop buttons (+1 spare).
+    input: { activePointers: 3 },
     physics: {
       default: 'arcade',
       arcade: {
@@ -56,10 +58,18 @@ export function createSolarpunkGame(parent: HTMLElement): Phaser.Game {
     }
   };
 
+  // The canvas is CSS-sized to its parent; its backbuffer must follow the parent's real size, or the
+  // picture stretches. On iOS the browser bars change the page height without a window 'resize', so
+  // also watch the parent itself and the visual viewport.
   window.addEventListener('resize', onResize);
+  window.visualViewport?.addEventListener('resize', onResize);
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => onResize()) : null;
+  ro?.observe(parent);
   const origDestroy = game.destroy.bind(game);
   game.destroy = (removeCanvas: boolean, noReturn?: boolean) => {
     window.removeEventListener('resize', onResize);
+    window.visualViewport?.removeEventListener('resize', onResize);
+    ro?.disconnect();
     origDestroy(removeCanvas, noReturn);
   };
 

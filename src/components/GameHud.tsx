@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { KeyCap } from './KeyCap';
-import { Pause, Shield, Heart, Zap, MapPin, Sparkles, Check, Map as MapIcon, X } from 'lucide-react';
+import { Pause, Shield, Heart, Zap, MapPin, Check, Map as MapIcon, X } from 'lucide-react';
 import { useHudSnapshot } from '../game/hudStore';
 import type { DistrictId, HudSnapshot } from '../game/types';
 import type { WeaponId } from '../data/weapons';
@@ -61,12 +61,30 @@ interface DockButtonProps {
   cost: ReactNode;
 }
 
+/**
+ * Fire on touch-down, not on click: iOS drops `click` while another finger is down, so DASH and the
+ * shop never fired while the player held the joystick. Keyboard activation (Enter/Space) still works
+ * through onClick, whose `detail` is 0 for keyboard presses.
+ */
+function pressHandlers(action: () => void) {
+  return {
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      action();
+    },
+    onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (e.detail === 0) action();
+    },
+  };
+}
+
 /** One bottom-dock shop button. The disabled look (icon dimming, cursor) lives in `.comic-btn-disabled`. */
 function DockButton({ hotkey, kind, enabled, activeClass, onClick, label, cost }: DockButtonProps) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      {...pressHandlers(onClick)}
       disabled={!enabled}
       className={`relative flex flex-col items-center justify-center rounded-2xl py-2 sm:py-2.5 lg:py-3 px-1.5 sm:px-2.5 ${
         enabled ? `${activeClass} cursor-pointer` : 'comic-btn-disabled'
@@ -100,7 +118,6 @@ function GameHudView({
   onBuyAlly,
   onOpenLawShop,
   onTriggerMutirao,
-  onToggleAutoUpgrade,
 }: GameHudProps & { hud: HudSnapshot }) {
   const [mapOpen, setMapOpen] = useState(false);
   const [dismissedHint, setDismissedHint] = useState<string | null>(null);
@@ -144,12 +161,13 @@ function GameHudView({
     <div className="fixed inset-0 app-viewport w-full z-20 pointer-events-none flex flex-col justify-between px-2.5 sm:px-5 lg:px-7">
       {/* TOP BAR — Responsive Mobile + Larger Desktop-Scale Comic HUD Plaques */}
       <div className="safe-top flex flex-col gap-2 max-w-6xl w-full mx-auto">
-        <div className="flex items-start justify-between gap-1.5 sm:gap-3">
+        {/* One aligned row: HP, mission and minimap plaques share a height; pause sits on the map's corner. */}
+        <div className="flex items-stretch justify-between gap-1.5 sm:gap-3">
           {/* Left: HP + XP + Level */}
-          <div className="flex-1 min-w-0 max-w-[190px] sm:max-w-[260px] lg:max-w-[330px] rounded-2xl comic-hud-plaque px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 lg:py-2.5 flex flex-col justify-between overflow-hidden">
-            <div className="flex items-center justify-between gap-1 text-xs sm:text-sm lg:text-base font-black mb-1 tabular-nums">
+          <div className="flex-1 min-w-0 max-w-[200px] sm:max-w-[280px] lg:max-w-[340px] h-[76px] sm:h-[88px] lg:h-[96px] rounded-2xl comic-hud-plaque px-2.5 sm:px-3.5 lg:px-4 py-2 flex flex-col justify-between overflow-hidden">
+            <div className="flex items-center justify-between gap-1 text-sm sm:text-base lg:text-lg font-black tabular-nums">
               <span className="flex items-center gap-1 text-[#0d261e] whitespace-nowrap min-w-0 truncate">
-                <Heart className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-5 lg:h-5 text-rose-600 fill-rose-500 shrink-0" />
+                <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-rose-600 fill-rose-500 shrink-0" />
                 <span>
                   {hud.hp}/{hud.maxHp}
                 </span>
@@ -161,7 +179,7 @@ function GameHudView({
 
             {/* HP Bar with glowing shield outline + compact right badge */}
             <div
-              className={`relative w-full h-3.5 lg:h-4.5 bg-[#0d261e] rounded-full overflow-hidden mb-1 ${
+              className={`relative w-full h-5 sm:h-6 bg-[#0d261e] rounded-full overflow-hidden ${
                 shielded
                   ? 'border-[2px] border-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]'
                   : 'border-[1.5px] border-[#0d261e]'
@@ -177,7 +195,7 @@ function GameHudView({
             </div>
 
             {/* XP Bar */}
-            <div className="w-full h-1.5 lg:h-2 bg-[#0d261e]/85 rounded-full overflow-hidden">
+            <div className="w-full h-2 bg-[#0d261e]/85 rounded-full overflow-hidden">
               <div
                 className="h-full w-full origin-left bg-gradient-to-r from-sky-400 to-cyan-300 transition-transform duration-150"
                 style={{ transform: `scaleX(${xpPct / 100})` }}
@@ -186,8 +204,8 @@ function GameHudView({
           </div>
 
           {/* Center: Phase + Districts + Solarpunk % + Gratitude + Timer/Score */}
-          <div className="flex-1 min-w-0 max-w-[192px] sm:max-w-[300px] lg:max-w-[400px] rounded-2xl comic-hud-plaque px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 lg:py-2.5 flex flex-col justify-between overflow-hidden">
-            <div className="flex items-center justify-between gap-1 text-xs sm:text-sm lg:text-base font-black mb-1 tabular-nums">
+          <div className="flex-1 min-w-0 max-w-[200px] sm:max-w-[300px] lg:max-w-[400px] h-[76px] sm:h-[88px] lg:h-[96px] rounded-2xl comic-hud-plaque px-2.5 sm:px-3.5 lg:px-4 py-2 flex flex-col justify-between overflow-hidden">
+            <div className="flex items-center justify-between gap-1 text-sm sm:text-base font-black tabular-nums">
               <span className="inline-flex items-center gap-1 text-emerald-900 whitespace-nowrap">
                 <SolarpunkSunIcon className="w-4 h-4 lg:w-5 lg:h-5 shrink-0" />
                 <span>{Math.round(solarPct)}%</span>
@@ -211,7 +229,7 @@ function GameHudView({
               </span>
             </div>
 
-            <div className="relative w-full h-3.5 lg:h-4.5 bg-[#0d261e] rounded-full overflow-hidden border-[1.5px] border-[#0d261e] mb-1">
+            <div className="relative w-full h-4 sm:h-5 bg-[#0d261e] rounded-full overflow-hidden border-[1.5px] border-[#0d261e]">
               <MeterFill pct={Math.max(4, solarPct)} fillClass="bg-gradient-to-r from-emerald-400 via-lime-300 to-yellow-300" durationClass="duration-300" />
             </div>
 
@@ -231,13 +249,13 @@ function GameHudView({
           </div>
 
           {/* Right: Interactive Color-Coded 4-District Radar + Comic Pause Button */}
-          <div className="relative flex items-start gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="relative flex items-start shrink-0">
             <button
               type="button"
               onClick={() => setMapOpen((prev) => !prev)}
               aria-label={lang === 'pt' ? 'Mapa dos Bairros (M)' : 'District Map (M)'}
               title={lang === 'pt' ? 'Clique ou aperte M para ver os bairros' : 'Click or press M for districts'}
-              className="pointer-events-auto relative w-[52px] h-[52px] sm:w-[68px] sm:h-[68px] lg:w-[92px] lg:h-[92px] rounded-2xl comic-hud-plaque overflow-hidden cursor-pointer active:scale-95 transition"
+              className="pointer-events-auto relative w-[76px] h-[76px] sm:w-[88px] sm:h-[88px] lg:w-[96px] lg:h-[96px] rounded-2xl comic-hud-plaque overflow-hidden cursor-pointer active:scale-95 transition"
             >
               {/* 4-Quadrant Color-Coded Map: Emerald = Liberated, Warm Stone = Missing */}
               <div className="absolute inset-0 grid grid-cols-2 grid-rows-2">
@@ -287,9 +305,9 @@ function GameHudView({
               type="button"
               onClick={onPause}
               aria-label="Pause"
-              className="pointer-events-auto comic-btn-cream rounded-2xl w-[48px] h-[52px] sm:w-[58px] sm:h-[68px] lg:w-[64px] lg:h-[64px] flex items-center justify-center cursor-pointer"
+              className="pointer-events-auto comic-btn-cream !absolute -top-1.5 -right-1.5 z-10 rounded-full w-9 h-9 lg:w-11 lg:h-11 flex items-center justify-center cursor-pointer"
             >
-              <Pause className="w-6 h-6 lg:w-7 lg:h-7 text-[#0d261e] fill-[#0d261e]" />
+              <Pause className="w-4 h-4 lg:w-5 lg:h-5 text-[#0d261e] fill-[#0d261e]" />
             </button>
 
             {/* Expandable 4-District Map Legend Popover (Click Radar or Press M) */}
@@ -360,19 +378,9 @@ function GameHudView({
           </div>
         </div>
 
-        {/* LIVE BUILD STRIP & AUTO-UPGRADE TOGGLE (Desktop shows full weapon badges; Mobile shows compact AUTO pill) */}
+        {/* LIVE BUILD STRIP (desktop only; auto-upgrade lives in the pause menu) */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={onToggleAutoUpgrade}
-              className={`pointer-events-auto inline-flex items-center gap-1 rounded-xl border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-2 lg:px-3 py-0.5 lg:py-1 text-[10px] lg:text-xs font-black cursor-pointer active:translate-y-0.5 transition ${
-                hud.autoUpgrade ? 'bg-[#fde047] text-[#0d261e]' : 'bg-[#f4ebd4] text-[#3a5449]'
-              }`}
-            >
-              <Sparkles className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
-              <span>AUTO: {hud.autoUpgrade ? 'ON' : 'OFF'}</span>
-            </button>
 
             {/* Desktop Live Weapon Arsenal Strip */}
             <div className="hidden md:flex items-center flex-wrap gap-1.5">
@@ -584,7 +592,7 @@ function GameHudView({
           </KeyCap>
           <button
             type="button"
-            onClick={onDash}
+            {...pressHandlers(onDash)}
             disabled={!dashReady}
             className={`pointer-events-auto relative w-[72px] h-[72px] sm:w-[84px] sm:h-[84px] lg:w-[96px] lg:h-[96px] rounded-full flex flex-col items-center justify-center font-display ${
               dashReady
