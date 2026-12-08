@@ -1,7 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { formatScore } from '../services/shareCard';
-import { Play, Trophy, Swords, Sparkles, MapPin, History } from 'lucide-react';
+import { Play, Trophy, Swords, Sparkles, MapPin, History, Settings, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import type { PlayerProfile } from '../services/storage';
@@ -98,6 +98,14 @@ export function TitleScreen({
   const selectedMapDef = MAPS[profile.selectedMap] ?? MAPS.goiania;
   const missionCity = selectedMapDef.id === 'goiania' ? city.name : selectedMapDef.cityName;
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Phone map picker: cycle through the unlocked maps of the mandate ladder.
+  const openMaps = MAP_LADDER.filter((id) => isMapUnlocked(id, profile.clearedMaps));
+  const cycleMap = (dir: 1 | -1) => {
+    const i = Math.max(0, openMaps.indexOf(selectedMapDef.id));
+    onSelectMap(openMaps[(i + dir + openMaps.length) % openMaps.length]);
+  };
+
   const totalMetaLevels = Object.values(profile.metaLevels).reduce((a, b) => a + b, 0);
 
   const utilityBar = (
@@ -139,24 +147,6 @@ export function TitleScreen({
               ? `${challenge.challengerName} fez ${challenge.targetScore.toLocaleString('pt-BR')} pts em ${city.name}. Consegue bater?`
               : `${challenge.challengerName} scored ${challenge.targetScore.toLocaleString('en-US')} pts in ${city.name}. Can you beat it?`}
           </p>
-        </div>
-      )}
-
-      {/* Mobile Compact Stamps */}
-      {(profile.bestScore > 0 || profile.metaGratitude > 0) && (
-        <div className="flex md:hidden items-center justify-center gap-2">
-          {profile.bestScore > 0 && (
-            <span className="comic-stat-box inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-black">
-              <Trophy className="w-3.5 h-3.5 text-amber-600" />
-              <span className="tabular-nums">
-                {formatScore(profile.bestScore, lang)}
-              </span>
-            </span>
-          )}
-          <span className="comic-stat-box inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-black">
-            <GratitudeCrestIcon className="w-4 h-4" />
-            <span className="tabular-nums">{profile.metaGratitude}</span>
-          </span>
         </div>
       )}
 
@@ -261,42 +251,177 @@ export function TitleScreen({
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[28%] bg-gradient-to-b from-[#0b231b]/75 via-[#0b231b]/30 to-transparent z-[5]" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] bg-gradient-to-t from-[#091e17]/95 via-[#0b241c]/65 to-transparent z-[5]" />
 
-        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 pt-2 safe-top flex flex-col items-center">
-          {utilityBar}
+        {/* Gear menu: settings plus the pitch and the player's record, kept off the cover */}
+        {menuOpen && (
+          <>
+            <button
+              type="button"
+              aria-label={lang === 'pt' ? 'Fechar' : 'Close'}
+              onClick={() => setMenuOpen(false)}
+              className="absolute inset-0 z-20 bg-[#071812]/40 cursor-default"
+            />
+          </>
+        )}
 
-          <div className="mt-2.5 text-center animate-logo-pop">
+        <div className={`relative ${menuOpen ? 'z-30' : 'z-10'} max-w-lg w-full mx-auto px-3.5 pt-2 safe-top flex flex-col items-center`}>
+          {/* Phone top bar: site badge + one gear (language, sound, vibration, pitch, stats) */}
+          <div className="w-full flex items-center justify-between gap-2">
+            <a
+              href="https://gabriel-rodrigues.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="comic-btn-cream inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-black tracking-tight"
+            >
+              <SolarpunkSunIcon className="w-4 h-4 shrink-0" />
+              <span>gabriel-rodrigues.com</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-label={lang === 'pt' ? 'Configurações' : 'Settings'}
+              aria-expanded={menuOpen}
+              className="comic-btn-cream inline-flex items-center justify-center rounded-xl w-10 h-10 cursor-pointer"
+            >
+              {menuOpen ? <X className="w-5 h-5 text-[#0d261e]" /> : <Settings className="w-5 h-5 text-emerald-700" />}
+            </button>
+          </div>
+
+          <div className="relative w-full">
+            {menuOpen && (
+            <div className="absolute inset-x-0 top-2 comic-panel rounded-2xl overflow-hidden text-left">
+                <div className="comic-azulejo-strip" />
+                <div className="p-3.5 space-y-3">
+                  <div className="flex items-center gap-2.5">
+                    <HeroPortraitBadge mood="coach" className="w-11 h-11 shrink-0" />
+                    <p className="text-[13px] font-extrabold leading-snug text-[#0d261e]">{tText(UI_STRINGS.pitch, lang)}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="comic-stat-box rounded-xl px-2.5 py-1.5">
+                      <div className="text-[9px] font-black uppercase tracking-wider text-[#0d261e]/60">{lang === 'pt' ? 'Recorde' : 'Record'}</div>
+                      <div className="inline-flex items-center gap-1.5 text-sm font-black tabular-nums">
+                        <Trophy className="w-4 h-4 text-amber-600" />
+                        {formatScore(profile.bestScore, lang)}
+                      </div>
+                    </div>
+                    <div className="comic-stat-box rounded-xl px-2.5 py-1.5">
+                      <div className="text-[9px] font-black uppercase tracking-wider text-[#0d261e]/60">{lang === 'pt' ? 'Gratidão' : 'Gratitude'}</div>
+                      <div className="inline-flex items-center gap-1.5 text-sm font-black tabular-nums">
+                        <GratitudeCrestIcon className="w-4 h-4" />
+                        {profile.metaGratitude}
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] font-black uppercase tracking-wider text-[#0d261e]/60 mb-1">{lang === 'pt' ? 'Idioma • vibração • som' : 'Language • vibration • sound'}</div>
+                    <SettingsQuickButtons
+                      lang={lang}
+                      muted={profile.muted}
+                      hapticsEnabled={profile.hapticsEnabled}
+                      onToggleLang={onToggleLang}
+                      onToggleHaptics={onToggleHaptics}
+                      onToggleMute={onToggleMute}
+                      showControls={false}
+                      className="gap-2"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-2 text-center animate-logo-pop">
             <div className="animate-logo-float flex flex-col items-center">
               <div className="comic-ribbon-emerald rounded-xl px-3 py-0.5 text-[10px] font-black tracking-widest uppercase">
                 <span>
                   {lang === 'pt'
-                    ? `EDIÇÃO ${city.name.toUpperCase()} • ${city.uf}`
-                    : `${city.name.toUpperCase()} EDITION • ${city.uf}`}
+                    ? `EDIÇÃO ${missionCity.toUpperCase()}`
+                    : `${missionCity.toUpperCase()} EDITION`}
                 </span>
               </div>
-              <h1 className="game-logo-text mt-1.5 text-[34px] leading-[0.96] tracking-wide">
-                <span className="text-[#fffdf5] block">
-                  {tText(UI_STRINGS.titleMain, lang)}
-                </span>
-                <span className="text-[#fde047] text-[38px] inline-block -mt-0.5">2030</span>
+              <h1 className="game-logo-text mt-1 text-[28px] leading-[0.96] tracking-wide">
+                <span className="text-[#fffdf5] block">{tText(UI_STRINGS.titleMain, lang)}</span>
+                <span className="text-[#fde047] text-[32px] inline-block -mt-0.5">2030</span>
               </h1>
-              <p className="comic-ribbon-gold mt-1.5 rounded-lg px-2.5 py-0.5 text-[10px] font-black tracking-wider uppercase">
-                {tText(UI_STRINGS.subtitle, lang)}
-              </p>
             </div>
           </div>
         </div>
 
         <div className="flex-1" />
 
-        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom">
-          {/* Mobile pitch: Gabriel says what the game is about, right above the CTA */}
-          <div className="animate-dock-up mb-2.5 flex items-center gap-3 pl-0.5">
-            <HeroPortraitBadge mood="coach" className="w-12 h-12" />
-            <p className="comic-speech rounded-xl px-3 py-1.5 text-[13px] font-extrabold leading-snug">
-              {tText(UI_STRINGS.pitch, lang)}
-            </p>
+        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom pb-2 animate-dock-up space-y-2.5">
+          {challenge && (
+            <div className="comic-panel rounded-2xl px-3.5 py-2 text-center">
+              <div className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-rose-700">
+                <Swords className="w-3.5 h-3.5" />
+                <span>{lang === 'pt' ? 'DESAFIO RECEBIDO!' : 'FRIEND CHALLENGE!'}</span>
+              </div>
+              <p className="text-xs font-extrabold text-[#0d261e]">
+                {lang === 'pt'
+                  ? `${challenge.challengerName} fez ${challenge.targetScore.toLocaleString('pt-BR')} pts em ${city.name}. Consegue bater?`
+                  : `${challenge.challengerName} scored ${challenge.targetScore.toLocaleString('en-US')} pts in ${city.name}. Can you beat it?`}
+              </p>
+            </div>
+          )}
+
+          {/* One map chip with arrows instead of four cards (only once Map 1 is cleared) */}
+          {openMaps.length > 1 && (
+            <div className="flex items-stretch gap-1.5">
+              <button
+                type="button"
+                onClick={() => cycleMap(-1)}
+                aria-label={lang === 'pt' ? 'Mapa anterior' : 'Previous map'}
+                className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <div
+                style={{ backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.9), rgba(13,38,30,0.35)), url(${selectedMapDef.card})` }}
+                className="flex-1 min-w-0 rounded-xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-3 py-1.5"
+              >
+                <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a] leading-none">
+                  {lang === 'pt' ? 'Mapa' : 'Map'} {selectedMapDef.order}
+                  {profile.clearedMaps.includes(selectedMapDef.id) ? ' ★' : ''} • {openMaps.indexOf(selectedMapDef.id) + 1}/{openMaps.length}
+                </div>
+                <div className="font-display text-base leading-tight text-white truncate">{selectedMapDef.mandate[lang]}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => cycleMap(1)}
+                aria-label={lang === 'pt' ? 'Próximo mapa' : 'Next map'}
+                className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={onPlay}
+            className="w-full comic-btn-gold btn-shine animate-cta-pulse rounded-2xl py-3.5 px-6 font-display text-2xl tracking-wide inline-flex items-center justify-center gap-2.5 cursor-pointer"
+          >
+            <Play className="w-6 h-6 fill-[#0d261e]" />
+            <span>{tText(UI_STRINGS.play, lang)}</span>
+          </button>
+
+          {/* Icon dock: the secondary screens as small labelled icons */}
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: tText(UI_STRINGS.civicHub, lang), icon: <HudActionComicIcon kind="law" className="w-6 h-6" />, onClick: onOpenCivicHub },
+              { label: tText(UI_STRINGS.howToPlay, lang), icon: <SolarpunkSunIcon className="w-6 h-6" />, onClick: onOpenHowToPlay },
+              { label: lang === 'pt' ? 'Histórico' : 'History', icon: <History className="w-6 h-6 text-[#0d261e]" />, onClick: onOpenHistory },
+            ].map((b) => (
+              <button
+                key={b.label}
+                type="button"
+                onClick={b.onClick}
+                className="comic-btn-cream rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+              >
+                {b.icon}
+                <span className="text-[10px] font-black leading-tight text-center truncate max-w-full">{b.label}</span>
+              </button>
+            ))}
           </div>
-          {actionDock}
         </div>
       </div>
 

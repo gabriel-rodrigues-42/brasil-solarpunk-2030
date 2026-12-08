@@ -12,6 +12,8 @@ interface SettingsQuickButtonsProps {
   onToggleMute: () => void;
   /** Grow the buttons at the `lg` breakpoint (title lobby); the pause modal stays compact. */
   responsive?: boolean;
+  /** Show the keyboard-controls button (hidden in the phone title menu, where there is no keyboard). */
+  showControls?: boolean;
   className?: string;
 }
 
@@ -24,6 +26,7 @@ export function SettingsQuickButtons({
   onToggleHaptics,
   onToggleMute,
   responsive = false,
+  showControls = true,
   className = '',
 }: SettingsQuickButtonsProps) {
   const lg = (cls: string) => (responsive ? ` ${cls}` : '');
@@ -45,7 +48,7 @@ export function SettingsQuickButtons({
       <button type="button" onClick={onToggleMute} aria-label="Toggle Audio" className={iconBtn}>
         {muted ? <VolumeX className="w-4 h-4 text-rose-600" /> : <Volume2 className="w-4 h-4 text-emerald-700" />}
       </button>
-      <button
+      {showControls && <button
         type="button"
         onClick={() => setControlsOpen(true)}
         aria-label={lang === 'pt' ? 'Controles do teclado' : 'Keyboard controls'}
@@ -53,7 +56,7 @@ export function SettingsQuickButtons({
         className={iconBtn}
       >
         <Keyboard className="w-4 h-4 text-emerald-700" />
-      </button>
+      </button>}
       {controlsOpen && <ControlsModal lang={lang} onClose={() => setControlsOpen(false)} />}
     </div>
   );
