@@ -22,6 +22,7 @@ import { ALLIES, type AllyDef } from '../../data/allies';
 import { CIVIC_PROBLEMS, type CivicProblemDef } from '../../data/civicProblems';
 import { COSMETICS, COSMETICS_BY_ID, type CosmeticId } from '../../data/cosmetics';
 import { createSeededRng } from '../../data/dailyCities';
+import { reseedRandom } from '../../services/seed';
 import {
   BOSS_ROSTER,
   GABRIEL_BARKS_BOSS,
@@ -1016,6 +1017,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private startNewRun(cfg: StartRunConfig) {
+    reseedRandom();
     soundEngine.unlock();
     this.lang = cfg.lang;
     this.cosmetic = cfg.cosmetic;
