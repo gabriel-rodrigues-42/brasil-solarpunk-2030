@@ -27,7 +27,7 @@ Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 | Score | Deeds beat kills: kills ×0.4, fix 600, district 1500, law 800, boss 1500. |
 | Build | 4 weapon + 4 passive slots. 7 weapons, 6 passives. Every weapon evolves at Lv 5 with its paired passive or its law. |
 | Ship-readiness | CI (build + headless smoke) ✅. Pages deploy workflow ✅ (waits on Cloudflare setup). Absolute OG ✅. Cookieless PostHog ✅ (waits on key). |
-| PRs | #1–#20 merged: through Map 3 (Serra do Fogo), the compact mobile UI, the clean title screen and the unit-frame HUD. v5.6 (Map 4, Brasília) is next. |
+| PRs | #1–#22 merged (through v5.7 desktop UI). #23 (v5.8: skins, hub, water bolt) awaits merge. Next: v5.9 Beta-ready (4 PRs from the Gemini audit). |
 
 ### Still open from v4.4 / v4.5
 
@@ -171,6 +171,20 @@ Gabriel: "when we win a map there is no celebration or prize … start with 2 al
 Map 4 bot results, playing as if Maps 1–3 were cleared:
 - kite bot: cleared at about 5:45; held 3–8 caucuses; the vote swung both ways.
 - aggressive bot: died at 4:33 to lobbyists with the vote at 79%.
+
+
+### Interview 11 (roadmap from the Gemini audit, 2026-12-08)
+
+The source is the Gemini 4 Neon audit (`docs/AUDIT_GEMINI_2026-12-08.md`, readiness 7/10: "closed-beta ready, not public-launch ready"). Gabriel: "create a roadmap to improve the game".
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Auto-upgrade default | **Off for new players, plus an "Auto from now on" switch in the choice dialog.** Turning it on skips the cards for the rest of the run and is remembered. Players who already set it keep their choice. |
+| 2 | Skill-bar labels | **First 3 runs only.** A 9 px label under each slot, gone after 3 runs, so it costs no space for experienced players. Long-press (or hover) shows a tooltip anytime. |
+| 3 | Phasing | **All 10 audit items before the closed beta** (v5.9), then the beta, then the legal review and the public launch. |
+| 4 | Weapon balance | **Nerf the top, buff the bottom.** No weapon above 35% of total damage over 5 bot runs; overall difficulty about the same. |
+| 5 | Bosses | **One telegraphed signature attack per boss** on Maps 1–2, plus the Barão do Mercúrio's poison pools. |
+| 6 | Art fixes | **One Gemini batch**: a central plaza per map, a vertical walkway, a breakable obstacle per map, a distinct Map 4 shooter drone. The code is built in parallel. |
 ## v5.0: Map framework (shipped in #14)
 
 Status 2026-12-08: done on the branch: `?seed=`, Map 1 baselines, the system split, `MapDef` + map select + unlocks, per-map leaderboard/history/analytics. Map 2 runs on tinted Map 1 art plus the flood tide; Gemini art is being generated.
@@ -340,6 +354,69 @@ Bot results: see the PR description. The original design follows.
 - A clear takes 7–9 min.
 - Zones never flip faster than a focused player can retake them.
 - No console errors, and stable fps on a mid-range phone.
+
+---
+
+## v5.9: Beta-ready (the audit roadmap)
+
+Everything below ships before inviting the 20 closed-beta players (Interview 11, #3). Item numbers follow the audit's top 10; repro steps and screenshots are in `docs/AUDIT_GEMINI_2026-12-08.md` and `docs/audit/`. They're grouped into 4 PRs, in this order.
+
+### PR A: friction fixes (audit 1–4)
+1. **Desktop title fold.** At 1440×900 with all maps unlocked, PLAY and the secondary actions must stay above the fold. Tighten the right lobby column in `TitleScreen.tsx`: the map picker becomes the ‹ › chip from mobile, and the dossier card shrinks. The left hero ribbon follows the selected map.
+2. **Back to title from game over.** Add "Voltar ao Início" to `GameOverModal`. "Jogar Novamente" names the map it will start, instead of switching it silently.
+3. **The first minute.**
+   - Auto-upgrade defaults to off, with the in-dialog "Auto from now on" switch (`ChoiceModal`, `storage.ts`).
+   - Skill labels for the first 3 runs, plus a long-press tooltip (`GameHud` `SkillSlot`; count runs from history).
+   - The first hint says "círculo brilhante" (glowing circle), not "círculo dourado" (golden circle), since the circle is green (`shared.ts` HINTS).
+   - Show the revive token: a ✊ badge on the portrait frame and a row in the pause menu.
+4. **Pause really pauses.**
+   - `tweens.pauseAll()/resumeAll()` and `time.paused` follow `scene.paused`.
+   - `FireSystem.clear()` cancels the smuggler-plane timers.
+   - The 1.7 s victory delay uses a scene timer, not `window.setTimeout`.
+   - Exit check: pausing mid-plane, mid-boss-telegraph or mid-victory freezes everything.
+
+### PR B: balance and bosses (audit 5 and 9)
+5. **Weapon balance.**
+   - Solar Pulse / Rede Elétrica Nacional: fewer chain jumps, less chain damage.
+   - Buff Ciclovia Solar (trail damage and uptime) and Drones Dumont (damage and targeting).
+   - Exit check: over 5 seeded bot runs per map, no weapon above 35% of total damage, and clear times within ±30 s of today's.
+9. **Signature boss attacks**, each telegraphed (1–1.5 s) and readable on a phone:
+   - Despachante-Mor: queue walls of stamps that block a lane;
+   - Barão do Aditivo: money-rain zones;
+   - Cartel da Burocracia: red-tape tethers that slow you;
+   - Rei do Aterro: trash piles that block shots;
+   - Coronel da Balsa: wake waves across the flood;
+   - Governador-Sombra: decoy clones;
+   - Barão do Mercúrio: poison pools.
+
+### PR C: maps and art (audit 6–8; Gemini batch for the art)
+6. **Map 2.**
+   - Clearer flood water.
+   - Dry cells are hidden (`setVisible(false)`), and the flood draws as batched images instead of about 70 TileSprites.
+   - A real vertical stilt walkway (new art) instead of a rotated one.
+7. **Map 4.**
+   - A translucent dark backing behind the HUD over the white concrete.
+   - About 2× passive zone vote rates, without spawning a decal every second.
+   - Every lobbyist heading to a flipped zone retargets.
+   - The ending comic sits above the victory buttons.
+8. **Biome mismatches.**
+   - A central plaza per map (new art) instead of the Rio mosaic.
+   - Feathered Map 3 river pools, and staggered flame flicker.
+   - A breakable obstacle per map (new art), replacing `fire_ash` and `congress_pool` as barricades.
+   - Place `building_rodoviaria`.
+   - A distinct Map 4 shooter drone (new art).
+   - No forest drain during Overtime.
+
+### PR D: polish (audit 10)
+- Law metadata: list the evolution on all 7 evolving laws, and fix the mismatched icons.
+- Map-aware death causes, minimap legend and share card.
+- `fetchPriority="high"` on `hero-keyart.jpg`.
+- Audio: a Map 4 groove (procedural), distinct alert tones, and a fade on `stopMusic()` to remove the click.
+
+### Then
+- **Closed beta:** about 20 players on the live site, with a working PostHog Project key (`phc_`). Read the death, district and map-clear funnels and the in-game feedback.
+- **Legal review** of real names, proposals and party references.
+- **Public launch.**
 
 ---
 
