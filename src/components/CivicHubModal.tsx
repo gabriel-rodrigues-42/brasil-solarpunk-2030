@@ -18,6 +18,7 @@ import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { getTodayKey, type PlayerProfile } from '../services/storage';
 import { CosmeticEmblem, GratitudeCrestIcon, HeroPortraitBadge, LawEmblem } from './GameIcons';
 import { track } from '../services/analytics';
+import { UiScale } from './UiScale';
 
 interface CivicHubModalProps {
   lang: Lang;
@@ -80,7 +81,7 @@ export function CivicHubModal({
 
   return (
     <div
-      className="fixed inset-0 app-viewport w-full z-50 flex flex-col text-[#0d261e]"
+      className="fixed inset-0 app-viewport w-full z-50 text-[#0d261e] overflow-hidden"
       style={{
         backgroundColor: '#fbf4e2',
         backgroundImage:
@@ -88,6 +89,7 @@ export function CivicHubModal({
         backgroundSize: '12px 12px, 100% 100%',
       }}
     >
+      <UiScale className="flex flex-col">
       <div className="comic-azulejo-strip shrink-0" />
 
       {/* Full-Screen Sticky Comic Header */}
@@ -523,6 +525,7 @@ export function CivicHubModal({
           )}
         </div>
       </div>
+      </UiScale>
     </div>
   );
 }

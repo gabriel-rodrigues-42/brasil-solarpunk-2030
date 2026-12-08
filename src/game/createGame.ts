@@ -73,5 +73,28 @@ export function createSolarpunkGame(parent: HTMLElement): Phaser.Game {
     origDestroy(removeCanvas, noReturn);
   };
 
+  // Phaser captures W/A/S/D, Space and 1-4 page-wide (preventDefault), so text fields (the feedback
+  // box, the player name) couldn't receive them. Release the keyboard while a text field has focus.
+  const isField = (t: EventTarget | null) =>
+    t instanceof HTMLElement && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable);
+  const setGameKeys = (on: boolean) => {
+    for (const scene of game.scene.getScenes(false)) {
+      const kb = scene.input?.keyboard;
+      if (!kb) continue;
+      kb.enabled = on;
+      if (on) kb.enableGlobalCapture();
+      else {
+        kb.disableGlobalCapture();
+        kb.resetKeys();
+      }
+    }
+  };
+  document.addEventListener('focusin', (e) => {
+    if (isField(e.target)) setGameKeys(false);
+  });
+  document.addEventListener('focusout', (e) => {
+    if (isField(e.target)) setGameKeys(true);
+  });
+
   return game;
 }

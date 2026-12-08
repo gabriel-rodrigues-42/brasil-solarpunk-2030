@@ -18,7 +18,7 @@ export function ControlsModal({ lang, onClose }: { lang: Lang; onClose: () => vo
   }, [onClose]);
 
   return (
-    <ComicModal panelClassName="max-w-md max-h-[calc(var(--app-h,100dvh)-2rem)] flex flex-col" overlayClassName="p-4 z-50">
+    <ComicModal panelClassName="max-w-md flex flex-col" overlayClassName="p-4 z-50">
       <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
         <div className="comic-ribbon-emerald rounded-xl px-3 py-0.5 font-display text-sm inline-flex items-center gap-1.5">
           <Keyboard className="w-4 h-4" />

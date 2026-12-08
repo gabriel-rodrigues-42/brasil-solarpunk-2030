@@ -1,4 +1,5 @@
-import { Play, RotateCcw, Home, BookOpen, ShieldAlert, Sparkles, BellMinus } from 'lucide-react';
+import { Play, RotateCcw, Home, BookOpen, ShieldAlert, Sparkles, BellMinus, Monitor } from 'lucide-react';
+import { UI_SIZES, type UiSize } from '../services/uiScale';
 import { ComicModal } from './ComicModal';
 import { FeedbackPanel } from './FeedbackPanel';
 import { useHudSnapshot } from '../game/hudStore';
@@ -63,6 +64,8 @@ interface PauseModalProps {
   onToggleHaptics: () => void;
   onToggleReduceShake: () => void;
   onToggleCompactNotifs: () => void;
+  uiSize: UiSize;
+  onSetUiSize: (s: UiSize) => void;
   onToggleAutoUpgrade: () => void;
   onToggleLang: () => void;
   onOpenHowToPlay: () => void;
@@ -88,6 +91,8 @@ function PauseModalView({
   onToggleHaptics,
   onToggleReduceShake,
   onToggleCompactNotifs,
+  uiSize,
+  onSetUiSize,
   onToggleAutoUpgrade,
   onToggleLang,
   onOpenHowToPlay,
@@ -95,7 +100,7 @@ function PauseModalView({
   const activeWeapons = Object.entries(hud.weapons) as [WeaponId, number][];
 
   return (
-    <ComicModal overlayClassName="p-3.5" panelClassName="max-w-md max-h-[calc(var(--app-h,100dvh)-2rem)] flex flex-col">
+    <ComicModal overlayClassName="p-3.5" panelClassName="max-w-md flex flex-col">
       <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5">
         {/* Comic Header with Gabriel Coach Portrait + Utility Buttons */}
         <div className="flex items-center gap-3">
@@ -261,6 +266,29 @@ function PauseModalView({
             lang={lang}
             onClick={onToggleCompactNotifs}
           />
+          {/* Desktop only: phones always use the 1× layout. */}
+          <div className="hidden md:flex items-center justify-between gap-2 rounded-2xl border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_3px_0_#0d261e] px-3 py-2">
+            <span className="inline-flex items-center gap-2 text-sm font-black text-[#0d261e]">
+              <Monitor className="w-4 h-4 text-sky-700" />
+              {lang === 'pt' ? 'Tamanho da interface' : 'Interface size'}
+            </span>
+            <div className="flex gap-1" role="radiogroup">
+              {UI_SIZES.map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  role="radio"
+                  aria-checked={uiSize === sz}
+                  onClick={() => onSetUiSize(sz)}
+                  className={`rounded-lg border-2 border-[#0d261e] px-2 py-0.5 text-xs font-black uppercase cursor-pointer ${
+                    uiSize === sz ? 'bg-sky-300 text-[#0d261e]' : 'bg-white text-[#0d261e]/70'
+                  }`}
+                >
+                  {sz === 'auto' ? (lang === 'pt' ? 'Auto' : 'Auto') : sz}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
 
