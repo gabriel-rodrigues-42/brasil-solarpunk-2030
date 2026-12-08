@@ -116,7 +116,7 @@ export class HazardSystem {
 
   /** Movement multiplier at a spot (1 = unaffected). */
   speedMult(x: number, y: number, isPlayer: boolean) {
-    const trap = this.s.vote.slowMult(x, y, isPlayer);
+    const trap = this.s.vote.slowMult(x, y, isPlayer) * (isPlayer ? this.s.bossSig.playerSlow : 1);
     if (!this.isFlooded(x, y)) return trap;
     return trap * (isPlayer ? PLAYER_SLOW : ENEMY_SLOW);
   }

@@ -34,7 +34,7 @@ export class WeaponSystem {
           this.s.weaponCooldowns.solar_pulse = def.baseCooldownMs * Math.pow(0.91, solarLv - 1) * (evolved ? 0.85 : 1);
           const count = 1 + (solarLv >= 2 ? 1 : 0) + (solarLv >= 4 ? 1 : 0) + this.s.extraProjectiles;
           const baseAngle = Math.atan2(target.sprite.y - this.s.player.y, target.sprite.x - this.s.player.x);
-          const dmg = def.baseDamage * (1 + (solarLv - 1) * 0.22) * this.s.damageMult * (evolved ? 1.25 : 1);
+          const dmg = def.baseDamage * (1 + (solarLv - 1) * 0.16) * this.s.damageMult * (evolved ? 1.15 : 1); // v5.9: was +22%/lv, ×1.25 evolved
           this.s.playerCastPoseMs = 190;
           if (Math.hypot(this.s.playerVx, this.s.playerVy) < 24) {
             this.s.player.setFlipX(target.sprite.x < this.s.player.x);
@@ -135,7 +135,7 @@ export class WeaponSystem {
           const e = this.s.enemies[ei];
           if (this.s.orbitBladeHitCooldowns.has(e.id)) continue;
           if (Math.hypot(e.sprite.x - bx, e.sprite.y - by) <= e.radius + 16) {
-            this.s.orbitBladeHitCooldowns.set(e.id, 300);
+            this.s.orbitBladeHitCooldowns.set(e.id, 240); // v5.9: was 300
             const kbResist = e.isBoss ? 0.05 : e.isElite ? 0.35 : 1;
             const len = Math.max(1, Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y));
             e.vxKnock += ((e.sprite.x - this.s.player.x) / len) * 195 * kbResist;
@@ -311,7 +311,7 @@ export class WeaponSystem {
       const moving = Math.hypot(this.s.playerVx, this.s.playerVy) > 40;
       if (moving && this.s.weaponCooldowns.ciclovia_solar <= 0) {
         this.s.weaponCooldowns.ciclovia_solar = WEAPONS_BY_ID.ciclovia_solar.baseCooldownMs;
-        this.s.trailSegs.push({ x: this.s.player.x, y: this.s.player.y + 10, lifeMs: 2200 + lv * 350 });
+        this.s.trailSegs.push({ x: this.s.player.x, y: this.s.player.y + 10, lifeMs: 2800 + lv * 400 });
       }
     }
 
@@ -333,7 +333,7 @@ export class WeaponSystem {
     if (this.s.trailTickMs > 0) return;
     this.s.trailTickMs = 250;
     const dmg =
-      WEAPONS_BY_ID.ciclovia_solar.baseDamage * (1 + (lv - 1) * 0.25) * this.s.damageMult * 0.5 * (trailEvolved ? 1.6 : 1); // v4.7: was 0.25, the trail dealt ~1% of damage
+      WEAPONS_BY_ID.ciclovia_solar.baseDamage * (1 + (lv - 1) * 0.25) * this.s.damageMult * 0.9 * (trailEvolved ? 1.6 : 1); // v5.9: was 0.5 (still ~1–6% of damage in the audit)
     for (let i = this.s.enemies.length - 1; i >= 0; i--) {
       const e = this.s.enemies[i];
       const reach = r + e.radius;

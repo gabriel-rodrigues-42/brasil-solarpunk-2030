@@ -82,6 +82,11 @@ export class ProjectileSystem {
       }
 
       let consumed = false;
+      // Map 2's Rei do Aterro: trash piles eat player shots.
+      if (this.s.bossSig.blocksShot(p.sprite.x, p.sprite.y)) {
+        this.s.fx.spawnDebrisBurst(p.sprite.x, p.sprite.y, 0x78716c, 3, 90);
+        consumed = true;
+      }
 
       for (let pi = this.s.props.length - 1; pi >= 0; pi--) {
         const prop = this.s.props[pi];
@@ -134,12 +139,12 @@ export class ProjectileSystem {
               // Evolution: Rede Elétrica Nacional chain lightning jumps to 2 nearby enemies!
               if (p.chainLightning) {
                 let chained = 0;
-                for (let ci = this.s.enemies.length - 1; ci >= 0 && chained < 2; ci--) {
+                for (let ci = this.s.enemies.length - 1; ci >= 0 && chained < 2; ci--) { // v5.9: chain hits 0.35× (was 0.65×)
                   const target2 = this.s.enemies[ci];
                   if (target2.id === e.id) continue;
                   if (Math.hypot(target2.sprite.x - hitX, target2.sprite.y - hitY) <= 170) {
                     this.s.fx.spawnLightningBolt(hitX, hitY, target2.sprite.x, target2.sprite.y, p.water ? 0x7dd3fc : undefined);
-                    this.s.enemySys.damageEnemy(target2, ci, p.damage * 0.65);
+                    this.s.enemySys.damageEnemy(target2, ci, p.damage * 0.35);
                     chained++;
                   }
                 }

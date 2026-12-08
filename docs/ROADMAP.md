@@ -375,7 +375,7 @@ Everything below ships before inviting the 20 closed-beta players (Interview 11,
    - The 1.7 s victory delay uses a scene timer, not `window.setTimeout`.
    - Exit check: pausing mid-plane, mid-boss-telegraph or mid-victory freezes everything.
 
-### PR B: balance and bosses (audit 5 and 9)
+### PR B: balance and bosses (audit 5 and 9), done in #26
 5. **Weapon balance.**
    - Solar Pulse / Rede Elétrica Nacional: fewer chain jumps, less chain damage.
    - Buff Ciclovia Solar (trail damage and uptime) and Drones Dumont (damage and targeting).
