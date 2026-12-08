@@ -22,7 +22,7 @@ import { ALLIES, type AllyDef } from '../../data/allies';
 import { CIVIC_PROBLEMS, type CivicProblemDef } from '../../data/civicProblems';
 import { COSMETICS, COSMETICS_BY_ID, type CosmeticId } from '../../data/cosmetics';
 import { createSeededRng } from '../../data/dailyCities';
-import { reseedRandom } from '../../services/seed';
+import { rand, randFloat, randInt, reseedRandom } from '../../services/seed';
 import {
   BOSS_ROSTER,
   GABRIEL_BARKS_BOSS,
@@ -602,19 +602,19 @@ export class ArenaScene extends Phaser.Scene {
       const key = i % 3 === 0 ? TEXTURE_KEYS.petalPink : TEXTURE_KEYS.petalYellow;
       const sp = this.add
         .image(
-          Phaser.Math.Between(80, WORLD_SIZE - 80),
-          Phaser.Math.Between(80, WORLD_SIZE - 80),
+          randInt(80, WORLD_SIZE - 80),
+          randInt(80, WORLD_SIZE - 80),
           key,
         )
         .setDepth(85)
         .setAlpha(0.06)
-        .setScale(Phaser.Math.FloatBetween(0.75, 1.3));
+        .setScale(randFloat(0.75, 1.3));
       this.petals.push({
         sprite: sp,
-        vx: Phaser.Math.FloatBetween(14, 34),
-        vy: Phaser.Math.FloatBetween(10, 24),
-        swayPhase: Phaser.Math.FloatBetween(0, Math.PI * 2),
-        rotSpeed: Phaser.Math.FloatBetween(-2.2, 2.2),
+        vx: randFloat(14, 34),
+        vy: randFloat(10, 24),
+        swayPhase: randFloat(0, Math.PI * 2),
+        rotSpeed: randFloat(-2.2, 2.2),
       });
     }
 
@@ -952,7 +952,7 @@ export class ArenaScene extends Phaser.Scene {
     this.spawnDebrisBurst(b.x, b.y - 20, 0xfacc15, 6, 130);
 
     const key = this.trees.length % 2 === 0 ? TEXTURE_KEYS.treeIpeYellow : TEXTURE_KEYS.treeIpePink;
-    const angle = Phaser.Math.FloatBetween(0.4, 2.7);
+    const angle = randFloat(0.4, 2.7);
     const tx = Phaser.Math.Clamp(b.x + Math.cos(angle) * 92, 80, WORLD_SIZE - 80);
     const ty = Phaser.Math.Clamp(b.y + Math.sin(angle) * 74, 80, WORLD_SIZE - 80);
     const shadow = this.add.image(tx, ty + 20, TEXTURE_KEYS.shadowOval).setScale(1.2, 0.9).setDepth(4);
@@ -1551,7 +1551,7 @@ export class ArenaScene extends Phaser.Scene {
         .map((c) => ({
           opt: c,
           score:
-            (c.isNew ? 46 : 30) - c.nextLevel * 4 + (wantedPassives.has(c.passiveId) ? 70 : 0) + Math.random() * 18,
+            (c.isNew ? 46 : 30) - c.nextLevel * 4 + (wantedPassives.has(c.passiveId) ? 70 : 0) + rand() * 18,
         }))
         .sort((a, b) => b.score - a.score)[0];
       const scored = candidates
@@ -1563,7 +1563,7 @@ export class ArenaScene extends Phaser.Scene {
           else if (c.isNew) score += 40;
           if (focus.has(c.weaponId)) score += 45;
           score += 60 - c.nextLevel * 8;
-          return { opt: c, score: score + Math.random() * 12 };
+          return { opt: c, score: score + rand() * 12 };
         })
         .sort((a, b) => b.score - a.score);
 
@@ -1815,11 +1815,11 @@ export class ArenaScene extends Phaser.Scene {
 
     for (let attempt = 0; attempt < 28; attempt++) {
       if (nearCenter && targetDistrictId === 'nw') {
-        x = Phaser.Math.Between(HALF_WORLD - 320, HALF_WORLD - 170);
-        y = Phaser.Math.Between(HALF_WORLD - 310, HALF_WORLD - 160);
+        x = randInt(HALF_WORLD - 320, HALF_WORLD - 170);
+        y = randInt(HALF_WORLD - 310, HALF_WORLD - 160);
       } else {
-        x = Phaser.Math.Between(Math.round(dDef.minNx * WORLD_SIZE), Math.round(dDef.maxNx * WORLD_SIZE));
-        y = Phaser.Math.Between(Math.round(dDef.minNy * WORLD_SIZE), Math.round(dDef.maxNy * WORLD_SIZE));
+        x = randInt(Math.round(dDef.minNx * WORLD_SIZE), Math.round(dDef.maxNx * WORLD_SIZE));
+        y = randInt(Math.round(dDef.minNy * WORLD_SIZE), Math.round(dDef.maxNy * WORLD_SIZE));
       }
 
       const tooCloseToBuilding = this.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < 118);
@@ -1856,7 +1856,7 @@ export class ArenaScene extends Phaser.Scene {
       beacon,
       ring,
       label,
-      pulsePhase: Phaser.Math.FloatBetween(0, Math.PI * 2),
+      pulsePhase: randFloat(0, Math.PI * 2),
     });
   }
 
@@ -1866,7 +1866,7 @@ export class ArenaScene extends Phaser.Scene {
     const visW = cam.width / cam.zoom;
     const visH = cam.height / cam.zoom;
     const dist = Math.min(visW, visH) * 0.34;
-    const ang = Phaser.Math.FloatBetween(0, Math.PI * 2);
+    const ang = randFloat(0, Math.PI * 2);
     const x = Phaser.Math.Clamp(this.player.x + Math.cos(ang) * dist, 180, WORLD_SIZE - 180);
     const y = Phaser.Math.Clamp(this.player.y + Math.sin(ang) * dist, 180, WORLD_SIZE - 180);
 
@@ -1954,7 +1954,7 @@ export class ArenaScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const visMax = Math.max(cam.width / cam.zoom, cam.height / cam.zoom);
     const spawnDist = visMax * 0.56 + 75;
-    const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+    const angle = randFloat(0, Math.PI * 2);
     const x = customPos
       ? Phaser.Math.Clamp(customPos.x, 70, WORLD_SIZE - 70)
       : Phaser.Math.Clamp(this.player.x + Math.cos(angle) * spawnDist, 70, WORLD_SIZE - 70);
@@ -2026,12 +2026,12 @@ export class ArenaScene extends Phaser.Scene {
       speed: def.baseSpeed * speedScale * slowMult * (isElite ? 1.08 : 1),
       damage: Math.round(def.contactDamage * (this.threatSec < 45 ? 0.72 : 1) * (1 + minutes * 0.14) * (isElite ? 1.35 : 1)),
       radius: (def.radius + 4) * (isElite ? 1.25 : 1),
-      shootTimer: def.shootCooldownMs ? Phaser.Math.Between(900, def.shootCooldownMs) : 99999,
+      shootTimer: def.shootCooldownMs ? randInt(900, def.shootCooldownMs) : 99999,
       shootAnimTimerMs: 0,
       flashTimer: 0,
       vxKnock: 0,
       vyKnock: 0,
-      wobbleSeed: Phaser.Math.FloatBetween(0, Math.PI * 2),
+      wobbleSeed: randFloat(0, Math.PI * 2),
       isBoss: false,
       isElite,
       bossPatternIdx: 0,
@@ -2041,10 +2041,10 @@ export class ArenaScene extends Phaser.Scene {
       exposedSec: 0,
       rootedMs: 0,
       shieldedMs: 0,
-      pulseTimerMs: Phaser.Math.Between(800, 1800),
+      pulseTimerMs: randInt(800, 1800),
       baseTint,
       windupMs: 0,
-      lungeCdMs: Phaser.Math.Between(1500, 4000),
+      lungeCdMs: randInt(1500, 4000),
       pendingDmg: 0,
       dmgPopTimerMs: 0,
     });
@@ -2072,16 +2072,16 @@ export class ArenaScene extends Phaser.Scene {
       value,
       // Chests never expire: they are the build payoff for beating a boss.
       lifeMs: kind === 'chest' ? Number.POSITIVE_INFINITY : kind === 'gratitude' ? 30000 : 24000,
-      bobPhase: Phaser.Math.FloatBetween(0, Math.PI * 2),
+      bobPhase: randFloat(0, Math.PI * 2),
     });
   }
 
   private spawnDebrisBurst(x: number, y: number, color: number, count: number, speed: number) {
     if (this.debris.length > 90) return;
     for (let i = 0; i < count; i++) {
-      const ang = Phaser.Math.FloatBetween(0, Math.PI * 2);
-      const spd = Phaser.Math.FloatBetween(speed * 0.45, speed);
-      const sz = Phaser.Math.Between(4, 8);
+      const ang = randFloat(0, Math.PI * 2);
+      const spd = randFloat(speed * 0.45, speed);
+      const sz = randInt(4, 8);
       const obj =
         i % 2 === 0
           ? this.add.rectangle(x, y, sz, sz * 0.75, color).setDepth(30)
@@ -2090,10 +2090,10 @@ export class ArenaScene extends Phaser.Scene {
         obj,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        vz: Phaser.Math.FloatBetween(110, 210),
+        vz: randFloat(110, 210),
         z: 4,
-        rotSpeed: Phaser.Math.FloatBetween(-10, 10),
-        lifeMs: Phaser.Math.Between(300, 520),
+        rotSpeed: randFloat(-10, 10),
+        lifeMs: randInt(300, 520),
         maxLifeMs: 520,
       });
     }
@@ -2126,8 +2126,8 @@ export class ArenaScene extends Phaser.Scene {
   private spawnLightningBolt(x1: number, y1: number, x2: number, y2: number) {
     const gfx = this.add.graphics().setDepth(36);
     gfx.lineStyle(3.5, 0xfde047, 0.95);
-    const midX = (x1 + x2) / 2 + Phaser.Math.Between(-16, 16);
-    const midY = (y1 + y2) / 2 + Phaser.Math.Between(-16, 16);
+    const midX = (x1 + x2) / 2 + randInt(-16, 16);
+    const midY = (y1 + y2) / 2 + randInt(-16, 16);
     gfx.beginPath();
     gfx.moveTo(x1, y1);
     gfx.lineTo(midX, midY);
@@ -2950,7 +2950,7 @@ export class ArenaScene extends Phaser.Scene {
 
       const batch = this.threatSec > 90 ? 3 : this.threatSec > 12 ? 2 : 1;
       for (let i = 0; i < batch; i++) {
-        const roll = Math.random();
+        const roll = rand();
         let kind: EnemyKind = 'lobbyist';
         if (this.threatSec > 65 && roll < 0.22) kind = 'disinfo_bot';
         else if (this.threatSec > 45 && roll < 0.38) kind = 'mercenary';
@@ -2965,7 +2965,7 @@ export class ArenaScene extends Phaser.Scene {
   private findTargetEnemy(fromX: number, fromY: number, maxDist = 560): EnemyEntity | null {
     // 35% Boss Priority Targeting when a boss is within 650px so bosses never hide behind mobs!
     const boss = this.enemies.find((e) => e.isBoss);
-    if (boss && Math.random() < 0.35 && Math.hypot(boss.sprite.x - fromX, boss.sprite.y - fromY) <= 650) {
+    if (boss && rand() < 0.35 && Math.hypot(boss.sprite.x - fromX, boss.sprite.y - fromY) <= 650) {
       return boss;
     }
 
@@ -3435,7 +3435,7 @@ export class ArenaScene extends Phaser.Scene {
         e.dmgPopTimerMs -= dtMs;
         if (e.dmgPopTimerMs <= 0) {
           this.spawnFloatingText(
-            e.sprite.x + Phaser.Math.Between(-8, 8),
+            e.sprite.x + randInt(-8, 8),
             e.sprite.y - e.radius - 14,
             e.pendingDmg >= 55 ? `${e.pendingDmg}!` : `${e.pendingDmg}`,
             e.isBoss || e.pendingDmg >= 55 ? '#fde047' : '#ffffff',
@@ -3506,7 +3506,7 @@ export class ArenaScene extends Phaser.Scene {
             e.bossChargeVy = ny * spd;
           }
         } else if (e.bossChargeTimer <= 0 && e.lungeCdMs <= 0 && this.threatSec > minThreat && dist > 70 && dist < (lunger ? 170 : 260)) {
-          e.lungeCdMs = lunger ? Phaser.Math.Between(3800, 5600) : Phaser.Math.Between(3000, 4500);
+          e.lungeCdMs = lunger ? randInt(3800, 5600) : randInt(3000, 4500);
           e.windupMs = lunger ? LUNGE_WINDUP_MS : 220;
           if (e.flashTimer <= 0) {
             e.sprite.setTint(0xfca5a5);
@@ -3801,7 +3801,7 @@ export class ArenaScene extends Phaser.Scene {
         if (!h.contestedSpawned) {
           h.contestedSpawned = true;
           for (let d = 0; d < 2; d++) {
-            const ang = (d / 2) * Math.PI * 2 + Math.random() * 1.2;
+            const ang = (d / 2) * Math.PI * 2 + rand() * 1.2;
             this.spawnEnemy('lobbyist', false, {
               x: h.x + Math.cos(ang) * 260,
               y: h.y + Math.sin(ang) * 260,
@@ -3886,7 +3886,7 @@ export class ArenaScene extends Phaser.Scene {
         const baseStar = Math.floor(totalGratitude / starCount);
         const rem = totalGratitude - baseStar * starCount;
         for (let s = 0; s < starCount; s++) {
-          const ang = (s / starCount) * Math.PI * 2 + Math.random() * 0.35;
+          const ang = (s / starCount) * Math.PI * 2 + rand() * 0.35;
           const val = baseStar + (s === 0 ? rem : 0);
           this.spawnPickup(hx + Math.cos(ang) * 32, hy + Math.sin(ang) * 32, 'gratitude', val);
         }
