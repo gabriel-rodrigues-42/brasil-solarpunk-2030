@@ -87,7 +87,7 @@ const RIVER_ART_ALL: MapArtFile[] = [
   { key: 'river_ally_rede', path: `${R}ally_rede_sheet.png`, frame: 256 },
 ];
 /** File names (from RIVER_ART_ALL) that have actually landed in public/assets/maps/river. */
-const RIVER_ART_READY: string[] = [];
+const RIVER_ART_READY: string[] = RIVER_ART_ALL.map((f) => f.path.slice(R.length)); // all landed 2026-12-08 (Gemini 4 Neon)
 
 export const MAPS: Record<MapId, MapDef> = {
   goiania: {
