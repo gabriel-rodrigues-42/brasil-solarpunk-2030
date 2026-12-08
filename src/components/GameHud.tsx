@@ -343,6 +343,8 @@ function GameHudView({
                   {lang === 'pt'
                     ? 'Verde = concluído • Pontos dourados = missões faltantes'
                     : 'Green = complete • Gold dots = remaining objectives'}
+                  {hud.meter.icon === 'forest' && (lang === 'pt' ? ' • Quadrados laranja = garimpos' : ' • Orange squares = mining camps')}
+                  {hud.meter.icon === 'votes' && (lang === 'pt' ? ' • Círculos: verde = sua bancada, roxo = do lobby' : ' • Circles: green = your caucus, purple = the lobby’s')}
                 </p>
               </div>
             )}

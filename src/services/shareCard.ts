@@ -1,6 +1,10 @@
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { RunSummary } from '../game/types';
 import { track } from './analytics';
+import { getMap } from '../data/maps';
+
+/** The map's own meter name ("Solarpunk", "Floresta em pé", "Votos no plenário"). */
+const meterName = (summary: RunSummary, lang: Lang) => getMap(summary.mapId).progressLabel[lang];
 
 export function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -34,12 +38,12 @@ export function buildShareText(summary: RunSummary, playerName: string, lang: La
 
   if (lang === 'pt') {
     return (
-      `Fiz ${pts} pts e deixei ${summary.cityName} ${pct}% Solarpunk (${summary.lawsPassed.length} leis aprovadas)! ` +
+      `Fiz ${pts} pts e deixei ${summary.cityName} em ${pct}% ${meterName(summary, 'pt')} (${summary.lawsPassed.length} leis aprovadas)! ` +
       `Consegue bater meu recorde? ${gameUrl}`
     );
   }
   return (
-    `I scored ${pts} pts and turned ${summary.cityName} ${pct}% Solarpunk (${summary.lawsPassed.length} laws passed)! ` +
+    `I scored ${pts} pts and got ${summary.cityName} to ${pct}% ${meterName(summary, 'en')} (${summary.lawsPassed.length} laws passed)! ` +
     `Can you beat my score? ${gameUrl}`
   );
 }
@@ -127,7 +131,7 @@ export function generateShareCardDataUrl(
   ctx.fillStyle = '#facc15';
   ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
   ctx.fillText(
-    `CIDADE DO DIA: ${summary.cityName.toUpperCase()}  •  GABRIEL-RODRIGUES.COM`,
+    `${getMap(summary.mapId).id === 'goiania' ? (lang === 'pt' ? 'CIDADE DO DIA' : 'CITY OF THE DAY') : `${lang === 'pt' ? 'MAPA' : 'MAP'} ${getMap(summary.mapId).order}`}: ${summary.cityName.toUpperCase()}  •  GABRIEL-RODRIGUES.COM`,
     78,
     108,
   );
@@ -157,8 +161,8 @@ export function generateShareCardDataUrl(
   ctx.font = 'bold 25px system-ui, -apple-system, sans-serif';
   ctx.fillText(
     lang === 'pt'
-      ? `TRANSFORMAÇÃO SOLARPUNK — ${summary.cityName.toUpperCase()}`
-      : `SOLARPUNK TRANSFORMATION — ${summary.cityName.toUpperCase()}`,
+      ? `${meterName(summary, 'pt').toUpperCase()} — ${summary.cityName.toUpperCase()}`
+      : `${meterName(summary, 'en').toUpperCase()} — ${summary.cityName.toUpperCase()}`,
     112,
     344,
   );

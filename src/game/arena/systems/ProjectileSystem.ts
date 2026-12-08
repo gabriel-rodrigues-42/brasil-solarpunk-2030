@@ -74,7 +74,8 @@ export class ProjectileSystem {
             }
             continue;
           }
-          this.s.playerSys.damagePlayer(p.damage, 'Tiro de Mercenário', 'Mercenary Fire');
+          const shooter = this.s.mapDef.enemyNames?.mercenary;
+          this.s.playerSys.damagePlayer(p.damage, shooter ? `Tiro: ${shooter.pt}` : 'Tiro de Mercenário', shooter ? `Shot: ${shooter.en}` : 'Mercenary Fire');
           p.sprite.destroy();
           this.s.projectiles.splice(i, 1);
         }

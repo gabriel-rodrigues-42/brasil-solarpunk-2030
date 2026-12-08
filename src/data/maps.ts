@@ -52,6 +52,8 @@ export interface MapDef {
   /** What clearing it unlocks for every map (shown on the victory card); null = nothing. */
   rewardLine: LocalizedText | null;
   nextMap: MapId | null;
+  /** Map-specific enemy names (death causes); Map 1 uses the defaults in enemies.ts. */
+  enemyNames?: Partial<Record<'lobbyist' | 'mercenary' | 'disinfo_bot' | 'influencer' | 'enforcer', LocalizedText>>;
 }
 
 const withDistrictNames = (names: Record<DistrictId, { name: LocalizedText; shortName: LocalizedText }>): DistrictDef[] =>
@@ -257,6 +259,13 @@ export const MAPS: Record<MapId, MapDef> = {
     },
     rewardLine: { pt: 'Novos aliados em todos os mapas: Boto Guardião e Rede Comunitária!', en: 'New allies on every map: Guardian River Dolphin and Community Net!' },
     nextMap: 'fire',
+    enemyNames: {
+      lobbyist: { pt: 'Grileiro', en: 'Land Grabber' },
+      mercenary: { pt: 'Jagunço', en: 'Hired Gun' },
+      disinfo_bot: { pt: 'Drone de fake news', en: 'Fake-News Drone' },
+      influencer: { pt: 'Coach de palco', en: 'Stage Coach' },
+      enforcer: { pt: 'Barqueiro armado', en: 'Armed Boatman' },
+    },
   },
   fire: {
     id: 'fire',
@@ -303,6 +312,13 @@ export const MAPS: Record<MapId, MapDef> = {
       en: 'Reward on every map: the Water Bomber weapon and the Brigadista ally!',
     },
     nextMap: 'congress',
+    enemyNames: {
+      lobbyist: { pt: 'Escavadeira', en: 'Excavator' },
+      mercenary: { pt: 'Segurança do garimpo', en: 'Mine Guard' },
+      disinfo_bot: { pt: 'Drone de vigilância', en: 'Surveillance Drone' },
+      influencer: { pt: 'Certificador falso', en: 'Fake Certifier' },
+      enforcer: { pt: 'Blindado do garimpo', en: 'Armoured Miner' },
+    },
   },
   congress: {
     id: 'congress',
@@ -336,7 +352,7 @@ export const MAPS: Record<MapId, MapDef> = {
     art: CONGRESS_ART,
     hazard: 'vote',
     startPct: 30,
-    music: 'baiao',
+    music: 'marcha',
     card: '/assets/maps/congress/map_card_congress.jpg',
     victoryLine: {
       pt: 'A reforma passou! Derrubamos o Dono do Lobby e o plenário votou com o povo (+3.000 pts)!',
@@ -347,6 +363,13 @@ export const MAPS: Record<MapId, MapDef> = {
       en: 'Reward on every map: the Reform Pen weapon! And now: Free Mandate (endless mode) on the title screen.',
     },
     nextMap: null,
+    enemyNames: {
+      lobbyist: { pt: 'Assessor', en: 'Staffer' },
+      mercenary: { pt: 'Drone atirador', en: 'Shooter Drone' },
+      disinfo_bot: { pt: 'Drone de fake news', en: 'Fake-News Drone' },
+      influencer: { pt: 'Influenciador de Brasília', en: 'Capital Influencer' },
+      enforcer: { pt: 'Segurança de gabinete', en: 'Office Guard' },
+    },
   },
 };
 

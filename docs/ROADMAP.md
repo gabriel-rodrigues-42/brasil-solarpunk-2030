@@ -407,7 +407,7 @@ Everything below ships before inviting the 20 closed-beta players (Interview 11,
    - A distinct Map 4 shooter drone (new art).
    - No forest drain during Overtime.
 
-### PR D: polish (audit 10)
+### PR D: polish (audit 10), done in #28
 - Law metadata: list the evolution on all 7 evolving laws, and fix the mismatched icons.
 - Map-aware death causes, minimap legend and share card.
 - `fetchPriority="high"` on `hero-keyart.jpg`.

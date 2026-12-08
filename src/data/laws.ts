@@ -173,8 +173,8 @@ export const LAWS: LawDef[] = [
       en: 'Sponge City & Clean Energy',
     },
     shortEffect: {
-      pt: '+30 Vida Máxima e regenera 1.4 HP por segundo automaticamente.',
-      en: '+30 Max HP and automatically regenerates 1.4 HP per second.',
+      pt: '+30 Vida Máxima e regenera 1.4 HP por segundo automaticamente. Evolui Canhão Fotovoltaico Nv.5!',
+      en: '+30 Max HP and automatically regenerates 1.4 HP per second. Evolves Photovoltaic Mortar Lv.5!',
     },
     realProposalSummary: {
       pt: 'Infraestrutura urbana que absorve chuvas fortes, evita enchentes, resfria bairros e integra energia solar comunitária.',
@@ -204,8 +204,8 @@ export const LAWS: LawDef[] = [
       en: 'Green Reindustrialization',
     },
     shortEffect: {
-      pt: '+1 projétil extra em todas as armas e +20% Gratidão gerada.',
-      en: '+1 extra projectile on all weapons & +20% Gratitude earned.',
+      pt: '+1 projétil extra em todas as armas e +20% Gratidão gerada. Evolui Ciclovia Solar Nv.5!',
+      en: '+1 extra projectile on all weapons & +20% Gratitude earned. Evolves Solar Bike Lane Lv.5!',
     },
     realProposalSummary: {
       pt: 'Indústria brasileira de alto valor impulsionada por energia limpa, manufatura avançada e exportação de tecnologia verde.',
@@ -235,8 +235,8 @@ export const LAWS: LawDef[] = [
       en: 'Housing That Becomes Yours',
     },
     shortEffect: {
-      pt: '+30% dano dos aliados, +20% XP e +18% Gratidão por ação.',
-      en: '+30% ally damage, +20% XP & +18% Gratitude earned.',
+      pt: '+30% dano dos aliados, +20% XP e +18% Gratidão por ação. Evolui Onda Cívica Nv.5!',
+      en: '+30% ally damage, +20% XP & +18% Gratitude earned. Evolves Civic Shockwave Lv.5!',
     },
     realProposalSummary: {
       pt: 'Modelos inteligentes de acesso à casa própria perto do trabalho e da escola, trocando aluguel eterno por patrimônio familiar.',
@@ -267,8 +267,8 @@ export const LAWS: LawDef[] = [
       en: 'Rua Boa (Shade & Ipê Streets)',
     },
     shortEffect: {
-      pt: '+25 Vida Máxima, +12% velocidade e +25% velocidade nos consertos.',
-      en: '+25 Max HP, +12% move speed & +25% faster civic fixes.',
+      pt: '+25 Vida Máxima, +12% velocidade e +25% velocidade nos consertos. Evolui Bomba de Sementes Nv.5!',
+      en: '+25 Max HP, +12% move speed & +25% faster civic fixes. Evolves Seed Bomb Lv.5!',
     },
     realProposalSummary: {
       pt: 'Calçadas acessíveis, árvores nativas com sombra, iluminação segura e ruas pensadas para pessoas — não só carros.',

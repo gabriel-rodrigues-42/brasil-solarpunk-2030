@@ -11,7 +11,9 @@ const PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 const CARIMBO_HZ = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99];
 /** Toada de boi-bumbá (Parintins): a minor-ish Amazon scale for Map 3. */
 const BOI_HZ = [293.66, 329.63, 349.23, 392.0, 440.0, 466.16, 523.25, 587.33];
-export type MusicStyle = 'baiao' | 'carimbo' | 'boi';
+/** Map 4 (Brasília): a bright marching-band fanfare in C major. */
+const MARCHA_HZ = [261.63, 329.63, 392.0, 523.25, 392.0, 440.0, 493.88, 523.25];
+export type MusicStyle = 'baiao' | 'carimbo' | 'boi' | 'marcha';
 const MAX_CONCURRENT_VOICES = 20;
 
 class SoundEngine {
@@ -207,9 +209,10 @@ class SoundEngine {
       }
       if (this.musicStyle === 'carimbo') this.playCarimboStep(this.grooveStep);
       else if (this.musicStyle === 'boi') this.playBoiStep(this.grooveStep);
+      else if (this.musicStyle === 'marcha') this.playMarchaStep(this.grooveStep);
       else this.playBrazilianGrooveStep(this.grooveStep);
       this.grooveStep = (this.grooveStep + 1) % 16;
-    }, this.musicStyle === 'carimbo' ? 126 : this.musicStyle === 'boi' ? 148 : 139);
+    }, this.musicStyle === 'carimbo' ? 126 : this.musicStyle === 'boi' ? 148 : this.musicStyle === 'marcha' ? 132 : 139);
 
     this.scheduleNextBirdChirp();
   }
@@ -228,8 +231,10 @@ class SoundEngine {
       this.ambientGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15);
     }
     try {
-      this.breezeSource?.stop();
-      this.lfoOsc?.stop();
+      // Stop after the gain fade (an instant stop clicked).
+      const at = this.ctx ? this.ctx.currentTime + 0.6 : 0;
+      this.breezeSource?.stop(at);
+      this.lfoOsc?.stop(at);
     } catch {
       // ignore
     }
@@ -293,6 +298,18 @@ class SoundEngine {
    * Toada de boi-bumbá: a big marcação drum on every beat, palminhas (claps) on the off-beats and a
    * low toada melody; phase 2 adds rattles, phase 3 doubles the drum. It brightens as the forest recovers.
    */
+  /** Map 4: a 2/4 march — bass drum on the beat, snare on the off-beat, a fanfare that climbs with the vote. */
+  private playMarchaStep(step: number) {
+    const votes = this.solarpunkPct / 100;
+    if (step % 4 === 0) this.playSubThump(step % 8 === 0 ? 110 : 125, 50, 0.18, 0.05 + votes * 0.015);
+    if (step % 4 === 2) this.playFilteredNoise(0.06, 3200, 1800, 'bandpass', 0.04, 1.6);
+    if (step % 2 === 0) {
+      const note = MARCHA_HZ[(step / 2 + this.musicPhase + Math.floor(this.solarpunkPct / 25)) % MARCHA_HZ.length];
+      this.playPluck(votes > 0.6 ? note * 2 : note, 0.22, 0.018 + votes * 0.012);
+    }
+    if (this.musicPhase >= 2 && step % 8 === 6) this.playFilteredNoise(0.04, 6000, 4200, 'bandpass', 0.022, 2.4);
+  }
+
   private playBoiStep(step: number) {
     const forest = this.solarpunkPct / 100;
     if (step % 4 === 0) this.playSubThump(step === 0 ? 120 : 140, 55, 0.2, 0.05 + forest * 0.015);
@@ -556,6 +573,21 @@ class SoundEngine {
     const chord = [392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5];
     chord.forEach((n, idx) => this.playPluck(n, 0.48, 0.09, idx * 0.035));
     this.playFilteredNoise(0.28, 1200, 2800, 'bandpass', 0.16, 1.2);
+  }
+
+  /** Hazard alerts, each with its own sound so players learn them: the tide, a plane, a flipped caucus. */
+  playAlert(kind: 'tide' | 'plane' | 'flip') {
+    if (kind === 'tide') {
+      this.playFilteredNoise(0.7, 400, 1400, 'lowpass', 0.09, 1.1);
+      this.playSubThump(90, 45, 0.5, 0.18, 0);
+    } else if (kind === 'plane') {
+      [880, 740, 622].forEach((n, i) => this.playPluck(n, 0.18, 0.05, i * 0.12));
+      this.playFilteredNoise(0.5, 1800, 600, 'bandpass', 0.05, 1.4);
+    } else {
+      this.playPluck(466.16, 0.25, 0.06, 0);
+      this.playPluck(440.0, 0.3, 0.06, 0.14);
+      this.playMidTransient(300, 0.1, 0.05);
+    }
   }
 
   playBossWarning() {
