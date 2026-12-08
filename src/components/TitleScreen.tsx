@@ -6,7 +6,7 @@ import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
-import { MAPS, MAP_LADDER, MAP_TEASERS, isMapUnlocked, type MapId } from '../data/maps';
+import { MAPS, MAP_LADDER, isMapUnlocked, type MapId } from '../data/maps';
 import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
 
 interface TitleScreenProps {
@@ -125,6 +125,42 @@ export function TitleScreen({
 
   const totalMetaLevels = Object.values(profile.metaLevels).reduce((a, b) => a + b, 0);
 
+  // One map chip with arrows instead of four cards (only once Map 1 is cleared). Phones and desktop.
+  const mapChip = (
+    <>
+    {openMaps.length > 1 && (
+      <div className="flex items-stretch gap-1.5">
+        <button
+          type="button"
+          onClick={() => cycleMap(-1)}
+          aria-label={lang === 'pt' ? 'Mapa anterior' : 'Previous map'}
+          className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+        <div
+          style={{ backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.9), rgba(13,38,30,0.35)), url(${selectedMapDef.card})` }}
+          className="flex-1 min-w-0 rounded-xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-3 py-1.5"
+        >
+          <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a] leading-none">
+            {lang === 'pt' ? 'Mapa' : 'Map'} {selectedMapDef.order}
+            {profile.clearedMaps.includes(selectedMapDef.id) ? ' ★' : ''} • {openMaps.indexOf(selectedMapDef.id) + 1}/{openMaps.length}
+          </div>
+          <div className="font-display text-base leading-tight text-white truncate">{selectedMapDef.mandate[lang]}</div>
+        </div>
+        <button
+          type="button"
+          onClick={() => cycleMap(1)}
+          aria-label={lang === 'pt' ? 'Próximo mapa' : 'Next map'}
+          className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
+        >
+          <ChevronRight className="w-5 h-5" />
+        </button>
+      </div>
+    )}
+    </>
+  );
+
   const utilityBar = (
     <div className="w-full flex items-center justify-between gap-2">
       <a
@@ -167,49 +203,7 @@ export function TitleScreen({
         </div>
       )}
 
-      {/* Map select (the mandate ladder), shown once Map 1 has been cleared */}
-      {profile.clearedMaps.length > 0 && (
-        <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={lang === 'pt' ? 'Escolha o mapa' : 'Choose the map'}>
-          {MAP_LADDER.map((id) => {
-            const m = MAPS[id];
-            const open = isMapUnlocked(id, profile.clearedMaps);
-            const active = profile.selectedMap === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                disabled={!open}
-                onClick={() => onSelectMap(id)}
-                style={{ backgroundImage: `linear-gradient(180deg, rgba(13,38,30,0.15), rgba(13,38,30,0.85)), url(${m.card})` }}
-                className={`relative aspect-[16/10] rounded-xl px-1.5 py-1 flex flex-col justify-end text-left bg-cover bg-center border-[3px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
-                  active ? 'border-[#fde047] shadow-[0_3px_0_#0d261e] ring-2 ring-[#0d261e]' : 'border-[#0d261e]'
-                }`}
-              >
-                <div className="text-[9px] font-black uppercase tracking-wider text-[#fde68a] leading-none drop-shadow">
-                  {lang === 'pt' ? 'Mapa' : 'Map'} {m.order}
-                  {profile.clearedMaps.includes(id) ? ' ★' : ''}
-                </div>
-                <div className="font-display text-[11px] leading-tight text-white truncate drop-shadow">{m.mandate[lang]}</div>
-              </button>
-            );
-          })}
-          {MAP_TEASERS.map((t) => (
-            <div
-              key={t.order}
-              style={t.card ? { backgroundImage: `linear-gradient(180deg, rgba(13,38,30,0.35), rgba(13,38,30,0.9)), url(${t.card})` } : undefined}
-              className="aspect-[16/10] rounded-xl px-1.5 py-1 flex flex-col justify-end bg-cover bg-center border-2 border-dashed border-[#0d261e]/50 bg-[#0d261e]/60 text-[#fffaf0]/80"
-              title={t.name[lang]}
-            >
-              <div className="text-[9px] font-black uppercase tracking-wider leading-none">
-                {lang === 'pt' ? 'Mapa' : 'Map'} {t.order} 🔒
-              </div>
-              <div className="font-display text-[11px] leading-tight truncate">{t.style === 'silhouette' ? t.mandate[lang] : '???'}</div>
-            </div>
-          ))}
-        </div>
-      )}
+      {mapChip}
 
       {freeMandateToggle}
 
@@ -382,37 +376,7 @@ export function TitleScreen({
             </div>
           )}
 
-          {/* One map chip with arrows instead of four cards (only once Map 1 is cleared) */}
-          {openMaps.length > 1 && (
-            <div className="flex items-stretch gap-1.5">
-              <button
-                type="button"
-                onClick={() => cycleMap(-1)}
-                aria-label={lang === 'pt' ? 'Mapa anterior' : 'Previous map'}
-                className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <div
-                style={{ backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.9), rgba(13,38,30,0.35)), url(${selectedMapDef.card})` }}
-                className="flex-1 min-w-0 rounded-xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-3 py-1.5"
-              >
-                <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a] leading-none">
-                  {lang === 'pt' ? 'Mapa' : 'Map'} {selectedMapDef.order}
-                  {profile.clearedMaps.includes(selectedMapDef.id) ? ' ★' : ''} • {openMaps.indexOf(selectedMapDef.id) + 1}/{openMaps.length}
-                </div>
-                <div className="font-display text-base leading-tight text-white truncate">{selectedMapDef.mandate[lang]}</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => cycleMap(1)}
-                aria-label={lang === 'pt' ? 'Próximo mapa' : 'Next map'}
-                className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
-          )}
+          {mapChip}
 
           {freeMandateToggle}
 
@@ -461,7 +425,9 @@ export function TitleScreen({
             <div className="comic-ribbon-gold rounded-xl px-4 py-1.5 text-xs lg:text-sm font-black uppercase tracking-wider">
               <MapPin className="w-4 h-4 shrink-0" />
               <span>
-                {city.name} ({city.uf}) — {tText(city.tagline, lang)}
+                {selectedMapDef.id === 'goiania'
+                  ? `${city.name} (${city.uf}) — ${tText(city.tagline, lang)}`
+                  : `${lang === 'pt' ? 'Mapa' : 'Map'} ${selectedMapDef.order} • ${selectedMapDef.mandate[lang]} — ${selectedMapDef.cityName}`}
               </span>
             </div>
           </div>
@@ -482,14 +448,14 @@ export function TitleScreen({
           <div className="flex-1 w-full max-w-2xl mx-auto px-7 lg:px-12 py-6 lg:py-8 flex flex-col justify-between gap-5">
             {utilityBar}
 
-            <div className="my-auto space-y-5 lg:space-y-6">
+            <div className="my-auto space-y-4 lg:space-y-5">
               {/* Heroic Title Lockup */}
               <div className="animate-logo-pop flex flex-col items-center text-center">
                 <div className="comic-ribbon-outline rounded-xl px-3.5 py-1 text-xs lg:text-sm font-black tracking-widest uppercase">
                   <span>{tText(UI_STRINGS.subtitle, lang)}</span>
                 </div>
                 {/* White comic lettering with a green ink border; only 2030 gets a yellow paint splash */}
-                <h1 className="game-logo-light mt-3.5 text-5xl lg:text-6xl xl:text-[68px] leading-[0.98]">
+                <h1 className="game-logo-light mt-3 text-5xl lg:text-[56px] xl:text-6xl leading-[0.98]">
                   <span className="block">{tText(UI_STRINGS.titleMain, lang)}</span>
                   <span className="logo-splash mt-1">2030</span>
                 </h1>
@@ -528,28 +494,6 @@ export function TitleScreen({
                         : `Auto-Build: ${profile.autoUpgrade ? 'ON' : 'OFF'}`}
                     </span>
                   </button>
-                </div>
-
-                {/* 2x2 Visual District Map Preview */}
-                <div className="grid grid-cols-2 gap-2">
-                  {selectedMapDef.districts.map((d, idx) => (
-                    <div
-                      key={d.id}
-                      className="rounded-xl bg-[#fbf4e2] border-2 border-[#0d261e]/80 px-3 py-2 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
-                          {lang === 'pt' ? `Bairro ${idx + 1}` : `District ${idx + 1}`}
-                        </div>
-                        <div className="font-display text-sm text-[#0d261e] truncate">
-                          {tText(d.name, lang)}
-                        </div>
-                      </div>
-                      <span className="shrink-0 rounded-lg bg-[#fffdf7] border-2 border-[#0d261e] px-2 py-0.5 text-[11px] font-black text-amber-800">
-                        0/{d.targetFixes}
-                      </span>
-                    </div>
-                  ))}
                 </div>
 
                 {/* Progress Strip: Record, Banked Gratitude, Bairro Perks */}

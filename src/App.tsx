@@ -191,6 +191,7 @@ export function App() {
     soundEngine.playUiClick();
     haptics.trigger('tap');
     setPrevBestBeforeRun(profile.bestScore);
+    updateProfile((p) => ({ ...p, runsStarted: (p.runsStarted ?? 0) + 1 }));
     setChoice(null);
     setVictorySummary(null);
     setSummary(null);
@@ -421,6 +422,7 @@ export function App() {
           onTriggerMutirao={() => gameBus.emit('cmd:trigger_mutirao')}
           onToggleAutoUpgrade={toggleAutoUpgrade}
           compactNotifs={profile.compactNotifs}
+          showSkillLabels={profile.runsStarted <= 3}
         />
       )}
 
@@ -441,6 +443,16 @@ export function App() {
             gameBus.emit('cmd:pick_law', lId);
           }}
           onReroll={() => gameBus.emit('cmd:reroll_choice')}
+          onAutoFromNow={() => {
+            // Turn auto-upgrade on (remembered), then take the first card so the dialog closes.
+            updateProfile((p) => ({ ...p, autoUpgrade: true }));
+            gameBus.emit('cmd:set_auto_upgrade', true);
+            const w = choice.weaponOptions?.[0];
+            const pa = choice.passiveOptions?.[0];
+            setChoice(null);
+            if (w) gameBus.emit('cmd:pick_weapon', w.weaponId);
+            else if (pa) gameBus.emit('cmd:pick_passive', pa.passiveId);
+          }}
           onOpenProposalLink={handleOpenProposalLink}
         />
       )}
@@ -625,6 +637,15 @@ export function App() {
           realDeedsCount={profile.realGoodDeeds.length}
           onSavePlayerName={(name) => updateProfile((p) => ({ ...p, playerName: name }))}
           onPlayAgain={startRun}
+          nextMapLabel={(() => {
+            const m = getMap(profile.selectedMap);
+            return `${profile.lang === 'pt' ? 'Mapa' : 'Map'} ${m.order} • ${m.mandate[profile.lang]}`;
+          })()}
+          onBackToTitle={() => {
+            soundEngine.playUiClick();
+            setSummary(null);
+            setScreen('title');
+          }}
           onOpenCivicHub={() => {
             haptics.trigger('tap');
             setCivicHubOpen(true);

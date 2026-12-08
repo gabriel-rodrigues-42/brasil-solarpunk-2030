@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { ComicModal } from './ComicModal';
-import { Download, RotateCcw, Share2, Trophy, Check, Sparkles } from 'lucide-react';
+import { Download, RotateCcw, Home, Share2, Trophy, Check, Sparkles } from 'lucide-react';
 import type { RunSummary } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { leaderboardService, type LeaderboardEntry } from '../services/leaderboard';
@@ -28,6 +28,9 @@ interface GameOverModalProps {
   onSavePlayerName: (name: string) => void;
   onPlayAgain: () => void;
   onOpenCivicHub: () => void;
+  onBackToTitle: () => void;
+  /** The map "Play again" will start (it can differ from the one just played after a clear). */
+  nextMapLabel: string;
 }
 
 export function GameOverModal({
@@ -39,6 +42,8 @@ export function GameOverModal({
   onSavePlayerName,
   onPlayAgain,
   onOpenCivicHub,
+  onBackToTitle,
+  nextMapLabel,
 }: GameOverModalProps) {
   const [name, setName] = useState(defaultPlayerName);
   const [saved, setSaved] = useState(false);
@@ -367,9 +372,21 @@ export function GameOverModal({
           onClick={onPlayAgain}
           className="flex-1 comic-btn-gold inline-flex items-center justify-center gap-2 rounded-2xl py-3 font-display text-lg cursor-pointer"
         >
-          <RotateCcw className="w-5 h-5" />
-          <span>{tText(UI_STRINGS.playAgain, lang)}</span>
+          <RotateCcw className="w-5 h-5 shrink-0" />
+          <span className="flex flex-col items-start leading-tight min-w-0">
+            <span>{tText(UI_STRINGS.playAgain, lang)}</span>
+            <span className="text-[11px] font-black opacity-75 truncate max-w-full">{nextMapLabel}</span>
+          </span>
           <KeyCap className="ml-1">Enter</KeyCap>
+        </button>
+        <button
+          type="button"
+          onClick={onBackToTitle}
+          aria-label={lang === 'pt' ? 'Voltar ao Início' : 'Back to Title'}
+          title={lang === 'pt' ? 'Voltar ao Início' : 'Back to Title'}
+          className="comic-btn-cream rounded-2xl p-2.5 cursor-pointer"
+        >
+          <Home className="w-7 h-7 text-[#0d261e]" />
         </button>
         <button
           type="button"

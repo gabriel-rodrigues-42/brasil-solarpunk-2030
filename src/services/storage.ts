@@ -27,6 +27,8 @@ export interface PlayerProfile {
   freeMandate: boolean;
   /** Desktop UI size (phones always use 1×). */
   uiSize: UiSize;
+  /** Runs started, for first-run helpers (skill labels for the first 3). */
+  runsStarted: number;
   /** The player switched compact notifications themselves (otherwise it follows the default: on). */
   compactNotifsChosen?: boolean;
   autoUpgrade: boolean;
@@ -65,7 +67,9 @@ const DEFAULT_PROFILE: PlayerProfile = {
   compactNotifs: true,
   freeMandate: false,
   uiSize: 'auto',
-  autoUpgrade: true,
+  runsStarted: 0,
+  // New players pick their own upgrades (Interview 11); the choice dialog offers "Auto from now on".
+  autoUpgrade: false,
   playerName: '',
   equippedCosmetic: 'default',
   realGoodDeeds: [],
@@ -103,7 +107,8 @@ export function loadProfile(): PlayerProfile {
       // Compact notifications are the default everywhere now (v5.7), unless the player chose otherwise.
       compactNotifs: parsed.compactNotifsChosen ? (parsed.compactNotifs ?? true) : true,
       uiSize: parsed.uiSize ?? 'auto',
-      autoUpgrade: parsed.autoUpgrade ?? true,
+      runsStarted: typeof parsed.runsStarted === 'number' ? parsed.runsStarted : (parsed.bestScore ?? 0) > 0 ? 3 : 0,
+      autoUpgrade: parsed.autoUpgrade ?? false,
       metaGratitude: typeof parsed.metaGratitude === 'number' ? parsed.metaGratitude : 0,
       metaLevels: {
         ...DEFAULT_META_LEVELS,

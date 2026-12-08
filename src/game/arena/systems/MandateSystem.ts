@@ -99,11 +99,11 @@ export class MandateSystem {
         this.celebrateVictory();
         const summary = this.s.hud.buildRunSummary(true);
         // Let the confetti and the fanfare land before the victory card opens.
-        window.setTimeout(() => {
+        this.s.time.delayedCall(1700, () => {
           if (!this.s.running) return;
           this.s.paused = true;
           gameBus.emit('modal:victory', summary);
-        }, 1700);
+        });
       }
     }
   }
