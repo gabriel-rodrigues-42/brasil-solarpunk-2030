@@ -30,7 +30,7 @@ export class BossSystem {
     soundEngine.playBossWarning();
     haptics.trigger('boss');
     this.s.fx.safeShake(220, 0.008);
-    this.s.fx.showBanner(`${bossDef.name[this.s.lang]}! ${bossDef.subtitle[this.s.lang].split(" • ").pop()}`);
+    this.s.fx.showBanner(`${bossDef.name[this.s.lang]}! ${bossDef.subtitle[this.s.lang].split(" • ").pop()}`, '👑');
   }
 
   spawnBossAt(bossDef: BossStageDef, x: number, y: number) {

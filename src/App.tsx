@@ -215,6 +215,11 @@ export function App() {
     gameBus.emit('cmd:set_reduce_shake', next);
   };
 
+  const toggleCompactNotifs = () => {
+    haptics.trigger('tap');
+    updateProfile((p) => ({ ...p, compactNotifs: !p.compactNotifs }));
+  };
+
   const toggleAutoUpgrade = () => {
     soundEngine.playUiClick();
     haptics.trigger('tap');
@@ -359,6 +364,7 @@ export function App() {
           onOpenLawShop={() => gameBus.emit('cmd:open_law_shop')}
           onTriggerMutirao={() => gameBus.emit('cmd:trigger_mutirao')}
           onToggleAutoUpgrade={toggleAutoUpgrade}
+          compactNotifs={profile.compactNotifs}
         />
       )}
 
@@ -455,6 +461,8 @@ export function App() {
           muted={profile.muted}
           hapticsEnabled={profile.hapticsEnabled}
           reduceShake={profile.reduceShake}
+          compactNotifs={profile.compactNotifs}
+          onToggleCompactNotifs={toggleCompactNotifs}
           autoUpgrade={profile.autoUpgrade}
           onResume={() => handlePauseToggle(false)}
           onRestart={startRun}

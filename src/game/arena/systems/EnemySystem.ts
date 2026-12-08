@@ -272,6 +272,7 @@ export class EnemySystem {
             this.s.lang === 'pt'
               ? `${enemy.bossDef?.name.pt ?? 'CHEFE'} DERROTADO! +36 ✦`
               : `${enemy.bossDef?.name.en ?? 'BOSS'} DEFEATED! +36 ✦`,
+            '🏆',
           );
           soundEngine.playGratitudeBurst();
         }
@@ -337,6 +338,7 @@ export class EnemySystem {
       }
       this.s.fx.showBanner(
         this.s.lang === 'pt' ? 'CERCO DE LOBISTAS! Rompa o bloqueio!' : 'LOBBYIST RING WAVE! Break through!',
+        '⚠️',
       );
     }
 

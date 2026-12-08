@@ -108,7 +108,7 @@ export class PlayerSystem {
     }
     this.s.fx.triggerShockwave(this.s.player.x, this.s.player.y, 260, 80, 360, 0x34d399, false);
     this.s.fx.showBanner(
-      this.s.lang === 'pt' ? 'O POVO TE LEVANTA! A luta segue!' : 'THE PEOPLE LIFT YOU UP! Fight on!',
+      this.s.lang === 'pt' ? 'O POVO TE LEVANTA! A luta segue!' : 'THE PEOPLE LIFT YOU UP! Fight on!', '🤝'
     );
     this.s.hud.emitHud();
   }

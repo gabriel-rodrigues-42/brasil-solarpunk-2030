@@ -19,6 +19,8 @@ interface GameHudProps {
   onOpenLawShop: () => void;
   onTriggerMutirao: () => void;
   onToggleAutoUpgrade: () => void;
+  /** Alerts as icon pills, story lines behind a 📜 button. */
+  compactNotifs?: boolean;
 }
 
 const QUADRANT_ORDER: DistrictId[] = ['nw', 'ne', 'sw', 'se'];
@@ -126,6 +128,8 @@ function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, 
   );
 }
 
+const XP_CIRC = 2 * Math.PI * 29;
+
 export function GameHud(props: GameHudProps) {
   const hud = useHudSnapshot();
   return hud ? <GameHudView hud={hud} {...props} /> : null;
@@ -140,9 +144,17 @@ function GameHudView({
   onBuyAlly,
   onOpenLawShop,
   onTriggerMutirao,
+  compactNotifs = false,
 }: GameHudProps & { hud: HudSnapshot }) {
   const [mapOpen, setMapOpen] = useState(false);
   const [dismissedHint, setDismissedHint] = useState<string | null>(null);
+  // Compact mode: tapping 📜 reveals the latest story line for a few seconds.
+  const [newsOpen, setNewsOpen] = useState(false);
+  useEffect(() => {
+    if (!newsOpen) return;
+    const t = window.setTimeout(() => setNewsOpen(false), 4500);
+    return () => window.clearTimeout(t);
+  }, [newsOpen]);
 
   // Press 'M' on desktop to toggle the expanded 4-District Map Legend!
   useEffect(() => {
@@ -182,48 +194,9 @@ function GameHudView({
     <div className="fixed inset-0 app-viewport w-full z-20 pointer-events-none flex flex-col justify-between px-2.5 sm:px-5 lg:px-7">
       {/* TOP BAR — Responsive Mobile + Larger Desktop-Scale Comic HUD Plaques */}
       <div className="safe-top flex flex-col gap-2 max-w-6xl w-full mx-auto">
-        {/* Row 1: HP strip + minimap (pause on its corner). Row 2: one thin mission line. */}
-        <div className="flex items-stretch justify-between gap-1.5 sm:gap-3 max-w-3xl w-full mx-auto">
-          {/* HP strip: life, level and gratitude ✦ in one wide plaque */}
-          <div className="flex-1 min-w-0 rounded-2xl comic-hud-plaque px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 flex flex-col justify-center gap-1">
-            <div className="flex items-center gap-1.5 text-sm sm:text-base lg:text-lg font-black tabular-nums text-[#0d261e] leading-none">
-              <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-rose-600 fill-rose-500 shrink-0" />
-              <span className="whitespace-nowrap">
-                {hud.hp}/{hud.maxHp}
-              </span>
-              <span className="ml-auto inline-flex items-center gap-1 text-amber-800 whitespace-nowrap" title={lang === 'pt' ? 'Gratidão' : 'Gratitude'}>
-                <GratitudeCrestIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                {hud.gratitude}
-              </span>
-              <span className="whitespace-nowrap shrink-0 rounded-lg bg-[#0d261e] px-1.5 lg:px-2 py-0.5 text-[10px] sm:text-xs font-black text-[#fde047] leading-none">
-                {tText(UI_STRINGS.level, lang)} {hud.level}
-              </span>
-            </div>
-            <div
-              className={`relative w-full h-5 sm:h-6 bg-[#0d261e] rounded-full overflow-hidden ${
-                shielded
-                  ? 'border-[2px] border-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]'
-                  : 'border-[1.5px] border-[#0d261e]'
-              }`}
-            >
-              <MeterFill pct={hpPct} fillClass="bg-gradient-to-r from-rose-500 via-emerald-400 to-lime-300" durationClass="duration-150" />
-              {shielded && (
-                <span className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 rounded-full bg-[#0d261e]/92 border border-emerald-300 px-1.5 py-[1px] text-[8px] lg:text-[10px] font-black text-emerald-200 leading-none">
-                  <Shield className="w-2 h-2 lg:w-2.5 lg:h-2.5 fill-emerald-300/40" />
-                  {Math.ceil(hud.shieldSec)}s
-                </span>
-              )}
-            </div>
-            <div className="w-full h-1.5 bg-[#0d261e]/85 rounded-full overflow-hidden">
-              <div
-                className="h-full w-full origin-left bg-gradient-to-r from-sky-400 to-cyan-300 transition-transform duration-150"
-                style={{ transform: `scaleX(${xpPct / 100})` }}
-              />
-            </div>
-          </div>
-
-          {/* Right: Interactive Color-Coded 4-District Radar + Comic Pause Button */}
-          <div className="relative flex items-start shrink-0">
+        {/* Unit frame: minimap (top-left, uncovered) • portrait with XP ring • HP, ✦ and mission stats • pause */}
+        <div className="flex items-start gap-2 sm:gap-3 max-w-3xl w-full mx-auto">
+          <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => setMapOpen((prev) => !prev)}
@@ -277,18 +250,9 @@ function GameHudView({
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={onPause}
-              aria-label="Pause"
-              className="pointer-events-auto comic-btn-cream !absolute -top-1.5 -right-1.5 z-10 rounded-full w-9 h-9 lg:w-11 lg:h-11 flex items-center justify-center cursor-pointer"
-            >
-              <Pause className="w-4 h-4 lg:w-5 lg:h-5 text-[#0d261e] fill-[#0d261e]" />
-            </button>
-
             {/* Expandable 4-District Map Legend Popover (Click Radar or Press M) */}
             {mapOpen && (
-              <div className="pointer-events-auto !absolute right-0 top-full mt-2 w-64 sm:w-72 rounded-2xl comic-panel p-3 space-y-2 z-30">
+              <div className="pointer-events-auto !absolute left-0 top-full mt-2 w-64 sm:w-72 rounded-2xl comic-panel p-3 space-y-2 z-30">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 font-display text-sm text-[#0d261e]">
                     <MapIcon className="w-4 h-4 text-emerald-700" />
@@ -352,34 +316,109 @@ function GameHudView({
               </div>
             )}
           </div>
-        </div>
 
-        {/* Mission line: main meter, time, phase/districts, score */}
-        <div className="max-w-3xl w-full mx-auto rounded-xl bg-[#fffaf0]/92 border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-2 sm:px-3 py-1 flex items-center gap-2 text-[11px] sm:text-xs lg:text-sm font-black tabular-nums text-[#0d261e] leading-none">
-          <span
-            className={`inline-flex items-center gap-1 whitespace-nowrap ${
-              hud.meter.icon === 'forest' && solarPct < 25 ? 'text-rose-700 animate-pulse' : 'text-emerald-900'
-            }`}
-            title={hud.meter.label[lang]}
-          >
-            <MeterIcon icon={hud.meter.icon} className="w-4 h-4 shrink-0" />
-            {Math.round(solarPct)}%
-            <span className="hidden sm:inline uppercase tracking-wide text-[10px] lg:text-xs">{hud.meter.label[lang]}</span>
-          </span>
-          <div className="relative flex-1 min-w-[40px] h-2 sm:h-2.5 bg-[#0d261e] rounded-full overflow-hidden">
-            <MeterFill pct={Math.max(3, solarPct)} fillClass="bg-gradient-to-r from-emerald-400 via-lime-300 to-yellow-300" durationClass="duration-300" />
-          </div>
-          {hud.overtime ? (
-            <span className="rounded-md bg-amber-300 px-1.5 py-0.5 whitespace-nowrap animate-pulse">
-              {lang === 'pt' ? 'PRORROG.' : 'OT'} {formatTime(hud.overtime.secLeft)} • +{hud.overtime.bank}
+          {/* Portrait: the ring fills with XP, the badge shows the level; it glows green while shielded */}
+          <div className="relative shrink-0 w-[64px] h-[64px] sm:w-[76px] sm:h-[76px] lg:w-[88px] lg:h-[88px]" title={`${tText(UI_STRINGS.level, lang)} ${hud.level} • XP ${Math.round(xpPct)}%`}>
+            <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 64 64" aria-hidden>
+              <circle cx="32" cy="32" r="29" stroke="#0d261e" strokeWidth="6" fill="none" />
+              <circle
+                cx="32"
+                cy="32"
+                r="29"
+                stroke="url(#xpGrad)"
+                strokeWidth="4"
+                fill="none"
+                strokeLinecap="round"
+                strokeDasharray={XP_CIRC}
+                strokeDashoffset={XP_CIRC * (1 - xpPct / 100)}
+                className="transition-[stroke-dashoffset] duration-200"
+              />
+              <defs>
+                <linearGradient id="xpGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#38bdf8" />
+                  <stop offset="100%" stopColor="#a5f3fc" />
+                </linearGradient>
+              </defs>
+            </svg>
+            {/* Slow spinning sparkle so the ring reads as "progress" */}
+            <span
+              aria-hidden
+              className="absolute inset-0 rounded-full animate-[spin_6s_linear_infinite]"
+              style={{ background: 'conic-gradient(from 0deg, transparent 0deg 330deg, rgba(255,255,255,0.75) 345deg, transparent 360deg)', WebkitMask: 'radial-gradient(circle, transparent 62%, black 64%, black 70%, transparent 72%)', mask: 'radial-gradient(circle, transparent 62%, black 64%, black 70%, transparent 72%)' }}
+            />
+            <div
+              className={`absolute inset-[7px] rounded-full overflow-hidden bg-gradient-to-b from-emerald-200 to-emerald-500 border-2 ${
+                shielded ? 'border-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.95)]' : 'border-[#0d261e]'
+              }`}
+            >
+              <img src="/assets/portraits/gabriel_coach.png" alt="" className="w-full h-full object-cover object-top scale-110 translate-y-1" />
+            </div>
+            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-md bg-[#0d261e] border-2 border-sky-300 px-1.5 text-[10px] sm:text-xs font-black text-[#fde047] leading-tight tabular-nums">
+              {hud.level}
             </span>
-          ) : (
-            <span className="whitespace-nowrap">{formatTime(hud.timeSurvivedSec)}</span>
-          )}
-          <span className="whitespace-nowrap text-emerald-900" title={currentDistrict ? tText(currentDistrict.name, lang) : hud.cityName}>
-            F{hud.phase}•{completedDistricts}/4
-          </span>
-          <span className="whitespace-nowrap text-amber-800">{formatScore(hud.score, lang)}</span>
+          </div>
+
+          {/* HP, gratitude and the mission stats float on the map, inked for contrast */}
+          <div className={`flex-1 min-w-0 pt-0.5 flex flex-col gap-1 font-black tabular-nums text-white leading-none [text-shadow:0_2px_0_#0d261e,0_0_6px_rgba(13,38,30,0.9)]`}>
+            <div className="flex items-center gap-1.5 text-sm sm:text-base lg:text-lg">
+              <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 fill-rose-500 shrink-0" />
+              <span className="whitespace-nowrap">
+                {hud.hp}/{hud.maxHp}
+              </span>
+              <span className="ml-auto inline-flex items-center gap-1 text-amber-200 whitespace-nowrap" title={lang === 'pt' ? 'Gratidão' : 'Gratitude'}>
+                <GratitudeCrestIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                {hud.gratitude}
+              </span>
+            </div>
+            <div
+              className={`relative w-full h-4 sm:h-5 bg-[#0d261e] rounded-full overflow-hidden shadow-[0_2px_0_#0d261e] ${
+                shielded ? 'border-[2px] border-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]' : 'border-[1.5px] border-[#0d261e]'
+              }`}
+            >
+              <MeterFill pct={hpPct} fillClass="bg-gradient-to-r from-rose-500 via-emerald-400 to-lime-300" durationClass="duration-150" />
+              {shielded && (
+                <span className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 rounded-full bg-[#0d261e]/92 border border-emerald-300 px-1.5 py-[1px] text-[8px] lg:text-[10px] font-black text-emerald-200 leading-none [text-shadow:none]">
+                  <Shield className="w-2 h-2 lg:w-2.5 lg:h-2.5 fill-emerald-300/40" />
+                  {Math.ceil(hud.shieldSec)}s
+                </span>
+              )}
+            </div>
+            {/* Mission stats: meter %, slim meter, time (or overtime), phase • districts, score */}
+            <div className="flex items-center gap-1.5 text-[11px] sm:text-xs lg:text-sm">
+              <span
+                className={`inline-flex items-center gap-0.5 whitespace-nowrap ${
+                  hud.meter.icon === 'forest' && solarPct < 25 ? 'text-rose-300 animate-pulse' : 'text-lime-200'
+                }`}
+                title={hud.meter.label[lang]}
+              >
+                <MeterIcon icon={hud.meter.icon} className="w-3.5 h-3.5 shrink-0" />
+                {Math.round(solarPct)}%
+              </span>
+              <div className="relative flex-1 min-w-[24px] max-w-[120px] h-1.5 bg-[#0d261e] rounded-full overflow-hidden border border-[#0d261e]">
+                <MeterFill pct={Math.max(3, solarPct)} fillClass="bg-gradient-to-r from-emerald-400 via-lime-300 to-yellow-300" durationClass="duration-300" />
+              </div>
+              {hud.overtime ? (
+                <span className="rounded-md bg-amber-300 text-[#0d261e] px-1 whitespace-nowrap animate-pulse [text-shadow:none]">
+                  {lang === 'pt' ? 'PRORROG.' : 'OT'} {formatTime(hud.overtime.secLeft)}
+                </span>
+              ) : (
+                <span className="whitespace-nowrap">{formatTime(hud.timeSurvivedSec)}</span>
+              )}
+              <span className="whitespace-nowrap text-emerald-200" title={currentDistrict ? tText(currentDistrict.name, lang) : hud.cityName}>
+                F{hud.phase}•{completedDistricts}/4
+              </span>
+              <span className="whitespace-nowrap text-amber-200 ml-auto">{formatScore(hud.score, lang)}</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onPause}
+            aria-label="Pause"
+            className="pointer-events-auto comic-btn-cream shrink-0 rounded-full w-10 h-10 lg:w-11 lg:h-11 flex items-center justify-center cursor-pointer"
+          >
+            <Pause className="w-4 h-4 lg:w-5 lg:h-5 text-[#0d261e] fill-[#0d261e]" />
+          </button>
         </div>
 
         {/* LIVE BUILD STRIP (desktop only; auto-upgrade lives in the pause menu) */}
@@ -455,7 +494,7 @@ function GameHudView({
         </div>
 
         {/* Non-Blocking Auto-Upgrade Toast Banner */}
-        {hud.autoUpgradeToast && !hud.boss && (
+        {hud.autoUpgradeToast && !hud.boss && !compactNotifs && (
           <div className="animate-modal-pop mx-auto inline-flex items-center gap-2 rounded-2xl comic-hud-plaque border-[3px] px-3.5 py-1.5 bg-[#fef9c3]">
             {hud.autoUpgradeToast.weaponId ? (
               <WeaponEmblem
@@ -527,7 +566,7 @@ function GameHudView({
         )}
 
         {/* Citizen Vignette / Gabriel Bark Toast */}
-        {hud.vignetteText && !hud.boss && !hud.autoUpgradeToast && (
+        {hud.vignetteText && !hud.boss && !hud.autoUpgradeToast && !compactNotifs && (
           <div className="mx-auto max-w-md lg:max-w-lg rounded-2xl comic-hud-plaque px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-[#0d261e] text-center">
             {hud.vignetteText}
           </div>
@@ -538,28 +577,79 @@ function GameHudView({
           <button
             type="button"
             onClick={() => setDismissedHint(hud.hintText)}
-            className="pointer-events-auto mx-auto block max-w-md lg:max-w-lg rounded-2xl border-2 border-[#0d261e] bg-sky-100 shadow-[0_3px_0_#0d261e] px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-[#0d261e] text-center cursor-pointer"
+            className={`pointer-events-auto block rounded-2xl border-2 border-[#0d261e] bg-sky-100 shadow-[0_3px_0_#0d261e] font-extrabold text-[#0d261e] cursor-pointer ${
+              compactNotifs
+                ? 'self-start max-w-[85%] px-2.5 py-1 text-[11px] leading-snug text-left'
+                : 'mx-auto max-w-md lg:max-w-lg px-3.5 py-1.5 text-xs sm:text-sm text-center'
+            }`}
           >
             {hud.hintText} <span className="opacity-60">✕</span>
           </button>
         )}
 
         {/* Celebration / District Liberation Comic Ribbon */}
-        {hud.bannerText && !hud.boss && (
+        {hud.bannerText && !hud.boss && !compactNotifs && (
           <div className="mx-auto comic-ribbon-gold rounded-2xl font-display text-sm sm:text-base lg:text-lg px-4 lg:px-6 py-1 text-center">
             {hud.bannerText}
           </div>
         )}
+
+        {/* Compact notifications: icon pills on the left, story lines behind 📜 */}
+        {compactNotifs && (
+          <div className="flex flex-col items-start gap-1 max-w-3xl w-full mx-auto">
+            {hud.alerts.map((a) => (
+              <div
+                key={a.id}
+                title={a.text}
+                className="animate-modal-pop inline-flex items-center gap-1.5 max-w-[85%] rounded-full border-2 border-[#0d261e] bg-[#fef3c7] shadow-[0_2px_0_#0d261e] pl-0.5 pr-2.5 py-0.5"
+              >
+                <span className="w-6 h-6 rounded-full bg-[#fde047] border-2 border-[#0d261e] grid place-items-center text-sm leading-none shrink-0" aria-hidden>
+                  {a.icon}
+                </span>
+                <span className="font-display text-xs sm:text-sm text-[#0d261e] uppercase truncate">{a.short}</span>
+              </div>
+            ))}
+            {hud.autoUpgradeToast && (
+              <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_2px_0_#0d261e] pl-0.5 pr-2.5 py-0.5">
+                {hud.autoUpgradeToast.weaponId ? (
+                  <WeaponEmblem id={hud.autoUpgradeToast.weaponId} className="w-6 h-6 rounded-full border-2 shadow-none p-0.5" />
+                ) : (
+                  <span className="w-6 h-6 rounded-full border-2 border-[#0d261e] bg-white grid place-items-center text-sm" aria-hidden>
+                    {hud.autoUpgradeToast.icon}
+                  </span>
+                )}
+                <span className="font-display text-xs text-[#0d261e] truncate">↑ {tText(hud.autoUpgradeToast.label, lang)}</span>
+              </div>
+            )}
+            {hud.news.length > 0 && (
+              <div className="flex items-start gap-1.5 max-w-[85%]">
+                <button
+                  type="button"
+                  onClick={() => setNewsOpen((o) => !o)}
+                  aria-label={lang === 'pt' ? 'Notícias' : 'News'}
+                  className={`pointer-events-auto relative w-8 h-8 shrink-0 rounded-full border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_2px_0_#0d261e] grid place-items-center text-base cursor-pointer ${
+                    hud.vignetteText && !newsOpen ? 'animate-pulse ring-2 ring-[#fde047]' : ''
+                  }`}
+                >
+                  📜
+                  <span className="absolute -top-1.5 -right-1.5 rounded-full bg-[#0d261e] px-1 text-[9px] font-black text-[#fde047] leading-tight tabular-nums">
+                    {hud.news.length}
+                  </span>
+                </button>
+                {newsOpen && (
+                  <div className="animate-modal-pop rounded-xl comic-hud-plaque px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-[#0d261e] leading-snug">
+                    {hud.news[hud.news.length - 1]}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* SKILL BAR: compact finger-sized slots + DASH, keeping the playfield clear */}
-      <div className="safe-bottom flex items-end justify-between gap-2 sm:gap-4 max-w-3xl w-full mx-auto">
-        <div className="pointer-events-auto flex items-end gap-2 sm:gap-3">
-          <SkillSlot hotkey={1} kind="heal" enabled={canHeal} activeClass="comic-btn-emerald" onPress={onBuyHeal}
-            label={lang === 'pt' ? 'Vida' : 'Heal'}
-            badge={!hud.shop.healUseful ? (lang === 'pt' ? 'CHEIO' : 'FULL') : <CrestCost n={hud.shop.healCost} />}
-            progress={hud.shop.healUseful ? hud.gratitude / Math.max(1, hud.shop.healCost) : 0}
-          />
+      {/* SKILL BAR: Ally, Law and Mutirão centred; Heal stacked above DASH on the right thumb */}
+      <div className="safe-bottom relative flex items-end justify-center max-w-3xl w-full mx-auto pr-[72px] sm:pr-[88px] lg:pr-[100px] min-h-[136px] sm:min-h-[156px]">
+        <div className="pointer-events-auto flex items-end gap-2 sm:gap-3 mb-1">
           <SkillSlot hotkey={2} kind="allies" enabled={canAlly} activeClass="comic-btn-emerald" onPress={onBuyAlly}
             label={lang === 'pt' ? 'Apoio' : 'Ally'}
             corner={`${hud.alliesCount}/${hud.maxAllies}`}
@@ -582,8 +672,14 @@ function GameHudView({
           />
         </div>
 
-        {/* Right: Chunky Comic Round DASH Button (key badge sits outside: the button clips its overflow) */}
-        <div className="pointer-events-auto relative shrink-0 mb-0.5">
+        {/* Right column: Heal above DASH (key badge sits outside: the button clips its overflow) */}
+        <div className="pointer-events-auto absolute right-0 bottom-0 flex flex-col items-center gap-4 mb-0.5">
+          <SkillSlot hotkey={1} kind="heal" enabled={canHeal} activeClass="comic-btn-emerald" onPress={onBuyHeal}
+            label={lang === 'pt' ? 'Vida' : 'Heal'}
+            badge={!hud.shop.healUseful ? (lang === 'pt' ? 'CHEIO' : 'FULL') : <CrestCost n={hud.shop.healCost} />}
+            progress={hud.shop.healUseful ? hud.gratitude / Math.max(1, hud.shop.healCost) : 0}
+          />
+          <div className="relative">
           <KeyCap className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 h-6 px-1.5 text-[11px]">
             {lang === 'pt' ? 'Espaço' : 'Space'}
           </KeyCap>
@@ -622,6 +718,7 @@ function GameHudView({
               {tText(UI_STRINGS.dash, lang)}
             </span>
           </button>
+          </div>
         </div>
       </div>
     </div>

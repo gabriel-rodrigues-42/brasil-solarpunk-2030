@@ -94,7 +94,7 @@ export class ProgressionSystem {
     this.s.fx.spawnDebrisBurst(x, y, 0xfacc15, 14, 260);
     this.s.playerSys.triggerPose('victory', 900);
     if (!evolvedNow) {
-      this.s.fx.showBanner(this.s.lang === 'pt' ? `BAÚ DO MANDATO! +${gained.length} níveis` : `MANDATE CHEST! +${gained.length} levels`);
+      this.s.fx.showBanner(this.s.lang === 'pt' ? `BAÚ DO MANDATO! +${gained.length} níveis` : `MANDATE CHEST! +${gained.length} levels`, '🎁');
     }
     gained.forEach((name, k) => {
       this.s.time.delayedCall(k * 260, () => {
@@ -120,7 +120,7 @@ export class ProgressionSystem {
         if (w.id === 'dumont_blades') {
           this.syncOrbitBlades();
         }
-        this.s.fx.showBanner(`★ ${w.evolution.name[this.s.lang]}!`);
+        this.s.fx.showBanner(`★ ${w.evolution.name[this.s.lang]}!`, '⭐');
         soundEngine.playLawPassed();
         haptics.trigger('law');
         this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 200, 0xfacc15, 480);
@@ -343,7 +343,7 @@ export class ProgressionSystem {
     haptics.trigger('law');
 
     this.s.fx.safeShake(180, 0.006);
-    this.s.fx.showBanner(`${law.title[this.s.lang]}!`);
+    this.s.fx.showBanner(`${law.title[this.s.lang]}!`, '📜');
     const bark = GABRIEL_BARKS_LAW[this.s.passedLaws.length % GABRIEL_BARKS_LAW.length];
     this.s.fx.showVignette(bark[this.s.lang]);
     this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 260, 0xfacc15, 540);

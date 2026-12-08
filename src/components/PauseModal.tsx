@@ -1,4 +1,4 @@
-import { Play, RotateCcw, Home, BookOpen, ShieldAlert, Sparkles } from 'lucide-react';
+import { Play, RotateCcw, Home, BookOpen, ShieldAlert, Sparkles, BellMinus } from 'lucide-react';
 import { ComicModal } from './ComicModal';
 import { FeedbackPanel } from './FeedbackPanel';
 import { useHudSnapshot } from '../game/hudStore';
@@ -54,6 +54,7 @@ interface PauseModalProps {
   muted: boolean;
   hapticsEnabled: boolean;
   reduceShake: boolean;
+  compactNotifs: boolean;
   autoUpgrade: boolean;
   onResume: () => void;
   onRestart: () => void;
@@ -61,6 +62,7 @@ interface PauseModalProps {
   onToggleMute: () => void;
   onToggleHaptics: () => void;
   onToggleReduceShake: () => void;
+  onToggleCompactNotifs: () => void;
   onToggleAutoUpgrade: () => void;
   onToggleLang: () => void;
   onOpenHowToPlay: () => void;
@@ -77,6 +79,7 @@ function PauseModalView({
   muted,
   hapticsEnabled,
   reduceShake,
+  compactNotifs,
   autoUpgrade,
   onResume,
   onRestart,
@@ -84,6 +87,7 @@ function PauseModalView({
   onToggleMute,
   onToggleHaptics,
   onToggleReduceShake,
+  onToggleCompactNotifs,
   onToggleAutoUpgrade,
   onToggleLang,
   onOpenHowToPlay,
@@ -249,8 +253,46 @@ function PauseModalView({
             lang={lang}
             onClick={onToggleReduceShake}
           />
+          <ToggleRow
+            icon={<BellMinus className="w-4 h-4 text-sky-700" />}
+            label={lang === 'pt' ? 'Notificações compactas' : 'Compact notifications'}
+            on={compactNotifs}
+            onClass="bg-sky-200 text-[#0d261e]"
+            lang={lang}
+            onClick={onToggleCompactNotifs}
+          />
         </div>
 
+
+        {/* News: every story line from this run, newest first */}
+        {hud.news.length > 0 && (
+          <div className="rounded-2xl border-2 border-[#0d261e] bg-[#fffdf7] p-3">
+            <div className="text-[11px] font-black uppercase tracking-wider text-sky-800 mb-1.5">
+              📜 {lang === 'pt' ? 'Notícias da missão' : 'Mission news'} ({hud.news.length})
+            </div>
+            <ul className="space-y-1 max-h-48 overflow-y-auto">
+              {[...hud.news].reverse().map((line, i) => (
+                <li key={i} className={`text-xs font-bold leading-snug ${i === 0 ? 'text-[#0d261e]' : 'text-[#2b5244]/80'}`}>
+                  • {line}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="flex flex-col gap-2">
+          <FeedbackPanel lang={lang} where="pause" runSec={hud.timeSurvivedSec} score={hud.score} />
+          <button
+            type="button"
+            onClick={onOpenHowToPlay}
+            className="comic-btn-ink w-full inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2 text-xs cursor-pointer"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-yellow-300" />
+            {tText(UI_STRINGS.howToPlay, lang)}
+          </button>
+          <p className="text-[10px] leading-snug text-center font-semibold text-[#0d261e]/70 px-1">
+            {tText(UI_STRINGS.privacyNote, lang)}
+          </p>
+        </div>
       </div>
 
       {/* Pinned footer: the main actions stay within thumb reach */}
@@ -283,18 +325,6 @@ function PauseModalView({
                 {tText(UI_STRINGS.backToTitle, lang)}
               </button>
             </div>
-            <FeedbackPanel lang={lang} where="pause" runSec={hud.timeSurvivedSec} score={hud.score} />
-            <button
-              type="button"
-              onClick={onOpenHowToPlay}
-              className="comic-btn-ink w-full inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2 text-xs cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-yellow-300" />
-              {tText(UI_STRINGS.howToPlay, lang)}
-            </button>
-            <p className="text-[10px] leading-snug text-center font-semibold text-[#0d261e]/70 px-1">
-              {tText(UI_STRINGS.privacyNote, lang)}
-            </p>
           </div>
       </div>
     </ComicModal>

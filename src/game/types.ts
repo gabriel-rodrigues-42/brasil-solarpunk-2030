@@ -8,6 +8,15 @@ import type { AllyTypeId } from '../data/allies';
 import type { MetaUpgradeId } from '../data/metaUpgrades';
 import type { Lang } from '../i18n/translations';
 
+export interface HudAlert {
+  id: number;
+  icon: string;
+  /** Full banner text. */
+  text: string;
+  /** 2-4 word headline for the compact pill. */
+  short: string;
+}
+
 export interface ShopCosts {
   healCost: number;
   allyCost: number;
@@ -92,6 +101,10 @@ export interface HudSnapshot {
   activeFix: ActiveFixState | null;
   bannerText: string | null;
   vignetteText: string | null;
+  /** Live alerts for compact mode (newest last, at most 2). */
+  alerts: HudAlert[];
+  /** Every story line shown this run (newest last), for the pause-menu News list. */
+  news: string[];
   cityName: string;
   radar: RadarState;
   districts: DistrictHudState[];
