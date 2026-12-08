@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { formatScore } from '../services/shareCard';
-import { Play, Trophy, Swords, Sparkles, MapPin } from 'lucide-react';
+import { Play, Trophy, Swords, Sparkles, MapPin, History } from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import type { PlayerProfile } from '../services/storage';
@@ -21,6 +21,7 @@ interface TitleScreenProps {
   onPlay: () => void;
   onOpenCivicHub: () => void;
   onOpenHowToPlay: () => void;
+  onOpenHistory: () => void;
 }
 
 const FLOATING_PETALS = [
@@ -79,6 +80,7 @@ export function TitleScreen({
   onPlay,
   onOpenCivicHub,
   onOpenHowToPlay,
+  onOpenHistory,
 }: TitleScreenProps) {
   const onEnter = useCallback(
     (e: KeyboardEvent) => {
@@ -182,6 +184,15 @@ export function TitleScreen({
         >
           <SolarpunkSunIcon className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 shrink-0" />
           <span className="whitespace-nowrap">{tText(UI_STRINGS.howToPlay, lang)}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenHistory}
+          className="col-span-2 comic-btn-cream rounded-2xl py-2 lg:py-2.5 px-2 lg:px-4 font-display text-[13px] sm:text-sm lg:text-base inline-flex items-center justify-center gap-1.5 lg:gap-2 cursor-pointer"
+        >
+          <History className="w-5 h-5 sm:w-6 sm:h-6 shrink-0 text-[#0d261e]" />
+          <span className="whitespace-nowrap">{lang === 'pt' ? 'Meu histórico' : 'My history'}</span>
         </button>
       </div>
     </div>

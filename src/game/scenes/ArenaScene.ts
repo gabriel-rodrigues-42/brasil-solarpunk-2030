@@ -370,6 +370,8 @@ export class ArenaScene extends Phaser.Scene {
   private solarpunkPct = 0;
   private reachedSolarpunk100 = false;
   private victoryOffered = false;
+  /** True while the victory modal is open: nothing may unpause the world until the player picks. */
+  private victoryHold = false;
   private endlessMode = false;
   /** Revive token earned by deeds (2nd district liberated). */
   private reviveToken: 'locked' | 'ready' | 'used' = 'locked';
@@ -745,7 +747,7 @@ export class ArenaScene extends Phaser.Scene {
     this.unsubs.push(
       gameBus.on('cmd:start', (cfg: StartRunConfig) => this.startNewRun(cfg)),
       gameBus.on('cmd:pause', (p: boolean) => {
-        this.paused = p;
+        this.paused = p || this.victoryHold;
         if (p) {
           this.joyPointerId = null;
           this.joyVecX = 0;
@@ -771,6 +773,7 @@ export class ArenaScene extends Phaser.Scene {
         this.overtimeSteps = 0;
         this.overtimeBank = 0;
         this.endlessBossTimerSec = 40;
+        this.victoryHold = false;
         this.paused = false;
         soundEngine.startMusic();
         track('overtime_start', { t: Math.round(this.timeSurvivedSec) });
@@ -1063,6 +1066,7 @@ export class ArenaScene extends Phaser.Scene {
     this.solarpunkPct = 0;
     this.reachedSolarpunk100 = false;
     this.victoryOffered = false;
+    this.victoryHold = false;
     this.endlessMode = false;
     this.overtimeSteps = 0;
     this.overtimeBank = 0;
@@ -1251,7 +1255,7 @@ export class ArenaScene extends Phaser.Scene {
         this.spawnFloatingText(this.player.x, this.player.y - 70, catalyst!, '#86efac', 16);
       });
     }
-    this.paused = false;
+    this.resumeUnlessHeld();
     this.emitHud();
   }
 
@@ -1428,7 +1432,7 @@ export class ArenaScene extends Phaser.Scene {
       this.hp = Math.min(this.maxHp, this.hp + 25);
       this.gratitude += 12;
       this.gratitudeEarned += 12;
-      this.paused = false;
+      this.resumeUnlessHeld();
       this.activeChoiceKind = null;
       this.spawnFloatingText(this.player.x, this.player.y - 32, '+25 HP  +12 ✦', '#fde047', 16);
       return;
@@ -1465,7 +1469,7 @@ export class ArenaScene extends Phaser.Scene {
   private applyLawChoice(lawId: LawId) {
     this.activeChoiceKind = null;
     if (this.passedLaws.includes(lawId)) {
-      this.paused = false;
+      this.resumeUnlessHeld();
       return;
     }
     const cost = this.getLawCost();
@@ -1505,7 +1509,7 @@ export class ArenaScene extends Phaser.Scene {
     this.spawnRing(this.player.x, this.player.y, 260, 0xfacc15, 540);
     this.spawnDebrisBurst(this.player.x, this.player.y, 0xfde047, 12, 200);
     this.checkWeaponEvolutions();
-    this.paused = false;
+    this.resumeUnlessHeld();
     this.emitHud();
   }
 
@@ -1677,7 +1681,7 @@ export class ArenaScene extends Phaser.Scene {
     }
     this.spawnRing(this.player.x, this.player.y, 120, 0xfacc15, 360);
     haptics.trigger('tap');
-    this.paused = false;
+    this.resumeUnlessHeld();
     this.emitHud();
   }
 
@@ -1690,8 +1694,13 @@ export class ArenaScene extends Phaser.Scene {
     this.checkWeaponEvolutions();
     this.spawnRing(this.player.x, this.player.y, 120, 0x38bdf8, 360);
     haptics.trigger('tap');
-    this.paused = false;
+    this.resumeUnlessHeld();
     this.emitHud();
+  }
+
+  /** Closing a pick/chest resumes play, except while the victory modal holds the world frozen. */
+  private resumeUnlessHeld() {
+    this.paused = this.victoryHold;
   }
 
   private syncOrbitBlades() {
@@ -1762,6 +1771,7 @@ export class ArenaScene extends Phaser.Scene {
 
       if (!this.victoryOffered) {
         this.victoryOffered = true;
+        this.victoryHold = true;
         this.paused = true;
         this.triggerPose('victory', 2800);
         soundEngine.stopMusic();
@@ -2391,6 +2401,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private finalizeRun(isVictoryEnd: boolean) {
     this.running = false;
+    this.victoryHold = false;
     this.paused = false;
     this.joyPointerId = null;
     this.joyGfx.clear();

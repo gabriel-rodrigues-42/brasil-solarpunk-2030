@@ -20,6 +20,8 @@ import { PauseModal } from './components/PauseModal';
 import { GameOverModal } from './components/GameOverModal';
 import { CivicHubModal } from './components/CivicHubModal';
 import { HowToPlayModal } from './components/HowToPlayModal';
+import { RunHistoryModal } from './components/RunHistoryModal';
+import { recordRun, syncPending } from './services/runHistory';
 import { HeroPortraitBadge } from './components/GameIcons';
 import { LAWS_BY_ID, type LawId } from './data/laws';
 import type { WeaponId } from './data/weapons';
@@ -70,6 +72,12 @@ export function App() {
   const [prevBestBeforeRun, setPrevBestBeforeRun] = useState(0);
   const [civicHubOpen, setCivicHubOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  // Upload any runs saved while offline.
+  useEffect(() => {
+    void syncPending();
+  }, []);
 
   const updateProfile = (updater: (prev: PlayerProfile) => PlayerProfile) => {
     setProfile((prev) => {
@@ -107,6 +115,7 @@ export function App() {
         setPaused(false);
         setSummary(runSummary);
         setScreen('gameover');
+        recordRun(runSummary);
         updateProfile((prev) => ({
           ...prev,
           bestScore: Math.max(prev.bestScore, runSummary.score),
@@ -313,6 +322,10 @@ export function App() {
             haptics.trigger('tap');
             setHowToPlayOpen(true);
           }}
+          onOpenHistory={() => {
+            haptics.trigger('tap');
+            setHistoryOpen(true);
+          }}
         />
       )}
 
@@ -468,6 +481,8 @@ export function App() {
       {howToPlayOpen && (
         <HowToPlayModal lang={profile.lang} onClose={() => setHowToPlayOpen(false)} />
       )}
+
+      {historyOpen && <RunHistoryModal lang={profile.lang} onClose={() => setHistoryOpen(false)} />}
     </div>
   );
 }

@@ -143,8 +143,8 @@ export const UI_STRINGS = {
     en: 'UPGRADE',
   },
   privacyNote: {
-    pt: 'Privacidade: sem cookies e sem login. Contamos só eventos anônimos (partidas, distritos, chefes) e relatórios de erro para equilibrar e consertar o jogo.',
-    en: 'Privacy: no cookies, no login. We only count anonymous events (runs, districts, bosses) and error reports to balance and fix the game.',
+    pt: 'Privacidade: sem cookies e sem login. Contamos só eventos anônimos (partidas, distritos, chefes) e relatórios de erro para equilibrar e consertar o jogo. Seu histórico de partidas fica salvo sob um código aleatório, sem dados pessoais.',
+    en: 'Privacy: no cookies, no login. We only count anonymous events (runs, districts, bosses) and error reports to balance and fix the game. Your run history is saved under a random code, with no personal data.',
   },
   paused: {
     pt: 'PAUSADO',

@@ -92,7 +92,9 @@ Logs and screenshots go to `playtest-out/` (gitignored). `<mode>_log.json` inclu
 
 - **`ci.yml`** runs on every PR and every push to `main`: `npm ci`, typecheck and build, then the headless smoke run. Playtest output is uploaded as an artifact.
 - **Deploys** run on **Cloudflare Workers Builds**, connected to this GitHub repo:
-  - every push to `main` builds with `npm run build` and deploys with `npx wrangler deploy`, using `wrangler.jsonc` (static assets from `dist/`, single-page-app fallback). Without that file, `wrangler deploy` fails because it doesn't know what to upload;
+  - every push to `main` builds with `npm run build` and deploys with `npx wrangler deploy`, using `wrangler.jsonc`: static assets from `dist/` with a single-page-app fallback, plus a small Worker (`worker/index.ts`) that only handles `/api/*`. Without that file, `wrangler deploy` fails because it doesn't know what to upload;
+  - run history (`/api/runs`) is stored in the D1 database `solarpunk-runs` (binding `DB`). The Worker creates its table on first use, so no migration step is needed. PR preview builds share the same database;
+  - test the Worker and API locally with `npm run build && npx wrangler dev --local`. That uses a local D1 copy, and the vite dev server has no API, so sync is off there;
   - the live URL is `https://brasil-solarpunk-2030.gabrielr47.workers.dev` until a custom domain is added.
 
 ### Cloudflare settings (Workers & Pages → `brasil-solarpunk-2030` → Settings → Build)
@@ -112,7 +114,8 @@ Analytics are cookieless:
 - only gameplay events are sent (for example `run_start`, `district_done`, `boss_spawn`, `death`, `arsenal`, `hint`, `feedback`, `share_click`, `proposal_open`), plus crash reports for uncaught errors. The optional feedback text asks players not to include personal data;
 - autocapture, pageviews, session replay and surveys are disabled in code, whatever the PostHog dashboard says;
 - the SDK is lazy-loaded only when `VITE_POSTHOG_KEY` is set at build time, and never in dev or `?mute=1` bot runs;
-- one-time hints remember what you've seen in localStorage, on this device only, and that is never sent anywhere.
+- one-time hints remember what you've seen in localStorage, on this device only, and that is never sent anywhere;
+- **run history** ("Meu histórico") is saved in localStorage and synced to D1 under a random 128-bit player key. The server stores only a SHA-256 of that key and whitelisted game stats (score, time, %, laws, arsenal, cause of death), so no names and no personal data. The key doubles as the sync code that restores history on another device. Sync is off in dev and `?mute=1` bot runs.
 
 The pause menu tells players this.
 
