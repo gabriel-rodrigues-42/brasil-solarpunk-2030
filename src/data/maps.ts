@@ -237,7 +237,7 @@ export const MAPS: Record<MapId, MapDef> = {
     },
     art: FIRE_ART,
     hazard: 'fire',
-    startPct: 50,
+    startPct: 45,
     music: 'boi',
     card: '/assets/maps/fire/map_card_fire.jpg',
     victoryLine: {

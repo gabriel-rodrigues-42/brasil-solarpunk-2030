@@ -29,19 +29,19 @@ const ASH = 2;
 const SAFE = 3;
 const TICK_SEC = 0.5;
 const BURN_SEC = 20;
-const SPREAD_P = 0.0075;
+const SPREAD_P = 0.012;
 const SOFT_BURN_SHARE = 0.2;
 const MAX_BURN_SHARE = 0.32;
-const CAMP_IGNITE_MIN_SEC = 9;
-const CAMP_IGNITE_MAX_SEC = 13;
+const CAMP_IGNITE_MIN_SEC = 7;
+const CAMP_IGNITE_MAX_SEC = 11;
 const CAMP_GUARD_RANGE = 430;
 const CAMP_GUARD_CD_SEC = 28;
 /** Meter % lost per second for each burning cell. */
-const DRAIN_PER_CELL = 0.0042;
+const DRAIN_PER_CELL = 0.005;
 /** Below this the drain halves: losing the forest should be rare, and readable well before 0. */
 const LOW_METER_PCT = 15;
 const SACRED_DISTRICT: DistrictId = 'se';
-const PLAYER_BURN_DPS = 9;
+const PLAYER_BURN_DPS = 6;
 const PLAZA_SAFE_R = 230;
 const FIREBREAK_R = 100;
 const PLANE_FIRST_SEC = 95;
@@ -55,6 +55,8 @@ const PLANE_HIT = 18;
 const WIND_PERIOD_SEC = 60;
 /** Patrão do Fogo drops flames where he walks. */
 const PATRAO_IGNITE_SEC = 0.45;
+/** Workers freed from camps and pens join as Brigadistas this many times per run; after that they leave gratitude. */
+const MAX_FREED_BRIGADISTAS = 2;
 
 const FIRE_KEY = 'fire_cell';
 const ASH_KEY = 'fire_ash';
@@ -114,6 +116,7 @@ export class FireSystem {
   private patraoAcc = 0;
   private warnedBurn = false;
   private warnedLow = false;
+  private freedBrigadistas = 0;
   /** Peak share of the map on fire this run (telemetry + the exit check). */
   peakBurnShare = 0;
 
@@ -154,7 +157,7 @@ export class FireSystem {
         if (farFromPlaza && clearOfTrees) break;
       }
       const enemyId = this.s.enemySys.spawnCamp(x, y);
-      this.camps.push({ districtId: d.id, x, y, enemyId, alive: true, igniteInSec: randFloat(4, 8), guardCdSec: 0 });
+      this.camps.push({ districtId: d.id, x, y, enemyId, alive: true, igniteInSec: randFloat(12, 18), guardCdSec: 0 });
       this.igniteNear(x, y, 2, 3);
     }
   }
@@ -188,6 +191,7 @@ export class FireSystem {
     this.planeBusy = false;
     this.warnedBurn = false;
     this.warnedLow = false;
+    this.freedBrigadistas = 0;
   }
 
   // ---- Grid helpers -------------------------------------------------------------------------
@@ -249,7 +253,7 @@ export class FireSystem {
     if (next === BURNING) {
       this.burning.add(i);
       if (this.s.textures.exists(FIRE_KEY)) {
-        const img = this.firePool.pop() ?? this.s.add.image(0, 0, FIRE_KEY, 0).setScale((CELL * 1.25) / 256).setDepth(4.2);
+        const img = this.firePool.pop() ?? this.s.add.image(0, 0, FIRE_KEY, 0).setScale((CELL * 1.08) / 256).setDepth(4.2);
         img.setPosition(cx + randInt(-8, 8), cy - 14).setFrame(this.flickerFrame).setVisible(true);
         this.fireImgs.set(i, img);
       }
@@ -516,7 +520,8 @@ export class FireSystem {
         });
       }
     }
-    if (this.s.allies.length < MAX_ALLIES) {
+    if (this.s.allies.length < MAX_ALLIES && this.freedBrigadistas < MAX_FREED_BRIGADISTAS) {
+      this.freedBrigadistas++;
       this.s.progression.spawnAlly(BRIGADISTA, x, y);
     } else {
       for (let k = 0; k < 3; k++) this.s.pickupSys.spawnPickup(x + (k - 1) * 24, y + 20, 'gratitude', 5);

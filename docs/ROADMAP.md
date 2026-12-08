@@ -136,13 +136,13 @@ Gabriel: "once Map 3 is done, merge and tell me when it's live, so I can test Ma
 | # | Topic | Default |
 |---|---|---|
 | 1 | Camps | A destructible structure every weapon can hit (auto-aim picks it only within ~330 px, after nearer threats). Walking near one calls 3 armed guards (28 s cooldown). |
-| 2 | Forest meter | Starts at **50%**. Each burning cell drains it, twice as fast in Terra Indígena, and at half speed below 15%. Deeds, camps, bosses and replanting raise it. 0% = "A floresta caiu" (loss). |
+| 2 | Forest meter | Starts at **45%**. Each burning cell drains it, twice as fast in Terra Indígena, and at half speed below 15%. Deeds, camps, bosses and replanting raise it. 0% = "A floresta caiu" (loss). |
 | 3 | Fire grid | 96 px cells. A cell burns for ~20 s, then turns to ash. Wind turns every 60 s and biases the spread. Hard ceiling of 32% of the map on fire, and an open deed is a firebreak. |
 | 4 | Enemy fire behaviour | Enemies ignore fire (no path-finding). Wrecked excavators sometimes leave their cell burning. |
 | 5 | Bosses | Atravessador: the standard pattern set (charge, volley, guard summon). Patrão do Fogo leaves flames where he walks. Barão do Mercúrio calls a smuggler plane every 14 s. |
 | 6 | Laws | No fire-specific laws yet. They must link to real proposals first (legal review). |
 | 7 | Music | A toada de boi-bumbá variant of the procedural groove. |
-| 8 | Rewards | Clearing Map 3 unlocks the **Avião-Tanque** weapon and the **Brigadista** ally on every map. In Map 3 itself, every freed camp or worker pen also adds a Brigadista. |
+| 8 | Rewards | Clearing Map 3 unlocks the **Avião-Tanque** weapon and the **Brigadista** ally on every map. In Map 3 itself, the first 2 freed camps or worker pens each add a Brigadista; later ones leave gratitude. |
 
 ## v5.0: Map framework (shipped in #14)
 

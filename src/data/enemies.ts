@@ -100,7 +100,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     kind: 'camp',
     textureKey: 'fire_camp',
     name: { pt: 'Garimpo Ilegal', en: 'Illegal Mining Camp' },
-    baseHp: 900,
+    baseHp: 1500,
     baseSpeed: 0,
     contactDamage: 0,
     xpValue: 60,
