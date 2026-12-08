@@ -3,6 +3,7 @@ import { ArrowLeft, Cloud, CloudOff, Copy, Trophy, Skull } from 'lucide-react';
 import type { Lang } from '../i18n/translations';
 import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { WeaponEmblem } from './GameIcons';
+import { MAPS } from '../data/maps';
 import { useHotkeys } from './KeyCap';
 import {
   computeStats,
@@ -16,9 +17,9 @@ import {
   type RunLogEntry,
 } from '../services/runHistory';
 
-const MAP_NAMES: Record<string, { pt: string; en: string }> = {
-  goiania: { pt: 'Mapa 1 · Goiânia', en: 'Map 1 · Goiânia' },
-};
+const MAP_NAMES: Record<string, { pt: string; en: string }> = Object.fromEntries(
+  Object.values(MAPS).map((m) => [m.id, { pt: `Mapa ${m.order} · ${m.cityName}`, en: `Map ${m.order} · ${m.cityName}` }]),
+);
 
 const fmtTime = (sec: number) => {
   const h = Math.floor(sec / 3600);

@@ -1,3 +1,4 @@
+import { skinAnimKey } from '../mapArt';
 import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../../assetManifest';
 import { ENEMIES } from '../../../data/enemies';
@@ -25,7 +26,7 @@ export class BossSystem {
 
     const gfx = this.s.add.graphics().setDepth(70);
     this.s.pendingBoss = { def: bossDef, x, y, timerMs: BOSS_TELEGRAPH_MS, gfx };
-    track('boss_spawn', { boss: bossDef.name.en, t: Math.round(this.s.timeSurvivedSec), districts: this.s.mandate.completedDistrictCount(), map: 1 });
+    track('boss_spawn', { boss: bossDef.name.en, t: Math.round(this.s.timeSurvivedSec), districts: this.s.mandate.completedDistrictCount(), map: this.s.mapDef.order });
     soundEngine.playBossWarning();
     haptics.trigger('boss');
     this.s.fx.safeShake(220, 0.008);
@@ -36,12 +37,15 @@ export class BossSystem {
     const def = ENEMIES.boss_baron;
     const baseScale = 0.46;
     const shadow = this.s.add.image(x, y + 38, TEXTURE_KEYS.shadowOval).setScale(1.85).setDepth(5);
+    const ownSheet =
+      bossDef.sheetKey && this.s.anims.exists(skinAnimKey(bossDef.sheetKey, 'enemy_boss_walk')) ? bossDef.sheetKey : null;
     const sprite = this.s.add
-      .sprite(x, y, def.textureKey, 0)
+      .sprite(x, y, ownSheet ?? def.textureKey, 0)
       .setScale(baseScale)
       .setOrigin(0.5, 0.78)
       .setDepth(10 + y / 400);
-    sprite.play('enemy_boss_walk');
+    sprite.play(ownSheet ? skinAnimKey(ownSheet, 'enemy_boss_walk') : 'enemy_boss_walk');
+    if (!ownSheet && bossDef.tint !== undefined) sprite.setTint(bossDef.tint);
 
     const maxHp = Math.round(bossDef.baseHp * (1 + (this.s.endlessMode ? this.s.timeSurvivedSec / 240 : 0)));
 
@@ -73,7 +77,7 @@ export class BossSystem {
       rootedMs: 0,
       shieldedMs: 0,
       pulseTimerMs: 0,
-      baseTint: null,
+      baseTint: ownSheet ? null : bossDef.tint ?? null,
       windupMs: 0,
       lungeCdMs: 0,
       pendingDmg: 0,

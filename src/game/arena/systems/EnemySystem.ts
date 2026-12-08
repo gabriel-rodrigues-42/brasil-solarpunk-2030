@@ -1,9 +1,10 @@
+import { skinAnimKey } from '../mapArt';
 import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../../assetManifest';
-import { DISTRICTS } from '../../../data/districts';
+
 import { ENEMIES, type EnemyKind } from '../../../data/enemies';
 import { rand, randFloat, randInt } from '../../../services/seed';
-import { BOSS_ROSTER, GABRIEL_BARKS_BOSS } from '../../../data/barks';
+import { GABRIEL_BARKS_BOSS } from '../../../data/barks';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
 import { WORLD_SIZE, AIM_TELEGRAPH_MS, MAX_ACTIVE_SHOOTERS, LUNGE_WINDUP_MS, BOSS_MIN_AT_SEC, SCORE_KILL_MULT, SCORE_BOSS, HORDE_INTERVAL_SEC, MAX_OPEN_HOTSPOTS, HOTSPOT_EMPTY_GAP_SEC, EnemyEntity } from '../shared';
@@ -58,6 +59,15 @@ export class EnemySystem {
       textureKey = ENEMIES[fallback].textureKey;
       animKey = animMap[fallback];
       baseTint = kind === 'enforcer' ? 0x93c5fd : 0xe9a8ff;
+    }
+    // Map skin: the map's own sheet if it landed, else the Map 1 sprite with the map's tint.
+    const skinned = this.s.skin(textureKey);
+    if (skinned !== textureKey && this.s.anims.exists(skinAnimKey(skinned, animKey))) {
+      animKey = skinAnimKey(skinned, animKey);
+      textureKey = skinned;
+      baseTint = null;
+    } else if (baseTint === null) {
+      baseTint = this.s.skinTint(textureKey);
     }
 
     const shadow = this.s.add
@@ -221,7 +231,7 @@ export class EnemySystem {
       this.s.mandate.updateOvertime();
       if (!this.s.running) return;
     }
-    const incompleteCount = DISTRICTS.length - this.s.mandate.completedDistrictCount();
+    const incompleteCount = this.s.mapDef.districts.length - this.s.mandate.completedDistrictCount();
     const desiredHotspots = incompleteCount > 0 ? Math.min(MAX_OPEN_HOTSPOTS, incompleteCount) : 3;
     // Always keep at least one deed on the map; the pacing gap only delays the second.
     const emptyReady = this.s.hotspots.length === 0 && this.s.timeSurvivedSec >= this.s.nextHotspotAtSec - (this.s.mandate.hotspotGapSec() - HOTSPOT_EMPTY_GAP_SEC);
@@ -236,8 +246,8 @@ export class EnemySystem {
     const completedDistricts = this.s.mandate.completedDistrictCount();
     const hasBoss = Boolean(this.s.pendingBoss) || this.s.enemies.some((e) => e.isBoss);
     if (!hasBoss) {
-      if (this.s.nextBossStageIdx < BOSS_ROSTER.length) {
-        const nextBoss = BOSS_ROSTER[this.s.nextBossStageIdx];
+      if (this.s.nextBossStageIdx < this.s.mapDef.bosses.length) {
+        const nextBoss = this.s.mapDef.bosses[this.s.nextBossStageIdx];
         const idx = this.s.nextBossStageIdx;
         const districtTrigger =
           this.s.timeSurvivedSec >= BOSS_MIN_AT_SEC[idx] &&
@@ -252,8 +262,8 @@ export class EnemySystem {
         this.s.endlessBossTimerSec -= dtMs / 1000;
         if (this.s.endlessBossTimerSec <= 0 && this.s.bosses.bossGapElapsed()) {
           this.s.endlessBossTimerSec = 60;
-          const idx = Math.floor(this.s.timeSurvivedSec / 95) % BOSS_ROSTER.length;
-          this.s.bosses.queueTelegraphedBoss({ ...BOSS_ROSTER[idx], isFinalBoss: false });
+          const idx = Math.floor(this.s.timeSurvivedSec / 95) % this.s.mapDef.bosses.length;
+          this.s.bosses.queueTelegraphedBoss({ ...this.s.mapDef.bosses[idx], isFinalBoss: false });
         }
       }
     }
@@ -452,8 +462,9 @@ export class EnemySystem {
         ny += nx * wave;
       }
 
-      let moveVx = nx * e.speed;
-      let moveVy = ny * e.speed;
+      const wade = this.s.hazard.speedMult(e.sprite.x, e.sprite.y, false);
+      let moveVx = nx * e.speed * wade;
+      let moveVy = ny * e.speed * wade;
       if (e.rootedMs > 0) {
         e.rootedMs -= dtMs;
         const hold = e.isBoss ? 0.6 : 0;

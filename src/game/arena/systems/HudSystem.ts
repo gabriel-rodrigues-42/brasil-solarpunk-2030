@@ -1,6 +1,6 @@
 import { gameBus } from '../../eventBus';
 import type { ArsenalEntry, HudSnapshot, RadarPoint, RunSummary } from '../../types';
-import { DISTRICTS, getDistrictIdForPos } from '../../../data/districts';
+import { getDistrictIdForPos } from '../../../data/districts';
 import { ENEMIES } from '../../../data/enemies';
 import { type WeaponId } from '../../../data/weapons';
 import { LAWS } from '../../../data/laws';
@@ -35,6 +35,7 @@ export class HudSystem {
       metaGratitudeAwarded,
       reachedSolarpunk100: this.s.reachedSolarpunk100,
       isVictoryEnd,
+      mapId: this.s.mapDef.id,
       causeOfDeathPt: this.s.lastDamageSourcePt,
       causeOfDeathEn: this.s.lastDamageSourceEn,
       citySlug: this.s.citySlug,
@@ -107,7 +108,7 @@ export class HudSystem {
         playerNy: this.s.player.y / WORLD_SIZE,
         points: radarPoints,
       },
-      districts: DISTRICTS.map((d) => ({
+      districts: this.s.mapDef.districts.map((d) => ({
         id: d.id,
         name: d.name,
         short: d.shortName,

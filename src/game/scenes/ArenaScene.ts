@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
 import type { AutoUpgradeToast, DistrictId, HudSnapshot, StartRunConfig } from '../types';
-import { DISTRICTS_BY_ID } from '../../data/districts';
+import { MAPS, getMap, type MapDef } from '../../data/maps';
+import { registerSkinAnimations } from '../arena/mapArt';
 import { type WeaponId } from '../../data/weapons';
 import { type PassiveId } from '../../data/passives';
 import { type LawId } from '../../data/laws';
@@ -24,6 +25,7 @@ import { ProjectileSystem } from '../arena/systems/ProjectileSystem';
 import { PickupSystem } from '../arena/systems/PickupSystem';
 import { PlayerSystem } from '../arena/systems/PlayerSystem';
 import { HudSystem } from '../arena/systems/HudSystem';
+import { HazardSystem } from '../arena/systems/HazardSystem';
 
 export class ArenaScene extends Phaser.Scene {
   // Systems (src/game/arena/systems): behaviour lives there, run state lives here.
@@ -38,6 +40,7 @@ export class ArenaScene extends Phaser.Scene {
   readonly pickupSys = new PickupSystem(this);
   readonly playerSys = new PlayerSystem(this);
   readonly hud = new HudSystem(this);
+  readonly hazard = new HazardSystem(this);
 
   running = false;
   paused = false;
@@ -45,11 +48,14 @@ export class ArenaScene extends Phaser.Scene {
   cosmetic: CosmeticId = 'default';
   auraDrawnKey = '';
   reduceShake = false;
+  /** The map being played (districts, deeds, bosses, art skin, hazard). */
+  mapDef: MapDef = MAPS.goiania;
   citySlug = 'goiania';
   cityName = 'Goiânia';
   citySeed = 20261207;
 
   // World visuals
+  groundGrey!: Phaser.GameObjects.TileSprite;
   groundSolar!: Phaser.GameObjects.TileSprite;
   plazaGfx!: Phaser.GameObjects.Graphics;
   plazaMedallion!: Phaser.GameObjects.Image;
@@ -251,7 +257,7 @@ export class ArenaScene extends Phaser.Scene {
     this.updateCameraZoom();
     this.scale.on('resize', () => this.updateCameraZoom());
 
-    this.add
+    this.groundGrey = this.add
       .tileSprite(HALF_WORLD, HALF_WORLD, WORLD_SIZE, WORLD_SIZE, TEXTURE_KEYS.cityBlockDark)
       .setDepth(0);
     this.groundSolar = this.add
@@ -489,7 +495,7 @@ export class ArenaScene extends Phaser.Scene {
       gameBus.on('cmd:set_lang', (l) => {
         this.lang = l;
         this.hotspots.forEach((h) => {
-          h.label.setText(hotspotLabelText(DISTRICTS_BY_ID[h.districtId], h.def, l));
+          h.label.setText(hotspotLabelText(this.mapDef.districtsById[h.districtId], h.def, l));
         });
       }),
       gameBus.on('cmd:set_reduce_shake', (r) => {
@@ -547,7 +553,51 @@ export class ArenaScene extends Phaser.Scene {
     this.orbitBladeHitCooldowns.clear();
   }
 
+  /** Loads the map's own art (if any is listed and not loaded yet), then starts the run. */
   startNewRun(cfg: StartRunConfig) {
+    const map = getMap(cfg.mapId);
+    const missing = map.art.filter((f) => !this.textures.exists(f.key));
+    if (missing.length === 0) {
+      this.beginRun(cfg, map);
+      return;
+    }
+    for (const f of missing) {
+      if (f.frame) this.load.spritesheet(f.key, f.path, { frameWidth: f.frame, frameHeight: f.frame });
+      else this.load.image(f.key, f.path);
+    }
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      registerSkinAnimations(this, map);
+      this.beginRun(cfg, map);
+    });
+    this.load.start();
+  }
+
+  /** Map 1 key → this map's texture when it's loaded, else the Map 1 key. */
+  skin(key: string): string {
+    const k = this.mapDef.skins[key];
+    return k && this.textures.exists(k) ? k : key;
+  }
+
+  /** Tint for a Map 1 texture used as a stand-in for this map's missing art (null = none). */
+  skinTint(key: string): number | null {
+    return this.mapDef.fallbackTint !== null && this.skin(key) === key ? this.mapDef.fallbackTint : null;
+  }
+
+  private applyGroundSkin() {
+    for (const [img, key] of [
+      [this.groundGrey, TEXTURE_KEYS.cityBlockDark],
+      [this.groundSolar, TEXTURE_KEYS.cityBlockSolar],
+    ] as const) {
+      img.setTexture(this.skin(key));
+      const t = this.skinTint(key);
+      if (t === null) img.clearTint();
+      else img.setTint(t);
+    }
+  }
+
+  private beginRun(cfg: StartRunConfig, map: MapDef) {
+    this.mapDef = map;
+    this.applyGroundSkin();
     reseedRandom();
     soundEngine.unlock();
     this.lang = cfg.lang;
@@ -568,6 +618,7 @@ export class ArenaScene extends Phaser.Scene {
 
     this.clearRunEntities();
     this.world.buildCityLayout(this.citySeed);
+    this.hazard.reset(this.citySeed);
     this.world.updateAtmosphere(0);
 
     // Apply permanent Projetos de Bairro meta perks
@@ -760,6 +811,7 @@ export class ArenaScene extends Phaser.Scene {
       this.hp = Math.min(this.maxHp, this.hp + this.hpRegenPerSec * dtSec);
     }
 
+    this.hazard.update(dtSec);
     this.playerSys.updatePlayerMovement(dtSec, dtMs);
     this.world.updateBuildingOcclusion();
     this.playerSys.updatePlayerAuraAndPointer();

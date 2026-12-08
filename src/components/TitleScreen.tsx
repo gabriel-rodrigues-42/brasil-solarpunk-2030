@@ -6,7 +6,7 @@ import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
-import { DISTRICTS } from '../data/districts';
+import { MAPS, MAP_LADDER, MAP_TEASERS, isMapUnlocked, type MapId } from '../data/maps';
 import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
 
 interface TitleScreenProps {
@@ -22,6 +22,7 @@ interface TitleScreenProps {
   onOpenCivicHub: () => void;
   onOpenHowToPlay: () => void;
   onOpenHistory: () => void;
+  onSelectMap: (id: MapId) => void;
 }
 
 const FLOATING_PETALS = [
@@ -81,6 +82,7 @@ export function TitleScreen({
   onOpenCivicHub,
   onOpenHowToPlay,
   onOpenHistory,
+  onSelectMap,
 }: TitleScreenProps) {
   const onEnter = useCallback(
     (e: KeyboardEvent) => {
@@ -92,6 +94,9 @@ export function TitleScreen({
     [onPlay],
   );
   useHotkeys(onEnter);
+
+  const selectedMapDef = MAPS[profile.selectedMap] ?? MAPS.goiania;
+  const missionCity = selectedMapDef.id === 'goiania' ? city.name : selectedMapDef.cityName;
 
   const totalMetaLevels = Object.values(profile.metaLevels).reduce((a, b) => a + b, 0);
 
@@ -152,6 +157,48 @@ export function TitleScreen({
             <GratitudeCrestIcon className="w-4 h-4" />
             <span className="tabular-nums">{profile.metaGratitude}</span>
           </span>
+        </div>
+      )}
+
+      {/* Map select (the mandate ladder), shown once Map 1 has been cleared */}
+      {profile.clearedMaps.length > 0 && (
+        <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={lang === 'pt' ? 'Escolha o mapa' : 'Choose the map'}>
+          {MAP_LADDER.map((id) => {
+            const m = MAPS[id];
+            const open = isMapUnlocked(id, profile.clearedMaps);
+            const active = profile.selectedMap === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={!open}
+                onClick={() => onSelectMap(id)}
+                className={`rounded-xl px-1.5 py-1.5 text-left border-2 border-[#0d261e] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+                  active ? 'bg-[#fde68a] shadow-[0_3px_0_#0d261e]' : 'bg-[#fffaf0]/90'
+                }`}
+              >
+                <div className="text-[9px] font-black uppercase tracking-wider text-sky-800 leading-none">
+                  {lang === 'pt' ? 'Mapa' : 'Map'} {m.order}
+                  {profile.clearedMaps.includes(id) ? ' ★' : ''}
+                </div>
+                <div className="font-display text-[11px] leading-tight text-[#0d261e] truncate">{m.mandate[lang]}</div>
+              </button>
+            );
+          })}
+          {MAP_TEASERS.map((t) => (
+            <div
+              key={t.order}
+              className="rounded-xl px-1.5 py-1.5 border-2 border-dashed border-[#0d261e]/50 bg-[#0d261e]/40 text-[#fffaf0]/80"
+              title={t.name[lang]}
+            >
+              <div className="text-[9px] font-black uppercase tracking-wider leading-none">
+                {lang === 'pt' ? 'Mapa' : 'Map'} {t.order} 🔒
+              </div>
+              <div className="font-display text-[11px] leading-tight truncate">{t.style === 'silhouette' ? t.mandate[lang] : '???'}</div>
+            </div>
+          ))}
         </div>
       )}
 
@@ -309,7 +356,7 @@ export function TitleScreen({
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-200 border-2 border-[#0d261e] px-2.5 py-0.5 text-xs font-black text-[#0d261e]">
                       <MapPin className="w-3.5 h-3.5" />
-                      {lang === 'pt' ? `Missão em ${city.name}` : `Mission in ${city.name}`}
+                      {lang === 'pt' ? `Missão em ${missionCity}` : `Mission in ${missionCity}`}
                     </span>
                     <span className="text-xs font-extrabold text-[#2b5848]">
                       {lang === 'pt' ? 'Ilumine 4 bairros • 3 Fases' : 'Liberate 4 districts • 3 Phases'}
@@ -337,7 +384,7 @@ export function TitleScreen({
 
                 {/* 2x2 Visual District Map Preview */}
                 <div className="grid grid-cols-2 gap-2">
-                  {DISTRICTS.map((d, idx) => (
+                  {selectedMapDef.districts.map((d, idx) => (
                     <div
                       key={d.id}
                       className="rounded-xl bg-[#fbf4e2] border-2 border-[#0d261e]/80 px-3 py-2 flex items-center justify-between gap-2"

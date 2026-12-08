@@ -6,7 +6,12 @@ export type CivicProblemId =
   | 'rigged_contract'
   | 'school_lab'
   | 'polluted_river'
-  | 'citizen_rescue';
+  | 'citizen_rescue'
+  // Map 2 (river capital)
+  | 'drain_garden'
+  | 'river_cleanup'
+  | 'clinic_boat'
+  | 'school_boat';
 
 export interface CivicProblemDef {
   id: CivicProblemId;
@@ -18,6 +23,8 @@ export interface CivicProblemDef {
   baseGratitude: number;
   solarpunkGain: number;
   fixDurationSec: number;
+  /** Map 2: fixing it permanently dries the flood around the spot. */
+  drainsFlood?: boolean;
 }
 
 export const CIVIC_PROBLEMS: CivicProblemDef[] = [
@@ -140,5 +147,66 @@ export const CIVIC_PROBLEMS: CivicProblemDef[] = [
     baseGratitude: 19,
     solarpunkGain: 0.9,
     fixDurationSec: 2.2,
+  },
+];
+
+/** Map 2 deeds: the river capital's flood, water and boat-route problems. */
+export const RIVER_CIVIC_PROBLEMS: CivicProblemDef[] = [
+  {
+    id: 'drain_garden',
+    beaconKey: 'beacon_river',
+    color: 0x34d399,
+    title: { pt: 'Bueiro Entupido de Lixo', en: 'Trash-Clogged Drain' },
+    actionLabel: { pt: 'Plantando jardim de chuva...', en: 'Planting a rain garden...' },
+    vignette: {
+      pt: 'O jardim de chuva segurou a maré: a rua da Dona Raimunda não alaga mais!',
+      en: "The rain garden held the tide: Dona Raimunda's street doesn't flood anymore!",
+    },
+    baseGratitude: 16,
+    solarpunkGain: 1.1,
+    fixDurationSec: 2.4,
+    drainsFlood: true,
+  },
+  {
+    id: 'river_cleanup',
+    beaconKey: 'beacon_community',
+    color: 0x4ade80,
+    title: { pt: 'Igarapé Virou Lixão', en: 'Creek Turned Into a Dump' },
+    actionLabel: { pt: 'Mutirão de limpeza...', en: 'Community cleanup...' },
+    vignette: {
+      pt: 'Tiramos 2 toneladas de plástico do igarapé. Os peixes voltaram!',
+      en: 'We pulled 2 tonnes of plastic out of the creek. The fish are back!',
+    },
+    baseGratitude: 15,
+    solarpunkGain: 1.0,
+    fixDurationSec: 2.3,
+  },
+  {
+    id: 'clinic_boat',
+    beaconKey: 'beacon_solar',
+    color: 0x38bdf8,
+    title: { pt: 'Barco-Clínica Sem Combustível', en: 'Clinic Boat Out of Fuel' },
+    actionLabel: { pt: 'Instalando motor solar...', en: 'Fitting a solar motor...' },
+    vignette: {
+      pt: 'O barco-clínica solar chegou às ilhas: vacina em dia sem esperar a balsa!',
+      en: 'The solar clinic boat reached the islands: vaccines on time, no ferry needed!',
+    },
+    baseGratitude: 17,
+    solarpunkGain: 1.0,
+    fixDurationSec: 2.5,
+  },
+  {
+    id: 'school_boat',
+    beaconKey: 'beacon_school',
+    color: 0xa78bfa,
+    title: { pt: 'Rota do Barco-Escola Cortada', en: 'School-Boat Route Cut' },
+    actionLabel: { pt: 'Reabrindo a rota...', en: 'Reopening the route...' },
+    vignette: {
+      pt: 'A rota do barco-escola voltou: 300 crianças ribeirinhas de volta à aula!',
+      en: 'The school-boat route is back: 300 riverside kids back in class!',
+    },
+    baseGratitude: 15,
+    solarpunkGain: 0.9,
+    fixDurationSec: 2.4,
   },
 ];

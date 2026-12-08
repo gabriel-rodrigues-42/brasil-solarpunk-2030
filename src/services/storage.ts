@@ -1,3 +1,4 @@
+import { MAPS, isMapUnlocked, type MapId } from '../data/maps';
 import type { Lang } from '../i18n/translations';
 import type { CosmeticId } from '../data/cosmetics';
 import type { LawId } from '../data/laws';
@@ -32,6 +33,10 @@ export interface PlayerProfile {
   bestScore: number;
   bestSolarpunkPct: number;
   totalProblemsFixed: number;
+  /** Maps whose mandate was completed (100%). Unlocks the next map on the ladder. */
+  clearedMaps: MapId[];
+  /** Map the Play button starts. */
+  selectedMap: MapId;
 }
 
 const DEFAULT_META_LEVELS: Record<MetaUpgradeId, number> = {
@@ -58,6 +63,8 @@ const DEFAULT_PROFILE: PlayerProfile = {
   bestScore: 0,
   bestSolarpunkPct: 0,
   totalProblemsFixed: 0,
+  clearedMaps: [],
+  selectedMap: 'goiania',
 };
 
 export function getTodayKey(): string {
@@ -89,6 +96,8 @@ export function loadProfile(): PlayerProfile {
       openedProposalAt: parsed.openedProposalAt ?? {},
       realGoodDeeds: Array.isArray(parsed.realGoodDeeds) ? parsed.realGoodDeeds : [],
       readProposalIds: Array.isArray(parsed.readProposalIds) ? parsed.readProposalIds : [],
+      clearedMaps: Array.isArray(parsed.clearedMaps) ? parsed.clearedMaps.filter((m) => m in MAPS) : [],
+      selectedMap: parsed.selectedMap && parsed.selectedMap in MAPS && isMapUnlocked(parsed.selectedMap, parsed.clearedMaps ?? []) ? parsed.selectedMap : 'goiania',
     };
   } catch {
     return freshProfile();

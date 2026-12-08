@@ -145,8 +145,9 @@ export class PlayerSystem {
         this.s.ghosts.push({ sprite: ghost, lifeMs: 210, maxLifeMs: 210 });
       }
     } else {
-      const targetVx = mx * maxSpeed;
-      const targetVy = my * maxSpeed;
+      const wade = this.s.hazard.speedMult(this.s.player.x, this.s.player.y, true);
+      const targetVx = mx * maxSpeed * wade;
+      const targetVy = my * maxSpeed * wade;
       const accel = Math.hypot(mx, my) > 0.05 ? 14 : 11;
       const blend = 1 - Math.exp(-accel * dtSec);
       this.s.playerVx = Phaser.Math.Linear(this.s.playerVx, targetVx, blend);

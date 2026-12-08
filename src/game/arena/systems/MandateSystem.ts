@@ -1,10 +1,9 @@
 import Phaser from 'phaser';
 import { gameBus } from '../../eventBus';
 import type { DistrictId, HudSnapshot } from '../../types';
-import { DISTRICTS, DISTRICTS_BY_ID } from '../../../data/districts';
-import { CIVIC_PROBLEMS } from '../../../data/civicProblems';
+
 import { rand, randFloat, randInt } from '../../../services/seed';
-import { BOSS_ROSTER } from '../../../data/barks';
+
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
 import { track } from '../../../services/analytics';
@@ -64,7 +63,7 @@ export class MandateSystem {
       !this.s.enemies.some((e) => e.isBoss)
     ) {
       this.s.nextBossStageIdx = 3;
-      this.s.bosses.queueTelegraphedBoss(BOSS_ROSTER[2]);
+      this.s.bosses.queueTelegraphedBoss(this.s.mapDef.bosses[2]);
     }
 
     if (allowFinalUnlock && this.s.solarpunkPct >= 100 && !this.s.reachedSolarpunk100) {
@@ -87,8 +86,8 @@ export class MandateSystem {
   }
 
   spawnCivicHotspot(nearCenter: boolean, preferredDistrict?: DistrictId) {
-    const def = Phaser.Utils.Array.GetRandom(CIVIC_PROBLEMS);
-    const incomplete = DISTRICTS.filter((d) => !this.s.districtProgress[d.id].completed);
+    const def = Phaser.Utils.Array.GetRandom(this.s.mapDef.civicProblems);
+    const incomplete = this.s.mapDef.districts.filter((d) => !this.s.districtProgress[d.id].completed);
     let targetDistrictId: DistrictId = preferredDistrict ?? 'nw';
 
     if (!preferredDistrict) {
@@ -100,11 +99,11 @@ export class MandateSystem {
       } else if (incomplete.length > 0) {
         targetDistrictId = Phaser.Utils.Array.GetRandom(incomplete).id;
       } else {
-        targetDistrictId = Phaser.Utils.Array.GetRandom(DISTRICTS).id;
+        targetDistrictId = Phaser.Utils.Array.GetRandom(this.s.mapDef.districts).id;
       }
     }
 
-    const dDef = DISTRICTS_BY_ID[targetDistrictId];
+    const dDef = this.s.mapDef.districtsById[targetDistrictId];
     let x = HALF_WORLD;
     let y = HALF_WORLD;
 
@@ -158,7 +157,7 @@ export class MandateSystem {
   /** Allocation-free count; called from per-frame spawner logic. */
   completedDistrictCount(): number {
     let n = 0;
-    for (const d of DISTRICTS) if (this.s.districtProgress[d.id].completed) n++;
+    for (const d of this.s.mapDef.districts) if (this.s.districtProgress[d.id].completed) n++;
     return n;
   }
 
@@ -173,11 +172,11 @@ export class MandateSystem {
     const rate = this.s.endlessMode
       ? OVERTIME_THREAT_RATE
       : Math.min(THREAT_MAX_RATE, THREAT_BASE_RATE + THREAT_RATE_PER_STEP * steps) + (stalled ? THREAT_STALL_BONUS : 0);
-    this.s.threatSec = Math.max(this.s.threatSec + rate * dtSec, steps * THREAT_FLOOR_PER_STEP_SEC);
+    this.s.threatSec = Math.max(this.s.threatSec + rate * this.s.mapDef.threatMult * dtSec, steps * THREAT_FLOOR_PER_STEP_SEC);
   }
 
   hotspotGapSec() {
-    if (this.completedDistrictCount() >= DISTRICTS.length) return 6; // post-mandate: keep score deeds flowing
+    if (this.completedDistrictCount() >= this.s.mapDef.districts.length) return 6; // post-mandate: keep score deeds flowing
     return HOTSPOT_GAP_BASE_SEC + HOTSPOT_GAP_PER_DISTRICT_SEC * this.completedDistrictCount();
   }
 
@@ -268,15 +267,16 @@ export class MandateSystem {
         this.s.hotspots.splice(i, 1);
 
         this.s.problemsFixed++;
+        if (def.drainsFlood) this.s.hazard.drainAround(hx, hy);
         this.s.playerSys.triggerPose('victory', 680);
 
         // Track named District completion!
         const dp = this.s.districtProgress[dId];
-        const dDef = DISTRICTS_BY_ID[dId];
+        const dDef = this.s.mapDef.districtsById[dId];
         dp.fixed++;
         if (!dp.completed && dp.fixed >= dDef.targetFixes) {
           dp.completed = true;
-          track('district_done', { district: dId, t: Math.round(this.s.timeSurvivedSec), n: this.completedDistrictCount(), map: 1 });
+          track('district_done', { district: dId, t: Math.round(this.s.timeSurvivedSec), n: this.completedDistrictCount(), map: this.s.mapDef.order });
           this.s.world.transformDistrictBuildings(dId);
           this.s.score += SCORE_DISTRICT;
           this.s.playerSys.triggerPose('victory', 950);

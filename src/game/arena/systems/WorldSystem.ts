@@ -59,10 +59,12 @@ export class WorldSystem {
 
         const shadow = this.s.add.image(x + 6, y + 34, TEXTURE_KEYS.shadowOval).setScale(2.3, 1.8).setDepth(4);
         const sprite = this.s.add
-          .image(x, y, GREY_BUILDING_KEYS[variant])
+          .image(x, y, this.s.skin(GREY_BUILDING_KEYS[variant]))
           .setScale(scale)
           .setOrigin(0.5, 0.72)
           .setDepth(10 + y / 400);
+        const bTint = this.s.skinTint(GREY_BUILDING_KEYS[variant]);
+        if (bTint !== null) sprite.setTint(bTint);
 
         this.s.buildings.push({
           x,
@@ -80,7 +82,7 @@ export class WorldSystem {
           if (Math.hypot(px - HALF_WORLD, py - HALF_WORLD) > 220) {
             const pShadow = this.s.add.image(px, py + 18, TEXTURE_KEYS.shadowOval).setScale(1.05, 0.85).setDepth(4);
             const pSprite = this.s.add
-              .image(px, py, TEXTURE_KEYS.propBarricade)
+              .image(px, py, this.s.skin(TEXTURE_KEYS.propBarricade))
               .setScale(0.54)
               .setOrigin(0.5, 0.72)
               .setDepth(10 + py / 400);
@@ -145,7 +147,7 @@ export class WorldSystem {
     if (b.transformed) return;
     b.transformed = true;
     const baseScale = b.variant === 2 ? 0.64 : 0.68;
-    b.sprite.setTexture(SOLAR_BUILDING_KEYS[b.variant]);
+    b.sprite.setTexture(this.s.skin(SOLAR_BUILDING_KEYS[b.variant]));
 
     this.s.tweens.add({
       targets: b.sprite,
@@ -156,7 +158,7 @@ export class WorldSystem {
     });
     this.s.fx.spawnDebrisBurst(b.x, b.y - 20, 0xfacc15, 6, 130);
 
-    const key = this.s.trees.length % 2 === 0 ? TEXTURE_KEYS.treeIpeYellow : TEXTURE_KEYS.treeIpePink;
+    const key = this.s.skin(this.s.trees.length % 2 === 0 ? TEXTURE_KEYS.treeIpeYellow : TEXTURE_KEYS.treeIpePink);
     const angle = randFloat(0.4, 2.7);
     const tx = Phaser.Math.Clamp(b.x + Math.cos(angle) * 92, 80, WORLD_SIZE - 80);
     const ty = Phaser.Math.Clamp(b.y + Math.sin(angle) * 74, 80, WORLD_SIZE - 80);
