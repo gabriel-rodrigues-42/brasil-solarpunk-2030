@@ -1,0 +1,368 @@
+import Phaser from 'phaser';
+import { TEXTURE_KEYS } from '../../assetManifest';
+import { WEAPONS_BY_ID } from '../../../data/weapons';
+import { soundEngine } from '../../../services/audio';
+import type { ArenaScene } from '../../scenes/ArenaScene';
+
+/** Player weapons, allies and their attacks. */
+export class WeaponSystem {
+  constructor(readonly s: ArenaScene) {}
+
+  updateWeapons(dtMs: number, dtSec: number) {
+    const rate = this.s.fireRateMult;
+    this.s.dmgSource = 'ciclovia_solar';
+    this.updateCicloviaSolar(dtMs, rate);
+    this.s.dmgSource = 'seed_bomb';
+    this.updateSeedBomb(dtMs, rate);
+
+    this.s.dmgSource = 'solar_pulse';
+    // 1. Pulso Solar (smooth extra bolts at L2 & L4 + Evolution: Rede Elétrica Nacional chain lightning!)
+    const solarLv = this.s.weaponLevels.solar_pulse ?? 0;
+    if (solarLv > 0) {
+      this.s.weaponCooldowns.solar_pulse -= dtMs * rate;
+      if (this.s.weaponCooldowns.solar_pulse <= 0) {
+        const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 580);
+        if (target) {
+          const def = WEAPONS_BY_ID.solar_pulse;
+          const evolved = this.s.evolvedWeapons.has('solar_pulse');
+          this.s.weaponCooldowns.solar_pulse = def.baseCooldownMs * Math.pow(0.91, solarLv - 1) * (evolved ? 0.85 : 1);
+          const count = 1 + (solarLv >= 2 ? 1 : 0) + (solarLv >= 4 ? 1 : 0) + this.s.extraProjectiles;
+          const baseAngle = Math.atan2(target.sprite.y - this.s.player.y, target.sprite.x - this.s.player.x);
+          const dmg = def.baseDamage * (1 + (solarLv - 1) * 0.22) * this.s.damageMult * (evolved ? 1.25 : 1);
+          this.s.playerCastPoseMs = 190;
+          if (Math.hypot(this.s.playerVx, this.s.playerVy) < 24) {
+            this.s.player.setFlipX(target.sprite.x < this.s.player.x);
+          }
+          soundEngine.playShot();
+          this.s.fx.spawnRing(
+            this.s.player.x + Math.cos(baseAngle) * 20,
+            this.s.player.y + Math.sin(baseAngle) * 20,
+            18,
+            0xfde047,
+            110,
+          );
+
+          for (let i = 0; i < count; i++) {
+            const spread = (i - (count - 1) / 2) * 0.13;
+            this.firePlayerProjectile(
+              TEXTURE_KEYS.projSolar,
+              this.s.player.x,
+              this.s.player.y - 6,
+              baseAngle + spread,
+              570,
+              dmg,
+              10,
+              1200,
+              1,
+              0,
+              evolved,
+              false,
+            );
+          }
+        }
+      }
+    }
+
+    this.s.dmgSource = 'transparency_beam';
+    // 2. Raio de Transparência (Evolution: Portal da Transparência exposes enemies +30% dmg!)
+    const beamLv = this.s.weaponLevels.transparency_beam ?? 0;
+    if (beamLv > 0) {
+      this.s.weaponCooldowns.transparency_beam -= dtMs * rate;
+      if (this.s.weaponCooldowns.transparency_beam <= 0) {
+        const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 650);
+        if (target) {
+          const def = WEAPONS_BY_ID.transparency_beam;
+          const evolved = this.s.evolvedWeapons.has('transparency_beam');
+          this.s.weaponCooldowns.transparency_beam = def.baseCooldownMs * Math.pow(0.91, beamLv - 1);
+          const count = 1 + (beamLv >= 4 ? 1 : 0) + this.s.extraProjectiles;
+          const baseAngle = Math.atan2(target.sprite.y - this.s.player.y, target.sprite.x - this.s.player.x);
+          const dmg = def.baseDamage * (1 + (beamLv - 1) * 0.3) * this.s.damageMult * (evolved ? 1.25 : 1);
+          soundEngine.playShot();
+
+          for (let i = 0; i < count; i++) {
+            const spread = (i - (count - 1) / 2) * 0.17;
+            this.firePlayerProjectile(
+              TEXTURE_KEYS.projBeam,
+              this.s.player.x,
+              this.s.player.y - 6,
+              baseAngle + spread,
+              740,
+              dmg,
+              11,
+              1100,
+              4 + beamLv + (evolved ? 3 : 0),
+              0,
+              false,
+              evolved,
+            );
+          }
+        }
+      }
+    }
+
+    this.s.dmgSource = 'dumont_blades';
+    // 3. Drones Dumont (Evolution: Frota Dumont Turbo)
+    const bladeLv = this.s.weaponLevels.dumont_blades ?? 0;
+    if (bladeLv > 0) {
+      this.s.progression.syncOrbitBlades();
+      const evolved = this.s.evolvedWeapons.has('dumont_blades');
+      this.s.orbitBladeAngle += dtSec * (2.7 + bladeLv * 0.35 + (evolved ? 1.5 : 0)) * Math.sqrt(rate);
+      const orbitR = (82 + bladeLv * 6 + (evolved ? 12 : 0)) * this.s.areaMult;
+      const def = WEAPONS_BY_ID.dumont_blades;
+      const dmg = def.baseDamage * (1 + (bladeLv - 1) * 0.28) * this.s.damageMult * (evolved ? 1.35 : 1);
+
+      for (const [id, cd] of this.s.orbitBladeHitCooldowns.entries()) {
+        if (cd - dtMs <= 0) this.s.orbitBladeHitCooldowns.delete(id);
+        else this.s.orbitBladeHitCooldowns.set(id, cd - dtMs);
+      }
+
+      const count = this.s.orbitBladeSprites.length;
+      for (let i = 0; i < count; i++) {
+        const a = this.s.orbitBladeAngle + (i / count) * Math.PI * 2;
+        const bx = this.s.player.x + Math.cos(a) * orbitR;
+        const by = this.s.player.y + Math.sin(a) * orbitR;
+        const sp = this.s.orbitBladeSprites[i];
+        sp.setPosition(bx, by);
+        sp.rotation += dtSec * (evolved ? 13 : 9);
+
+        for (let ei = this.s.enemies.length - 1; ei >= 0; ei--) {
+          const e = this.s.enemies[ei];
+          if (this.s.orbitBladeHitCooldowns.has(e.id)) continue;
+          if (Math.hypot(e.sprite.x - bx, e.sprite.y - by) <= e.radius + 16) {
+            this.s.orbitBladeHitCooldowns.set(e.id, 300);
+            const kbResist = e.isBoss ? 0.05 : e.isElite ? 0.35 : 1;
+            const len = Math.max(1, Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y));
+            e.vxKnock += ((e.sprite.x - this.s.player.x) / len) * 195 * kbResist;
+            e.vyKnock += ((e.sprite.y - this.s.player.y) / len) * 195 * kbResist;
+            this.s.enemySys.damageEnemy(e, ei, dmg);
+          }
+        }
+      }
+    }
+
+    this.s.dmgSource = 'civic_nova';
+    // 4. Onda Cívica
+    const novaLv = this.s.weaponLevels.civic_nova ?? 0;
+    if (novaLv > 0) {
+      this.s.weaponCooldowns.civic_nova -= dtMs * rate;
+      if (this.s.weaponCooldowns.civic_nova <= 0) {
+        const def = WEAPONS_BY_ID.civic_nova;
+        this.s.weaponCooldowns.civic_nova = def.baseCooldownMs * Math.pow(0.9, novaLv - 1);
+        const novaEvolved = this.s.evolvedWeapons.has('civic_nova');
+        const radius = (138 + novaLv * 24) * this.s.areaMult * (novaEvolved ? 1.25 : 1);
+        const dmg = def.baseDamage * (1 + (novaLv - 1) * 0.32) * this.s.damageMult;
+        if (novaEvolved) this.s.hp = Math.min(this.s.maxHp, this.s.hp + 4);
+        this.s.fx.triggerShockwave(this.s.player.x, this.s.player.y, radius, dmg, 290 + novaLv * 30, 0x4ade80, false);
+      }
+    }
+
+    this.s.dmgSource = 'photovoltaic_cannon';
+    // 5. Canhão Fotovoltaico
+    const mortarLv = this.s.weaponLevels.photovoltaic_cannon ?? 0;
+    if (mortarLv > 0) {
+      this.s.weaponCooldowns.photovoltaic_cannon -= dtMs * rate;
+      if (this.s.weaponCooldowns.photovoltaic_cannon <= 0) {
+        const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 620);
+        if (target) {
+          const def = WEAPONS_BY_ID.photovoltaic_cannon;
+          this.s.weaponCooldowns.photovoltaic_cannon = def.baseCooldownMs * Math.pow(0.92, mortarLv - 1);
+          const mortarEvolved = this.s.evolvedWeapons.has('photovoltaic_cannon');
+          const count = 1 + (mortarLv >= 3 ? 1 : 0) + (mortarEvolved ? 1 : 0) + this.s.extraProjectiles;
+          const baseAngle = Math.atan2(target.sprite.y - this.s.player.y, target.sprite.x - this.s.player.x);
+          const dmg = def.baseDamage * (1 + (mortarLv - 1) * 0.3) * this.s.damageMult;
+          const blastR = (88 + mortarLv * 14) * this.s.areaMult * (mortarEvolved ? 1.2 : 1);
+          soundEngine.playShot();
+
+          for (let i = 0; i < count; i++) {
+            const spread = (i - (count - 1) / 2) * 0.24;
+            this.firePlayerProjectile(
+              TEXTURE_KEYS.projMortar,
+              this.s.player.x,
+              this.s.player.y - 6,
+              baseAngle + spread,
+              400,
+              dmg,
+              12,
+              1400,
+              1,
+              blastR,
+              false,
+              false,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  firePlayerProjectile(
+    texKey: string,
+    x: number,
+    y: number,
+    angle: number,
+    speed: number,
+    damage: number,
+    radius: number,
+    lifeMs: number,
+    pierceLeft: number,
+    explosiveRadius: number,
+    chainLightning = false,
+    exposesEnemies = false,
+  ) {
+    const sprite = this.s.add.image(x, y, texKey).setDepth(28);
+    sprite.setRotation(angle);
+    this.s.projectiles.push({
+      sprite,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      damage,
+      radius,
+      lifeMs,
+      pierceLeft,
+      explosiveRadius,
+      fromEnemy: false,
+      hitIds: new Set(),
+      trailTimer: 0,
+      chainLightning,
+      exposesEnemies,
+      source: this.s.dmgSource,
+    });
+  }
+
+  updateAllies(dtMs: number, dtSec: number) {
+    this.s.dmgSource = 'ally';
+    const n = this.s.allies.length;
+    for (let i = 0; i < n; i++) {
+      const a = this.s.allies[i];
+      a.angle += dtSec * 1.45;
+      const targetAngle = a.angle + (i / n) * Math.PI * 2;
+      const tx = this.s.player.x + Math.cos(targetAngle) * a.def.orbitRadius;
+      const ty = this.s.player.y + Math.sin(targetAngle) * a.def.orbitRadius;
+      const dx = tx - a.sprite.x;
+      a.sprite.x = Phaser.Math.Linear(a.sprite.x, tx, 0.22);
+      a.sprite.y = Phaser.Math.Linear(a.sprite.y, ty, 0.22);
+      if (Math.abs(dx) > 1.5) a.sprite.setFlipX(dx < 0);
+      a.sprite.setDepth(10 + a.sprite.y / 400);
+      a.shadow.setPosition(a.sprite.x, a.sprite.y + 15);
+
+      a.fireTimer -= dtMs * this.s.fireRateMult;
+      if (a.fireTimer <= 0) {
+        const enemy = this.s.enemySys.findTargetEnemy(a.sprite.x, a.sprite.y, 440);
+        if (enemy) {
+          a.fireTimer = a.def.fireCooldownMs;
+          const ang = Math.atan2(enemy.sprite.y - a.sprite.y, enemy.sprite.x - a.sprite.x);
+          this.firePlayerProjectile(
+            TEXTURE_KEYS.projAlly,
+            a.sprite.x,
+            a.sprite.y - 6,
+            ang,
+            510,
+            a.def.damage * this.s.allyDamageMult * this.s.damageMult,
+            8,
+            950,
+            a.def.id === 'journalist' ? 2 : 1,
+            a.def.id === 'journalist' ? 48 : 0,
+          );
+        }
+      }
+    }
+  }
+
+  /** Ciclovia Solar: drop glowing segments while moving; enemies inside take damage-over-time. */
+  updateCicloviaSolar(dtMs: number, rate: number) {
+    const lv = this.s.weaponLevels.ciclovia_solar ?? 0;
+    for (let i = this.s.trailSegs.length - 1; i >= 0; i--) {
+      this.s.trailSegs[i].lifeMs -= dtMs;
+      if (this.s.trailSegs[i].lifeMs <= 0) this.s.trailSegs.splice(i, 1);
+    }
+    if (lv > 0) {
+      this.s.weaponCooldowns.ciclovia_solar -= dtMs * rate;
+      const moving = Math.hypot(this.s.playerVx, this.s.playerVy) > 40;
+      if (moving && this.s.weaponCooldowns.ciclovia_solar <= 0) {
+        this.s.weaponCooldowns.ciclovia_solar = WEAPONS_BY_ID.ciclovia_solar.baseCooldownMs;
+        this.s.trailSegs.push({ x: this.s.player.x, y: this.s.player.y + 10, lifeMs: 2200 + lv * 350 });
+      }
+    }
+
+    const trailEvolved = this.s.evolvedWeapons.has('ciclovia_solar');
+    const r = 30 * this.s.areaMult * (trailEvolved ? 1.3 : 1);
+    const g = this.s.trailGfx;
+    g.clear();
+    for (const seg of this.s.trailSegs) {
+      const a = Math.min(1, seg.lifeMs / 600);
+      g.fillStyle(0xfacc15, 0.28 * a);
+      g.fillCircle(seg.x, seg.y, r);
+      g.fillStyle(0xfef9c3, 0.5 * a);
+      g.fillCircle(seg.x, seg.y, r * 0.38);
+    }
+
+    // Damage tick every 250 ms against every enemy touching any segment.
+    if (!this.s.trailSegs.length || lv === 0) return;
+    this.s.trailTickMs -= dtMs;
+    if (this.s.trailTickMs > 0) return;
+    this.s.trailTickMs = 250;
+    const dmg =
+      WEAPONS_BY_ID.ciclovia_solar.baseDamage * (1 + (lv - 1) * 0.25) * this.s.damageMult * 0.5 * (trailEvolved ? 1.6 : 1); // v4.7: was 0.25, the trail dealt ~1% of damage
+    for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+      const e = this.s.enemies[i];
+      const reach = r + e.radius;
+      if (this.s.trailSegs.some((seg) => Math.abs(seg.x - e.sprite.x) < reach && Math.abs(seg.y - e.sprite.y) < reach)) {
+        this.s.enemySys.damageEnemy(e, i, dmg);
+      }
+    }
+  }
+
+  /** Bomba de Sementes: lob seed bombs at enemies; the burst damages and roots everything inside. */
+  updateSeedBomb(dtMs: number, rate: number) {
+    const lv = this.s.weaponLevels.seed_bomb ?? 0;
+    if (lv === 0) return;
+    this.s.weaponCooldowns.seed_bomb -= dtMs * rate;
+    if (this.s.weaponCooldowns.seed_bomb > 0) return;
+    const def = WEAPONS_BY_ID.seed_bomb;
+    const inRange = this.s.enemies.filter((e) => Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y) < 430);
+    if (!inRange.length) {
+      this.s.weaponCooldowns.seed_bomb = 300; // retry soon instead of wasting the throw
+      return;
+    }
+    this.s.weaponCooldowns.seed_bomb = def.baseCooldownMs * Math.pow(0.92, lv - 1);
+    const seedEvolved = this.s.evolvedWeapons.has('seed_bomb');
+    const rootMs = seedEvolved ? 2500 : 1500;
+    const count = 1 + (lv >= 3 ? 1 : 0) + (lv >= 5 ? 1 : 0) + (seedEvolved ? 1 : 0);
+    const radius = (70 + lv * 8) * this.s.areaMult;
+    const dmg = def.baseDamage * (1 + (lv - 1) * 0.25) * this.s.damageMult;
+    for (let k = 0; k < count; k++) {
+      const target = Phaser.Utils.Array.GetRandom(inRange);
+      const tx = target.sprite.x;
+      const ty = target.sprite.y;
+      const bomb = this.s.add
+        .circle(this.s.player.x, this.s.player.y - 20, 9, 0xa16207)
+        .setStrokeStyle(3, 0x0d261e)
+        .setDepth(60);
+      this.s.tweens.add({ targets: bomb, x: tx, y: ty, duration: 520, ease: 'Quad.easeIn' });
+      this.s.tweens.add({
+        targets: bomb,
+        scale: 1.6,
+        duration: 260,
+        yoyo: true,
+        ease: 'Sine.easeOut',
+        onComplete: () => {
+          bomb.destroy();
+          if (!this.s.running) return;
+          this.s.fx.spawnRing(tx, ty, radius, 0x84cc16, 320);
+          this.s.fx.spawnDebrisBurst(tx, ty, 0x65a30d, 8, 150);
+          // Tween callbacks run outside updateWeapons: credit the bomb explicitly.
+          const prevSource = this.s.dmgSource;
+          this.s.dmgSource = 'seed_bomb';
+          for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+            const e = this.s.enemies[i];
+            if (Math.hypot(e.sprite.x - tx, e.sprite.y - ty) <= radius + e.radius) {
+              e.rootedMs = Math.max(e.rootedMs, rootMs);
+              this.s.enemySys.damageEnemy(e, i, dmg);
+            }
+          }
+          this.s.dmgSource = prevSource;
+        },
+      });
+    }
+  }
+}

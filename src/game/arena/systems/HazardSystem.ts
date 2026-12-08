@@ -1,0 +1,194 @@
+import Phaser from 'phaser';
+import { createSeededRng } from '../../../data/dailyCities';
+import { soundEngine } from '../../../services/audio';
+import { track } from '../../../services/analytics';
+import { WORLD_SIZE, HALF_WORLD } from '../shared';
+import type { ArenaScene } from '../../scenes/ArenaScene';
+
+/**
+ * Map hazards. Only Map 2's flood tide exists for now; maps without a hazard pay nothing.
+ *
+ * Flood tide (Map 2): every FLOOD_PERIOD_SEC the water rises in the low cells of a grid, after a
+ * FLOOD_WARN_SEC telegraph. While it's up, anyone standing in a flooded cell is slowed. The plaza
+ * and a few walkway cells always stay dry, and every drainage-garden fix permanently dries the
+ * cells around it, so fixing the map's deeds literally shrinks the hazard.
+ */
+const CELL = 180;
+const GRID = Math.ceil(WORLD_SIZE / CELL);
+const FLOOD_FIRST_SEC = 45;
+const FLOOD_PERIOD_SEC = 60;
+const FLOOD_WARN_SEC = 4;
+const FLOOD_UP_SEC = 15;
+const FLOOD_RISE_SEC = 1.2;
+const WET_SHARE = 0.42;
+const PLAYER_SLOW = 0.62;
+const ENEMY_SLOW = 0.7;
+const DRAIN_RADIUS_CELLS = 1;
+const WATER_KEY = 'river_flood_water';
+
+type Phase = 'dry' | 'warn' | 'up';
+
+export class HazardSystem {
+  private wet: boolean[] = [];
+  private phase: Phase = 'dry';
+  private nextAtSec = FLOOD_FIRST_SEC;
+  private phaseLeftSec = 0;
+  /** 0..1 water level (eases in and out). */
+  private level = 0;
+  private gfx: Phaser.GameObjects.Graphics | null = null;
+  private waterTiles: Phaser.GameObjects.TileSprite[] = [];
+
+  constructor(readonly s: ArenaScene) {}
+
+  get active() {
+    return this.s.mapDef.hazard === 'flood';
+  }
+
+  /** Called at run start, after the city layout is built. */
+  reset(seed: number) {
+    this.clear();
+    this.phase = 'dry';
+    this.nextAtSec = FLOOD_FIRST_SEC;
+    this.level = 0;
+    if (!this.active) return;
+
+    const rng = createSeededRng(seed ^ 0x5eed);
+    this.wet = [];
+    for (let gy = 0; gy < GRID; gy++) {
+      for (let gx = 0; gx < GRID; gx++) {
+        const cx = (gx + 0.5) * CELL;
+        const cy = (gy + 0.5) * CELL;
+        const nearPlaza = Math.hypot(cx - HALF_WORLD, cy - HALF_WORLD) < CELL * 2.2;
+        // Stilt walkways: the two avenues through the plaza stay dry.
+        const walkway = Math.abs(cx - HALF_WORLD) < CELL * 0.6 || Math.abs(cy - HALF_WORLD) < CELL * 0.6;
+        this.wet.push(!nearPlaza && !walkway && rng() < WET_SHARE);
+      }
+    }
+    this.gfx = this.s.add.graphics().setDepth(3);
+    if (this.s.textures.exists(WATER_KEY)) {
+      for (let i = 0; i < this.wet.length; i++) {
+        if (!this.wet[i]) continue;
+        const gx = i % GRID;
+        const gy = Math.floor(i / GRID);
+        this.waterTiles.push(
+          this.s.add
+            .tileSprite((gx + 0.5) * CELL, (gy + 0.5) * CELL, CELL, CELL, WATER_KEY)
+            .setDepth(3)
+            .setAlpha(0)
+            .setData('cell', i),
+        );
+      }
+    }
+  }
+
+  clear() {
+    this.gfx?.destroy();
+    this.gfx = null;
+    this.waterTiles.forEach((t) => t.destroy());
+    this.waterTiles = [];
+    this.wet = [];
+  }
+
+  private cellAt(x: number, y: number) {
+    const gx = Phaser.Math.Clamp(Math.floor(x / CELL), 0, GRID - 1);
+    const gy = Phaser.Math.Clamp(Math.floor(y / CELL), 0, GRID - 1);
+    return gy * GRID + gx;
+  }
+
+  isFlooded(x: number, y: number) {
+    return this.active && this.level > 0.5 && this.wet[this.cellAt(x, y)] === true;
+  }
+
+  /** Movement multiplier at a spot (1 = unaffected). */
+  speedMult(x: number, y: number, isPlayer: boolean) {
+    if (!this.isFlooded(x, y)) return 1;
+    return isPlayer ? PLAYER_SLOW : ENEMY_SLOW;
+  }
+
+  /** A drainage fix at (x, y): dry the surrounding cells for the rest of the run. */
+  drainAround(x: number, y: number) {
+    if (!this.active) return;
+    const c = this.cellAt(x, y);
+    const gx = c % GRID;
+    const gy = Math.floor(c / GRID);
+    let dried = 0;
+    for (let dy = -DRAIN_RADIUS_CELLS; dy <= DRAIN_RADIUS_CELLS; dy++) {
+      for (let dx = -DRAIN_RADIUS_CELLS; dx <= DRAIN_RADIUS_CELLS; dx++) {
+        const nx = gx + dx;
+        const ny = gy + dy;
+        if (nx < 0 || ny < 0 || nx >= GRID || ny >= GRID) continue;
+        const i = ny * GRID + nx;
+        if (this.wet[i]) {
+          this.wet[i] = false;
+          dried++;
+        }
+      }
+    }
+    this.waterTiles = this.waterTiles.filter((t) => {
+      if (this.wet[t.getData('cell') as number]) return true;
+      t.destroy();
+      return false;
+    });
+    if (dried > 0) {
+      this.s.fx.spawnFloatingText(x, y - 60, this.s.lang === 'pt' ? 'MARÉ CONTIDA AQUI!' : 'FLOOD HELD BACK HERE!', '#7dd3fc', 15);
+    }
+  }
+
+  update(dtSec: number) {
+    if (!this.active) return;
+    const t = this.s.timeSurvivedSec;
+    if (this.phase === 'dry' && t >= this.nextAtSec - FLOOD_WARN_SEC) {
+      this.phase = 'warn';
+      this.phaseLeftSec = FLOOD_WARN_SEC;
+      this.s.fx.showBanner(this.s.lang === 'pt' ? 'A MARÉ ESTÁ SUBINDO! Suba nas passarelas!' : 'THE TIDE IS RISING! Get on the walkways!');
+      soundEngine.playBossWarning();
+    } else if (this.phase === 'warn') {
+      this.phaseLeftSec -= dtSec;
+      if (this.phaseLeftSec <= 0) {
+        this.phase = 'up';
+        this.phaseLeftSec = FLOOD_UP_SEC;
+        track('flood', { t: Math.round(t), wet: this.wet.filter(Boolean).length });
+      }
+    } else if (this.phase === 'up') {
+      this.phaseLeftSec -= dtSec;
+      if (this.phaseLeftSec <= 0) {
+        this.phase = 'dry';
+        this.nextAtSec = t + FLOOD_PERIOD_SEC - FLOOD_UP_SEC;
+      }
+    }
+    const target = this.phase === 'up' ? 1 : 0;
+    const step = dtSec / FLOOD_RISE_SEC;
+    this.level = target > this.level ? Math.min(target, this.level + step) : Math.max(target, this.level - step);
+    this.draw();
+  }
+
+  private draw() {
+    if (!this.gfx) return;
+    this.gfx.clear();
+    const warnPulse = this.phase === 'warn' ? 0.18 + Math.sin(this.s.timeSurvivedSec * 10) * 0.1 : 0;
+    if (this.level <= 0 && warnPulse <= 0) {
+      this.waterTiles.forEach((w) => w.setAlpha(0));
+      return;
+    }
+    if (this.waterTiles.length > 0) {
+      for (const w of this.waterTiles) {
+        w.setAlpha(Math.max(this.level * 0.85, warnPulse));
+        w.tilePositionX = this.s.timeSurvivedSec * 6;
+      }
+      return;
+    }
+    // No water art yet: a translucent river-teal fill with a ripple line on each flooded cell.
+    for (let i = 0; i < this.wet.length; i++) {
+      if (!this.wet[i]) continue;
+      const x = (i % GRID) * CELL;
+      const y = Math.floor(i / GRID) * CELL;
+      if (this.level > 0) {
+        this.gfx.fillStyle(0x2c8a8a, 0.42 * this.level);
+        this.gfx.fillRect(x, y, CELL, CELL);
+      }
+      this.gfx.lineStyle(3, 0x7dd3fc, Math.max(0.5 * this.level, warnPulse * 2));
+      const ry = y + CELL * 0.5 + Math.sin(this.s.timeSurvivedSec * 2 + i) * 18;
+      this.gfx.lineBetween(x + 16, ry, x + CELL - 16, ry);
+    }
+  }
+}

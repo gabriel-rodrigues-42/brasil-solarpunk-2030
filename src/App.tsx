@@ -21,6 +21,7 @@ import { GameOverModal } from './components/GameOverModal';
 import { CivicHubModal } from './components/CivicHubModal';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { RunHistoryModal } from './components/RunHistoryModal';
+import { getMap, type MapId } from './data/maps';
 import { recordRun, syncPending } from './services/runHistory';
 import { HeroPortraitBadge } from './components/GameIcons';
 import { LAWS_BY_ID, type LawId } from './data/laws';
@@ -108,14 +109,22 @@ export function App() {
         }
       }),
       gameBus.on('modal:choice', (payload) => setChoice(payload)),
-      gameBus.on('modal:victory', (vic) => setVictorySummary(vic)),
+      gameBus.on('modal:victory', (vic) => {
+        setVictorySummary(vic);
+        // Clearing a map unlocks the next one and makes it the default Play target.
+        updateProfile((prev) => {
+          const clearedMaps = prev.clearedMaps.includes(vic.mapId) ? prev.clearedMaps : [...prev.clearedMaps, vic.mapId];
+          const next = getMap(vic.mapId).nextMap;
+          return { ...prev, clearedMaps, selectedMap: next ?? prev.selectedMap };
+        });
+      }),
       gameBus.on('run:gameover', (runSummary) => {
         setChoice(null);
         setVictorySummary(null);
         setPaused(false);
         setSummary(runSummary);
         setScreen('gameover');
-        recordRun(runSummary);
+        recordRun(runSummary, runSummary.mapId);
         updateProfile((prev) => ({
           ...prev,
           bestScore: Math.max(prev.bestScore, runSummary.score),
@@ -153,12 +162,19 @@ export function App() {
     setSummary(null);
     setPaused(false);
     setScreen('playing');
+    // Dev/bot only: `?map=<id>` plays any map regardless of unlocks.
+    const devMap = import.meta.env.DEV ? new URLSearchParams(location.search).get('map') : null;
+    const map = getMap(devMap ?? profile.selectedMap);
+    const isMap1 = map.id === 'goiania';
     const startConfig: StartRunConfig = {
+      mapId: map.id,
+      clearedMaps: profile.clearedMaps,
       cosmetic: profile.equippedCosmetic,
       lang: profile.lang,
-      citySlug: city.slug,
-      cityName: city.name,
-      citySeed,
+      // Map 1 hosts the "city of the day"; later maps have their own city.
+      citySlug: isMap1 ? city.slug : map.id,
+      cityName: isMap1 ? city.name : map.cityName,
+      citySeed: isMap1 ? citySeed : citySeed + map.order * 7919,
       reduceShake: profile.reduceShake,
       autoUpgrade: profile.autoUpgrade,
       metaLevels: profile.metaLevels,
@@ -322,6 +338,10 @@ export function App() {
             haptics.trigger('tap');
             setHowToPlayOpen(true);
           }}
+          onSelectMap={(id: MapId) => {
+            haptics.trigger('tap');
+            updateProfile((prev) => ({ ...prev, selectedMap: id }));
+          }}
           onOpenHistory={() => {
             haptics.trigger('tap');
             setHistoryOpen(true);
@@ -378,9 +398,7 @@ export function App() {
                   {profile.lang === 'pt' ? 'MANDATO CONCLUÍDO!' : 'MANDATE COMPLETE!'}
                 </div>
                 <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">
-                  {profile.lang === 'pt'
-                    ? `Derrotamos o Cartel da Burocracia e iluminamos ${victorySummary.cityName} inteira (+3.000 pts)!`
-                    : `We defeated the Bureaucracy Cartel and transformed all of ${victorySummary.cityName} (+3,000 pts)!`}
+                  {getMap(victorySummary.mapId).victoryLine[profile.lang].replace('{city}', victorySummary.cityName)}
                 </div>
               </div>
             </div>
@@ -416,7 +434,17 @@ export function App() {
                 {profile.lang === 'pt' ? 'Próximo mandato' : 'Next mandate'}
               </div>
               <div className="font-display text-sm text-[#0d261e]">
-                {profile.lang === 'pt' ? 'Mapa 2: Governo do Estado — em breve' : 'Map 2: State Government — coming soon'}
+                {(() => {
+                  const next = getMap(victorySummary.mapId).nextMap;
+                  if (!next)
+                    return profile.lang === 'pt'
+                      ? 'Novos aliados em todos os mapas: Boto Guardião e Rede Comunitária! Mapa 3: Amazônia em Chamas — em breve'
+                      : 'New allies on every map: Guardian River Dolphin and Community Net! Map 3: Amazon on Fire — coming soon';
+                  const n = getMap(next);
+                  return profile.lang === 'pt'
+                    ? `Desbloqueado! Mapa ${n.order}: ${n.mandate.pt} — "Jogar Novamente" já começa nele`
+                    : `Unlocked! Map ${n.order}: ${n.mandate.en} — "Play Again" starts there`;
+                })()}
               </div>
             </div>
           </div>

@@ -7,6 +7,8 @@ export interface LeaderboardEntry {
   problemsFixed: number;
   timeSurvivedSec: number;
   gratitudeEarned: number;
+  /** Map of the run; entries saved before v5 have none and count as Map 1. */
+  mapId?: string;
   createdAt: string;
 }
 
@@ -15,7 +17,7 @@ export interface LeaderboardEntry {
  * without changing any game or UI code.
  */
 export interface LeaderboardAdapter {
-  getTopEntries(limit?: number): Promise<LeaderboardEntry[]>;
+  getTopEntries(limit?: number, mapId?: string): Promise<LeaderboardEntry[]>;
   submitEntry(entry: Omit<LeaderboardEntry, 'id' | 'createdAt'>): Promise<LeaderboardEntry>;
 }
 
@@ -41,8 +43,9 @@ class LocalStorageLeaderboardAdapter implements LeaderboardAdapter {
     }
   }
 
-  async getTopEntries(limit = 10): Promise<LeaderboardEntry[]> {
+  async getTopEntries(limit = 10, mapId?: string): Promise<LeaderboardEntry[]> {
     return this.readAll()
+      .filter((e) => !mapId || (e.mapId ?? 'goiania') === mapId)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);
   }

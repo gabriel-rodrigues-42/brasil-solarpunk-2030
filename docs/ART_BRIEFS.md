@@ -43,21 +43,60 @@ Folder: `public/assets/icons/`. When these land, Claude switches the `.svg` plac
 
 ---
 
-## §1 Map 2: Amazon river capital (v5.1)
+## §1 Map 2: Amazon river capital (v5.1): full set, briefed 2026-12-08
 
-Folder: `public/assets/maps/river/`. Palette: mangrove green, river brown-teal, açaí purple, sunset orange.
+Folder: `public/assets/maps/river/`. Palette: mangrove green, river brown-teal, açaí purple, sunset orange; the polluted ("grey") versions use desaturated mud-brown and plastic-grey. The mandate is the **State government** of a river capital on stilts. The villains are **flood profiteers**: landfill barons filling the mangroves, a ferry monopoly that strands neighbourhoods, and a shadow broker selling off the water utility.
+
+Every pair below (`_grey` / `_solar`) must keep **the same outline and footprint**, so the game can swap one for the other when a district is liberated.
+
+### Ground and water
+
+| File | Size | Prompt (after the global style) |
+|---|---|---|
+| `tile_river_grey.jpg` | 360² JPG | Seamless ground: muddy riverside boardwalk planks and wet packed earth, with plastic litter and grey puddles. Run-down and polluted. |
+| `tile_river_solar.jpg` | 360² JPG | The same layout, restored: clean planks, mangrove roots at the edges, small rain gardens and moss. Bright and living. |
+| `tile_flood_water.png` | 360² PNG, alpha ≈ 70% | Seamless shallow brown-teal flood water with soft ripples and a few floating leaves. Semi-transparent, so the ground shows through. No hard edges. |
+| `prop_stilt_walkway.png` | 220² | A short straight segment of raised wooden stilt walkway (palafita boardwalk) on posts, with rope railings, seen 3/4 top-down. It should tile end to end horizontally. |
+
+### Buildings and props (220² buildings, 128² props)
+
+| File | Prompt |
+|---|---|
+| `building_palafita_grey.png` / `building_palafita_solar.png` | A wooden stilt house over water. Grey: run-down, patched plastic roof, a sagging porch. Solar: painted bright (turquoise and yellow), solar panels, a rooftop garden and a hammock. |
+| `building_market_grey.png` / `building_market_solar.png` | A floating-market stall boat moored to posts. Grey: rusty, torn tarp. Solar: colourful striped awnings, açaí and fruit crates, string lights. |
+| `building_waterworks_grey.png` / `building_waterworks_solar.png` | A small water-treatment station on stilts. Grey: rusty tank, a padlocked gate with a "VENDIDO" sign shape (no readable text). Solar: clean blue tank, solar panels, green pipes, a public water tap. |
+| `prop_drain_garden_broken.png` / `prop_drain_garden.png` | A round rain-garden drainage basin with a stone rim. Broken: clogged with mud and trash. Fixed: lush plants, clear water and a small flower. |
+| `prop_acai_palm.png` | An açaí palm tree with purple berry bunches (it replaces the ipê trees on this map). |
+| `prop_landfill_pile.png` | A heap of construction rubble and trash dumped on a mangrove edge, with a small bulldozer track mark. It's the map's barricade obstacle. |
+
+### Enemies (512×256 sheets: walk + attack)
+
+These are river variants of the Map 1 roster, with the same roles and silhouettes readable at small size.
+
+| File | Role in game | Prompt |
+|---|---|---|
+| `enemy_grileiro_sheet.png` | melee rusher (lobbyist slot) | A land-grabber thug in a straw hat and a flak vest, carrying a wooden club (no blood). Frames: walk, overhead swing. |
+| `enemy_jaguncao_sheet.png` | shooter (mercenary slot) | A ferry-company security guard in an orange life vest over black tactical gear, with a water cannon / foam gun (non-lethal look). Frames: walk, aiming. |
+| `enemy_dronefake_sheet.png` | fast swarm (disinfo bot slot) | A small cheap fish-shaped propaganda drone with a tiny loudspeaker. Frames: hover, dive. |
+| `enemy_coach_sheet.png` | aura buffer (influencer slot) | A sleazy "flood-insurance salesman" influencer on a small jet-ski-shaped hover-board, holding a phone on a selfie stick. Frames: idle, shouting. |
+| `enemy_barqueiro_sheet.png` | frontal shield (enforcer slot) | A burly guard holding a riveted metal boat-hull door as a shield. Frames: walk, shield bash. |
+
+### Bosses (640×320 sheets: walk + attack)
+
+| File | Boss | Prompt |
+|---|---|---|
+| `boss_rei_do_aterro_sheet.png` | **Rei do Aterro** (boss 1) | A huge landfill and real-estate baron in a white suit stained with mud, a gold crown-shaped hard hat, riding a small armoured bulldozer seat. Frames: roll forward, slamming the blade down (mud splash). |
+| `boss_coronel_da_balsa_sheet.png` | **Coronel da Balsa** (boss 2) | An armoured ferry-monopoly colonel: a captain's cap, an orange life-vest over a military coat, a gold chain, and a ship's anchor carried like a hammer. Frames: walk, anchor slam. |
+| `boss_governador_sombra_sheet.png` | **Governador-Sombra** (boss 3, final) | A tall shadowy broker in a dark pinstripe suit with a glowing teal water-drop briefcase. His silhouette is half smoke. Frames: glide, raising the briefcase (it shoots a beam). |
+
+### Allies (512×256 sheets: walk + action) and map UI
 
 | File | Size | Prompt |
 |---|---|---|
-| `tile_river_grey.jpg` | 360² JPG | Seamless ground: muddy riverside boardwalk planks and wet packed earth, rubbish, grey and polluted. |
-| `tile_river_solar.jpg` | 360² JPG | The same layout, restored: clean planks, mangrove roots, small rain gardens, bright and living. |
-| `building_palafita_grey.png` / `_solar.png` | 220² | A wooden stilt house over water: (grey) run-down, plastic roof; (solar) painted bright, solar panels, rooftop garden. |
-| `building_market_grey.png` / `_solar.png` | 220² | A floating market stall boat: (grey) rusty; (solar) colourful awnings, açaí crates, fairy lights. |
-| `prop_drain_garden.png` | 128² | A small round rain-garden basin with plants and a stone rim. |
-| `enemy_grileiro_sheet.png` | 512×256 | A land-grabber thug in a straw hat and a flak vest, carrying a machete-like club (no blood). 2 frames: walk, swing. |
-| `boss_river_1_sheet.png` | 640×320 | "O Dono da Balsa": a huge armoured boss in an orange life-vest over a suit, with a gold chain. 2 frames: walk, slam. |
-
-(Map 2 bosses 2–3 and the extra enemies get briefs when v5.1 starts.)
+| `ally_boto_sheet.png` | 512×256 | **Boto Guardião**: a friendly pink river dolphin (boto-cor-de-rosa) leaping from a small water ring. Frames: swimming, leaping splash. |
+| `ally_rede_sheet.png` | 512×256 | **Rede Comunitária**: two riverside neighbours (an older woman and a teenager) holding a fishing net between them. Frames: walk, casting the net. |
+| `map_card_river.jpg` | 640×360 JPG | The map-select card: a sunset river capital on stilts with açaí boats and a hopeful solarpunk skyline. No text. |
+| `map_card_locked.jpg` | 640×360 JPG | A dark, foggy silhouette of a burning forest edge (the Map 3 teaser). No text. |
 
 ---
 

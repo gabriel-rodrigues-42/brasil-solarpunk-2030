@@ -1,0 +1,643 @@
+import { skinAnimKey } from '../mapArt';
+import Phaser from 'phaser';
+import { TEXTURE_KEYS } from '../../assetManifest';
+
+import { ENEMIES, type EnemyKind } from '../../../data/enemies';
+import { rand, randFloat, randInt } from '../../../services/seed';
+import { GABRIEL_BARKS_BOSS } from '../../../data/barks';
+import { soundEngine } from '../../../services/audio';
+import { haptics } from '../../../services/haptics';
+import { WORLD_SIZE, AIM_TELEGRAPH_MS, MAX_ACTIVE_SHOOTERS, LUNGE_WINDUP_MS, BOSS_MIN_AT_SEC, SCORE_KILL_MULT, SCORE_BOSS, HORDE_INTERVAL_SEC, MAX_OPEN_HOTSPOTS, HOTSPOT_EMPTY_GAP_SEC, EnemyEntity } from '../shared';
+import type { ArenaScene } from '../../scenes/ArenaScene';
+
+/** Enemy spawning, AI, damage, separation and enemy bullets. */
+export class EnemySystem {
+  constructor(readonly s: ArenaScene) {}
+
+  spawnEnemy(kind: EnemyKind, isElite = false, customPos?: { x: number; y: number }) {
+    const def = ENEMIES[kind];
+    const cam = this.s.cameras.main;
+    const visMax = Math.max(cam.width / cam.zoom, cam.height / cam.zoom);
+    const spawnDist = visMax * 0.56 + 75;
+    const angle = randFloat(0, Math.PI * 2);
+    const x = customPos
+      ? Phaser.Math.Clamp(customPos.x, 70, WORLD_SIZE - 70)
+      : Phaser.Math.Clamp(this.s.player.x + Math.cos(angle) * spawnDist, 70, WORLD_SIZE - 70);
+    const y = customPos
+      ? Phaser.Math.Clamp(customPos.y, 70, WORLD_SIZE - 70)
+      : Phaser.Math.Clamp(this.s.player.y + Math.sin(angle) * spawnDist, 70, WORLD_SIZE - 70);
+
+    const minutes = this.s.threatSec / 60;
+    // Quadratic enemy HP scaling matches multiplicative player power!
+    const hpScale = (1 + 0.24 * minutes + 0.055 * minutes * minutes) * (isElite ? 3.8 : 1);
+    const speedScale = 1 + Math.min(0.45, minutes * 0.055);
+    const slowMult = 1 - this.s.enemySlowPct;
+
+    const scaleMap: Record<EnemyKind, number> = {
+      lobbyist: 0.27,
+      mercenary: 0.29,
+      disinfo_bot: 0.24,
+      influencer: 0.27,
+      enforcer: 0.31,
+      boss_baron: 0.46,
+    };
+    const animMap: Record<EnemyKind, string> = {
+      lobbyist: 'enemy_lobbyist_run',
+      mercenary: 'enemy_mercenary_run',
+      disinfo_bot: 'enemy_bot_hover',
+      influencer: 'enemy_influencer_run',
+      enforcer: 'enemy_enforcer_run',
+      boss_baron: 'enemy_boss_walk',
+    };
+    const baseScale = scaleMap[kind] * (isElite ? 1.32 : 1);
+    // Phase-pack enemies fall back to a tinted lobbyist/mercenary until their own sheet ships.
+    let textureKey = def.textureKey;
+    let animKey = animMap[kind];
+    let baseTint: number | null = null;
+    if (!this.s.textures.exists(textureKey) || !this.s.anims.exists(animKey)) {
+      const fallback = kind === 'enforcer' ? 'mercenary' : 'lobbyist';
+      textureKey = ENEMIES[fallback].textureKey;
+      animKey = animMap[fallback];
+      baseTint = kind === 'enforcer' ? 0x93c5fd : 0xe9a8ff;
+    }
+    // Map skin: the map's own sheet if it landed, else the Map 1 sprite with the map's tint.
+    const skinned = this.s.skin(textureKey);
+    if (skinned !== textureKey && this.s.anims.exists(skinAnimKey(skinned, animKey))) {
+      animKey = skinAnimKey(skinned, animKey);
+      textureKey = skinned;
+      baseTint = null;
+    } else if (baseTint === null) {
+      baseTint = this.s.skinTint(textureKey);
+    }
+
+    const shadow = this.s.add
+      .image(x, y + 20, TEXTURE_KEYS.shadowOval)
+      .setScale(isElite ? 1.0 : 0.72)
+      .setDepth(5);
+    const sprite = this.s.add
+      .sprite(x, y, textureKey, 0)
+      .setScale(baseScale)
+      .setOrigin(0.5, 0.78)
+      .setDepth(10 + y / 400);
+    sprite.play(animKey);
+
+    if (isElite) {
+      sprite.setTint(0xfde047);
+    } else if (baseTint !== null) {
+      sprite.setTint(baseTint);
+    }
+
+    const maxHp = Math.round(def.baseHp * hpScale);
+
+    this.s.enemies.push({
+      id: this.s.nextId++,
+      kind,
+      sprite,
+      shadow,
+      baseScale,
+      hp: maxHp,
+      maxHp,
+      speed: def.baseSpeed * speedScale * slowMult * (isElite ? 1.08 : 1),
+      damage: Math.round(def.contactDamage * (this.s.threatSec < 45 ? 0.72 : 1) * (1 + minutes * 0.14) * (isElite ? 1.35 : 1)),
+      radius: (def.radius + 4) * (isElite ? 1.25 : 1),
+      shootTimer: def.shootCooldownMs ? randInt(900, def.shootCooldownMs) : 99999,
+      shootAnimTimerMs: 0,
+      flashTimer: 0,
+      vxKnock: 0,
+      vyKnock: 0,
+      wobbleSeed: randFloat(0, Math.PI * 2),
+      isBoss: false,
+      isElite,
+      bossPatternIdx: 0,
+      bossChargeTimer: 0,
+      bossChargeVx: 0,
+      bossChargeVy: 0,
+      exposedSec: 0,
+      rootedMs: 0,
+      shieldedMs: 0,
+      pulseTimerMs: randInt(800, 1800),
+      baseTint,
+      windupMs: 0,
+      lungeCdMs: randInt(1500, 4000),
+      pendingDmg: 0,
+      dmgPopTimerMs: 0,
+    });
+  }
+
+  /** Tint an enemy rests at between hit flashes (elite > shielded > exposed > placeholder). */
+  applyEnemyRestTint(e: EnemyEntity) {
+    if (e.isElite) e.sprite.setTint(0xfde047);
+    else if (e.shieldedMs > 0) e.sprite.setTint(0xc084fc);
+    else if (e.exposedSec > 0) e.sprite.setTint(0x7dd3fc);
+    else if (e.baseTint !== null) e.sprite.setTint(e.baseTint);
+    else e.sprite.clearTint();
+  }
+
+  damageEnemy(enemy: EnemyEntity, index: number, rawDamage: number) {
+    const exposedMult = enemy.exposedSec > 0 ? 1.3 : 1;
+    const shieldMult = enemy.shieldedMs > 0 ? 0.6 : 1;
+    const dmg = Math.max(1, Math.round(rawDamage * exposedMult * shieldMult));
+    this.s.damageBySource[this.s.dmgSource] = (this.s.damageBySource[this.s.dmgSource] ?? 0) + Math.min(dmg, Math.max(0, enemy.hp));
+    enemy.hp -= dmg;
+    enemy.flashTimer = 90;
+    enemy.sprite.setTintFill(0xffffff);
+    enemy.sprite.setScale(enemy.baseScale * 1.2, enemy.baseScale * 0.82);
+    soundEngine.playHit();
+
+    if (dmg >= 60 || enemy.isBoss) {
+      haptics.trigger('crit');
+    } else {
+      haptics.trigger('hit');
+    }
+
+    // Merge damage numbers per enemy over a 220ms window so dense swarms stay crisp!
+    enemy.pendingDmg += dmg;
+    if (enemy.dmgPopTimerMs <= 0) {
+      enemy.dmgPopTimerMs = 220;
+    }
+
+    if (enemy.hp <= 0) {
+      const ex = enemy.sprite.x;
+      const ey = enemy.sprite.y;
+      const def = ENEMIES[enemy.kind];
+      const totalPop = enemy.pendingDmg;
+      enemy.sprite.destroy();
+      enemy.shadow.destroy();
+      this.s.enemies.splice(index, 1);
+
+      if (totalPop >= 45 || enemy.isBoss || enemy.isElite) {
+        this.s.fx.spawnFloatingText(ex, ey - enemy.radius - 12, `${totalPop}!`, '#fde047', enemy.isBoss ? 20 : 15);
+      }
+
+      this.s.enemiesDefeated++;
+      this.s.score += enemy.isBoss ? SCORE_BOSS : Math.round(def.scoreValue * SCORE_KILL_MULT * (enemy.isElite ? 4 : 1));
+      soundEngine.playEnemyDefeat();
+
+      const debrisColor =
+        enemy.kind === 'lobbyist'
+          ? 0x475569
+          : enemy.kind === 'mercenary'
+            ? 0xef4444
+            : enemy.kind === 'disinfo_bot'
+              ? 0xc084fc
+              : 0xfacc15;
+      this.s.fx.spawnDebrisBurst(ex, ey, debrisColor, enemy.isBoss ? 24 : enemy.isElite ? 12 : 6, enemy.isBoss ? 270 : 155);
+      this.s.fx.spawnRing(ex, ey, enemy.isBoss ? 210 : enemy.isElite ? 90 : 34, debrisColor, 260);
+      this.s.pickupSys.spawnPickup(ex, ey, 'xp', def.xpValue * (enemy.isElite ? 3 : 1));
+
+      if (enemy.isElite) {
+        // Elite drops a juicy +10 Gratitude chest!
+        this.s.pickupSys.spawnPickup(ex + 14, ey, 'gratitude', 5);
+        this.s.pickupSys.spawnPickup(ex - 14, ey, 'gratitude', 5);
+        this.s.fx.spawnFloatingText(ex, ey - 30, 'ELITE +10 ✦!', '#fde047', 17);
+        soundEngine.playGratitudeBurst();
+      }
+
+      if (enemy.isBoss) {
+        this.s.fx.triggerHitStop(48);
+        this.s.fx.safeShake(280, 0.011);
+        haptics.trigger('law');
+        this.s.bosses.endArenaLock(true);
+        this.s.lastBossDefeatedAtSec = this.s.timeSurvivedSec;
+        this.s.bossesDefeated++;
+
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          this.s.pickupSys.spawnPickup(ex + Math.cos(a) * 38, ey + Math.sin(a) * 38, 'gratitude', 6);
+        }
+        this.s.pickupSys.spawnPickup(ex, ey, 'chest', 3);
+        this.s.mandate.advancePhase();
+
+        const isFinal = Boolean(enemy.bossDef?.isFinalBoss);
+        this.s.playerSys.triggerPose('victory', 750);
+        const bark = Phaser.Utils.Array.GetRandom(GABRIEL_BARKS_BOSS);
+        this.s.fx.showVignette(bark[this.s.lang]);
+        this.s.mandate.addSolarpunkProgress(isFinal ? 15 : 8, ex, ey, 540, isFinal);
+        if (!isFinal) {
+          this.s.fx.showBanner(
+            this.s.lang === 'pt'
+              ? `${enemy.bossDef?.name.pt ?? 'CHEFE'} DERROTADO! +36 ✦`
+              : `${enemy.bossDef?.name.en ?? 'BOSS'} DEFEATED! +36 ✦`,
+          );
+          soundEngine.playGratitudeBurst();
+        }
+      }
+    }
+  }
+
+  updateSpawners(dtMs: number) {
+    this.s.fx.updateHints(dtMs);
+    if (this.s.endlessMode) {
+      this.s.mandate.updateOvertime();
+      if (!this.s.running) return;
+    }
+    const incompleteCount = this.s.mapDef.districts.length - this.s.mandate.completedDistrictCount();
+    const desiredHotspots = incompleteCount > 0 ? Math.min(MAX_OPEN_HOTSPOTS, incompleteCount) : 3;
+    // Always keep at least one deed on the map; the pacing gap only delays the second.
+    const emptyReady = this.s.hotspots.length === 0 && this.s.timeSurvivedSec >= this.s.nextHotspotAtSec - (this.s.mandate.hotspotGapSec() - HOTSPOT_EMPTY_GAP_SEC);
+    if (emptyReady || (this.s.hotspots.length < desiredHotspots && this.s.timeSurvivedSec >= this.s.nextHotspotAtSec)) {
+      let preferred = this.s.hotspotRefillQueue.shift();
+      while (preferred && this.s.districtProgress[preferred].completed) preferred = this.s.hotspotRefillQueue.shift();
+      this.s.mandate.spawnCivicHotspot(false, preferred);
+      this.s.nextHotspotAtSec = this.s.timeSurvivedSec + this.s.mandate.hotspotGapSec();
+    }
+
+    // 3 Escalating Mandato Bosses (triggered by District milestones OR timer!) + Endless Bosses
+    const completedDistricts = this.s.mandate.completedDistrictCount();
+    const hasBoss = Boolean(this.s.pendingBoss) || this.s.enemies.some((e) => e.isBoss);
+    if (!hasBoss) {
+      if (this.s.nextBossStageIdx < this.s.mapDef.bosses.length) {
+        const nextBoss = this.s.mapDef.bosses[this.s.nextBossStageIdx];
+        const idx = this.s.nextBossStageIdx;
+        const districtTrigger =
+          this.s.timeSurvivedSec >= BOSS_MIN_AT_SEC[idx] &&
+          ((idx === 0 && completedDistricts >= 1) ||
+            (idx === 1 && completedDistricts >= 3) ||
+            (idx === 2 && completedDistricts >= 4));
+        if (this.s.bosses.bossGapElapsed() && (districtTrigger || this.s.timeSurvivedSec >= nextBoss.spawnAtSec)) {
+          this.s.nextBossStageIdx++;
+          this.s.bosses.queueTelegraphedBoss(nextBoss);
+        }
+      } else if (this.s.endlessMode) {
+        this.s.endlessBossTimerSec -= dtMs / 1000;
+        if (this.s.endlessBossTimerSec <= 0 && this.s.bosses.bossGapElapsed()) {
+          this.s.endlessBossTimerSec = 60;
+          const idx = Math.floor(this.s.timeSurvivedSec / 95) % this.s.mapDef.bosses.length;
+          this.s.bosses.queueTelegraphedBoss({ ...this.s.mapDef.bosses[idx], isFinalBoss: false });
+        }
+      }
+    }
+
+    // Ring Horde Wave every HORDE_INTERVAL_SEC for survivor-like tension.
+    if (this.s.timeSurvivedSec >= this.s.nextHordeAtSec) {
+      this.s.nextHordeAtSec += HORDE_INTERVAL_SEC;
+      const count = Math.min(22, 12 + Math.floor(this.s.threatSec / 45) * 2);
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2;
+        const r = 340;
+        const kind: EnemyKind = i % 4 === 0 && this.s.threatSec > 40 ? 'mercenary' : 'lobbyist';
+        this.spawnEnemy(kind, false, {
+          x: this.s.player.x + Math.cos(ang) * r,
+          y: this.s.player.y + Math.sin(ang) * r,
+        });
+      }
+      this.s.fx.showBanner(
+        this.s.lang === 'pt' ? 'CERCO DE LOBISTAS! Rompa o bloqueio!' : 'LOBBYIST RING WAVE! Break through!',
+      );
+    }
+
+    // Elite Enemy every 60s (drops +10 Gratitude!)
+    if (this.s.timeSurvivedSec >= this.s.nextEliteAtSec) {
+      this.s.nextEliteAtSec += 60;
+      const kind: EnemyKind = this.s.threatSec > 90 ? 'mercenary' : 'lobbyist';
+      this.spawnEnemy(kind, true);
+    }
+
+    // Energetic opening melee density (18–24 lobbyists by 0:30, Mercenary shooters still delayed until 0:45!)
+    const maxEnemies = Math.min(95, 30 + Math.floor(this.s.threatSec / 5));
+    this.s.enemySpawnTimerMs -= dtMs;
+    if (this.s.enemySpawnTimerMs <= 0 && this.s.enemies.length < maxEnemies) {
+      const interval = Math.max(200, 740 - this.s.threatSec * 3.8);
+      this.s.enemySpawnTimerMs = interval;
+
+      const batch = this.s.threatSec > 90 ? 3 : this.s.threatSec > 12 ? 2 : 1;
+      for (let i = 0; i < batch; i++) {
+        const roll = rand();
+        let kind: EnemyKind = 'lobbyist';
+        if (this.s.threatSec > 65 && roll < 0.22) kind = 'disinfo_bot';
+        else if (this.s.threatSec > 45 && roll < 0.38) kind = 'mercenary';
+        // Phase escalation: each boss kill adds a new enemy type to the mix.
+        else if (this.s.bossesDefeated >= 1 && roll < 0.46) kind = 'influencer';
+        else if (this.s.bossesDefeated >= 2 && roll < 0.56) kind = 'enforcer';
+        this.spawnEnemy(kind, false);
+      }
+    }
+  }
+
+  findTargetEnemy(fromX: number, fromY: number, maxDist = 560): EnemyEntity | null {
+    // 35% Boss Priority Targeting when a boss is within 650px so bosses never hide behind mobs!
+    const boss = this.s.enemies.find((e) => e.isBoss);
+    if (boss && rand() < 0.35 && Math.hypot(boss.sprite.x - fromX, boss.sprite.y - fromY) <= 650) {
+      return boss;
+    }
+
+    let best: EnemyEntity | null = null;
+    let bestD = maxDist;
+    for (const e of this.s.enemies) {
+      const d = Math.hypot(e.sprite.x - fromX, e.sprite.y - fromY);
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  /** Spatial hash grid so EVERY pair of nearby enemies separates cleanly (zero stacking towers!) */
+  applyEnemySpatialSeparation() {
+    const cellSize = 64;
+    const grid = new Map<number, EnemyEntity[]>();
+
+    for (const e of this.s.enemies) {
+      const cx = Math.floor(e.sprite.x / cellSize);
+      const cy = Math.floor(e.sprite.y / cellSize);
+      const key = (cx << 16) ^ cy;
+      let bucket = grid.get(key);
+      if (!bucket) {
+        bucket = [];
+        grid.set(key, bucket);
+      }
+      bucket.push(e);
+    }
+
+    for (const e of this.s.enemies) {
+      const cx = Math.floor(e.sprite.x / cellSize);
+      const cy = Math.floor(e.sprite.y / cellSize);
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          const bucket = grid.get(((cx + ox) << 16) ^ (cy + oy));
+          if (!bucket) continue;
+          for (const other of bucket) {
+            if (other.id <= e.id) continue;
+            const sdx = e.sprite.x - other.sprite.x;
+            const sdy = e.sprite.y - other.sprite.y;
+            const sd = Math.hypot(sdx, sdy);
+            const minD = e.radius + other.radius;
+            if (sd < minD) {
+              const nx = sd > 0.01 ? sdx / sd : Math.cos(e.id);
+              const ny = sd > 0.01 ? sdy / sd : Math.sin(e.id);
+              const push = (minD - sd) * 0.45;
+              if (!e.isBoss) {
+                e.sprite.x += nx * push;
+                e.sprite.y += ny * push;
+              }
+              if (!other.isBoss) {
+                other.sprite.x -= nx * push;
+                other.sprite.y -= ny * push;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  updateEnemies(dtMs: number, dtSec: number) {
+    this.s.aimGfx.clear();
+    // Shooter cap: only the nearest on-screen mercenaries get to fire.
+    const view = this.s.cameras.main.worldView;
+    const shooters = new Set<number>(
+      this.s.enemies
+        .filter((e) => !e.isBoss && ENEMIES[e.kind].shoots && view.contains(e.sprite.x, e.sprite.y))
+        .map((e) => ({ id: e.id, d: Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y) }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, MAX_ACTIVE_SHOOTERS)
+        .map((x) => x.id),
+    );
+    const bulletDmg = 7 + Math.floor((this.s.threatSec / 60) * 1.1);
+
+    for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+      const e = this.s.enemies[i];
+      if (!e) continue;
+
+      if (e.exposedSec > 0) e.exposedSec = Math.max(0, e.exposedSec - dtSec);
+      if (e.shieldedMs > 0) {
+        e.shieldedMs -= dtMs;
+        if (e.shieldedMs <= 0 && e.flashTimer <= 0) this.applyEnemyRestTint(e);
+      }
+
+      // Influencer: pulses a shield onto every enemy nearby (purple ring = shielded crowd).
+      if (e.kind === 'influencer') {
+        e.pulseTimerMs -= dtMs;
+        if (e.pulseTimerMs <= 0) {
+          e.pulseTimerMs = 3200;
+          e.shootAnimTimerMs = 420;
+          const R = 210;
+          this.s.fx.spawnRing(e.sprite.x, e.sprite.y, R, 0xc084fc, 420);
+          for (const o of this.s.enemies) {
+            if (o === e || o.isBoss) continue;
+            if (Math.hypot(o.sprite.x - e.sprite.x, o.sprite.y - e.sprite.y) <= R) {
+              o.shieldedMs = 3600;
+              if (o.flashTimer <= 0) this.applyEnemyRestTint(o);
+            }
+          }
+        }
+      }
+
+      // Flush merged damage numbers cleanly
+      if (e.pendingDmg > 0) {
+        e.dmgPopTimerMs -= dtMs;
+        if (e.dmgPopTimerMs <= 0) {
+          this.s.fx.spawnFloatingText(
+            e.sprite.x + randInt(-8, 8),
+            e.sprite.y - e.radius - 14,
+            e.pendingDmg >= 55 ? `${e.pendingDmg}!` : `${e.pendingDmg}`,
+            e.isBoss || e.pendingDmg >= 55 ? '#fde047' : '#ffffff',
+            e.isBoss || e.pendingDmg >= 55 ? 16 : 13,
+          );
+          e.pendingDmg = 0;
+        }
+      }
+
+      if (e.flashTimer > 0) {
+        e.flashTimer -= dtMs;
+        if (e.flashTimer <= 0) {
+          this.applyEnemyRestTint(e);
+        }
+      }
+
+      const walkBob = e.kind === 'mercenary' || e.kind === 'influencer' || e.kind === 'enforcer' || e.isBoss ? Math.sin(this.s.timeSurvivedSec * 9.5 + e.wobbleSeed) * 0.045 : 0;
+      e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 - walkBob), 0.2);
+      e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + walkBob), 0.2);
+
+      const dx = this.s.player.x - e.sprite.x;
+      const dy = this.s.player.y - e.sprite.y;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      let nx = dx / dist;
+      let ny = dy / dist;
+
+      if (e.kind === 'disinfo_bot') {
+        const wave = Math.sin(this.s.timeSurvivedSec * 6.5 + e.wobbleSeed) * 0.58;
+        nx += -ny * wave;
+        ny += nx * wave;
+      }
+
+      const wade = this.s.hazard.speedMult(e.sprite.x, e.sprite.y, false);
+      let moveVx = nx * e.speed * wade;
+      let moveVy = ny * e.speed * wade;
+      if (e.rootedMs > 0) {
+        e.rootedMs -= dtMs;
+        const hold = e.isBoss ? 0.6 : 0;
+        moveVx *= hold;
+        moveVy *= hold;
+      }
+
+      // Boss lunge charge & Mercenary firing pose overrides
+      if (e.shootAnimTimerMs > 0) e.shootAnimTimerMs = Math.max(0, e.shootAnimTimerMs - dtMs);
+      const attackPose = e.shootAnimTimerMs > 0 || (e.isBoss && e.bossChargeTimer > 0);
+      if (attackPose) {
+        if (!e.sprite.anims.isPaused) {
+          e.sprite.anims.pause();
+          e.sprite.setFrame(1);
+        }
+      } else if (e.sprite.anims.isPaused) {
+        e.sprite.anims.resume();
+      }
+
+      // Melee threats: lobbyists wind up and lunge, bots dash in bursts (phase pressure beyond bullets).
+      if (!e.isBoss && (e.kind === 'lobbyist' || e.kind === 'disinfo_bot') && e.rootedMs <= 0) {
+        e.lungeCdMs -= dtMs;
+        const lunger = e.kind === 'lobbyist';
+        const minThreat = lunger ? 50 : 70;
+        if (e.windupMs > 0) {
+          e.windupMs -= dtMs;
+          moveVx *= 0.15;
+          moveVy *= 0.15;
+          e.sprite.setScale(e.baseScale * 1.12, e.baseScale * 0.88);
+          if (e.windupMs <= 0) {
+            const spd = lunger ? 300 : 330;
+            e.bossChargeTimer = lunger ? 300 : 420;
+            e.bossChargeVx = nx * spd;
+            e.bossChargeVy = ny * spd;
+          }
+        } else if (e.bossChargeTimer <= 0 && e.lungeCdMs <= 0 && this.s.threatSec > minThreat && dist > 70 && dist < (lunger ? 170 : 260)) {
+          e.lungeCdMs = lunger ? randInt(3800, 5600) : randInt(3000, 4500);
+          e.windupMs = lunger ? LUNGE_WINDUP_MS : 220;
+          if (e.flashTimer <= 0) {
+            e.sprite.setTint(0xfca5a5);
+            e.flashTimer = e.windupMs;
+          }
+        }
+      }
+
+      if (e.bossChargeTimer > 0) {
+        e.bossChargeTimer -= dtMs;
+        moveVx = e.bossChargeVx;
+        moveVy = e.bossChargeVy;
+      } else if (e.kind === 'mercenary' && dist < 175) {
+        // Keep mercenaries well inside portrait screen width!
+        moveVx *= 0.25;
+        moveVy *= 0.25;
+      } else if (e.kind === 'influencer' && dist < 240) {
+        // Influencers hang back behind their crowd and back off when approached.
+        const back = dist < 170 ? -0.7 : 0.1;
+        moveVx *= back;
+        moveVy *= back;
+      }
+
+      e.sprite.x += (moveVx + e.vxKnock) * dtSec;
+      e.sprite.y += (moveVy + e.vyKnock) * dtSec;
+      e.sprite.setFlipX(dx < 0);
+      e.sprite.setDepth(10 + e.sprite.y / 400);
+      e.shadow.setPosition(e.sprite.x, e.sprite.y + (e.isBoss ? 36 : 18));
+
+      const knockSpeed = Math.hypot(e.vxKnock, e.vyKnock);
+
+      // Accurate building collision footprint so enemies NEVER stand on rooftops!
+      for (const b of this.s.buildings) {
+        const bdx = e.sprite.x - b.x;
+        const bdy = e.sprite.y - b.y;
+        const bd = Math.hypot(bdx, bdy);
+        const minD = 76 + e.radius * 0.55;
+        if (bd > 0.1 && bd < minD) {
+          const bnx = bdx / bd;
+          const bny = bdy / bd;
+          e.sprite.x = b.x + bnx * minD;
+          e.sprite.y = b.y + bny * minD;
+          if (!e.isBoss && knockSpeed > 145) {
+            const dot = e.vxKnock * bnx + e.vyKnock * bny;
+            if (dot < 0) {
+              e.vxKnock = (e.vxKnock - 2 * dot * bnx) * 0.7;
+              e.vyKnock = (e.vyKnock - 2 * dot * bny) * 0.7;
+              soundEngine.playRicochet();
+              this.s.fx.spawnDebrisBurst(e.sprite.x, e.sprite.y, 0xfde047, 4, 120);
+              this.damageEnemy(e, i, 12);
+              if (!this.s.enemies[i] || this.s.enemies[i].id !== e.id) break;
+            }
+          }
+        }
+      }
+      if (!this.s.enemies[i] || this.s.enemies[i].id !== e.id) continue;
+
+      e.vxKnock *= Math.pow(0.05, dtSec);
+      e.vyKnock *= Math.pow(0.05, dtSec);
+      e.sprite.rotation = knockSpeed > 70 ? Phaser.Math.Clamp(e.vxKnock * 0.0014, -0.35, 0.35) : 0;
+
+      if (dist < e.radius + 17) {
+        const label = e.bossDef?.name ?? ENEMIES[e.kind].name;
+        this.s.playerSys.damagePlayer(e.damage, label.pt, label.en);
+      }
+
+      // Shooting & 3 Telegraphed Boss Attack Patterns!
+      const def = ENEMIES[e.kind];
+      if (def.shoots && def.shootCooldownMs) {
+        const mayShoot = e.isBoss || shooters.has(e.id);
+        // Capped/off-screen mercenaries hold their shot (timer parks just above the telegraph window).
+        if (mayShoot) e.shootTimer -= dtMs;
+        else e.shootTimer = Math.max(e.shootTimer, AIM_TELEGRAPH_MS + 300);
+        if (!e.isBoss && mayShoot && e.shootTimer > 0 && e.shootTimer <= AIM_TELEGRAPH_MS && dist < 560) {
+          // Fair mercenaries: a red aim line for the last 0.4 s before each shot.
+          const k = 1 - e.shootTimer / AIM_TELEGRAPH_MS;
+          if (!this.s.hintsSeen.has('aim')) this.s.fx.showHintOnce('aim');
+          const len = Math.min(dist, 340);
+          this.s.aimGfx.lineStyle(1.5 + k * 2, 0xef4444, 0.25 + k * 0.55);
+          this.s.aimGfx.lineBetween(e.sprite.x, e.sprite.y - 14, e.sprite.x + nx * len, e.sprite.y - 14 + ny * len);
+        }
+        if (e.shootTimer <= 0 && dist < 560) {
+          const baseAng = Math.atan2(dy, dx);
+          if (e.isBoss) {
+            e.shootTimer = 2100;
+            const pattern = e.bossPatternIdx % 3;
+            e.bossPatternIdx++;
+            if (pattern === 0) {
+              // Pattern 1: Mala de Dinheiro lunge charge + red shock ring!
+              e.bossChargeTimer = 550;
+              e.bossChargeVx = Math.cos(baseAng) * 320;
+              e.bossChargeVy = Math.sin(baseAng) * 320;
+              this.s.fx.spawnRing(e.sprite.x, e.sprite.y, 95, 0xef4444, 300);
+            } else if (pattern === 1) {
+              // Pattern 2: Fake News 3-arm rotating spiral volley
+              for (let k = 0; k < 9; k++) {
+                const ang = baseAng + (k / 9) * Math.PI * 2;
+                this.fireEnemyBullet(e.sprite.x, e.sprite.y, ang, 225, bulletDmg + 3);
+              }
+            } else {
+              // Pattern 3: Contrato Superfaturado — summons 2 mercenary escorts
+              for (let s = -1; s <= 1; s += 2) {
+                this.spawnEnemy('mercenary', false, {
+                  x: e.sprite.x + s * 65,
+                  y: e.sprite.y + 30,
+                });
+              }
+              this.s.fx.spawnRing(e.sprite.x, e.sprite.y, 120, 0xfacc15, 360);
+            }
+          } else {
+            e.shootTimer = def.shootCooldownMs;
+            e.shootAnimTimerMs = 240;
+            this.fireEnemyBullet(e.sprite.x, e.sprite.y, baseAng, 185, bulletDmg);
+          }
+        }
+      }
+    }
+
+    this.applyEnemySpatialSeparation();
+  }
+
+  fireEnemyBullet(x: number, y: number, angle: number, speed: number, damage: number) {
+    const sprite = this.s.add.image(x, y, TEXTURE_KEYS.projEnemy).setDepth(30);
+    this.s.projectiles.push({
+      sprite,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      damage,
+      radius: 8,
+      lifeMs: 2600,
+      pierceLeft: 1,
+      explosiveRadius: 0,
+      fromEnemy: true,
+      hitIds: new Set(),
+      trailTimer: 0,
+      source: 'other',
+    });
+  }
+}

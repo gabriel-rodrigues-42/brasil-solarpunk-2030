@@ -1,6 +1,6 @@
 import type { LocalizedText } from '../i18n/translations';
 
-export type AllyTypeId = 'bodyguard' | 'solar_volunteer' | 'audit_drone' | 'journalist';
+export type AllyTypeId = 'bodyguard' | 'solar_volunteer' | 'audit_drone' | 'journalist' | 'boto' | 'rede';
 
 export interface AllyDef {
   id: AllyTypeId;
@@ -84,3 +84,37 @@ export const ALLIES: AllyDef[] = [
     blocksBullets: true,
   },
 ];
+
+/**
+ * Allies earned by clearing Map 2 (river capital). Once unlocked they join the hiring rotation on
+ * every map. Until their own sheets land they wear the drone / volunteer sprites, tinted.
+ */
+export const RIVER_ALLIES: AllyDef[] = [
+  {
+    id: 'boto',
+    icon: '🐬',
+    color: 0xf9a8d4,
+    name: { pt: 'Boto Guardião', en: 'Guardian River Dolphin' },
+    role: { pt: 'Salta sobre os inimigos com golpes rápidos e fortes.', en: 'Leaps at enemies with fast, heavy hits.' },
+    fireCooldownMs: 640,
+    damage: 26,
+    orbitRadius: 80,
+    blocksBullets: false,
+  },
+  {
+    id: 'rede',
+    icon: '🕸️',
+    color: 0x5eead4,
+    name: { pt: 'Rede Comunitária', en: 'Community Net' },
+    role: { pt: 'Vizinhos com uma rede: seguram tiros e prendem quem chega perto.', en: 'Neighbours with a net: catch bullets and snare anyone close.' },
+    fireCooldownMs: 1000,
+    damage: 22,
+    orbitRadius: 58,
+    blocksBullets: true,
+  },
+];
+
+/** Hiring rotation for a run: the base four, plus map-clear unlocks. */
+export function allyPool(clearedMaps: readonly string[]): AllyDef[] {
+  return clearedMaps.includes('river') ? [...ALLIES, ...RIVER_ALLIES] : ALLIES;
+}

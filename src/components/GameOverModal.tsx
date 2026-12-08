@@ -74,7 +74,7 @@ export function GameOverModal({
   }, [summary.score]);
 
   useEffect(() => {
-    void leaderboardService.getTopEntries(5).then(setEntries);
+    void leaderboardService.getTopEntries(5, summary.mapId).then(setEntries);
   }, []);
 
   useEffect(() => {
@@ -93,9 +93,10 @@ export function GameOverModal({
       problemsFixed: summary.problemsFixed,
       timeSurvivedSec: summary.timeSurvivedSec,
       gratitudeEarned: summary.gratitudeEarned,
+      mapId: summary.mapId,
     });
     setSaved(true);
-    const updated = await leaderboardService.getTopEntries(5);
+    const updated = await leaderboardService.getTopEntries(5, summary.mapId);
     setEntries(updated);
   };
 

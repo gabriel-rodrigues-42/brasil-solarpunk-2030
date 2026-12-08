@@ -10,6 +10,7 @@
  * - The SDK loads after the game starts rendering; events fired before that are queued.
  * - Fire-and-forget: analytics never affects a run.
  */
+import { getMap } from '../data/maps';
 import type { PostHog } from 'posthog-js';
 import { gameBus } from '../game/eventBus';
 
@@ -64,16 +65,16 @@ export function initAnalytics() {
       // Blocked by an ad-blocker or offline: play on without analytics.
     });
 
-  gameBus.on('cmd:start', (cfg) => track('run_start', { lang: cfg.lang, city: cfg.citySlug, map: 1 }));
+  gameBus.on('cmd:start', (cfg) => track('run_start', { lang: cfg.lang, city: cfg.citySlug, map: getMap(cfg.mapId).order }));
   gameBus.on('run:gameover', (s) =>
     track('death', {
       t: Math.round(s.timeSurvivedSec),
       cause: s.causeOfDeathEn,
-      map: 1,
+      map: getMap(s.mapId).order,
       solarpunk: Math.round(s.solarpunkPct),
       fixes: s.problemsFixed,
       victory: s.isVictoryEnd,
     }),
   );
-  gameBus.on('modal:victory', (s) => track('map_clear', { t: Math.round(s.timeSurvivedSec), map: 1 }));
+  gameBus.on('modal:victory', (s) => track('map_clear', { t: Math.round(s.timeSurvivedSec), map: getMap(s.mapId).order }));
 }

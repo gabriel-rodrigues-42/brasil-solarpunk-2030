@@ -1,4 +1,5 @@
 import type { LocalizedText } from '../i18n/translations';
+import type { MapId } from '../data/maps';
 import type { LawId } from '../data/laws';
 import type { WeaponId } from '../data/weapons';
 import type { PassiveId } from '../data/passives';
@@ -128,6 +129,7 @@ export interface ChoiceModalPayload {
 }
 
 export interface RunSummary {
+  mapId: MapId;
   score: number;
   timeSurvivedSec: number;
   solarpunkPct: number;
@@ -159,6 +161,10 @@ export interface ArsenalEntry {
 }
 
 export interface StartRunConfig {
+  /** Which map of the mandate ladder (see src/data/maps.ts). */
+  mapId: MapId;
+  /** Maps already cleared (unlocks allies across maps). */
+  clearedMaps: MapId[];
   cosmetic: CosmeticId;
   lang: Lang;
   citySlug: string;

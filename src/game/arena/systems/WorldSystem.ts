@@ -1,0 +1,243 @@
+import Phaser from 'phaser';
+import { TEXTURE_KEYS } from '../../assetManifest';
+import type { DistrictId } from '../../types';
+import { getDistrictIdForPos } from '../../../data/districts';
+import { createSeededRng } from '../../../data/dailyCities';
+import { randFloat } from '../../../services/seed';
+import { soundEngine } from '../../../services/audio';
+import { haptics } from '../../../services/haptics';
+import { WORLD_SIZE, BLOCK_SIZE, HALF_WORLD, CityBuilding, DestructibleProp, GREY_BUILDING_KEYS, SOLAR_BUILDING_KEYS } from '../shared';
+import type { ArenaScene } from '../../scenes/ArenaScene';
+
+/** City layout, buildings, plaza, light and atmosphere, destructible props. */
+export class WorldSystem {
+  constructor(readonly s: ArenaScene) {}
+
+  drawCentralPlaza(solarRatio: number) {
+    this.s.plazaGfx.clear();
+    if (solarRatio < 0.25) {
+      this.s.plazaMedallion.setTint(0x94a3b8).setAlpha(0.78);
+    } else if (solarRatio < 0.6) {
+      this.s.plazaMedallion.setTint(0xd1fae5).setAlpha(0.92);
+    } else {
+      this.s.plazaMedallion.clearTint().setAlpha(1);
+    }
+    this.s.plazaGfx.lineStyle(5, solarRatio > 0.2 ? 0xfacc15 : 0x64748b, 0.72);
+    this.s.plazaGfx.strokeCircle(HALF_WORLD, HALF_WORLD, 138);
+
+    this.s.plazaGfx.lineStyle(8, solarRatio > 0.4 ? 0x34d399 : 0xef4444, 0.72);
+    this.s.plazaGfx.strokeRect(20, 20, WORLD_SIZE - 40, WORLD_SIZE - 40);
+  }
+
+  buildCityLayout(seed: number) {
+    this.s.buildings.forEach((b) => {
+      b.sprite.destroy();
+      b.shadow.destroy();
+    });
+    this.s.buildings = [];
+    this.s.trees.forEach((t) => {
+      t.sprite.destroy();
+      t.shadow.destroy();
+    });
+    this.s.trees = [];
+    this.s.props.forEach((p) => {
+      p.sprite.destroy();
+      p.shadow.destroy();
+    });
+    this.s.props = [];
+
+    const rng = createSeededRng(seed);
+    let idx = 0;
+    for (let bx = 180; bx < WORLD_SIZE - 140; bx += BLOCK_SIZE) {
+      for (let by = 180; by < WORLD_SIZE - 140; by += BLOCK_SIZE) {
+        if (Math.hypot(bx - HALF_WORLD, by - HALF_WORLD) < 280) continue;
+
+        const variant = (Math.floor(rng() * 3) as 0 | 1 | 2);
+        const x = bx + (rng() - 0.5) * 18;
+        const y = by + (rng() - 0.5) * 18;
+        const scale = variant === 2 ? 0.64 : 0.68;
+
+        const shadow = this.s.add.image(x + 6, y + 34, TEXTURE_KEYS.shadowOval).setScale(2.3, 1.8).setDepth(4);
+        const sprite = this.s.add
+          .image(x, y, this.s.skin(GREY_BUILDING_KEYS[variant]))
+          .setScale(scale)
+          .setOrigin(0.5, 0.72)
+          .setDepth(10 + y / 400);
+        const bTint = this.s.skinTint(GREY_BUILDING_KEYS[variant]);
+        if (bTint !== null) sprite.setTint(bTint);
+
+        this.s.buildings.push({
+          x,
+          y,
+          variant,
+          sprite,
+          shadow,
+          transformed: false,
+          thresholdPct: Math.min(94, 5 + Math.floor(rng() * 88)),
+        });
+
+        if (idx % 2 === 0 && this.s.props.length < 24) {
+          const px = x - 118;
+          const py = y + 34;
+          if (Math.hypot(px - HALF_WORLD, py - HALF_WORLD) > 220) {
+            const pShadow = this.s.add.image(px, py + 18, TEXTURE_KEYS.shadowOval).setScale(1.05, 0.85).setDepth(4);
+            const pSprite = this.s.add
+              .image(px, py, this.s.skin(TEXTURE_KEYS.propBarricade))
+              .setScale(0.54)
+              .setOrigin(0.5, 0.72)
+              .setDepth(10 + py / 400);
+            this.s.props.push({
+              id: this.s.nextId++,
+              x: px,
+              y: py,
+              hp: 42,
+              radius: 26,
+              sprite: pSprite,
+              shadow: pShadow,
+              flashTimer: 0,
+            });
+          }
+        }
+        idx++;
+      }
+    }
+  }
+
+  /**
+   * Light = time of day by phase (dawn → noon → golden hour), deepened by the city's darkness
+   * early and warmed by Solarpunk progress late.
+   */
+  applyLightOverlay(ratio: number) {
+    const PHASE_LIGHT: Record<number, { color: number; alpha: number }> = {
+      1: { color: 0x1e3a5f, alpha: 0.2 }, // cool blue dawn
+      2: { color: 0xfffbeb, alpha: 0.05 }, // bright, flat noon
+      3: { color: 0xf59e0b, alpha: 0.13 }, // amber golden hour
+    };
+    const phase = Math.min(3, this.s.bossesDefeated + 1);
+    const base = PHASE_LIGHT[phase];
+    const dark = ratio < 0.45 ? 0.12 * (1 - ratio / 0.45) : 0;
+    const alpha = base.alpha + dark + (ratio >= 0.45 ? 0.04 * ((ratio - 0.45) / 0.55) : 0);
+    this.s.lightOverlay.setFillStyle(base.color, Math.min(0.32, alpha));
+  }
+
+  updateAtmosphere(pct: number) {
+    const ratio = Math.min(1, Math.max(0, pct / 100));
+    this.s.groundSolar.setAlpha(ratio);
+    this.drawCentralPlaza(ratio);
+    soundEngine.setSolarpunkPct(pct);
+
+    this.applyLightOverlay(ratio);
+
+    const petalAlpha = 0.06 + ratio * 0.78;
+    for (const p of this.s.petals) {
+      p.sprite.setAlpha(petalAlpha);
+    }
+  }
+
+  transformBuildingsNear(cx: number, cy: number, radius: number) {
+    for (const b of this.s.buildings) {
+      if (b.transformed) continue;
+      if (Math.hypot(b.x - cx, b.y - cy) <= radius || this.s.solarpunkPct >= b.thresholdPct) {
+        this.transformBuilding(b);
+      }
+    }
+  }
+
+  transformBuilding(b: CityBuilding) {
+    if (b.transformed) return;
+    b.transformed = true;
+    const baseScale = b.variant === 2 ? 0.64 : 0.68;
+    b.sprite.setTexture(this.s.skin(SOLAR_BUILDING_KEYS[b.variant]));
+
+    this.s.tweens.add({
+      targets: b.sprite,
+      scaleX: { from: baseScale * 0.72, to: baseScale },
+      scaleY: { from: baseScale * 1.25, to: baseScale },
+      duration: 400,
+      ease: 'Back.easeOut',
+    });
+    this.s.fx.spawnDebrisBurst(b.x, b.y - 20, 0xfacc15, 6, 130);
+
+    const key = this.s.skin(this.s.trees.length % 2 === 0 ? TEXTURE_KEYS.treeIpeYellow : TEXTURE_KEYS.treeIpePink);
+    const angle = randFloat(0.4, 2.7);
+    const tx = Phaser.Math.Clamp(b.x + Math.cos(angle) * 92, 80, WORLD_SIZE - 80);
+    const ty = Phaser.Math.Clamp(b.y + Math.sin(angle) * 74, 80, WORLD_SIZE - 80);
+    const shadow = this.s.add.image(tx, ty + 20, TEXTURE_KEYS.shadowOval).setScale(1.2, 0.9).setDepth(4);
+    const sprite = this.s.add
+      .image(tx, ty, key)
+      .setOrigin(0.5, 0.78)
+      .setScale(0.05)
+      .setDepth(10 + ty / 400);
+    this.s.trees.push({ sprite, shadow });
+
+    this.s.tweens.add({
+      targets: sprite,
+      scale: 0.56,
+      duration: 480,
+      ease: 'Back.easeOut',
+    });
+  }
+
+  transformDistrictBuildings(districtId: DistrictId) {
+    for (const b of this.s.buildings) {
+      if (b.transformed) continue;
+      if (getDistrictIdForPos(b.x, b.y, HALF_WORLD) === districtId) {
+        this.transformBuilding(b);
+      }
+    }
+  }
+
+  damageProp(prop: DestructibleProp, index: number, dmg: number) {
+    prop.hp -= dmg;
+    prop.flashTimer = 85;
+    prop.sprite.setTintFill(0xffffff);
+    prop.sprite.setScale(0.6, 0.48);
+    this.s.fx.spawnDebrisBurst(prop.x, prop.y - 6, 0xef4444, 4, 110);
+
+    if (prop.hp <= 0) {
+      const px = prop.x;
+      const py = prop.y;
+      prop.sprite.destroy();
+      prop.shadow.destroy();
+      this.s.props.splice(index, 1);
+
+      soundEngine.playShatter();
+      haptics.trigger('shatter');
+      this.s.fx.triggerHitStop(24);
+      this.s.fx.safeShake(120, 0.005);
+      this.s.fx.spawnDebrisBurst(px, py, 0x94a3b8, 8, 200);
+      this.s.fx.spawnDebrisBurst(px, py, 0xef4444, 5, 175);
+      this.s.fx.spawnRing(px, py, 56, 0xfacc15, 250);
+      this.s.pickupSys.spawnPickup(px - 10, py, 'xp', 16);
+      this.s.pickupSys.spawnPickup(px + 10, py, 'gratitude', 3);
+      this.s.score += 65;
+      this.s.fx.spawnFloatingText(px, py - 20, '+3 ✦', '#fde047', 16);
+    }
+  }
+
+  /** Prevents Gabriel from ever vanishing behind isometric building roofs! */
+  updateBuildingOcclusion() {
+    let occluded = false;
+    for (const b of this.s.buildings) {
+      const behind =
+        Math.abs(this.s.player.x - b.x) < 76 &&
+        this.s.player.y < b.y + 10 &&
+        this.s.player.y > b.y - 115;
+      const targetAlpha = behind ? 0.42 : 1;
+      b.sprite.alpha = Phaser.Math.Linear(b.sprite.alpha, targetAlpha, 0.18);
+      if (behind) occluded = true;
+    }
+
+    if (!occluded) {
+      if (this.s.playerSilhouette.alpha !== 0) this.s.playerSilhouette.setAlpha(0);
+      return;
+    }
+    this.s.playerSilhouette
+      .setFrame(this.s.player.frame.name)
+      .setPosition(this.s.player.x, this.s.player.y)
+      .setScale(this.s.player.scaleX, this.s.player.scaleY)
+      .setFlipX(this.s.player.flipX)
+      .setRotation(this.s.player.rotation)
+      .setAlpha(0.42);
+  }
+}
