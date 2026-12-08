@@ -106,6 +106,15 @@ Defaults (change any with a PR to this file):
 | 5 | Carry-over | Each map is a fresh run (Lv 1, Solar Pulse). Only meta upgrades and cosmetics carry over. Map 2 starts slightly harder (threat base +15%). |
 | 6 | Map 2 bosses | Flood profiteers: **Rei do Aterro** (landfill/real-estate baron filling the mangroves), **Coronel da Balsa** (ferry monopolist who strands neighborhoods), **Governador-Sombra** (shadow broker selling off the water utility). |
 
+### Interview 6 (after the first real Map 1 clear)
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Victory pause | Bug: a boss chest or card pick unpaused the world under the victory dialog. Now a `victoryHold` keeps it frozen until Finalizar or Prorrogação. |
+| 2 | Progress log | **Local + D1 sync**: every run goes to localStorage, then `/api/runs` (Worker + D1 `solarpunk-runs`) under an anonymous player key that doubles as a sync code. |
+| 3 | Log content | A run card (date, map, result, cause, time, score, %, laws, arsenal, gratitude) and a "Meu histórico" screen: totals, best per map, score trend, recent runs. |
+| 4 | Order | **v4.9** (pause fix + history) ships first, then v5 / Map 2 as planned in interview 5. |
+
 ---
 
 ## v5.0: Map framework (next)
