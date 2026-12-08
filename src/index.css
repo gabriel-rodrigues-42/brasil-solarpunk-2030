@@ -294,11 +294,12 @@
 /* ===== GAMIFIED ANIMATIONS (GPU-Accelerated) ===== */
 
 @keyframes hero-breathe {
+  /* Scale always exceeds |2 × translate|, so no edge of the key art is ever uncovered */
   0%, 100% {
-    transform: translateY(2%) scale(1.03);
+    transform: translateY(0) scale(1.06);
   }
   50% {
-    transform: translateY(0.5%) scale(1.07);
+    transform: translateY(-1%) scale(1.09);
   }
 }
 .animate-hero-breathe {

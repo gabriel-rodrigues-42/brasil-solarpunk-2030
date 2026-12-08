@@ -3,7 +3,7 @@ import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
 import { DISTRICTS } from '../data/districts';
-import { GratitudeCrestIcon, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
+import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
 
 interface TitleScreenProps {
   lang: Lang;
@@ -221,11 +221,11 @@ export function TitleScreen({
               </div>
               <h1 className="game-logo-text mt-1.5 text-[34px] leading-[0.96] tracking-wide">
                 <span className="text-[#fffdf5] block">
-                  {lang === 'pt' ? 'BRASIL SOLARPUNK' : 'SOLARPUNK BRAZIL'}
+                  {tText(UI_STRINGS.titleMain, lang)}
                 </span>
                 <span className="text-[#fde047] text-[38px] inline-block -mt-0.5">2030</span>
               </h1>
-              <p className="mt-1 inline-block rounded-lg bg-[#0d261e]/88 border-[2px] border-[#fde047] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#fffdf5] uppercase shadow-md">
+              <p className="comic-ribbon-gold mt-1.5 rounded-lg px-2.5 py-0.5 text-[10px] font-black tracking-wider uppercase">
                 {tText(UI_STRINGS.subtitle, lang)}
               </p>
             </div>
@@ -234,7 +234,16 @@ export function TitleScreen({
 
         <div className="flex-1" />
 
-        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom">{actionDock}</div>
+        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom">
+          {/* Mobile pitch: Gabriel says what the game is about, right above the CTA */}
+          <div className="animate-dock-up mb-2.5 flex items-center gap-3 pl-0.5">
+            <HeroPortraitBadge mood="coach" className="w-12 h-12" />
+            <p className="comic-speech rounded-xl px-3 py-1.5 text-[13px] font-extrabold leading-snug">
+              {tText(UI_STRINGS.pitch, lang)}
+            </p>
+          </div>
+          {actionDock}
+        </div>
       </div>
 
       {/* DESKTOP WIDESCREEN BALANCED COMIC LOBBY (>= md) — ZERO empty right void! */}
@@ -281,7 +290,7 @@ export function TitleScreen({
                 </div>
                 <h1 className="game-logo-text mt-3 text-5xl lg:text-6xl xl:text-[66px] leading-[0.95]">
                   <span className="text-[#10b981] block">
-                    {lang === 'pt' ? 'BRASIL SOLARPUNK' : 'SOLARPUNK BRAZIL'}
+                    {tText(UI_STRINGS.titleMain, lang)}
                   </span>
                   <span className="text-[#facc15]">2030</span>
                 </h1>

@@ -218,6 +218,13 @@ const SOLAR_BUILDING_KEYS = [
   TEXTURE_KEYS.buildingSolarC,
 ] as const;
 
+/**
+ * Held poses yield to the run cycle above these speeds, so Gabriel never glides
+ * across the ground frozen in a fist-pump or cast frame. Dash always wins.
+ */
+const POSE_RUN_OVERRIDE_SPEED = { victory: 24, majorCast: 60 } as const;
+type HeldPose = keyof typeof POSE_RUN_OVERRIDE_SPEED;
+
 function hotspotLabelText(district: DistrictDef, def: CivicProblemDef, lang: Lang): string {
   return `${district.shortName[lang]} • ${def.title[lang]}`;
 }
@@ -1084,7 +1091,7 @@ export class ArenaScene extends Phaser.Scene {
     this.gratitude -= MUTIRAO_COST;
     this.mutiraoCooldownLeftMs = MUTIRAO_COOLDOWN_MS;
     this.shieldSec = Math.max(this.shieldSec, 2.5);
-    this.playerMajorCastMs = 420;
+    this.triggerPose('majorCast', 420);
     soundEngine.playMutirao();
     haptics.trigger('law');
     this.triggerHitStop(34);
@@ -1224,7 +1231,7 @@ export class ArenaScene extends Phaser.Scene {
     this.addSolarpunkProgress(eff.solarpunkInstant, this.player.x, this.player.y, 650, false);
     this.score += 380;
     this.shieldSec = Math.max(this.shieldSec, 2.2);
-    this.playerMajorCastMs = 450;
+    this.triggerPose('majorCast', 450);
     soundEngine.playLawPassed();
     haptics.trigger('law');
 
@@ -1401,7 +1408,7 @@ export class ArenaScene extends Phaser.Scene {
       if (!this.victoryOffered) {
         this.victoryOffered = true;
         this.paused = true;
-        this.playerVictoryPoseMs = 2800;
+        this.triggerPose('victory', 2800);
         soundEngine.stopMusic();
         gameBus.emit('modal:victory', this.buildRunSummary(true));
       }
@@ -1853,7 +1860,7 @@ export class ArenaScene extends Phaser.Scene {
         }
 
         const isFinal = Boolean(enemy.bossDef?.isFinalBoss);
-        this.playerVictoryPoseMs = 750;
+        this.triggerPose('victory', 750);
         const bark = Phaser.Utils.Array.GetRandom(GABRIEL_BARKS_BOSS);
         this.showVignette(bark[this.lang]);
         this.addSolarpunkProgress(isFinal ? 15 : 8, ex, ey, 540, isFinal);
@@ -2151,9 +2158,9 @@ export class ArenaScene extends Phaser.Scene {
     if (this.dashTimerMs > 0) {
       targetAnim = 'gabriel_dash';
       if (Math.abs(this.dashDirX) > 0.15) this.player.setFlipX(this.dashDirX < 0);
-    } else if (this.playerVictoryPoseMs > 0) {
+    } else if (this.playerVictoryPoseMs > 0 && speedMag <= POSE_RUN_OVERRIDE_SPEED.victory) {
       targetAnim = 'gabriel_victory';
-    } else if (this.playerMajorCastMs > 0) {
+    } else if (this.playerMajorCastMs > 0 && speedMag <= POSE_RUN_OVERRIDE_SPEED.majorCast) {
       targetAnim = 'gabriel_cast';
     } else if (speedMag > 24) {
       targetAnim = runningNorth ? 'gabriel_run_up' : 'gabriel_run_side';
@@ -2182,6 +2189,12 @@ export class ArenaScene extends Phaser.Scene {
     this.player.setDepth(10 + this.player.y / 400);
     this.player.setAlpha(this.invulnMs > 0 && Math.floor(this.invulnMs / 60) % 2 === 0 ? 0.45 : 1);
     this.playerShadow.setPosition(this.player.x, this.player.y + 16);
+  }
+
+  /** Starts (or extends, never shortens) a held victory / major-cast pose. */
+  private triggerPose(kind: HeldPose, ms: number) {
+    if (kind === 'victory') this.playerVictoryPoseMs = Math.max(this.playerVictoryPoseMs, ms);
+    else this.playerMajorCastMs = Math.max(this.playerMajorCastMs, ms);
   }
 
   /** Prevents Gabriel from ever vanishing behind isometric building roofs! */
@@ -3030,7 +3043,7 @@ export class ArenaScene extends Phaser.Scene {
         this.hotspots.splice(i, 1);
 
         this.problemsFixed++;
-        this.playerVictoryPoseMs = 680;
+        this.triggerPose('victory', 680);
 
         // Track named District completion!
         const dp = this.districtProgress[dId];
@@ -3040,7 +3053,7 @@ export class ArenaScene extends Phaser.Scene {
           dp.completed = true;
           this.transformDistrictBuildings(dId);
           this.score += 380;
-          this.playerVictoryPoseMs = 950;
+          this.triggerPose('victory', 950);
           this.addSolarpunkProgress(8, hx, hy, 560, false);
           const doneCount = DISTRICTS.filter((d) => this.districtProgress[d.id].completed).length;
           this.showBanner(
@@ -3123,7 +3136,7 @@ export class ArenaScene extends Phaser.Scene {
           if (this.xp >= this.xpToNext) {
             this.xp -= this.xpToNext;
             this.level++;
-            this.playerVictoryPoseMs = 650;
+            this.triggerPose('victory', 650);
             this.xpToNext = Math.round(this.xpToNext * 1.28 + 25);
             this.openWeaponLevelUpModal();
           }

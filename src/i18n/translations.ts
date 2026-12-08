@@ -14,6 +14,14 @@ export const UI_STRINGS = {
     pt: 'BRASIL SOLARPUNK 2030',
     en: 'SOLARPUNK BRAZIL 2030',
   },
+  titleMain: {
+    pt: 'BRASIL SOLARPUNK',
+    en: 'SOLARPUNK BRAZIL',
+  },
+  pitch: {
+    pt: 'Resolva problemas reais. Enfrente o lobby. Floresça o Brasil!',
+    en: 'Fix real problems. Face the lobby. Make Brazil bloom!',
+  },
   subtitle: {
     pt: 'Gratidão & Reforma',
     en: 'Gratitude & Reform',

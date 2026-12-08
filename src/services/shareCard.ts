@@ -1,4 +1,4 @@
-import type { Lang } from '../i18n/translations';
+import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { RunSummary } from '../game/types';
 
 export function formatTime(sec: number): string {
@@ -128,7 +128,7 @@ export function generateShareCardDataUrl(
   // Main Title
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 66px system-ui, -apple-system, sans-serif';
-  ctx.fillText(lang === 'pt' ? 'BRASIL SOLARPUNK' : 'SOLARPUNK BRAZIL', 78, 192);
+  ctx.fillText(tText(UI_STRINGS.titleMain, lang), 78, 192);
 
   ctx.fillStyle = '#6ee7b7';
   ctx.font = '700 32px system-ui, -apple-system, sans-serif';
