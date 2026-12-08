@@ -393,6 +393,21 @@ function GameHudView({
                   {lv}
                 </span>
               ))}
+              {hud.reviveToken !== 'locked' && (
+                <span
+                  title={
+                    lang === 'pt'
+                      ? 'O povo te levanta: 1 reviver grátis (ganho ao libertar 2 bairros)'
+                      : 'The people lift you up: 1 free revive (earned by liberating 2 districts)'
+                  }
+                  className={`inline-flex items-center gap-1 rounded-xl border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-1.5 py-0.5 text-xs font-black text-[#0d261e] ${
+                    hud.reviveToken === 'ready' ? 'bg-lime-300 animate-pulse' : 'bg-stone-300 opacity-60 line-through'
+                  }`}
+                >
+                  <TokenPovoIcon />
+                  {lang === 'pt' ? 'Reviver' : 'Revive'}
+                </span>
+              )}
               {hud.lawsPassed.length > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-200 border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-2.5 py-0.5 text-xs font-black text-[#0d261e]">
                   {tText(UI_STRINGS.lawsPassed, lang)}: {hud.lawsPassed.length}/{LAWS.length}
@@ -583,5 +598,20 @@ function GameHudView({
         </button>
       </div>
     </div>
+  );
+}
+
+/** "O povo te levanta" token art, with an emoji fallback until the PNG ships. */
+function TokenPovoIcon() {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <span aria-hidden>✊</span>;
+  return (
+    <img
+      src="/assets/icons/token_povo.png"
+      alt=""
+      aria-hidden
+      className="w-4 h-4 object-contain"
+      onError={() => setFailed(true)}
+    />
   );
 }

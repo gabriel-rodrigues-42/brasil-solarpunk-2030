@@ -7,7 +7,6 @@ import type {
   DistrictId,
   HudSnapshot,
   RadarPoint,
-  ReviveOfferPayload,
   RunSummary,
   StartRunConfig,
   WeaponChoiceOption,
@@ -42,7 +41,10 @@ const BASE_DASH_COOLDOWN_MS = 2600;
 const DASH_DURATION_MS = 240;
 const MUTIRAO_COST = 100;
 const MUTIRAO_COOLDOWN_MS = 35000;
-const REVIVE_MAX_COST = 180;
+/** Boss chest ("Baú do Mandato"): level-ups granted per chest. */
+const CHEST_LEVELS = 2;
+const CHEST_TEXTURE_KEY = TEXTURE_KEYS.chestMandato;
+const AIM_TELEGRAPH_MS = 400;
 /** Boss pacing: district triggers only fire after these run times (s), and bosses never chain. */
 const BOSS_MIN_AT_SEC = [60, 150, 270];
 const BOSS_MIN_GAP_SEC = 45;
@@ -106,6 +108,12 @@ interface EnemyEntity {
   exposedSec: number;
   /** Seed Bomb roots: >0 holds the enemy in place (bosses are only slowed). */
   rootedMs: number;
+  /** Influencer shield: >0 cuts incoming damage by 40%. */
+  shieldedMs: number;
+  /** Influencer pulse cadence. */
+  pulseTimerMs: number;
+  /** Placeholder tint when the kind's own sprite sheet isn't loaded. */
+  baseTint: number | null;
   // Merged damage popup accumulator
   pendingDmg: number;
   dmgPopTimerMs: number;
@@ -146,7 +154,7 @@ interface ProjectileEntity {
 
 interface PickupEntity {
   sprite: Phaser.GameObjects.Image;
-  kind: 'xp' | 'gratitude';
+  kind: 'xp' | 'gratitude' | 'chest';
   value: number;
   lifeMs: number;
   bobPhase: number;
@@ -315,7 +323,8 @@ export class ArenaScene extends Phaser.Scene {
   private reachedSolarpunk100 = false;
   private victoryOffered = false;
   private endlessMode = false;
-  private reviveUsed = false;
+  /** Revive token earned by deeds (2nd district liberated). */
+  private reviveToken: 'locked' | 'ready' | 'used' = 'locked';
   private lastDamageSourcePt = 'Lobistas & Mercenários';
   private lastDamageSourceEn = 'Lobbyists & Mercenaries';
   private score = 0;
@@ -323,6 +332,7 @@ export class ArenaScene extends Phaser.Scene {
   /** Difficulty clock (see THREAT_* constants); all enemy scaling reads this, not timeSurvivedSec. */
   private threatSec = 0;
   private bossesDefeated = 0;
+  private chestsOpened = 0;
   private lastFixAtSec = 0;
   private enemiesDefeated = 0;
   private problemsFixed = 0;
@@ -383,6 +393,9 @@ export class ArenaScene extends Phaser.Scene {
   /** Ciclovia Solar trail segments, drawn into one ground-level Graphics. */
   private trailSegs: { x: number; y: number; lifeMs: number }[] = [];
   private trailGfx!: Phaser.GameObjects.Graphics;
+  /** Mercenary aim telegraph lines, redrawn each frame. */
+  private aimGfx!: Phaser.GameObjects.Graphics;
+  private dashDodgeShown = false;
   private trailTickMs = 0;
   private orbitBladeAngle = 0;
   private orbitBladeHitCooldowns = new Map<number, number>();
@@ -514,6 +527,7 @@ export class ArenaScene extends Phaser.Scene {
 
     this.pointerArrow = this.add.graphics().setDepth(84);
     this.trailGfx = this.add.graphics().setDepth(4);
+    this.aimGfx = this.add.graphics().setDepth(8);
     this.cameras.main.startFollow(this.player, true, 0.11, 0.11);
 
     // World-space lighting tint (immune to camera zoom distortion!)
@@ -689,8 +703,6 @@ export class ArenaScene extends Phaser.Scene {
       gameBus.on('cmd:pick_weapon', (wId) => this.applyWeaponChoice(wId)),
       gameBus.on('cmd:pick_passive', (pId) => this.applyPassiveChoice(pId)),
       gameBus.on('cmd:pick_law', (lId) => this.applyLawChoice(lId)),
-      gameBus.on('cmd:accept_revive', () => this.acceptRevive()),
-      gameBus.on('cmd:decline_revive', () => this.finalizeRun(false)),
       gameBus.on('cmd:continue_endless', () => {
         this.endlessMode = true;
         this.paused = false;
@@ -794,18 +806,49 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Light = time of day by phase (dawn → noon → golden hour), deepened by the city's darkness
+   * early and warmed by Solarpunk progress late.
+   */
+  private applyLightOverlay(ratio: number) {
+    const PHASE_LIGHT: Record<number, { color: number; alpha: number }> = {
+      1: { color: 0x1e3a5f, alpha: 0.2 }, // cool blue dawn
+      2: { color: 0xfffbeb, alpha: 0.05 }, // bright, flat noon
+      3: { color: 0xf59e0b, alpha: 0.13 }, // amber golden hour
+    };
+    const phase = Math.min(3, this.bossesDefeated + 1);
+    const base = PHASE_LIGHT[phase];
+    const dark = ratio < 0.45 ? 0.12 * (1 - ratio / 0.45) : 0;
+    const alpha = base.alpha + dark + (ratio >= 0.45 ? 0.04 * ((ratio - 0.45) / 0.55) : 0);
+    this.lightOverlay.setFillStyle(base.color, Math.min(0.32, alpha));
+  }
+
+  /** Boss down → next phase: new enemy type, a new music layer and the light moves on. */
+  private advancePhase() {
+    const phase = Math.min(3, this.bossesDefeated + 1);
+    soundEngine.setMusicPhase(phase);
+    this.applyLightOverlay(Math.min(1, Math.max(0, this.solarpunkPct / 100)));
+    this.cameras.main.flash(500, 255, 236, 179, false);
+    const intro: Record<number, { pt: string; en: string } | undefined> = {
+      2: { pt: 'MEIO-DIA: chegam os INFLUENCERS PAGOS (blindam a multidão — derrube-os primeiro!)', en: 'NOON: PAID INFLUENCERS arrive (they shield the crowd — take them out first!)' },
+      3: { pt: 'ENTARDECER: TROPA DE CHOQUE (escudo frontal — use área, trilha e bombas!)', en: 'GOLDEN HOUR: RIOT ENFORCERS (frontal shield — use area, trails and bombs!)' },
+    };
+    const msg = intro[phase];
+    if (msg) {
+      this.time.delayedCall(3200, () => {
+        if (this.running) this.showVignette(msg[this.lang]);
+      });
+    }
+    track('phase', { phase, t: Math.round(this.timeSurvivedSec) });
+  }
+
   private updateAtmosphere(pct: number) {
     const ratio = Math.min(1, Math.max(0, pct / 100));
     this.groundSolar.setAlpha(ratio);
     this.drawCentralPlaza(ratio);
     soundEngine.setSolarpunkPct(pct);
 
-    if (ratio < 0.45) {
-      this.lightOverlay.setFillStyle(0x0b1622, 0.22 * (1 - ratio / 0.45));
-    } else {
-      const golden = (ratio - 0.45) / 0.55;
-      this.lightOverlay.setFillStyle(0xfef08a, 0.08 * golden);
-    }
+    this.applyLightOverlay(ratio);
 
     const petalAlpha = 0.06 + ratio * 0.78;
     for (const p of this.petals) {
@@ -954,13 +997,14 @@ export class ArenaScene extends Phaser.Scene {
     this.reachedSolarpunk100 = false;
     this.victoryOffered = false;
     this.endlessMode = false;
-    this.reviveUsed = false;
+    this.reviveToken = 'locked';
     this.lastDamageSourcePt = 'Lobistas & Mercenários';
     this.lastDamageSourceEn = 'Lobbyists & Mercenaries';
     this.score = 0;
     this.timeSurvivedSec = 0;
     this.threatSec = 0;
     this.bossesDefeated = 0;
+    this.chestsOpened = 0;
     this.lastFixAtSec = 0;
     this.enemiesDefeated = 0;
     this.problemsFixed = 0;
@@ -1030,6 +1074,7 @@ export class ArenaScene extends Phaser.Scene {
 
     this.running = true;
     this.paused = false;
+    soundEngine.setMusicPhase(1);
     soundEngine.startMusic();
     haptics.trigger('tap');
     this.emitHud();
@@ -1070,6 +1115,69 @@ export class ArenaScene extends Phaser.Scene {
     return this.passedLaws.includes(evo.requiredLaw) || (this.passiveLevels[evo.pairedPassive] ?? 0) > 0;
   }
 
+  /**
+   * Baú do Mandato: the boss payoff. Spends `CHEST_LEVELS` level-ups on the highest-level
+   * owned weapons (so builds focus instead of spreading), and if a weapon is maxed but missing
+   * its paired item, hands over that item so it evolves on the spot.
+   */
+  private openMandateChest(x: number, y: number) {
+    this.chestsOpened++;
+    const gained: string[] = [];
+    for (let n = 0; n < CHEST_LEVELS; n++) {
+      const upgradable = WEAPONS.filter((w) => {
+        const lv = this.weaponLevels[w.id] ?? 0;
+        return lv > 0 && lv < w.maxLevel;
+      }).sort((a, b) => (this.weaponLevels[b.id] ?? 0) - (this.weaponLevels[a.id] ?? 0));
+      // The n-th level goes to the n-th best weapon, so the top 2 grow together.
+      const pick = upgradable[Math.min(n, upgradable.length - 1)];
+      if (!pick) break;
+      this.weaponLevels[pick.id] = (this.weaponLevels[pick.id] ?? 0) + 1;
+      if (pick.id === 'dumont_blades') this.syncOrbitBlades();
+      gained.push(pick.name[this.lang]);
+    }
+
+    // Evolution catalyst: a maxed weapon whose pairing is still missing gets its paired item.
+    const passiveSlotsFree = this.ownedCount(this.passiveLevels) < MAX_PASSIVE_SLOTS;
+    let catalyst: string | null = null;
+    for (const w of WEAPONS) {
+      if (!w.evolution || this.evolvedWeapons.has(w.id)) continue;
+      if ((this.weaponLevels[w.id] ?? 0) < w.maxLevel || this.canEvolve(w.evolution)) continue;
+      if (!passiveSlotsFree) break;
+      const pdef = PASSIVES_BY_ID[w.evolution.pairedPassive];
+      this.applyPassiveChoice(pdef.id);
+      catalyst = `${pdef.icon} ${pdef.name[this.lang]}`;
+      break;
+    }
+    const evolvedBefore = this.evolvedWeapons.size;
+    this.checkWeaponEvolutions();
+    const evolvedNow = this.evolvedWeapons.size > evolvedBefore;
+
+    track('chest_opened', { n: this.chestsOpened, levels: gained.length, evolved: evolvedNow });
+    this.triggerHitStop(60);
+    this.safeShake(220, 0.008);
+    haptics.trigger('law');
+    soundEngine.playLawPassed();
+    this.spawnRing(x, y, 240, 0xfacc15, 650);
+    this.spawnRing(x, y, 150, 0xfde047, 420);
+    this.spawnDebrisBurst(x, y, 0xfacc15, 14, 260);
+    this.triggerPose('victory', 900);
+    if (!evolvedNow) {
+      this.showBanner(this.lang === 'pt' ? `BAÚ DO MANDATO! +${gained.length} níveis` : `MANDATE CHEST! +${gained.length} levels`);
+    }
+    gained.forEach((name, k) => {
+      this.time.delayedCall(k * 260, () => {
+        this.spawnFloatingText(this.player.x, this.player.y - 46 - k * 4, `⬆ ${name}`, '#fde047', 16);
+      });
+    });
+    if (catalyst) {
+      this.time.delayedCall(gained.length * 260, () => {
+        this.spawnFloatingText(this.player.x, this.player.y - 70, catalyst!, '#86efac', 16);
+      });
+    }
+    this.paused = false;
+    this.emitHud();
+  }
+
   private checkWeaponEvolutions() {
     for (const w of WEAPONS) {
       if (!w.evolution) continue;
@@ -1093,6 +1201,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.dashCooldownLeftMs > 0 || this.dashTimerMs > 0) return;
 
     this.dashTimerMs = DASH_DURATION_MS;
+    this.dashDodgeShown = false;
     this.dashCooldownLeftMs = this.dashCooldownMaxMs;
     this.dashGhostTimerMs = 0;
     this.invulnMs = Math.max(this.invulnMs, DASH_DURATION_MS + 150);
@@ -1340,16 +1449,36 @@ export class ArenaScene extends Phaser.Scene {
       }
 
       const ownedCount = this.ownedCount(this.weaponLevels);
+      // Focus: the two highest-level weapons get priority so evolutions actually happen.
+      const focus = new Set(
+        (Object.entries(this.weaponLevels) as [WeaponId, number][])
+          .filter(([, lv]) => lv > 0)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 2)
+          .map(([id]) => id),
+      );
+      // Items that complete a focused weapon's evolution pairing are worth grabbing early.
+      const wantedPassives = new Set(
+        WEAPONS.filter((w) => focus.has(w.id) && w.evolution && !this.canEvolve(w.evolution)).map(
+          (w) => w.evolution!.pairedPassive,
+        ),
+      );
       // Passives: worth a little less than levelling a weapon, so early damage isn't diluted.
       const bestPassive = passiveCandidates
-        .map((c) => ({ opt: c, score: (c.isNew ? 46 : 30) - c.nextLevel * 4 + Math.random() * 18 }))
+        .map((c) => ({
+          opt: c,
+          score:
+            (c.isNew ? 46 : 30) - c.nextLevel * 4 + (wantedPassives.has(c.passiveId) ? 70 : 0) + Math.random() * 18,
+        }))
         .sort((a, b) => b.score - a.score)[0];
       const scored = candidates
         .map((c) => {
           let score = 0;
           if (c.willEvolve) score += 1000;
-          if (c.isNew && ownedCount < 4) score += 320;
-          else if (c.isNew) score += 160;
+          // Fill to 3 weapons fast; the 4th slot is a late luxury, not a dilution.
+          if (c.isNew && ownedCount < 3) score += 320;
+          else if (c.isNew) score += 40;
+          if (focus.has(c.weaponId)) score += 45;
           score += 60 - c.nextLevel * 8;
           return { opt: c, score: score + Math.random() * 12 };
         })
@@ -1697,6 +1826,9 @@ export class ArenaScene extends Phaser.Scene {
       bossChargeVy: 0,
       exposedSec: 0,
       rootedMs: 0,
+      shieldedMs: 0,
+      pulseTimerMs: 0,
+      baseTint: null,
       pendingDmg: 0,
       dmgPopTimerMs: 0,
     });
@@ -1746,29 +1878,45 @@ export class ArenaScene extends Phaser.Scene {
       lobbyist: 0.27,
       mercenary: 0.29,
       disinfo_bot: 0.24,
+      influencer: 0.27,
+      enforcer: 0.31,
       boss_baron: 0.46,
     };
     const animMap: Record<EnemyKind, string> = {
       lobbyist: 'enemy_lobbyist_run',
       mercenary: 'enemy_mercenary_run',
       disinfo_bot: 'enemy_bot_hover',
+      influencer: 'enemy_influencer_run',
+      enforcer: 'enemy_enforcer_run',
       boss_baron: 'enemy_boss_walk',
     };
     const baseScale = scaleMap[kind] * (isElite ? 1.32 : 1);
+    // Phase-pack enemies fall back to a tinted lobbyist/mercenary until their own sheet ships.
+    let textureKey = def.textureKey;
+    let animKey = animMap[kind];
+    let baseTint: number | null = null;
+    if (!this.textures.exists(textureKey) || !this.anims.exists(animKey)) {
+      const fallback = kind === 'enforcer' ? 'mercenary' : 'lobbyist';
+      textureKey = ENEMIES[fallback].textureKey;
+      animKey = animMap[fallback];
+      baseTint = kind === 'enforcer' ? 0x93c5fd : 0xe9a8ff;
+    }
 
     const shadow = this.add
       .image(x, y + 20, TEXTURE_KEYS.shadowOval)
       .setScale(isElite ? 1.0 : 0.72)
       .setDepth(5);
     const sprite = this.add
-      .sprite(x, y, def.textureKey, 0)
+      .sprite(x, y, textureKey, 0)
       .setScale(baseScale)
       .setOrigin(0.5, 0.78)
       .setDepth(10 + y / 400);
-    sprite.play(animMap[kind]);
+    sprite.play(animKey);
 
     if (isElite) {
       sprite.setTint(0xfde047);
+    } else if (baseTint !== null) {
+      sprite.setTint(baseTint);
     }
 
     const maxHp = Math.round(def.baseHp * hpScale);
@@ -1798,21 +1946,36 @@ export class ArenaScene extends Phaser.Scene {
       bossChargeVy: 0,
       exposedSec: 0,
       rootedMs: 0,
+      shieldedMs: 0,
+      pulseTimerMs: Phaser.Math.Between(800, 1800),
+      baseTint,
       pendingDmg: 0,
       dmgPopTimerMs: 0,
     });
   }
 
-  private spawnPickup(x: number, y: number, kind: 'xp' | 'gratitude', value: number) {
-    const sprite = this.add
-      .image(x, y, kind === 'gratitude' ? TEXTURE_KEYS.gratitudeStar : TEXTURE_KEYS.xpOrb)
-      .setScale(kind === 'gratitude' ? 0.95 : 0.85)
-      .setDepth(9);
+  private spawnPickup(x: number, y: number, kind: 'xp' | 'gratitude' | 'chest', value: number) {
+    let sprite: Phaser.GameObjects.Image;
+    if (kind === 'chest') {
+      const hasArt = this.textures.exists(CHEST_TEXTURE_KEY);
+      sprite = this.add
+        .image(x, y, hasArt ? CHEST_TEXTURE_KEY : TEXTURE_KEYS.gratitudeStar)
+        .setDepth(9);
+      if (!hasArt) sprite.setTint(0xf59e0b);
+      sprite.setData('chestBase', hasArt ? 96 / Math.max(sprite.width, 1) : 2.2);
+      this.spawnRing(x, y, 90, 0xfacc15, 600);
+    } else {
+      sprite = this.add
+        .image(x, y, kind === 'gratitude' ? TEXTURE_KEYS.gratitudeStar : TEXTURE_KEYS.xpOrb)
+        .setScale(kind === 'gratitude' ? 0.95 : 0.85)
+        .setDepth(9);
+    }
     this.pickups.push({
       sprite,
       kind,
       value,
-      lifeMs: kind === 'gratitude' ? 30000 : 24000,
+      // Chests never expire: they are the build payoff for beating a boss.
+      lifeMs: kind === 'chest' ? Number.POSITIVE_INFINITY : kind === 'gratitude' ? 30000 : 24000,
       bobPhase: Phaser.Math.FloatBetween(0, Math.PI * 2),
     });
   }
@@ -1949,9 +2112,19 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
+  /** Tint an enemy rests at between hit flashes (elite > shielded > exposed > placeholder). */
+  private applyEnemyRestTint(e: EnemyEntity) {
+    if (e.isElite) e.sprite.setTint(0xfde047);
+    else if (e.shieldedMs > 0) e.sprite.setTint(0xc084fc);
+    else if (e.exposedSec > 0) e.sprite.setTint(0x7dd3fc);
+    else if (e.baseTint !== null) e.sprite.setTint(e.baseTint);
+    else e.sprite.clearTint();
+  }
+
   private damageEnemy(enemy: EnemyEntity, index: number, rawDamage: number) {
     const exposedMult = enemy.exposedSec > 0 ? 1.3 : 1;
-    const dmg = Math.max(1, Math.round(rawDamage * exposedMult));
+    const shieldMult = enemy.shieldedMs > 0 ? 0.6 : 1;
+    const dmg = Math.max(1, Math.round(rawDamage * exposedMult * shieldMult));
     enemy.hp -= dmg;
     enemy.flashTimer = 90;
     enemy.sprite.setTintFill(0xffffff);
@@ -2019,6 +2192,8 @@ export class ArenaScene extends Phaser.Scene {
           const a = (k / 6) * Math.PI * 2;
           this.spawnPickup(ex + Math.cos(a) * 38, ey + Math.sin(a) * 38, 'gratitude', 6);
         }
+        this.spawnPickup(ex, ey, 'chest', 3);
+        this.advancePhase();
 
         const isFinal = Boolean(enemy.bossDef?.isFinalBoss);
         this.triggerPose('victory', 750);
@@ -2059,36 +2234,25 @@ export class ArenaScene extends Phaser.Scene {
     }
 
     if (this.hp <= 0) {
-      if (!this.reviveUsed && this.gratitude >= this.getReviveCost()) {
-        this.paused = true;
-        soundEngine.stopMusic();
-        const offer: ReviveOfferPayload = {
-          cost: this.getReviveCost(),
-          gratitude: this.gratitude,
-          canAfford: true,
-          causeOfDeathPt: this.lastDamageSourcePt,
-          causeOfDeathEn: this.lastDamageSourceEn,
-        };
-        gameBus.emit('modal:revive', offer);
+      if (this.reviveToken === 'ready') {
+        this.revivedByThePeople();
       } else {
         this.finalizeRun(false);
       }
     }
   }
 
-  private acceptRevive() {
-    const cost = this.getReviveCost();
-    if (this.reviveUsed || this.gratitude < cost) {
-      this.finalizeRun(false);
-      return;
-    }
-    this.reviveUsed = true;
-    this.gratitude -= cost;
+  /** Auto-revive paid for by deeds: the liberated districts carry Gabriel back up. */
+  private revivedByThePeople() {
+    this.reviveToken = 'used';
+    track('revive', { t: Math.round(this.timeSurvivedSec), cause: this.lastDamageSourceEn });
     this.hp = Math.round(this.maxHp * 0.75);
     this.shieldSec = 3.5;
     this.invulnMs = 1500;
-    this.paused = false;
-    soundEngine.startMusic();
+    this.triggerHitStop(120);
+    this.safeShake(320, 0.012);
+    this.spawnRing(this.player.x, this.player.y, 320, 0xfde047, 700);
+    this.triggerPose('victory', 1100);
     soundEngine.playLawPassed();
     haptics.trigger('law');
 
@@ -2101,7 +2265,7 @@ export class ArenaScene extends Phaser.Scene {
     }
     this.triggerShockwave(this.player.x, this.player.y, 260, 80, 360, 0x34d399, false);
     this.showBanner(
-      this.lang === 'pt' ? 'SEGUNDA CHANCE! A luta segue firme!' : 'SECOND CHANCE! Back in the fight!',
+      this.lang === 'pt' ? 'O POVO TE LEVANTA! A luta segue!' : 'THE PEOPLE LIFT YOU UP! Fight on!',
     );
     this.emitHud();
   }
@@ -2512,11 +2676,6 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
-  /** First (only) revive: cheap early, full price by the final phase — min(180, 60 + 40 × phase). */
-  private getReviveCost() {
-    return Math.min(REVIVE_MAX_COST, 60 + 40 * this.currentPhase());
-  }
-
   private currentPhase(): 1 | 2 | 3 {
     const activeBoss = this.enemies.some((e) => e.isBoss);
     return Math.min(3, Math.max(1, this.nextBossStageIdx + (activeBoss ? 0 : 1))) as 1 | 2 | 3;
@@ -2616,6 +2775,9 @@ export class ArenaScene extends Phaser.Scene {
         let kind: EnemyKind = 'lobbyist';
         if (this.threatSec > 65 && roll < 0.22) kind = 'disinfo_bot';
         else if (this.threatSec > 45 && roll < 0.38) kind = 'mercenary';
+        // Phase escalation: each boss kill adds a new enemy type to the mix.
+        else if (this.bossesDefeated >= 1 && roll < 0.46) kind = 'influencer';
+        else if (this.bossesDefeated >= 2 && roll < 0.56) kind = 'enforcer';
         this.spawnEnemy(kind, false);
       }
     }
@@ -3035,6 +3197,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private updateEnemies(dtMs: number, dtSec: number) {
+    this.aimGfx.clear();
     const bulletDmg = 7 + Math.floor((this.threatSec / 60) * 1.1);
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -3042,6 +3205,28 @@ export class ArenaScene extends Phaser.Scene {
       if (!e) continue;
 
       if (e.exposedSec > 0) e.exposedSec = Math.max(0, e.exposedSec - dtSec);
+      if (e.shieldedMs > 0) {
+        e.shieldedMs -= dtMs;
+        if (e.shieldedMs <= 0 && e.flashTimer <= 0) this.applyEnemyRestTint(e);
+      }
+
+      // Influencer: pulses a shield onto every enemy nearby (purple ring = shielded crowd).
+      if (e.kind === 'influencer') {
+        e.pulseTimerMs -= dtMs;
+        if (e.pulseTimerMs <= 0) {
+          e.pulseTimerMs = 3200;
+          e.shootAnimTimerMs = 420;
+          const R = 210;
+          this.spawnRing(e.sprite.x, e.sprite.y, R, 0xc084fc, 420);
+          for (const o of this.enemies) {
+            if (o === e || o.isBoss) continue;
+            if (Math.hypot(o.sprite.x - e.sprite.x, o.sprite.y - e.sprite.y) <= R) {
+              o.shieldedMs = 3600;
+              if (o.flashTimer <= 0) this.applyEnemyRestTint(o);
+            }
+          }
+        }
+      }
 
       // Flush merged damage numbers cleanly
       if (e.pendingDmg > 0) {
@@ -3061,13 +3246,11 @@ export class ArenaScene extends Phaser.Scene {
       if (e.flashTimer > 0) {
         e.flashTimer -= dtMs;
         if (e.flashTimer <= 0) {
-          if (e.isElite) e.sprite.setTint(0xfde047);
-          else if (e.exposedSec > 0) e.sprite.setTint(0x7dd3fc);
-          else e.sprite.clearTint();
+          this.applyEnemyRestTint(e);
         }
       }
 
-      const walkBob = e.kind === 'mercenary' || e.isBoss ? Math.sin(this.timeSurvivedSec * 9.5 + e.wobbleSeed) * 0.045 : 0;
+      const walkBob = e.kind === 'mercenary' || e.kind === 'influencer' || e.kind === 'enforcer' || e.isBoss ? Math.sin(this.timeSurvivedSec * 9.5 + e.wobbleSeed) * 0.045 : 0;
       e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 - walkBob), 0.2);
       e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + walkBob), 0.2);
 
@@ -3112,6 +3295,11 @@ export class ArenaScene extends Phaser.Scene {
         // Keep mercenaries well inside portrait screen width!
         moveVx *= 0.25;
         moveVy *= 0.25;
+      } else if (e.kind === 'influencer' && dist < 240) {
+        // Influencers hang back behind their crowd and back off when approached.
+        const back = dist < 170 ? -0.7 : 0.1;
+        moveVx *= back;
+        moveVy *= back;
       }
 
       e.sprite.x += (moveVx + e.vxKnock) * dtSec;
@@ -3161,6 +3349,13 @@ export class ArenaScene extends Phaser.Scene {
       const def = ENEMIES[e.kind];
       if (def.shoots && def.shootCooldownMs) {
         e.shootTimer -= dtMs;
+        if (!e.isBoss && e.shootTimer > 0 && e.shootTimer <= AIM_TELEGRAPH_MS && dist < 560) {
+          // Fair mercenaries: a red aim line for the last 0.4 s before each shot.
+          const k = 1 - e.shootTimer / AIM_TELEGRAPH_MS;
+          const len = Math.min(dist, 340);
+          this.aimGfx.lineStyle(1.5 + k * 2, 0xef4444, 0.25 + k * 0.55);
+          this.aimGfx.lineBetween(e.sprite.x, e.sprite.y - 14, e.sprite.x + nx * len, e.sprite.y - 14 + ny * len);
+        }
         if (e.shootTimer <= 0 && dist < 560) {
           const baseAng = Math.atan2(dy, dx);
           if (e.isBoss) {
@@ -3257,6 +3452,16 @@ export class ArenaScene extends Phaser.Scene {
         }
 
         if (Math.hypot(this.player.x - p.sprite.x, this.player.y - p.sprite.y) <= 18 + p.radius) {
+          if (this.dashTimerMs > 0) {
+            // Dash i-frames: the bullet passes through, and we say so loudly so players learn it.
+            if (!this.dashDodgeShown) {
+              this.dashDodgeShown = true;
+              this.spawnRing(this.player.x, this.player.y, 46, 0xe0f2fe, 220);
+              this.spawnFloatingText(this.player.x, this.player.y - 40, this.lang === 'pt' ? 'DESVIOU!' : 'DODGED!', '#e0f2fe', 15);
+              soundEngine.playRicochet();
+            }
+            continue;
+          }
           this.damagePlayer(p.damage, 'Tiro de Mercenário', 'Mercenary Fire');
           p.sprite.destroy();
           this.projectiles.splice(i, 1);
@@ -3299,7 +3504,19 @@ export class ArenaScene extends Phaser.Scene {
               e.vyKnock += (p.vy / spd) * 170 * kbResist;
               const hitX = e.sprite.x;
               const hitY = e.sprite.y;
-              this.damageEnemy(e, ei, p.damage);
+              let projDmg = p.damage;
+              if (e.kind === 'enforcer') {
+                // Riot shield faces the player: shots arriving from the player's side are mostly blocked.
+                const fx = e.sprite.x - this.player.x;
+                const fy = e.sprite.y - this.player.y;
+                const fd = Math.max(1, Math.hypot(fx, fy));
+                if ((p.vx / spd) * (fx / fd) + (p.vy / spd) * (fy / fd) > 0.35) {
+                  projDmg = Math.max(1, Math.round(projDmg * 0.25));
+                  e.shootAnimTimerMs = 200;
+                  this.spawnDebrisBurst(hitX, hitY, 0x93c5fd, 3, 110);
+                }
+              }
+              this.damageEnemy(e, ei, projDmg);
 
               // Evolution: Rede Elétrica Nacional chain lightning jumps to 2 nearby enemies!
               if (p.chainLightning) {
@@ -3410,6 +3627,16 @@ export class ArenaScene extends Phaser.Scene {
           this.triggerPose('victory', 950);
           this.addSolarpunkProgress(8, hx, hy, 560, false);
           const doneCount = this.completedDistrictCount();
+          if (doneCount >= 2 && this.reviveToken === 'locked') {
+            this.reviveToken = 'ready';
+            this.time.delayedCall(2600, () => {
+              if (!this.running) return;
+              this.showBanner(
+                this.lang === 'pt' ? 'O POVO ESTÁ COM VOCÊ: 1 reviver garantido!' : 'THE PEOPLE HAVE YOUR BACK: 1 free revive!',
+              );
+              this.spawnRing(this.player.x, this.player.y, 160, 0x86efac, 520);
+            });
+          }
           this.showBanner(
             this.lang === 'pt'
               ? `BAIRRO ILUMINADO: ${dDef.name.pt.toUpperCase()} (${doneCount}/4)!`
@@ -3461,7 +3688,12 @@ export class ArenaScene extends Phaser.Scene {
       const p = this.pickups[i];
       p.lifeMs -= dtMs;
       p.bobPhase += dtSec * 5;
-      p.sprite.setScale((p.kind === 'gratitude' ? 0.95 : 0.82) + Math.sin(p.bobPhase) * 0.08);
+      if (p.kind === 'chest') {
+        const base = (p.sprite.getData('chestBase') as number) ?? 1;
+        p.sprite.setScale(base * (1 + Math.sin(p.bobPhase) * 0.06));
+      } else {
+        p.sprite.setScale((p.kind === 'gratitude' ? 0.95 : 0.82) + Math.sin(p.bobPhase) * 0.08);
+      }
       if (p.lifeMs <= 0) {
         p.sprite.destroy();
         this.pickups.splice(i, 1);
@@ -3471,16 +3703,18 @@ export class ArenaScene extends Phaser.Scene {
       const dx = this.player.x - p.sprite.x;
       const dy = this.player.y - p.sprite.y;
       const dist = Math.hypot(dx, dy);
-      const magnetR = (p.kind === 'gratitude' ? 260 : 200) * this.magnetMult;
+      const magnetR = p.kind === 'chest' ? 70 : (p.kind === 'gratitude' ? 260 : 200) * this.magnetMult;
 
       if (dist < magnetR && dist > 1) {
-        const pullSpeed = p.kind === 'gratitude' ? 520 : 440;
+        const pullSpeed = p.kind === 'chest' ? 220 : p.kind === 'gratitude' ? 520 : 440;
         p.sprite.x += (dx / dist) * pullSpeed * dtSec;
         p.sprite.y += (dy / dist) * pullSpeed * dtSec;
       }
 
-      if (dist < 28) {
-        if (p.kind === 'xp') {
+      if (dist < (p.kind === 'chest' ? 40 : 28)) {
+        if (p.kind === 'chest') {
+          this.openMandateChest(p.sprite.x, p.sprite.y);
+        } else if (p.kind === 'xp') {
           this.xp += Math.round(p.value * this.xpMult);
           soundEngine.playXpPickup();
           if (this.xp >= this.xpToNext) {
@@ -3658,6 +3892,7 @@ export class ArenaScene extends Phaser.Scene {
       })),
       currentDistrictId: getDistrictIdForPos(this.player.x, this.player.y, HALF_WORLD),
       phase: this.currentPhase(),
+      reviveToken: this.reviveToken,
       autoUpgrade: this.autoUpgrade,
       autoUpgradeToast: this.autoUpgradeToast,
     };

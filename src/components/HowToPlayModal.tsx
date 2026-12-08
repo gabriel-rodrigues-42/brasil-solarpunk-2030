@@ -65,8 +65,8 @@ export function HowToPlayModal({ lang, onClose }: HowToPlayModalProps) {
             </p>
             <p className="text-[11px] sm:text-xs text-sky-900 font-bold mt-1 leading-snug">
               {lang === 'pt'
-                ? 'Até 4 armas + 4 itens. Arma no Nv. 5 + seu item par (ou lei) = ★ EVOLUÇÃO.'
-                : 'Up to 4 weapons + 4 items. A Lv 5 weapon + its paired item (or law) = ★ EVOLUTION.'}
+                ? 'Até 4 armas + 4 itens. Arma no Nv. 5 + seu item par (ou lei) = ★ EVOLUÇÃO. Cada chefe deixa um Baú do Mandato. Libertar 2 bairros dá 1 reviver.'
+                : 'Up to 4 weapons + 4 items. A Lv 5 weapon + its paired item (or law) = ★ EVOLUTION. Every boss drops a Mandate Chest. Liberating 2 districts earns 1 revive.'}
             </p>
           </div>
         </div>

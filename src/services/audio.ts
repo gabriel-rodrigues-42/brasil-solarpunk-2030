@@ -36,6 +36,8 @@ class SoundEngine {
   private grooveStep = 0;
   private birdTimerId: number | null = null;
   private solarpunkPct = 0;
+  /** Run phase (1–3): each boss kill stacks another groove layer. */
+  private musicPhase = 1;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -66,6 +68,11 @@ class SoundEngine {
 
   isMuted(): boolean {
     return this.muted || this.forceSilent;
+  }
+
+  /** Phase 2 adds an agogô bell call; phase 3 adds a driving surdo + caixa backbeat. */
+  setMusicPhase(phase: number) {
+    this.musicPhase = Math.max(1, Math.min(3, Math.round(phase)));
   }
 
   setSolarpunkPct(pct: number) {
@@ -229,6 +236,15 @@ class SoundEngine {
       // Delicate ganzá / brushed shaker
       const accent = step === 3 || step === 11 ? 0.045 : 0.022;
       this.playFilteredNoise(0.04, 4200, 2600, 'bandpass', accent, 2.4);
+    }
+    if (this.musicPhase >= 2 && (step === 2 || step === 5 || step === 10)) {
+      // Agogô: two-tone metallic bell call
+      const hi = step === 5 ? 1320 : 990;
+      this.playPluck(hi, 0.16, 0.022);
+    }
+    if (this.musicPhase >= 3) {
+      if (step % 4 === 0) this.playSubThump(120, 52, 0.18, 0.05); // surdo marcação
+      if (step === 4 || step === 12) this.playFilteredNoise(0.07, 2400, 1600, 'bandpass', 0.05, 1.6); // caixa
     }
     // Gentle warm marimba accent every 2 bars once Solarpunk >= 25%
     if (solar >= 0.25 && (step === 0 || step === 10)) {

@@ -21,13 +21,13 @@ Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 
 | Area | State |
 |---|---|
-| Core loop | Kill for XP, do good deeds for Gratitude, spend Gratitude on heals, allies, laws and the revive. 4 districts, 3 bosses. |
+| Core loop | Kill for XP, do good deeds for Gratitude, spend Gratitude on heals, allies and laws. Deeds also earn the one revive. 4 districts, 3 bosses, 3 phases. |
 | Bosses | Telegraphed (4 s). Never chain (45 s gap). Time floors 1:00 / 2:30 / 4:30. 15 s arena lock with a countdown. |
 | Pacing | Threat clock follows mandate progress, plus stall pressure. A full mandate takes about 4–5 min (bots). The `idle` bot dies at 1:14. |
 | Score | Deeds beat kills: kills ×0.4, fix 600, district 1500, law 800, boss 1500. |
 | Build | 4 weapon + 4 passive slots. 7 weapons, 6 passives. Every weapon evolves at Lv 5 with its paired passive or its law. |
 | Ship-readiness | CI (build + headless smoke) ✅. Pages deploy workflow ✅ (waits on Cloudflare setup). Absolute OG ✅. Cookieless PostHog ✅ (waits on key). |
-| PRs | #1–#4 merged. **#5** (pacing + build depth) open, CI green. |
+| PRs | #1–#7 merged. v4.6 (payoff & phases) in review. |
 
 ### Still open from v4.4 / v4.5
 
@@ -72,6 +72,16 @@ Defaults (change any with a PR to this file):
 - Map unlocks are saved on the device, like meta upgrades.
 - Every map's bosses use the 1:00 / 2:30 / 4:30 floors and never chain.
 - Map 3 deeds: put out a fire, replant, free workers, sink a dredge.
+
+### Interview 3 (v4.6 "Payoff & Phases")
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Priority | Make the build pay off before adding maps. |
+| 2 | Payoff | **Baú do Mandato**: every boss drops a chest that gives +1 level to each of the top 2 weapons. If a Lv 5 weapon is missing its paired item, the chest hands it over so the weapon evolves on the spot. Auto-picks focus on the 2 best weapons and stop filling the 4th slot early. |
+| 3 | Revive | **Earned by deeds**: liberating the 2nd district grants "O povo te levanta", one auto-revive per run (shown on the HUD). The Gratitude-cost revive is gone. |
+| 4 | Phases | Each boss kill opens a phase: a new enemy (Phase 2 **Influencer Pago** shields the crowd by −40%; Phase 3 **Tropa de Choque** blocks 75% of frontal shots), a new music layer (agogô, then surdo + caixa), and a light shift (dawn → noon → golden hour). |
+| 5 | Fairness | Mercenaries show a red aim line for 0.4 s before each shot. Dashing through a bullet shows "DESVIOU!" so players learn about the i-frames. |
 
 ---
 

@@ -11,7 +11,7 @@ A mobile-web-first, top-down action-survival roguelite, inspired by the open pub
 
 - **Enemies** (lobbyists, mercenaries, disinfo bots, mandate bosses) drop **XP**, which levels up your weapons. They never drop Gratitude.
 - **Good deeds** drop **Gratitude (✦)**: fixing civic hotspots such as notary queues, solar microgrids, rigged contracts, school labs and polluted streams. Each fix also turns the city greener, toward 100% Solarpunk.
-- **Spending Gratitude:** healing, allies, laws (real proposals with links), Mutirão, or the one-time revive.
+- **Spending Gratitude:** healing, allies, laws (real proposals with links) or Mutirão. Liberating a 2nd district earns one free revive ("O povo te levanta").
 - **The mandate:**
   - complete all 4 districts (NW/NE/SW/SE) and survive 3 telegraphed bosses;
   - bosses arrive by district progress after time floors (1:00 / 2:30 / 4:30), never within 45 s of each other;
@@ -73,7 +73,7 @@ docs/                      ROADMAP.md and audits/
 ```
 
 **Where to change things:**
-- Tuning lives in `src/data/*` (content) and the constants at the top of `ArenaScene.ts`: boss pacing, arena lock, revive.
+- Tuning lives in `src/data/*` (content) and the constants at the top of `ArenaScene.ts`: boss pacing, arena lock, boss chest.
 - New UI text goes in `src/i18n/translations.ts` in both languages.
 - The scene and React talk only through `gameBus`. Add new events to `EventMap` in `eventBus.ts`.
 

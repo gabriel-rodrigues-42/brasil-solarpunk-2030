@@ -25,7 +25,7 @@ export const BOSS_ROSTER: BossStageDef[] = [
     isFinalBoss: false,
     name: { pt: 'O Barão do Aditivo', en: 'The Kickback Baron' },
     subtitle: { pt: 'Chefe da Fase 2 • Mestre das Obras Superfaturadas', en: 'Phase 2 Boss • Master of Inflated Contracts' },
-    baseHp: 3750,
+    baseHp: 6000,
   },
   {
     stage: 3,
@@ -33,7 +33,7 @@ export const BOSS_ROSTER: BossStageDef[] = [
     isFinalBoss: true,
     name: { pt: 'O Cartel da Burocracia', en: 'The Bureaucracy Cartel' },
     subtitle: { pt: 'CHEFE FINAL • Derrote para 100% Solarpunk!', en: 'FINAL BOSS • Defeat for 100% Solarpunk!' },
-    baseHp: 6300,
+    baseHp: 11000,
   },
 ];
 

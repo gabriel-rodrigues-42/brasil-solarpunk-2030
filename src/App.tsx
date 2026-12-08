@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
-import { Sparkles, Trophy } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import { createSolarpunkGame } from './game/createGame';
 import { gameBus } from './game/eventBus';
 import type {
   ChoiceModalPayload,
-  ReviveOfferPayload,
   RunSummary,
   StartRunConfig,
 } from './game/types';
@@ -20,7 +19,7 @@ import { PauseModal } from './components/PauseModal';
 import { GameOverModal } from './components/GameOverModal';
 import { CivicHubModal } from './components/CivicHubModal';
 import { HowToPlayModal } from './components/HowToPlayModal';
-import { GratitudeCrestIcon, HeroPortraitBadge } from './components/GameIcons';
+import { HeroPortraitBadge } from './components/GameIcons';
 import { LAWS_BY_ID, type LawId } from './data/laws';
 import type { WeaponId } from './data/weapons';
 import type { CosmeticId } from './data/cosmetics';
@@ -48,7 +47,6 @@ export function App() {
   const [screen, setScreen] = useState<ScreenState>('title');
   const [paused, setPaused] = useState(false);
   const [choice, setChoice] = useState<ChoiceModalPayload | null>(null);
-  const [reviveOffer, setReviveOffer] = useState<ReviveOfferPayload | null>(null);
   const [victorySummary, setVictorySummary] = useState<RunSummary | null>(null);
   const [summary, setSummary] = useState<RunSummary | null>(null);
   const [prevBestBeforeRun, setPrevBestBeforeRun] = useState(0);
@@ -84,11 +82,9 @@ export function App() {
         }
       }),
       gameBus.on('modal:choice', (payload) => setChoice(payload)),
-      gameBus.on('modal:revive', (offer) => setReviveOffer(offer)),
       gameBus.on('modal:victory', (vic) => setVictorySummary(vic)),
       gameBus.on('run:gameover', (runSummary) => {
         setChoice(null);
-        setReviveOffer(null);
         setVictorySummary(null);
         setPaused(false);
         setSummary(runSummary);
@@ -107,7 +103,7 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (screen !== 'playing' || choice || reviveOffer || victorySummary || civicHubOpen || howToPlayOpen) return;
+      if (screen !== 'playing' || choice || victorySummary || civicHubOpen || howToPlayOpen) return;
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
         setPaused((prev) => {
           const next = !prev;
@@ -118,7 +114,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, choice, reviveOffer, victorySummary, civicHubOpen, howToPlayOpen]);
+  }, [screen, choice, victorySummary, civicHubOpen, howToPlayOpen]);
 
   const startRun = () => {
     soundEngine.unlock();
@@ -126,7 +122,6 @@ export function App() {
     haptics.trigger('tap');
     setPrevBestBeforeRun(profile.bestScore);
     setChoice(null);
-    setReviveOffer(null);
     setVictorySummary(null);
     setSummary(null);
     setPaused(false);
@@ -337,51 +332,6 @@ export function App() {
         />
       )}
 
-      {/* Emergency 1x Revive Offer Modal — Comic-Solarpunk Style */}
-      {screen === 'playing' && reviveOffer && (
-        <ComicModal panelClassName="max-w-sm">
-          <div className="p-5 space-y-4">
-            <div className="flex items-center gap-3">
-              <HeroPortraitBadge mood="resolute" className="w-18 h-18" />
-              <div className="flex-1 min-w-0">
-                <div className="comic-ribbon-crimson rounded-xl px-3 py-0.5 text-base font-display">
-                  {profile.lang === 'pt' ? 'SEGUNDA CHANCE!' : 'SECOND CHANCE!'}
-                </div>
-                <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">
-                  {profile.lang === 'pt'
-                    ? `Derrubado por ${reviveOffer.causeOfDeathPt}. Use sua Gratidão para voltar com 75% HP e Escudo!`
-                    : `Defeated by ${reviveOffer.causeOfDeathEn}. Spend Gratitude to rise with 75% HP & Shield!`}
-                </div>
-              </div>
-            </div>
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setReviveOffer(null);
-                  gameBus.emit('cmd:accept_revive');
-                }}
-                className="comic-btn-gold rounded-2xl py-3 font-display text-base inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>{profile.lang === 'pt' ? 'Reviver agora' : 'Revive now'}</span>
-                <GratitudeCrestIcon className="w-4 h-4" />
-                <span>{reviveOffer.cost}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setReviveOffer(null);
-                  gameBus.emit('cmd:decline_revive');
-                }}
-                className="comic-btn-cream rounded-2xl py-2.5 font-display text-xs cursor-pointer"
-              >
-                {profile.lang === 'pt' ? 'Encerrar jornada' : 'End run'}
-              </button>
-            </div>
-          </div>
-        </ComicModal>
-      )}
 
       {/* 100% Solarpunk Victory Climax Modal — Comic-Solarpunk Style */}
       {screen === 'playing' && victorySummary && (
@@ -428,11 +378,19 @@ export function App() {
                 {profile.lang === 'pt' ? 'Continuar no Modo Infinito (Recorde)' : 'Continue in Endless Mode'}
               </button>
             </div>
+            <div className="rounded-2xl border-2 border-dashed border-[#0d261e]/50 bg-sky-100/80 px-3 py-2 text-center">
+              <div className="text-[10px] font-black uppercase tracking-wider text-sky-900">
+                {profile.lang === 'pt' ? 'Próximo mandato' : 'Next mandate'}
+              </div>
+              <div className="font-display text-sm text-[#0d261e]">
+                {profile.lang === 'pt' ? 'Mapa 2: Governo do Estado — em breve' : 'Map 2: State Government — coming soon'}
+              </div>
+            </div>
           </div>
         </ComicModal>
       )}
 
-      {screen === 'playing' && paused && !choice && !reviveOffer && !victorySummary && (
+      {screen === 'playing' && paused && !choice && !victorySummary && (
         <PauseModal
           lang={profile.lang}
           muted={profile.muted}
