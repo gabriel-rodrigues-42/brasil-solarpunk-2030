@@ -399,7 +399,7 @@ function GameHudView({
           </div>
 
           {/* HP, gratitude and the mission stats float on the map, inked for contrast */}
-          <div className={`flex-1 min-w-0 pt-0.5 flex flex-col gap-1 font-black tabular-nums text-white leading-none [text-shadow:0_2px_0_#0d261e,0_0_6px_rgba(13,38,30,0.9)]`}>
+          <div className={`flex-1 min-w-0 pt-0.5 flex flex-col gap-1 font-black tabular-nums text-white leading-none ${hud.meter.icon === 'votes' ? 'rounded-xl bg-[#0d261e]/55 px-2 py-1' : ''} [text-shadow:0_2px_0_#0d261e,0_0_6px_rgba(13,38,30,0.9)]`}>
             <div className="flex items-center gap-1.5 text-sm sm:text-base lg:text-lg">
               <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 fill-rose-500 shrink-0" />
               <span className="whitespace-nowrap">

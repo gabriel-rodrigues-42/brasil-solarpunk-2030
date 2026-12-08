@@ -476,6 +476,29 @@ export function App() {
                 </div>
               </div>
             </div>
+            {victorySummary.mapId === 'congress' && (
+              <div className="space-y-2">
+                <div className="text-center text-[11px] font-black uppercase tracking-widest text-emerald-800">
+                  {profile.lang === 'pt' ? 'Fim do mandato' : 'The end of the mandate'}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {ENDING_PANELS.map((src, i) => (
+                    <img
+                      key={src}
+                      src={src}
+                      alt=""
+                      className="w-full aspect-square object-cover rounded-xl border-[3px] border-[#0d261e] animate-modal-pop"
+                      style={{ animationDelay: `${i * 220}ms`, animationFillMode: 'backwards' }}
+                    />
+                  ))}
+                </div>
+                <p className="text-center text-[11px] font-bold text-[#2b5244] leading-snug">
+                  {profile.lang === 'pt'
+                    ? 'Brasil Solarpunk 2030 — um jogo de Gabriel Rodrigues. Obrigado por jogar até o fim!'
+                    : 'Brasil Solarpunk 2030 — a game by Gabriel Rodrigues. Thanks for playing to the end!'}
+                </p>
+              </div>
+            )}
             {victoryRewards.length > 0 && (
               <div className="rounded-2xl border-[3px] border-[#0d261e] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] shadow-[0_3px_0_#0d261e] p-3">
                 <div className="text-center text-[11px] font-black uppercase tracking-widest text-amber-900 mb-2">
@@ -553,29 +576,6 @@ export function App() {
                 <KeyCap>O</KeyCap>
               </button>
             </div>
-            {victorySummary.mapId === 'congress' && (
-              <div className="space-y-2">
-                <div className="text-center text-[11px] font-black uppercase tracking-widest text-emerald-800">
-                  {profile.lang === 'pt' ? 'Fim do mandato' : 'The end of the mandate'}
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {ENDING_PANELS.map((src, i) => (
-                    <img
-                      key={src}
-                      src={src}
-                      alt=""
-                      className="w-full aspect-square object-cover rounded-xl border-[3px] border-[#0d261e] animate-modal-pop"
-                      style={{ animationDelay: `${i * 220}ms`, animationFillMode: 'backwards' }}
-                    />
-                  ))}
-                </div>
-                <p className="text-center text-[11px] font-bold text-[#2b5244] leading-snug">
-                  {profile.lang === 'pt'
-                    ? 'Brasil Solarpunk 2030 — um jogo de Gabriel Rodrigues. Obrigado por jogar até o fim!'
-                    : 'Brasil Solarpunk 2030 — a game by Gabriel Rodrigues. Thanks for playing to the end!'}
-                </p>
-              </div>
-            )}
             {victoryRewards.length === 0 && !getMap(victorySummary.mapId).nextMap && (
             <div className="rounded-2xl border-2 border-dashed border-[#0d261e]/50 bg-sky-100/80 px-3 py-2 text-center">
               <div className="text-[10px] font-black uppercase tracking-wider text-sky-900">

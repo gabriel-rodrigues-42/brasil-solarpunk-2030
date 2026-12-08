@@ -99,6 +99,8 @@ const FIRE_ART: MapArtFile[] = [
   { key: 'fire_boss_patrao', path: `${F}boss_patrao_fogo_sheet.png`, frame: 320 },
   { key: 'fire_boss_barao', path: `${F}boss_barao_mercurio_sheet.png`, frame: 320 },
   { key: 'fire_water_bolt', path: `${F}proj_water_bolt.png` },
+  { key: 'fire_plaza', path: `${F}plaza_fire.png` },
+  { key: 'fire_obstacle', path: `${F}prop_obstacle_fire.png` },
   { key: 'fire_water_splash', path: `${F}fx_water_splash.png` },
 ];
 
@@ -136,6 +138,9 @@ const CONGRESS_ART: MapArtFile[] = [
   { key: 'congress_boss_relator', path: `${C}boss_relator_fantasma_sheet.png`, frame: 320 },
   { key: 'congress_boss_centrao', path: `${C}boss_rei_centrao_sheet.png`, frame: 320 },
   { key: 'congress_boss_lobby', path: `${C}boss_dono_lobby_sheet.png`, frame: 320 },
+  { key: 'congress_plaza', path: `${C}plaza_congress.png` },
+  { key: 'congress_obstacle', path: `${C}prop_obstacle_congress.png` },
+  { key: 'congress_enemy_drone_shooter', path: `${C}enemy_drone_shooter_sheet.png`, frame: 256 },
 ];
 
 /** Art any map may use once Map 4 is cleared (the Caneta da Reforma's stamp). */
@@ -177,6 +182,9 @@ const RIVER_ART_ALL: MapArtFile[] = [
   { key: 'river_boss_sombra', path: `${R}boss_governador_sombra_sheet.png`, frame: 320 },
   { key: 'river_ally_boto', path: `${R}ally_boto_sheet.png`, frame: 256 },
   { key: 'river_ally_rede', path: `${R}ally_rede_sheet.png`, frame: 256 },
+  { key: 'river_plaza', path: `${R}plaza_river.png` },
+  { key: 'river_walkway_v', path: `${R}prop_stilt_walkway_v.png` },
+  { key: 'river_obstacle', path: `${R}prop_obstacle_river.png` },
 ];
 /** File names (from RIVER_ART_ALL) that have actually landed in public/assets/maps/river. */
 const RIVER_ART_READY: string[] = RIVER_ART_ALL.map((f) => f.path.slice(R.length)); // all landed 2026-12-08 (Gemini 4 Neon)
@@ -230,7 +238,8 @@ export const MAPS: Record<MapId, MapDef> = {
       [TEXTURE_KEYS.buildingSolarC]: 'river_waterworks_solar',
       [TEXTURE_KEYS.treeIpeYellow]: 'river_acai_palm',
       [TEXTURE_KEYS.treeIpePink]: 'river_acai_palm',
-      [TEXTURE_KEYS.propBarricade]: 'river_landfill',
+      [TEXTURE_KEYS.propBarricade]: 'river_obstacle',
+      [TEXTURE_KEYS.plazaMedallion]: 'river_plaza',
       [TEXTURE_KEYS.enemyLobbyist]: 'river_enemy_grileiro',
       [TEXTURE_KEYS.enemyMercenary]: 'river_enemy_jaguncao',
       [TEXTURE_KEYS.enemyBot]: 'river_enemy_dronefake',
@@ -272,7 +281,8 @@ export const MAPS: Record<MapId, MapDef> = {
       [TEXTURE_KEYS.buildingSolarC]: 'fire_tree_alive',
       [TEXTURE_KEYS.treeIpeYellow]: 'fire_tree_alive',
       [TEXTURE_KEYS.treeIpePink]: 'fire_tree_alive',
-      [TEXTURE_KEYS.propBarricade]: 'fire_ash',
+      [TEXTURE_KEYS.propBarricade]: 'fire_obstacle',
+      [TEXTURE_KEYS.plazaMedallion]: 'fire_plaza',
       [TEXTURE_KEYS.enemyLobbyist]: 'fire_enemy_escavadeira',
       [TEXTURE_KEYS.enemyMercenary]: 'fire_enemy_seguranca',
       [TEXTURE_KEYS.enemyBot]: 'fire_enemy_drone',
@@ -315,9 +325,10 @@ export const MAPS: Record<MapId, MapDef> = {
       [TEXTURE_KEYS.buildingSolarB]: 'congress_congresso_solar',
       [TEXTURE_KEYS.buildingGreyC]: 'congress_ministerio_grey',
       [TEXTURE_KEYS.buildingSolarC]: 'congress_ministerio_solar',
-      [TEXTURE_KEYS.propBarricade]: 'congress_pool',
+      [TEXTURE_KEYS.propBarricade]: 'congress_obstacle',
+      [TEXTURE_KEYS.plazaMedallion]: 'congress_plaza',
       [TEXTURE_KEYS.enemyLobbyist]: 'congress_enemy_assessor',
-      [TEXTURE_KEYS.enemyMercenary]: 'congress_enemy_drone',
+      [TEXTURE_KEYS.enemyMercenary]: 'congress_enemy_drone_shooter',
       [TEXTURE_KEYS.enemyBot]: 'congress_enemy_drone',
       [TEXTURE_KEYS.enemyInfluencer]: 'congress_enemy_influencer',
       [TEXTURE_KEYS.enemyEnforcer]: 'congress_enemy_seguranca',

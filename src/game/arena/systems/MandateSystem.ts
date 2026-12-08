@@ -40,6 +40,8 @@ export class MandateSystem {
     cy: number,
     bloomRadius: number,
     allowFinalUnlock: boolean,
+    /** Passive gains (Map 4 caucuses, every second): no ground decal or building bloom. */
+    quiet = false,
   ) {
     const cap = allowFinalUnlock || this.s.reachedSolarpunk100 ? 100 : 90;
     const prev = this.s.solarpunkPct;
@@ -47,10 +49,11 @@ export class MandateSystem {
     // beating the final boss always completes the mandate, however much % the run had banked.
     this.s.solarpunkPct = allowFinalUnlock ? 100 : Math.max(prev, Math.min(cap, prev + amount));
     this.s.world.updateAtmosphere(this.s.solarpunkPct);
-    this.s.world.transformBuildingsNear(cx, cy, bloomRadius);
-
-    const decal = this.s.add.circle(cx, cy, 40, 0x34d399, 0.22).setDepth(3);
-    this.s.decals.push({ obj: decal, lifeMs: 12000, maxLifeMs: 12000 });
+    if (!quiet) {
+      this.s.world.transformBuildingsNear(cx, cy, bloomRadius);
+      const decal = this.s.add.circle(cx, cy, 40, 0x34d399, 0.22).setDepth(3);
+      this.s.decals.push({ obj: decal, lifeMs: 12000, maxLifeMs: 12000 });
+    }
 
     // If player hits 90% before 6:30, trigger Final Boss early and advance index to 3 so Endless never duplicates it!
     if (

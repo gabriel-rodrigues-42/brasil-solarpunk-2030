@@ -677,6 +677,8 @@ export class ArenaScene extends Phaser.Scene {
       if (t === null) img.clearTint();
       else img.setTint(t);
     }
+    // Each map has its own central plaza (Map 1's Rio-style mosaic elsewhere looked out of place).
+    this.plazaMedallion?.setTexture(this.skin(TEXTURE_KEYS.plazaMedallion));
   }
 
   private beginRun(cfg: StartRunConfig, map: MapDef) {
