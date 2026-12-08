@@ -75,6 +75,8 @@ export const COSMETICS: CosmeticDef[] = [
   },
 ];
 
+export const COSMETICS_BY_ID = Object.fromEntries(COSMETICS.map((c) => [c.id, c])) as Record<CosmeticId, CosmeticDef>;
+
 export const REAL_GOOD_DEEDS_IDEAS: LocalizedText[] = [
   {
     pt: 'Li e analisei uma proposta pública em gabriel-rodrigues.com',

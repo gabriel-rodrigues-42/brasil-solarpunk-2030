@@ -1,4 +1,5 @@
 import { Play, RotateCcw, Home, Volume2, VolumeX, Globe, Vibrate, BookOpen, ShieldAlert, Sparkles } from 'lucide-react';
+import { useHudSnapshot } from '../game/hudStore';
 import type { HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
@@ -45,7 +46,6 @@ function ToggleRow({
 }
 
 interface PauseModalProps {
-  hud: HudSnapshot;
   lang: Lang;
   muted: boolean;
   hapticsEnabled: boolean;
@@ -62,7 +62,12 @@ interface PauseModalProps {
   onOpenHowToPlay: () => void;
 }
 
-export function PauseModal({
+export function PauseModal(props: PauseModalProps) {
+  const hud = useHudSnapshot();
+  return hud ? <PauseModalView hud={hud} {...props} /> : null;
+}
+
+function PauseModalView({
   hud,
   lang,
   muted,
@@ -78,7 +83,7 @@ export function PauseModal({
   onToggleAutoUpgrade,
   onToggleLang,
   onOpenHowToPlay,
-}: PauseModalProps) {
+}: PauseModalProps & { hud: HudSnapshot }) {
   const activeWeapons = Object.entries(hud.weapons) as [WeaponId, number][];
 
   return (

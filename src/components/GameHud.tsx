@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pause, Shield, Heart, Zap, MapPin, Sparkles, Check, Map as MapIcon, X } from 'lucide-react';
+import { useHudSnapshot } from '../game/hudStore';
 import type { DistrictId, HudSnapshot } from '../game/types';
 import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
@@ -8,7 +9,6 @@ import { LAWS } from '../data/laws';
 import { GratitudeCrestIcon, HudActionComicIcon, SolarpunkSunIcon, WeaponEmblem, type HudActionIconKind } from './GameIcons';
 
 interface GameHudProps {
-  hud: HudSnapshot;
   lang: Lang;
   onPause: () => void;
   onDash: () => void;
@@ -20,6 +20,25 @@ interface GameHudProps {
 }
 
 const QUADRANT_ORDER: DistrictId[] = ['nw', 'ne', 'sw', 'se'];
+
+/**
+ * A full-width gradient fill revealed by sliding an ink-coloured cover with `transform`,
+ * so HUD bars animate on the compositor instead of re-laying-out `width` ~10×/s.
+ * The gradient is cropped (not squashed), exactly like a width-based fill.
+ * The parent must be `relative overflow-hidden` with a `bg-[#0d261e]` track.
+ */
+function MeterFill({ pct, fillClass, durationClass }: { pct: number; fillClass: string; durationClass?: string }) {
+  const clamped = Math.max(0, Math.min(100, pct));
+  return (
+    <>
+      <div className={`h-full w-full ${fillClass}`} />
+      <div
+        className={`absolute inset-0 bg-[#0d261e] ${durationClass ? `transition-transform ${durationClass}` : ''}`}
+        style={{ transform: `translateX(${clamped}%)` }}
+      />
+    </>
+  );
+}
 
 function CrestCost({ n }: { n: number }) {
   return (
@@ -67,7 +86,12 @@ function DockButton({ hotkey, kind, enabled, activeClass, onClick, label, cost }
   );
 }
 
-export function GameHud({
+export function GameHud(props: GameHudProps) {
+  const hud = useHudSnapshot();
+  return hud ? <GameHudView hud={hud} {...props} /> : null;
+}
+
+function GameHudView({
   hud,
   lang,
   onPause,
@@ -77,7 +101,7 @@ export function GameHud({
   onOpenLawShop,
   onTriggerMutirao,
   onToggleAutoUpgrade,
-}: GameHudProps) {
+}: GameHudProps & { hud: HudSnapshot }) {
   const [mapOpen, setMapOpen] = useState(false);
 
   // Press 'M' on desktop to toggle the expanded 4-District Map Legend!
@@ -142,10 +166,7 @@ export function GameHud({
                   : 'border-[1.5px] border-[#0d261e]'
               }`}
             >
-              <div
-                className="h-full bg-gradient-to-r from-rose-500 via-emerald-400 to-lime-300 transition-all duration-150"
-                style={{ width: `${hpPct}%` }}
-              />
+              <MeterFill pct={hpPct} fillClass="bg-gradient-to-r from-rose-500 via-emerald-400 to-lime-300" durationClass="duration-150" />
               {shielded && (
                 <span className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 rounded-full bg-[#0d261e]/92 border border-emerald-300 px-1.5 py-[1px] text-[8px] lg:text-[10px] font-black text-emerald-200 leading-none">
                   <Shield className="w-2 h-2 lg:w-2.5 lg:h-2.5 fill-emerald-300/40" />
@@ -157,8 +178,8 @@ export function GameHud({
             {/* XP Bar */}
             <div className="w-full h-1.5 lg:h-2 bg-[#0d261e]/85 rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-all duration-150"
-                style={{ width: `${xpPct}%` }}
+                className="h-full w-full origin-left bg-gradient-to-r from-sky-400 to-cyan-300 transition-transform duration-150"
+                style={{ transform: `scaleX(${xpPct / 100})` }}
               />
             </div>
           </div>
@@ -183,11 +204,8 @@ export function GameHud({
               </span>
             </div>
 
-            <div className="w-full h-3.5 lg:h-4.5 bg-[#0d261e] rounded-full overflow-hidden border-[1.5px] border-[#0d261e] mb-1">
-              <div
-                className="h-full bg-gradient-to-r from-emerald-400 via-lime-300 to-yellow-300 transition-all duration-300"
-                style={{ width: `${Math.max(4, solarPct)}%` }}
-              />
+            <div className="relative w-full h-3.5 lg:h-4.5 bg-[#0d261e] rounded-full overflow-hidden border-[1.5px] border-[#0d261e] mb-1">
+              <MeterFill pct={Math.max(4, solarPct)} fillClass="bg-gradient-to-r from-emerald-400 via-lime-300 to-yellow-300" durationClass="duration-300" />
             </div>
 
             <div className="flex items-center justify-between text-[10px] sm:text-xs lg:text-xs text-[#1c4234] font-extrabold tabular-nums gap-1">
@@ -429,10 +447,11 @@ export function GameHud({
                 {lang === 'pt' ? hud.boss.subtitlePt : hud.boss.subtitleEn}
               </div>
             )}
-            <div className="w-full h-3 lg:h-3.5 bg-[#0d261e] rounded-full overflow-hidden border border-[#0d261e]">
-              <div
-                className="h-full bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-500 transition-all duration-100"
-                style={{ width: `${Math.max(0, (hud.boss.hp / Math.max(1, hud.boss.maxHp)) * 100)}%` }}
+            <div className="relative w-full h-3 lg:h-3.5 bg-[#0d261e] rounded-full overflow-hidden border border-[#0d261e]">
+              <MeterFill
+                pct={(hud.boss.hp / Math.max(1, hud.boss.maxHp)) * 100}
+                fillClass="bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-500"
+                durationClass="duration-100"
               />
             </div>
           </div>
@@ -449,11 +468,8 @@ export function GameHud({
                 {Math.round(hud.activeFix.progress * 100)}%
               </span>
             </div>
-            <div className="w-full h-2.5 lg:h-3 bg-[#0d261e] rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-yellow-300 to-emerald-400"
-                style={{ width: `${hud.activeFix.progress * 100}%` }}
-              />
+            <div className="relative w-full h-2.5 lg:h-3 bg-[#0d261e] rounded-full overflow-hidden">
+              <MeterFill pct={hud.activeFix.progress * 100} fillClass="bg-gradient-to-r from-yellow-300 to-emerald-400" />
             </div>
           </div>
         )}

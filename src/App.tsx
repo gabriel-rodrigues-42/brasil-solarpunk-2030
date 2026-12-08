@@ -5,7 +5,6 @@ import { createSolarpunkGame } from './game/createGame';
 import { gameBus } from './game/eventBus';
 import type {
   ChoiceModalPayload,
-  HudSnapshot,
   ReviveOfferPayload,
   RunSummary,
   StartRunConfig,
@@ -47,7 +46,6 @@ export function App() {
 
   const [screen, setScreen] = useState<ScreenState>('title');
   const [paused, setPaused] = useState(false);
-  const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [choice, setChoice] = useState<ChoiceModalPayload | null>(null);
   const [reviveOffer, setReviveOffer] = useState<ReviveOfferPayload | null>(null);
   const [victorySummary, setVictorySummary] = useState<RunSummary | null>(null);
@@ -84,7 +82,6 @@ export function App() {
           gameBus.emit('cmd:start', cfg);
         }
       }),
-      gameBus.on('hud:update', (snap) => setHud(snap)),
       gameBus.on('modal:choice', (payload) => setChoice(payload)),
       gameBus.on('modal:revive', (offer) => setReviveOffer(offer)),
       gameBus.on('modal:victory', (vic) => setVictorySummary(vic)),
@@ -305,9 +302,8 @@ export function App() {
         />
       )}
 
-      {screen === 'playing' && hud && (
+      {screen === 'playing' && (
         <GameHud
-          hud={hud}
           lang={profile.lang}
           onPause={() => handlePauseToggle(true)}
           onDash={() => gameBus.emit('cmd:dash')}
@@ -437,9 +433,8 @@ export function App() {
         </div>
       )}
 
-      {screen === 'playing' && paused && !choice && !reviveOffer && !victorySummary && hud && (
+      {screen === 'playing' && paused && !choice && !reviveOffer && !victorySummary && (
         <PauseModal
-          hud={hud}
           lang={profile.lang}
           muted={profile.muted}
           hapticsEnabled={profile.hapticsEnabled}
