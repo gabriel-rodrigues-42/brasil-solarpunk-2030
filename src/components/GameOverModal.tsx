@@ -13,6 +13,7 @@ import {
   LawEmblem,
   SolarpunkSunIcon,
 } from './GameIcons';
+import { track } from '../services/analytics';
 
 interface GameOverModalProps {
   summary: RunSummary;
@@ -225,6 +226,7 @@ export function GameOverModal({
                   href={tText(law.proposalUrl, lang)}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => track('proposal_open', { law: law.id, from: 'gameover' })}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 border-2 border-[#0d261e] px-2.5 py-1 text-[11px] font-extrabold text-[#0d261e] hover:bg-amber-200"
                 >
                   <LawEmblem id={id} className="w-5 h-5 rounded-md border-[1.5px] shadow-none p-0.5" />

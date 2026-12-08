@@ -435,7 +435,17 @@ function GameHudView({
               <span className="font-display truncate uppercase tracking-wide text-sm lg:text-base game-title-shadow">
                 {tText(hud.boss.name, lang)}
               </span>
-              <span className="tabular-nums shrink-0 ml-2">
+              <span className="tabular-nums shrink-0 ml-2 flex items-baseline gap-2">
+                {hud.boss.lockSecLeft !== null && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] lg:text-xs bg-[#0d261e] ${
+                      hud.boss.lockSecLeft <= 3 ? 'text-yellow-300 animate-pulse' : 'text-rose-200'
+                    }`}
+                    title={lang === 'pt' ? 'Arena trancada' : 'Arena locked'}
+                  >
+                    🔒 {hud.boss.lockSecLeft}s
+                  </span>
+                )}
                 {hud.boss.hp}/{hud.boss.maxHp}
               </span>
             </div>

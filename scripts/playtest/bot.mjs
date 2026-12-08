@@ -32,7 +32,7 @@ const setHeld = async (want) => {
 
 await send('Runtime.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 430, height: 932, deviceScaleFactor: 1, mobile: false });
-await send('Page.navigate', { url: 'http://localhost:5173/?mute=1' });
+await send('Page.navigate', { url: `${process.env.PLAYTEST_URL ?? 'http://localhost:5173'}/?mute=1` });
 await sleep(4000);
 await ev(`[...document.querySelectorAll('button')].find(b => /JOGAR|PLAY/i.test(b.textContent))?.click()`);
 await sleep(2500);
@@ -47,7 +47,7 @@ const STATE = `(() => {
     hp: Math.round(s.hp), maxHp: s.maxHp, lvl: s.level, solar: +s.solarpunkPct.toFixed(1),
     grat: s.gratitude, score: Math.round(s.score), fixed: s.problemsFixed, kills: s.enemiesDefeated,
     districts: Object.values(dp).filter((d) => d.completed).length, bossIdx: s.nextBossStageIdx,
-    boss: s.enemies.some((e) => e.isBoss), enemies: s.enemies.length, allies: s.allies.length,
+    boss: s.enemies.some((e) => e.isBoss), lock: s.bossArenaLock ? Math.ceil(s.bossArenaLock.timerMs / 1000) : null, enemies: s.enemies.length, allies: s.allies.length,
     laws: s.passedLaws.length, weapons: JSON.stringify(s.weaponLevels), fps: Math.round(g.loop.actualFps),
     px: p.x, py: p.y,
     hs: s.hotspots.map((h) => [h.x, h.y]),
@@ -55,6 +55,7 @@ const STATE = `(() => {
   };
 })()`;
 const log = []; let lastLog = -99; let lastShop = 0; let deadAt = null; let revives = 0;
+const bossEvents = []; let prevBoss = false; let prevLock = null;
 const t0 = Date.now();
 while ((Date.now() - t0) / 1000 < maxSec + 60) {
   // Modals: pick first law/weapon, accept revive once, keep playing on victory
@@ -71,6 +72,9 @@ while ((Date.now() - t0) / 1000 < maxSec + 60) {
   if (modal === 'revive') revives++;
   const st = await ev(STATE);
   if (!st) { await sleep(500); continue; }
+  if (st.boss !== prevBoss) { bossEvents.push({ t: st.t, event: st.boss ? 'boss_spawn' : 'boss_down', bossIdx: st.bossIdx, districts: st.districts }); prevBoss = st.boss; }
+  if ((st.lock === null) !== (prevLock === null)) bossEvents.push({ t: st.t, event: st.lock === null ? 'lock_end' : 'lock_start', secs: st.lock });
+  prevLock = st.lock;
   if (st.t - lastLog >= 15) {
     lastLog = st.t;
     const { hs, en, px, py, ...rest } = st;
@@ -107,6 +111,6 @@ while ((Date.now() - t0) / 1000 < maxSec + 60) {
   await sleep(150);
 }
 await setHeld(new Set());
-fs.writeFileSync(`${out}/${mode}_log.json`, JSON.stringify({ mode, deadAt, revives, errors, log }, null, 1));
-console.log(JSON.stringify({ mode, deadAt, revives, errors: errors.slice(0, 5) }));
+fs.writeFileSync(`${out}/${mode}_log.json`, JSON.stringify({ mode, deadAt, revives, errors, bossEvents, log }, null, 1));
+console.log(JSON.stringify({ mode, deadAt, revives, bossEvents, errors: errors.slice(0, 5) }));
 ws.close();

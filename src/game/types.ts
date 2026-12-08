@@ -23,6 +23,8 @@ export interface BossHudState {
   subtitle: LocalizedText | null;
   hp: number;
   maxHp: number;
+  /** Seconds left on the arena lock, or null when the player is free to move. */
+  lockSecLeft: number | null;
 }
 
 export interface ActiveFixState {

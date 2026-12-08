@@ -29,6 +29,7 @@ import {
 } from '../../data/barks';
 import { soundEngine } from '../../services/audio';
 import { haptics } from '../../services/haptics';
+import { track } from '../../services/analytics';
 import type { Lang } from '../../i18n/translations';
 
 const WORLD_SIZE = 2520;
@@ -39,7 +40,13 @@ const BASE_DASH_COOLDOWN_MS = 2600;
 const DASH_DURATION_MS = 240;
 const MUTIRAO_COST = 100;
 const MUTIRAO_COOLDOWN_MS = 35000;
-const REVIVE_COST = 180;
+const REVIVE_MAX_COST = 180;
+/** Boss pacing: district triggers only fire after these run times (s), and bosses never chain. */
+const BOSS_MIN_AT_SEC = [60, 150, 270];
+const BOSS_MIN_GAP_SEC = 45;
+const BOSS_TELEGRAPH_MS = 4000;
+const ARENA_LOCK_MS = 15000;
+const ARENA_LOCK_COOLDOWN_SEC = 45;
 const TARGET_WORLD_HEIGHT = 840;
 const MIN_WORLD_WIDTH = 480;
 
@@ -87,6 +94,7 @@ interface BossArenaLock {
   radius: number;
   timerMs: number;
   gfx: Phaser.GameObjects.Graphics;
+  label: Phaser.GameObjects.Text;
 }
 
 interface ProjectileEntity {
@@ -357,6 +365,10 @@ export class ArenaScene extends Phaser.Scene {
   private nextHordeAtSec = 45;
   private nextEliteAtSec = 60;
   private nextBossStageIdx = 0;
+  /** Run time (s) when the last boss died; -Infinity before the first. */
+  private lastBossDefeatedAtSec = Number.NEGATIVE_INFINITY;
+  /** Run time (s) when the last arena lock ended; a new lock can't start within ARENA_LOCK_COOLDOWN_SEC. */
+  private lastArenaLockEndedAtSec = Number.NEGATIVE_INFINITY;
   private endlessBossTimerSec = 105;
   private hudEmitTimerMs = 0;
   private bannerText: string | null = null;
@@ -836,8 +848,7 @@ export class ArenaScene extends Phaser.Scene {
     this.lightningLines = [];
     this.pendingBoss?.gfx.destroy();
     this.pendingBoss = null;
-    this.bossArenaLock?.gfx.destroy();
-    this.bossArenaLock = null;
+    this.endArenaLock(false);
     this.orbitBladeHitCooldowns.clear();
   }
 
@@ -936,6 +947,8 @@ export class ArenaScene extends Phaser.Scene {
     this.nextHordeAtSec = 45;
     this.nextEliteAtSec = 60;
     this.nextBossStageIdx = 0;
+    this.lastBossDefeatedAtSec = Number.NEGATIVE_INFINITY;
+    this.lastArenaLockEndedAtSec = Number.NEGATIVE_INFINITY;
     this.endlessBossTimerSec = 105;
     this.bannerText = null;
     this.bannerTimerMs = 0;
@@ -1399,6 +1412,8 @@ export class ArenaScene extends Phaser.Scene {
       prev < 90 &&
       this.solarpunkPct >= 90 &&
       this.nextBossStageIdx <= 2 &&
+      this.bossGapElapsed() &&
+      this.timeSurvivedSec >= BOSS_MIN_AT_SEC[2] &&
       !this.pendingBoss &&
       !this.enemies.some((e) => e.isBoss)
     ) {
@@ -1512,7 +1527,8 @@ export class ArenaScene extends Phaser.Scene {
     const y = Phaser.Math.Clamp(this.player.y + Math.sin(ang) * dist, 180, WORLD_SIZE - 180);
 
     const gfx = this.add.graphics().setDepth(70);
-    this.pendingBoss = { def: bossDef, x, y, timerMs: 1500, gfx };
+    this.pendingBoss = { def: bossDef, x, y, timerMs: BOSS_TELEGRAPH_MS, gfx };
+    track('boss_spawn', { boss: bossDef.name.en, t: Math.round(this.timeSurvivedSec), districts: this.completedDistrictCount(), map: 1 });
     soundEngine.playBossWarning();
     haptics.trigger('boss');
     this.safeShake(220, 0.008);
@@ -1561,16 +1577,23 @@ export class ArenaScene extends Phaser.Scene {
       dmgPopTimerMs: 0,
     });
 
-    // Establish temporary boss arena lock ring around encounter!
-    this.bossArenaLock?.gfx.destroy();
-    const lockGfx = this.add.graphics().setDepth(68);
-    this.bossArenaLock = {
-      cx: Phaser.Math.Clamp((this.player.x + x) / 2, 460, WORLD_SIZE - 460),
-      cy: Phaser.Math.Clamp((this.player.y + y) / 2, 460, WORLD_SIZE - 460),
-      radius: 420,
-      timerMs: 22000,
-      gfx: lockGfx,
-    };
+    // Temporary arena lock around the encounter: 15 s with a visible countdown, never re-locking within 45 s.
+    if (!this.bossArenaLock && this.timeSurvivedSec - this.lastArenaLockEndedAtSec >= ARENA_LOCK_COOLDOWN_SEC) {
+      const cx = Phaser.Math.Clamp((this.player.x + x) / 2, 460, WORLD_SIZE - 460);
+      const cy = Phaser.Math.Clamp((this.player.y + y) / 2, 460, WORLD_SIZE - 460);
+      const radius = 420;
+      const label = this.add
+        .text(cx, cy - radius - 6, '', {
+          fontFamily: 'Lilita One, Fredoka, system-ui, sans-serif',
+          fontSize: '30px',
+          color: '#fde047',
+          stroke: '#7f1d1d',
+          strokeThickness: 7,
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(90); // above the lighting tint (86) so the countdown never dims
+      this.bossArenaLock = { cx, cy, radius, timerMs: ARENA_LOCK_MS, gfx: this.add.graphics().setDepth(68), label };
+    }
 
     this.spawnRing(x, y, 160, 0xef4444, 420);
     this.spawnDebrisBurst(x, y, 0xfacc15, 12, 180);
@@ -1863,8 +1886,8 @@ export class ArenaScene extends Phaser.Scene {
         this.triggerHitStop(48);
         this.safeShake(280, 0.011);
         haptics.trigger('law');
-        this.bossArenaLock?.gfx.destroy();
-        this.bossArenaLock = null;
+        this.endArenaLock(true);
+        this.lastBossDefeatedAtSec = this.timeSurvivedSec;
 
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * Math.PI * 2;
@@ -1909,11 +1932,11 @@ export class ArenaScene extends Phaser.Scene {
     }
 
     if (this.hp <= 0) {
-      if (!this.reviveUsed && this.gratitude >= REVIVE_COST) {
+      if (!this.reviveUsed && this.gratitude >= this.getReviveCost()) {
         this.paused = true;
         soundEngine.stopMusic();
         const offer: ReviveOfferPayload = {
-          cost: REVIVE_COST,
+          cost: this.getReviveCost(),
           gratitude: this.gratitude,
           canAfford: true,
           causeOfDeathPt: this.lastDamageSourcePt,
@@ -1927,12 +1950,13 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private acceptRevive() {
-    if (this.reviveUsed || this.gratitude < REVIVE_COST) {
+    const cost = this.getReviveCost();
+    if (this.reviveUsed || this.gratitude < cost) {
       this.finalizeRun(false);
       return;
     }
     this.reviveUsed = true;
-    this.gratitude -= REVIVE_COST;
+    this.gratitude -= cost;
     this.hp = Math.round(this.maxHp * 0.75);
     this.shieldSec = 3.5;
     this.invulnMs = 1500;
@@ -2298,7 +2322,7 @@ export class ArenaScene extends Phaser.Scene {
   private updateBossTelegraphAndLock(dtMs: number) {
     if (this.pendingBoss) {
       this.pendingBoss.timerMs -= dtMs;
-      const t = 1 - Math.max(0, this.pendingBoss.timerMs / 1500);
+      const t = 1 - Math.max(0, this.pendingBoss.timerMs / BOSS_TELEGRAPH_MS);
       const g = this.pendingBoss.gfx;
       g.clear();
       g.fillStyle(0xef4444, 0.16 + t * 0.24);
@@ -2314,18 +2338,64 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
 
-    if (this.bossArenaLock) {
-      this.bossArenaLock.timerMs -= dtMs;
-      const g = this.bossArenaLock.gfx;
+    const lock = this.bossArenaLock;
+    if (lock) {
+      lock.timerMs -= dtMs;
+      const secsLeft = Math.max(0, Math.ceil(lock.timerMs / 1000));
+      const urgent = secsLeft <= 3;
+      const g = lock.gfx;
       g.clear();
-      const pulse = 0.45 + Math.sin(this.timeSurvivedSec * 6) * 0.25;
-      g.lineStyle(5, 0xef4444, pulse);
-      g.strokeCircle(this.bossArenaLock.cx, this.bossArenaLock.cy, this.bossArenaLock.radius);
-      if (this.bossArenaLock.timerMs <= 0) {
-        this.bossArenaLock.gfx.destroy();
-        this.bossArenaLock = null;
-      }
+      const pulse = 0.45 + Math.sin(this.timeSurvivedSec * (urgent ? 14 : 6)) * 0.25;
+      g.lineStyle(5, urgent ? 0xfacc15 : 0xef4444, pulse);
+      g.strokeCircle(lock.cx, lock.cy, lock.radius);
+      // Remaining-time arc just inside the fence, draining clockwise.
+      const frac = Math.max(0, lock.timerMs / ARENA_LOCK_MS);
+      g.lineStyle(9, 0xfde047, 0.85);
+      g.beginPath();
+      g.arc(lock.cx, lock.cy, lock.radius - 10, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2, false);
+      g.strokePath();
+      lock.label.setText(`🔒 ${secsLeft}s`);
+      // Keep the countdown readable: when the fence top is off-screen, pin it just below the HUD plaques (~top 28%).
+      const view = this.cameras.main.worldView;
+      lock.label.setPosition(lock.cx, Math.max(lock.cy - lock.radius - 6, view.y + view.height * 0.28));
+      if (lock.timerMs <= 0) this.endArenaLock(true);
     }
+  }
+
+  /** Remove the arena lock; `fade` tweens it out instead of popping. Starts the re-lock cooldown. */
+  private endArenaLock(fade: boolean) {
+    const lock = this.bossArenaLock;
+    if (!lock) return;
+    this.bossArenaLock = null;
+    this.lastArenaLockEndedAtSec = this.timeSurvivedSec;
+    if (!fade) {
+      lock.gfx.destroy();
+      lock.label.destroy();
+      return;
+    }
+    this.tweens.add({
+      targets: [lock.gfx, lock.label],
+      alpha: 0,
+      duration: 450,
+      onComplete: () => {
+        lock.gfx.destroy();
+        lock.label.destroy();
+      },
+    });
+  }
+
+  /** First (only) revive: cheap early, full price by the final phase — min(180, 60 + 40 × phase). */
+  private getReviveCost() {
+    return Math.min(REVIVE_MAX_COST, 60 + 40 * this.currentPhase());
+  }
+
+  private currentPhase(): 1 | 2 | 3 {
+    const activeBoss = this.enemies.some((e) => e.isBoss);
+    return Math.min(3, Math.max(1, this.nextBossStageIdx + (activeBoss ? 0 : 1))) as 1 | 2 | 3;
+  }
+
+  private bossGapElapsed() {
+    return this.timeSurvivedSec - this.lastBossDefeatedAtSec >= BOSS_MIN_GAP_SEC;
   }
 
   private updateSpawners(dtMs: number) {
@@ -2341,17 +2411,19 @@ export class ArenaScene extends Phaser.Scene {
     if (!hasBoss) {
       if (this.nextBossStageIdx < BOSS_ROSTER.length) {
         const nextBoss = BOSS_ROSTER[this.nextBossStageIdx];
+        const idx = this.nextBossStageIdx;
         const districtTrigger =
-          (this.nextBossStageIdx === 0 && completedDistricts >= 1) ||
-          (this.nextBossStageIdx === 1 && completedDistricts >= 3) ||
-          (this.nextBossStageIdx === 2 && completedDistricts >= 4);
-        if (districtTrigger || this.timeSurvivedSec >= nextBoss.spawnAtSec) {
+          this.timeSurvivedSec >= BOSS_MIN_AT_SEC[idx] &&
+          ((idx === 0 && completedDistricts >= 1) ||
+            (idx === 1 && completedDistricts >= 3) ||
+            (idx === 2 && completedDistricts >= 4));
+        if (this.bossGapElapsed() && (districtTrigger || this.timeSurvivedSec >= nextBoss.spawnAtSec)) {
           this.nextBossStageIdx++;
           this.queueTelegraphedBoss(nextBoss);
         }
       } else if (this.endlessMode) {
         this.endlessBossTimerSec -= dtMs / 1000;
-        if (this.endlessBossTimerSec <= 0) {
+        if (this.endlessBossTimerSec <= 0 && this.bossGapElapsed()) {
           this.endlessBossTimerSec = 95;
           const idx = Math.floor(this.timeSurvivedSec / 95) % BOSS_ROSTER.length;
           this.queueTelegraphedBoss({ ...BOSS_ROSTER[idx], isFinalBoss: false });
@@ -3034,7 +3106,7 @@ export class ArenaScene extends Phaser.Scene {
           }
         }
 
-        const effectiveDuration = h.def.fixDurationSec * escalationMult;
+        const effectiveDuration = (h.def.fixDurationSec + 0.6 * this.completedDistrictCount()) * escalationMult;
         const rate = (1 / effectiveDuration) * this.fixSpeedMult * volunteerBonus;
         h.progress = Math.min(1, h.progress + rate * dtSec);
         currentFix = {
@@ -3080,6 +3152,7 @@ export class ArenaScene extends Phaser.Scene {
         dp.fixed++;
         if (!dp.completed && dp.fixed >= dDef.targetFixes) {
           dp.completed = true;
+          track('district_done', { district: dId, t: Math.round(this.timeSurvivedSec), n: this.completedDistrictCount(), map: 1 });
           this.transformDistrictBuildings(dId);
           this.score += 380;
           this.triggerPose('victory', 950);
@@ -3314,6 +3387,7 @@ export class ArenaScene extends Phaser.Scene {
             subtitle: activeBoss.bossDef?.subtitle ?? null,
             hp: activeBoss.hp,
             maxHp: activeBoss.maxHp,
+            lockSecLeft: this.bossArenaLock ? Math.max(0, Math.ceil(this.bossArenaLock.timerMs / 1000)) : null,
           }
         : null,
       activeFix: this.activeFix,
@@ -3334,7 +3408,7 @@ export class ArenaScene extends Phaser.Scene {
         completed: this.districtProgress[d.id].completed,
       })),
       currentDistrictId: getDistrictIdForPos(this.player.x, this.player.y, HALF_WORLD),
-      phase: (Math.min(3, Math.max(1, this.nextBossStageIdx + (activeBoss ? 0 : 1))) as 1 | 2 | 3),
+      phase: this.currentPhase(),
       autoUpgrade: this.autoUpgrade,
       autoUpgradeToast: this.autoUpgradeToast,
     };

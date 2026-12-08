@@ -17,6 +17,7 @@ import { META_UPGRADES, getMetaUpgradeCost, type MetaUpgradeId } from '../data/m
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { getTodayKey, type PlayerProfile } from '../services/storage';
 import { CosmeticEmblem, GratitudeCrestIcon, HeroPortraitBadge, LawEmblem } from './GameIcons';
+import { track } from '../services/analytics';
 
 interface CivicHubModalProps {
   lang: Lang;
@@ -230,7 +231,10 @@ export function CivicHubModal({
                             href={tText(law.proposalUrl, lang)}
                             target="_blank"
                             rel="noreferrer"
-                            onClick={() => onOpenProposalLink(law.id)}
+                            onClick={() => {
+                              track('proposal_open', { law: law.id, from: 'hub' });
+                              onOpenProposalLink(law.id);
+                            }}
                             className="comic-btn-cream inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-black text-sky-900"
                           >
                             <span>{tText(UI_STRINGS.readProposal, lang)}</span>

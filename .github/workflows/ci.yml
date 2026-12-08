@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck + production build
+        run: npm run build
+      - name: Start dev server (window.__game is dev-only)
+        run: |
+          npm run dev -- --port 5173 --strictPort > dev.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:5173/ >/dev/null && exit 0; sleep 1; done
+          cat dev.log; exit 1
+      - name: Headless playtest smoke (60 s kite run, zero console errors)
+        run: scripts/playtest/smoke.sh playtest-out
+      - name: Upload playtest artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playtest
+          path: playtest-out/
+          if-no-files-found: ignore
