@@ -11,8 +11,8 @@ Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 | Map | Mandate | Biome | Signature hazard | Status |
 |---|---|---|---|---|
 | 1 | City Hall | Cerrado city | Lobby crowds and mercenaries | **Playable** |
-| 2 | State government | Amazon river capital | **Flood tide** | v5.1 |
-| 3 | Federal environmental task force | Amazon frontier **on fire** | **Spreading wildfire** from illegal mining camps | v5.2 |
+| 2 | State government | Amazon river capital (Maré Alta) | **Flood tide** | **Playable** (v5.1) |
+| 3 | Federal environmental task force | Amazon frontier **on fire** (Serra do Fogo) | **Spreading wildfire** from illegal mining camps | **Playable** (v5.2) |
 | 4 | Congress | Brasília | (finale, design later) | teaser card |
 
 ---
@@ -27,7 +27,7 @@ Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 | Score | Deeds beat kills: kills ×0.4, fix 600, district 1500, law 800, boss 1500. |
 | Build | 4 weapon + 4 passive slots. 7 weapons, 6 passives. Every weapon evolves at Lv 5 with its paired passive or its law. |
 | Ship-readiness | CI (build + headless smoke) ✅. Pages deploy workflow ✅ (waits on Cloudflare setup). Absolute OG ✅. Cookieless PostHog ✅ (waits on key). |
-| PRs | #1–#8 merged (v4.6 payoff & phases). v4.7 (beta-ready) in progress. |
+| PRs | #1–#15 merged (through v5.1 Maré Alta polish). v5.2 (Map 3, Serra do Fogo) in this PR. |
 
 ### Still open from v4.4 / v4.5
 
@@ -129,6 +129,21 @@ Defaults (change any with a PR to this file):
 | 6 | Map 3 names | Keep the roadmap names. The fictional region is **Serra do Fogo**. |
 | 7 | Map 3 art | Gemini starts now, in parallel with v5.1. |
 
+### Interview 8 (ship Map 3, 2026-12-08)
+
+Gabriel: "once Map 3 is done, merge and tell me when it's live, so I can test Maps 2 and 3." Interviews 2 and 7 had already settled the design, so the build defaulted the open details below (change any with a PR):
+
+| # | Topic | Default |
+|---|---|---|
+| 1 | Camps | A destructible structure every weapon can hit (auto-aim picks it only within ~330 px, after nearer threats). Walking near one calls 3 armed guards (28 s cooldown). |
+| 2 | Forest meter | Starts at **50%**. Each burning cell drains it, twice as fast in Terra Indígena, and at half speed below 15%. Deeds, camps, bosses and replanting raise it. 0% = "A floresta caiu" (loss). |
+| 3 | Fire grid | 96 px cells. A cell burns for ~20 s, then turns to ash. Wind turns every 60 s and biases the spread. Hard ceiling of 32% of the map on fire, and an open deed is a firebreak. |
+| 4 | Enemy fire behaviour | Enemies ignore fire (no path-finding). Wrecked excavators sometimes leave their cell burning. |
+| 5 | Bosses | Atravessador: the standard pattern set (charge, volley, guard summon). Patrão do Fogo leaves flames where he walks. Barão do Mercúrio calls a smuggler plane every 14 s. |
+| 6 | Laws | No fire-specific laws yet. They must link to real proposals first (legal review). |
+| 7 | Music | A toada de boi-bumbá variant of the procedural groove. |
+| 8 | Rewards | Clearing Map 3 unlocks the **Avião-Tanque** weapon and the **Brigadista** ally on every map. In Map 3 itself, every freed camp or worker pen also adds a Brigadista. |
+
 ## v5.0: Map framework (shipped in #14)
 
 Status 2026-12-08: done on the branch: `?seed=`, Map 1 baselines, the system split, `MapDef` + map select + unlocks, per-map leaderboard/history/analytics. Map 2 runs on tinted Map 1 art plus the flood tide; Gemini art is being generated.
@@ -177,7 +192,7 @@ Goal: the game knows what "a map" is, and Map 1 runs on that framework with no b
 - A first-time player clears it in 7–9 min in about 30–40% of attempts.
 - The flood is named as "what makes Map 2 different" in at least half of beta feedback.
 
-## v5.1: Map 2 polish (done in this PR)
+## v5.1: Map 2 polish (shipped in #15)
 
 - Rename to Maré Alta.
 - Stilt walkways drawn along the two dry roads.
@@ -186,7 +201,21 @@ Goal: the game knows what "a map" is, and Map 1 runs on that framework with no b
 - Carimbó music.
 - Flood-themed river allies.
 
-## v5.2: Map 3, Amazônia em chamas (federal task force)
+## v5.2: Map 3 shipped (this PR)
+
+What shipped:
+- `FireSystem` (fire grid, camps, smuggler planes, forest meter);
+- 4 Map 3 deeds (put out a fire, replant, free workers, sink a dredge);
+- the 3 financier bosses;
+- a toada music style;
+- the "Floresta em pé" HUD meter;
+- the Avião-Tanque and Brigadista rewards.
+
+It also fixes the river allies' own sheets, which never loaded outside Map 2. Every unlocked ally's sheet now loads at run start.
+
+Bot results: see the PR description. The original design follows.
+
+## v5.2 design: Map 3, Amazônia em chamas (federal task force)
 
 **Fantasy:** the forest is burning and illegal gold mining is behind it. You lead the task force that shuts it down, frees the workers and puts the forest back.
 

@@ -55,7 +55,7 @@ export interface AutoUpgradeToast {
 export interface RadarPoint {
   nx: number;
   ny: number;
-  kind: 'hotspot' | 'boss';
+  kind: 'hotspot' | 'boss' | 'camp';
 }
 
 export interface RadarState {
@@ -65,6 +65,8 @@ export interface RadarState {
 }
 
 export interface HudSnapshot {
+  /** The map's main meter: its name and icon ("Solarpunk" sun, or Map 3's "Floresta em pé"). */
+  meter: { label: LocalizedText; icon: 'sun' | 'forest' };
   hp: number;
   maxHp: number;
   shieldSec: number;

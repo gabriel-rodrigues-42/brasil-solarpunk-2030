@@ -35,3 +35,18 @@ export function registerSkinAnimations(scene: Phaser.Scene, map: MapDef) {
     }
   }
 }
+
+/** Looping 2-frame animation for an ally's own sheet (map-reward allies). */
+export const allySheetAnimKey = (sheetKey: string) => `${sheetKey}:act`;
+
+export function registerAllyAnimations(scene: Phaser.Scene, sheetKeys: string[]) {
+  for (const key of sheetKeys) {
+    if (!scene.textures.exists(key) || scene.anims.exists(allySheetAnimKey(key))) continue;
+    scene.anims.create({
+      key: allySheetAnimKey(key),
+      frames: [{ key, frame: 0 }, { key, frame: 1 }],
+      frameRate: 5,
+      repeat: -1,
+    });
+  }
+}

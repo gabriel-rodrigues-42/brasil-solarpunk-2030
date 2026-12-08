@@ -9,7 +9,9 @@
 const PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 /** Carimbó banjo line: G mixolydian, bright and folky (Map 2, river capital). */
 const CARIMBO_HZ = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99];
-export type MusicStyle = 'baiao' | 'carimbo';
+/** Toada de boi-bumbá (Parintins): a minor-ish Amazon scale for Map 3. */
+const BOI_HZ = [293.66, 329.63, 349.23, 392.0, 440.0, 466.16, 523.25, 587.33];
+export type MusicStyle = 'baiao' | 'carimbo' | 'boi';
 const MAX_CONCURRENT_VOICES = 20;
 
 class SoundEngine {
@@ -204,9 +206,10 @@ class SoundEngine {
         return;
       }
       if (this.musicStyle === 'carimbo') this.playCarimboStep(this.grooveStep);
+      else if (this.musicStyle === 'boi') this.playBoiStep(this.grooveStep);
       else this.playBrazilianGrooveStep(this.grooveStep);
       this.grooveStep = (this.grooveStep + 1) % 16;
-    }, this.musicStyle === 'carimbo' ? 126 : 139);
+    }, this.musicStyle === 'carimbo' ? 126 : this.musicStyle === 'boi' ? 148 : 139);
 
     this.scheduleNextBirdChirp();
   }
@@ -284,6 +287,22 @@ class SoundEngine {
       this.playFilteredNoise(0.09, 3000, 1800, 'bandpass', 0.032, 3.2);
     }
     if (this.musicPhase >= 3 && step % 4 === 0) this.playSubThump(110, 50, 0.16, 0.045);
+  }
+
+  /**
+   * Toada de boi-bumbá: a big marcação drum on every beat, palminhas (claps) on the off-beats and a
+   * low toada melody; phase 2 adds rattles, phase 3 doubles the drum. It brightens as the forest recovers.
+   */
+  private playBoiStep(step: number) {
+    const forest = this.solarpunkPct / 100;
+    if (step % 4 === 0) this.playSubThump(step === 0 ? 120 : 140, 55, 0.2, 0.05 + forest * 0.015);
+    if (step % 4 === 2) this.playFilteredNoise(0.05, 2600, 1500, 'bandpass', 0.034, 2);
+    if (step === 3 || step === 7 || step === 11 || step === 14) {
+      const note = BOI_HZ[(step + this.musicPhase + Math.floor(this.solarpunkPct / 25)) % BOI_HZ.length];
+      this.playPluck(forest > 0.6 ? note * 1.5 : note, 0.3, 0.02 + forest * 0.012);
+    }
+    if (this.musicPhase >= 2 && step % 2 === 1) this.playFilteredNoise(0.03, 5600, 3800, 'bandpass', 0.02, 2.6);
+    if (this.musicPhase >= 3 && step % 4 === 2) this.playSubThump(100, 46, 0.16, 0.04);
   }
 
   private scheduleNextBirdChirp() {

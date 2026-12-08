@@ -435,15 +435,13 @@ export function App() {
               </div>
               <div className="font-display text-sm text-[#0d261e]">
                 {(() => {
-                  const next = getMap(victorySummary.mapId).nextMap;
-                  if (!next)
-                    return profile.lang === 'pt'
-                      ? 'Novos aliados em todos os mapas: Boto Guardião e Rede Comunitária! Mapa 3: Amazônia em Chamas — em breve'
-                      : 'New allies on every map: Guardian River Dolphin and Community Net! Map 3: Amazon on Fire — coming soon';
-                  const n = getMap(next);
+                  const cleared = getMap(victorySummary.mapId);
+                  const reward = cleared.rewardLine ? `${cleared.rewardLine[profile.lang]} ` : '';
+                  if (!cleared.nextMap) return reward;
+                  const n = getMap(cleared.nextMap);
                   return profile.lang === 'pt'
-                    ? `Desbloqueado! Mapa ${n.order}: ${n.mandate.pt} — "Jogar Novamente" já começa nele`
-                    : `Unlocked! Map ${n.order}: ${n.mandate.en} — "Play Again" starts there`;
+                    ? `${reward}Desbloqueado! Mapa ${n.order}: ${n.mandate.pt} — "Jogar Novamente" já começa nele`
+                    : `${reward}Unlocked! Map ${n.order}: ${n.mandate.en} — "Play Again" starts there`;
                 })()}
               </div>
             </div>

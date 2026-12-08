@@ -1,8 +1,8 @@
 import type { LocalizedText } from '../i18n/translations';
 import type { DistrictId } from '../game/types';
 import { DISTRICTS, type DistrictDef } from './districts';
-import { CIVIC_PROBLEMS, RIVER_CIVIC_PROBLEMS, type CivicProblemDef } from './civicProblems';
-import { BOSS_ROSTER, RIVER_BOSS_ROSTER, type BossStageDef } from './barks';
+import { CIVIC_PROBLEMS, RIVER_CIVIC_PROBLEMS, FIRE_CIVIC_PROBLEMS, type CivicProblemDef } from './civicProblems';
+import { BOSS_ROSTER, RIVER_BOSS_ROSTER, FIRE_BOSS_ROSTER, type BossStageDef } from './barks';
 import { TEXTURE_KEYS } from '../game/assetManifest';
 import type { MusicStyle } from '../services/audio';
 
@@ -10,7 +10,7 @@ import type { MusicStyle } from '../services/audio';
  * The mandate ladder. A MapDef is everything that makes a map different; the scene and its systems
  * read it instead of hard-coding Map 1. Adding a map = a MapDef (+ art files listed in `art`).
  */
-export type MapId = 'goiania' | 'river';
+export type MapId = 'goiania' | 'river' | 'fire';
 
 export interface MapArtFile {
   /** Texture key the game uses for this map. */
@@ -42,11 +42,15 @@ export interface MapDef {
   skins: Partial<Record<string, string>>;
   /** Art files that exist for this map (filled in as art lands); loaded when the map starts. */
   art: MapArtFile[];
-  hazard: 'flood' | null;
+  hazard: 'flood' | 'fire' | null;
+  /** Where the main meter starts (Map 3's forest starts half standing). */
+  startPct: number;
   music: MusicStyle;
   /** Map-select card art (16:9). */
   card: string;
   victoryLine: LocalizedText;
+  /** What clearing it unlocks for every map (shown on the victory card); null = nothing. */
+  rewardLine: LocalizedText | null;
   nextMap: MapId | null;
 }
 
@@ -61,6 +65,46 @@ const RIVER_DISTRICTS = withDistrictNames({
   sw: { name: { pt: 'Igarapé das Garças', en: 'Heron Creek' }, shortName: { pt: 'Igarapé', en: 'Creek' } },
   se: { name: { pt: 'Orla do Rio', en: 'Riverfront' }, shortName: { pt: 'Orla', en: 'Riverfront' } },
 });
+
+const FIRE_DISTRICTS = withDistrictNames({
+  nw: { name: { pt: 'Rio Turvo', en: 'Muddy River' }, shortName: { pt: 'Rio', en: 'River' } },
+  ne: { name: { pt: 'Pista Clandestina', en: 'Hidden Airstrip' }, shortName: { pt: 'Pista', en: 'Airstrip' } },
+  sw: { name: { pt: 'Clareira do Garimpo', en: 'Mining Clearing' }, shortName: { pt: 'Clareira', en: 'Clearing' } },
+  se: { name: { pt: 'Terra Indígena', en: 'Indigenous Land' }, shortName: { pt: 'T. Indígena', en: 'Indig. Land' } },
+});
+
+const F = '/assets/maps/fire/';
+/** Map 3 art (all landed 2026-12-08, Gemini 4 Neon). */
+const FIRE_ART: MapArtFile[] = [
+  { key: 'fire_tile_burnt', path: `${F}tile_forest_burnt.jpg` },
+  { key: 'fire_tile_alive', path: `${F}tile_forest_alive.jpg` },
+  { key: 'fire_river_mercury', path: `${F}tile_river_mercury.jpg` },
+  { key: 'fire_river_clean', path: `${F}tile_river_clean.jpg` },
+  { key: 'fire_cell', path: `${F}fire_cell_sheet.png`, frame: 256 },
+  { key: 'fire_ash', path: `${F}ash_patch.png` },
+  { key: 'fire_tree_alive', path: `${F}tree_canopy_alive.png` },
+  { key: 'fire_tree_burnt', path: `${F}tree_canopy_burnt.png` },
+  { key: 'fire_camp', path: `${F}camp_garimpo.png` },
+  { key: 'fire_camp_destroyed', path: `${F}camp_destroyed.png` },
+  { key: 'fire_dredge_raft', path: `${F}dredge_raft.png` },
+  { key: 'fire_worker_pen', path: `${F}worker_pen.png` },
+  { key: 'fire_worker_freed', path: `${F}worker_freed.png` },
+  { key: 'fire_plane', path: `${F}plane_smuggler.png` },
+  { key: 'fire_enemy_escavadeira', path: `${F}enemy_escavadeira_sheet.png`, frame: 256 },
+  { key: 'fire_enemy_seguranca', path: `${F}enemy_seguranca_sheet.png`, frame: 256 },
+  { key: 'fire_enemy_drone', path: `${F}enemy_drone_sheet.png`, frame: 256 },
+  { key: 'fire_enemy_certificador', path: `${F}enemy_certificador_sheet.png`, frame: 256 },
+  { key: 'fire_enemy_blindado', path: `${F}enemy_blindado_sheet.png`, frame: 256 },
+  { key: 'fire_boss_atravessador', path: `${F}boss_atravessador_sheet.png`, frame: 320 },
+  { key: 'fire_boss_patrao', path: `${F}boss_patrao_fogo_sheet.png`, frame: 320 },
+  { key: 'fire_boss_barao', path: `${F}boss_barao_mercurio_sheet.png`, frame: 320 },
+];
+
+/** Art any map may use once its reward is unlocked (the Avião-Tanque's water curtain). */
+export const SHARED_REWARD_ART: MapArtFile[] = [
+  { key: 'fire_water_curtain', path: `${F}proj_water_curtain.png` },
+  { key: 'fire_water_bomber', path: `${F}weapon_aviao_tanque.png` },
+];
 
 const R = '/assets/maps/river/';
 /** Every file the river art brief asks for, keyed for the game. Only those listed in RIVER_ART_READY load. */
@@ -109,12 +153,14 @@ export const MAPS: Record<MapId, MapDef> = {
     skins: {},
     art: [],
     hazard: null,
+    startPct: 0,
     music: 'baiao',
     card: '/assets/og-card.jpg',
     victoryLine: {
       pt: 'Derrotamos o Cartel da Burocracia e iluminamos {city} inteira (+3.000 pts)!',
       en: 'We defeated the Bureaucracy Cartel and transformed all of {city} (+3,000 pts)!',
     },
+    rewardLine: null,
     nextMap: 'river',
   },
   river: {
@@ -149,22 +195,68 @@ export const MAPS: Record<MapId, MapDef> = {
     },
     art: RIVER_ART_ALL.filter((f) => RIVER_ART_READY.includes(f.path.slice(R.length))),
     hazard: 'flood',
+    startPct: 0,
     music: 'carimbo',
     card: '/assets/maps/river/map_card_river.jpg',
     victoryLine: {
       pt: 'Derrubamos o Governador-Sombra e a água voltou a ser do povo de {city} (+3.000 pts)!',
       en: "We toppled the Shadow Governor and {city}'s water belongs to the people again (+3,000 pts)!",
     },
+    rewardLine: { pt: 'Novos aliados em todos os mapas: Boto Guardião e Rede Comunitária!', en: 'New allies on every map: Guardian River Dolphin and Community Net!' },
+    nextMap: 'fire',
+  },
+  fire: {
+    id: 'fire',
+    order: 3,
+    mandate: { pt: 'Força-Tarefa Federal', en: 'Federal Task Force' },
+    cityName: 'Serra do Fogo',
+    progressLabel: { pt: 'Floresta em pé', en: 'Forest standing' },
+    districts: FIRE_DISTRICTS,
+    districtsById: byId(FIRE_DISTRICTS),
+    civicProblems: FIRE_CIVIC_PROBLEMS,
+    bosses: FIRE_BOSS_ROSTER,
+    threatMult: 1.22,
+    fallbackTint: 0xffc49a,
+    skins: {
+      [TEXTURE_KEYS.cityBlockDark]: 'fire_tile_burnt',
+      [TEXTURE_KEYS.cityBlockSolar]: 'fire_tile_alive',
+      [TEXTURE_KEYS.buildingGreyA]: 'fire_tree_burnt',
+      [TEXTURE_KEYS.buildingSolarA]: 'fire_tree_alive',
+      [TEXTURE_KEYS.buildingGreyB]: 'fire_tree_burnt',
+      [TEXTURE_KEYS.buildingSolarB]: 'fire_tree_alive',
+      [TEXTURE_KEYS.buildingGreyC]: 'fire_tree_burnt',
+      [TEXTURE_KEYS.buildingSolarC]: 'fire_tree_alive',
+      [TEXTURE_KEYS.treeIpeYellow]: 'fire_tree_alive',
+      [TEXTURE_KEYS.treeIpePink]: 'fire_tree_alive',
+      [TEXTURE_KEYS.propBarricade]: 'fire_ash',
+      [TEXTURE_KEYS.enemyLobbyist]: 'fire_enemy_escavadeira',
+      [TEXTURE_KEYS.enemyMercenary]: 'fire_enemy_seguranca',
+      [TEXTURE_KEYS.enemyBot]: 'fire_enemy_drone',
+      [TEXTURE_KEYS.enemyInfluencer]: 'fire_enemy_certificador',
+      [TEXTURE_KEYS.enemyEnforcer]: 'fire_enemy_blindado',
+    },
+    art: FIRE_ART,
+    hazard: 'fire',
+    startPct: 50,
+    music: 'boi',
+    card: '/assets/maps/fire/map_card_fire.jpg',
+    victoryLine: {
+      pt: 'Derrubamos o Barão do Mercúrio: a floresta de {city} está de pé e o rio corre limpo (+3.000 pts)!',
+      en: "We brought down the Mercury Baron: {city}'s forest is standing and the river runs clean (+3,000 pts)!",
+    },
+    rewardLine: {
+      pt: 'Recompensa em todos os mapas: a arma Avião-Tanque e o aliado Brigadista! Mapa 4: Brasília — em breve',
+      en: 'Reward on every map: the Water Bomber weapon and the Brigadista ally! Map 4: Brasília — coming soon',
+    },
     nextMap: null,
   },
 };
 
-export const MAP_LADDER: MapId[] = ['goiania', 'river'];
+export const MAP_LADDER: MapId[] = ['goiania', 'river', 'fire'];
 
 /** Ladder entries that aren't playable yet, shown on the map select. */
 export const MAP_TEASERS: { order: number; mandate: LocalizedText; name: LocalizedText; style: 'silhouette' | 'locked'; card?: string }[] = [
-  { order: 3, mandate: { pt: 'Força-Tarefa Federal', en: 'Federal Task Force' }, name: { pt: 'Amazônia em Chamas', en: 'Amazon on Fire' }, style: 'silhouette', card: '/assets/maps/river/map_card_locked.jpg' },
-  { order: 4, mandate: { pt: 'Presidência', en: 'Presidency' }, name: { pt: 'Brasília', en: 'Brasília' }, style: 'locked' },
+  { order: 4, mandate: { pt: 'Presidência', en: 'Presidency' }, name: { pt: 'Brasília', en: 'Brasília' }, style: 'silhouette', card: '/assets/maps/river/map_card_locked.jpg' },
 ];
 
 /** Map 1 is always open; every other map opens when the previous one on the ladder is cleared. */

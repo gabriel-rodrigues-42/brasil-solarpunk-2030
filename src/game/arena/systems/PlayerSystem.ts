@@ -60,6 +60,20 @@ export class PlayerSystem {
       }
     }
 
+    this.checkDeath();
+  }
+
+  /** Map 3 fire: a steady burn (no hit-stop, shake or invulnerability window). */
+  burnPlayer(amount: number, sourcePt: string, sourceEn: string) {
+    if (this.s.shieldSec > 0) return;
+    this.s.hp = Math.max(0, this.s.hp - amount);
+    this.s.lastDamageSourcePt = sourcePt;
+    this.s.lastDamageSourceEn = sourceEn;
+    this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 34, `-${amount}`, '#fb923c', 15);
+    this.checkDeath();
+  }
+
+  private checkDeath() {
     if (this.s.hp <= 0) {
       if (this.s.reviveToken === 'ready') {
         this.revivedByThePeople();

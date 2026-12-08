@@ -17,6 +17,8 @@ export class WeaponSystem {
     this.updateCicloviaSolar(dtMs, rate);
     this.s.dmgSource = 'seed_bomb';
     this.updateSeedBomb(dtMs, rate);
+    this.s.dmgSource = 'aviao_tanque';
+    this.updateAviaoTanque(dtMs, rate);
 
     this.s.dmgSource = 'solar_pulse';
     // 1. Pulso Solar (smooth extra bolts at L2 & L4 + Evolution: Rede Elétrica Nacional chain lightning!)
@@ -256,6 +258,8 @@ export class WeaponSystem {
           const tide = a.def.id === 'boto' && this.s.hazard.tideUp ? 2 : 1;
           a.fireTimer = a.def.fireCooldownMs / tide;
           if (a.def.id === 'rede') this.castCommunityNet();
+          // Brigadista: the water jet also puts out any fire around them.
+          if (a.def.id === 'brigadista') this.s.fire.extinguishAround(a.sprite.x, a.sprite.y, 150, true);
           const ang = Math.atan2(enemy.sprite.y - a.sprite.y, enemy.sprite.x - a.sprite.x);
           this.firePlayerProjectile(
             TEXTURE_KEYS.projAlly,
@@ -382,5 +386,87 @@ export class WeaponSystem {
         },
       });
     }
+  }
+
+  /**
+   * Avião-Tanque (Map 3 reward): a water bomber strafes a line through the nearest enemy. Everything
+   * under the curtain takes damage, and every fire it crosses goes out.
+   */
+  updateAviaoTanque(dtMs: number, rate: number) {
+    const lv = this.s.weaponLevels.aviao_tanque ?? 0;
+    if (lv === 0) return;
+    this.s.weaponCooldowns.aviao_tanque -= dtMs * rate;
+    if (this.s.weaponCooldowns.aviao_tanque > 0) return;
+    const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 620);
+    if (!target) {
+      this.s.weaponCooldowns.aviao_tanque = 400;
+      return;
+    }
+    const def = WEAPONS_BY_ID.aviao_tanque;
+    this.s.weaponCooldowns.aviao_tanque = def.baseCooldownMs * Math.pow(0.9, lv - 1);
+    const dmg = def.baseDamage * (1 + (lv - 1) * 0.25) * this.s.damageMult;
+    const halfWidth = (58 + lv * 8) * this.s.areaMult;
+    const tx = target.sprite.x;
+    const ty = target.sprite.y;
+    const ang = Math.atan2(ty - this.s.player.y, tx - this.s.player.x);
+    const L = 760;
+    const x1 = tx - Math.cos(ang) * L;
+    const y1 = ty - Math.sin(ang) * L;
+    const x2 = tx + Math.cos(ang) * L;
+    const y2 = ty + Math.sin(ang) * L;
+    const right = Math.cos(ang) >= 0;
+    const hasArt = this.s.textures.exists('fire_water_bomber');
+    const plane = hasArt
+      ? this.s.add.image(x1, y1, 'fire_water_bomber').setScale(1.05).setDepth(88).setFlipX(right).setRotation(right ? ang : ang - Math.PI)
+      : this.s.add.image(x1, y1, '__WHITE').setDisplaySize(70, 30).setTint(0xef4444).setDepth(88).setRotation(ang);
+    const hit = new Set<number>();
+    let dropAcc = 0;
+    let lastX = x1;
+    let lastY = y1;
+    soundEngine.playShot();
+    this.s.tweens.add({
+      targets: plane,
+      x: x2,
+      y: y2,
+      duration: 1000,
+      ease: 'Linear',
+      onUpdate: () => {
+        if (!this.s.running || this.s.paused) return;
+        const px = plane.x;
+        const py = plane.y;
+        dropAcc += Math.hypot(px - lastX, py - lastY);
+        lastX = px;
+        lastY = py;
+        if (dropAcc >= 80) {
+          dropAcc = 0;
+          if (this.s.textures.exists('fire_water_curtain')) {
+            const curtain = this.s.add
+              .image(px, py, 'fire_water_curtain')
+              .setRotation(ang)
+              .setDisplaySize(120, halfWidth * 2.2)
+              .setDepth(30)
+              .setAlpha(0.85);
+            this.s.tweens.add({ targets: curtain, alpha: 0, duration: 650, onComplete: () => curtain.destroy() });
+          } else {
+            this.s.fx.spawnRing(px, py, halfWidth, 0x7dd3fc, 300);
+          }
+          this.s.fire.extinguishAround(px, py, halfWidth + 30, true);
+        }
+        const prevSource = this.s.dmgSource;
+        this.s.dmgSource = 'aviao_tanque';
+        for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+          const e = this.s.enemies[i];
+          if (hit.has(e.id)) continue;
+          if (Math.hypot(e.sprite.x - px, e.sprite.y - py) <= halfWidth + e.radius) {
+            hit.add(e.id);
+            e.vxKnock += Math.cos(ang) * 160;
+            e.vyKnock += Math.sin(ang) * 160;
+            this.s.enemySys.damageEnemy(e, i, dmg);
+          }
+        }
+        this.s.dmgSource = prevSource;
+      },
+      onComplete: () => plane.destroy(),
+    });
   }
 }

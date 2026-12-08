@@ -102,6 +102,8 @@ These are river variants of the Map 1 roster, with the same roles and silhouette
 
 ## §2 Map 3: Amazônia em chamas, region "Serra do Fogo" (v5.2): full set, briefed 2026-12-08
 
+**Done:** all 27 files landed (Gemini 4 Neon, 2026-12-08) and are wired in. The map card was converted to JPG (`map_card_fire.jpg`).
+
 Folder: `public/assets/maps/fire/`. Palette: smoke orange, ember red and ash grey **→** recovering into deep forest green, with clear river blue.
 
 **Tone guardrails:**

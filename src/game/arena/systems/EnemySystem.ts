@@ -40,6 +40,7 @@ export class EnemySystem {
       influencer: 0.27,
       enforcer: 0.31,
       boss_baron: 0.46,
+      camp: 0.78,
     };
     const animMap: Record<EnemyKind, string> = {
       lobbyist: 'enemy_lobbyist_run',
@@ -48,6 +49,7 @@ export class EnemySystem {
       influencer: 'enemy_influencer_run',
       enforcer: 'enemy_enforcer_run',
       boss_baron: 'enemy_boss_walk',
+      camp: '',
     };
     const baseScale = scaleMap[kind] * (isElite ? 1.32 : 1);
     // Phase-pack enemies fall back to a tinted lobbyist/mercenary until their own sheet ships.
@@ -124,6 +126,50 @@ export class EnemySystem {
     });
   }
 
+  /** Map 3: a stationary mining camp. It's an enemy so every weapon can wear it down; it never moves or touches. */
+  spawnCamp(x: number, y: number): number {
+    const def = ENEMIES.camp;
+    const textureKey = this.s.textures.exists(def.textureKey) ? def.textureKey : TEXTURE_KEYS.propBarricade;
+    const shadow = this.s.add.image(x, y + 30, TEXTURE_KEYS.shadowOval).setScale(2.2, 1.4).setDepth(5);
+    const baseScale = textureKey === def.textureKey ? 0.78 : 1.4;
+    const sprite = this.s.add.sprite(x, y, textureKey).setScale(baseScale).setOrigin(0.5, 0.62).setDepth(9 + y / 400);
+    const id = this.s.nextId++;
+    this.s.enemies.push({
+      id,
+      kind: 'camp',
+      sprite,
+      shadow,
+      baseScale,
+      hp: def.baseHp,
+      maxHp: def.baseHp,
+      speed: 0,
+      damage: 0,
+      radius: def.radius,
+      shootTimer: 99999,
+      shootAnimTimerMs: 0,
+      flashTimer: 0,
+      vxKnock: 0,
+      vyKnock: 0,
+      wobbleSeed: 0,
+      isBoss: false,
+      isElite: false,
+      bossPatternIdx: 0,
+      bossChargeTimer: 0,
+      bossChargeVx: 0,
+      bossChargeVy: 0,
+      exposedSec: 0,
+      rootedMs: 0,
+      shieldedMs: 0,
+      pulseTimerMs: 99999,
+      baseTint: null,
+      windupMs: 0,
+      lungeCdMs: 99999,
+      pendingDmg: 0,
+      dmgPopTimerMs: 0,
+    });
+    return id;
+  }
+
   /** Tint an enemy rests at between hit flashes (elite > shielded > exposed > placeholder). */
   applyEnemyRestTint(e: EnemyEntity) {
     if (e.isElite) e.sprite.setTint(0xfde047);
@@ -164,6 +210,14 @@ export class EnemySystem {
       enemy.sprite.destroy();
       enemy.shadow.destroy();
       this.s.enemies.splice(index, 1);
+      if (enemy.kind === 'camp') {
+        this.s.fx.spawnDebrisBurst(ex, ey, 0x78716c, 18, 220);
+        this.s.pickupSys.spawnPickup(ex, ey, 'xp', def.xpValue);
+        this.s.fire.onCampDestroyed(enemy.id, ex, ey);
+        return;
+      }
+      // Map 3: a wrecked excavator sometimes leaves its cell burning.
+      if (enemy.kind === 'lobbyist' && rand() < 0.12) this.s.fire.igniteAt(ex, ey);
 
       if (totalPop >= 45 || enemy.isBoss || enemy.isElite) {
         this.s.fx.spawnFloatingText(ex, ey - enemy.radius - 12, `${totalPop}!`, '#fde047', enemy.isBoss ? 20 : 15);
@@ -324,7 +378,12 @@ export class EnemySystem {
     let best: EnemyEntity | null = null;
     let bestD = maxDist;
     for (const e of this.s.enemies) {
-      const d = Math.hypot(e.sprite.x - fromX, e.sprite.y - fromY);
+      let d = Math.hypot(e.sprite.x - fromX, e.sprite.y - fromY);
+      // Camps are objectives: shot only when close and nothing nearer is threatening.
+      if (e.kind === 'camp') {
+        if (d > 330) continue;
+        d *= 1.6;
+      }
       if (d < bestD) {
         bestD = d;
         best = e;
@@ -367,11 +426,11 @@ export class EnemySystem {
               const nx = sd > 0.01 ? sdx / sd : Math.cos(e.id);
               const ny = sd > 0.01 ? sdy / sd : Math.sin(e.id);
               const push = (minD - sd) * 0.45;
-              if (!e.isBoss) {
+              if (!e.isBoss && e.kind !== 'camp') {
                 e.sprite.x += nx * push;
                 e.sprite.y += ny * push;
               }
-              if (!other.isBoss) {
+              if (!other.isBoss && other.kind !== 'camp') {
                 other.sprite.x -= nx * push;
                 other.sprite.y -= ny * push;
               }
@@ -449,6 +508,7 @@ export class EnemySystem {
       const walkBob = e.kind === 'mercenary' || e.kind === 'influencer' || e.kind === 'enforcer' || e.isBoss ? Math.sin(this.s.timeSurvivedSec * 9.5 + e.wobbleSeed) * 0.045 : 0;
       e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 - walkBob), 0.2);
       e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + walkBob), 0.2);
+      if (e.kind === 'camp') continue; // structures don't move, shoot or touch
 
       const dx = this.s.player.x - e.sprite.x;
       const dy = this.s.player.y - e.sprite.y;

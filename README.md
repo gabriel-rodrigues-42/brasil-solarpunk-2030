@@ -58,7 +58,7 @@ src/
       systems/             Behaviour, one class per concern, each holding a reference to the scene:
                            World, Progression (cards/laws/chests), Fx, Mandate (hotspots, districts,
                            threat, overtime), Boss, Enemy, Weapon, Projectile, Pickup, Player, Hud,
-                           Hazard (Map 2 flood tide)
+                           Hazard (Map 2 flood tide), Fire (Map 3 wildfire, camps, planes, forest meter)
   components/              React UI: TitleScreen, GameHud, ChoiceModal (level-up/laws), CivicHubModal,
                            PauseModal, GameOverModal, HowToPlayModal, plus shared ComicModal,
                            SettingsQuickButtons and GameIcons
@@ -96,7 +96,7 @@ These need `npm run dev` running and `google-chrome`. They always run headless w
 scripts/playtest/run.sh kite 480     # modes: bot | kite (strafes bosses) | idle (never moves)
 scripts/playtest/smoke.sh            # CI gate: kite run must reach 0:30 of game time with zero console errors
 SEED=1 scripts/playtest/run.sh bot   # replayable: same spawns, drops and card offers (?seed=1)
-MAP=river scripts/playtest/run.sh bot  # play a specific map (dev-only ?map=, ignores unlocks)
+MAP=river scripts/playtest/run.sh bot  # play a specific map (dev-only ?map=goiania|river|fire, ignores unlocks)
 ```
 
 **Refactor baselines:** before changing gameplay code, record `SEED=1` and `SEED=2` runs of bot, kite and idle, then compare each change against them. Seeded runs are still real-time, so expect small drift; look for changed district times, victory time and errors, not exact scores.

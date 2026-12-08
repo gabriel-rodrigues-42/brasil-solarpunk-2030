@@ -65,6 +65,14 @@ export function GratitudeCrestIcon({ className = 'w-5 h-5' }: IconProps) {
   );
 }
 
+/** The run's main meter icon: the Solarpunk sun, or Map 3's "Floresta em pé" badge. */
+export function MeterIcon({ icon, className = 'w-5 h-5' }: { icon: 'sun' | 'forest'; className?: string }) {
+  if (icon === 'forest') {
+    return <img src="/assets/maps/fire/icon_floresta_em_pe.png" alt="" aria-hidden="true" draggable={false} className={`object-contain select-none ${className}`} />;
+  }
+  return <SolarpunkSunIcon className={className} />;
+}
+
 export function SolarpunkSunIcon({ className = 'w-5 h-5' }: IconProps) {
   return (
     <img
@@ -112,6 +120,7 @@ const WEAPON_ICON_META: Record<WeaponId, { src: string; tray: string }> = {
   photovoltaic_cannon: { src: '/assets/icons/weapon_photovoltaic_cannon.png', tray: 'bg-orange-200' },
   ciclovia_solar: { src: '/assets/icons/weapon_ciclovia_solar.png', tray: 'bg-yellow-200' },
   seed_bomb: { src: '/assets/icons/weapon_seed_bomb.png', tray: 'bg-lime-200' },
+  aviao_tanque: { src: '/assets/icons/weapon_aviao_tanque.png', tray: 'bg-sky-200' },
 };
 
 export function WeaponEmblem({ id, className = 'w-12 h-12' }: { id: WeaponId; className?: string }) {
