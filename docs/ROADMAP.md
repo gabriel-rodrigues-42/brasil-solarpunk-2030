@@ -417,6 +417,8 @@ Everything below ships before inviting the 20 closed-beta players (Interview 11,
 
 All 4 audit PRs shipped (#25–#28). What's left before the public launch needs people, not code:
 
+The ready-to-use kit is in **`docs/LAUNCH_KIT.md`**: the setup steps, the beta invite text in PT and EN, a tester checklist, the PostHog funnels with healthy targets, and a legal-review checklist of every real-world reference in the game.
+
 | Step | Owner | Needs | Status |
 |---|---|---|---|
 | PostHog Project key (`phc_…`) in Cloudflare **Builds** → `VITE_POSTHOG_KEY`; revoke the `phx_` personal key that reached the bundle | Gabriel | PostHog account | ⏳ |
