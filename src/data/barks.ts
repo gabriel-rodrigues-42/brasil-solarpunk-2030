@@ -13,7 +13,7 @@ export interface BossStageDef {
 export const BOSS_ROSTER: BossStageDef[] = [
   {
     stage: 1,
-    spawnAtSec: 75,
+    spawnAtSec: 120,
     isFinalBoss: false,
     name: { pt: 'O Despachante-Mor', en: 'The Grand Red-Tape Broker' },
     subtitle: { pt: 'Chefe da Fase 1 • Guardião das Filas & Taxas', en: 'Phase 1 Boss • Keeper of Queues & Fees' },
@@ -21,7 +21,7 @@ export const BOSS_ROSTER: BossStageDef[] = [
   },
   {
     stage: 2,
-    spawnAtSec: 185,
+    spawnAtSec: 270,
     isFinalBoss: false,
     name: { pt: 'O Barão do Aditivo', en: 'The Kickback Baron' },
     subtitle: { pt: 'Chefe da Fase 2 • Mestre das Obras Superfaturadas', en: 'Phase 2 Boss • Master of Inflated Contracts' },
@@ -29,7 +29,7 @@ export const BOSS_ROSTER: BossStageDef[] = [
   },
   {
     stage: 3,
-    spawnAtSec: 300,
+    spawnAtSec: 400,
     isFinalBoss: true,
     name: { pt: 'O Cartel da Burocracia', en: 'The Bureaucracy Cartel' },
     subtitle: { pt: 'CHEFE FINAL • Derrote para 100% Solarpunk!', en: 'FINAL BOSS • Defeat for 100% Solarpunk!' },

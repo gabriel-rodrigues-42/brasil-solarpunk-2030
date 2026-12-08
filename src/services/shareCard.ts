@@ -1,5 +1,6 @@
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { RunSummary } from '../game/types';
+import { track } from './analytics';
 
 export function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -59,6 +60,7 @@ export async function shareRunWithCard(
 ): Promise<'native' | 'whatsapp'> {
   const text = buildShareText(summary, playerName, lang);
   const url = buildChallengeGameUrl(summary, playerName);
+  track('share_click', { score: summary.score, victory: summary.isVictoryEnd });
 
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && cardDataUrl) {

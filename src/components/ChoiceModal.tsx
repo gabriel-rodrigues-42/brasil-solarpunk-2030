@@ -11,6 +11,7 @@ import {
   SolarpunkSunIcon,
   WeaponEmblem,
 } from './GameIcons';
+import { track } from '../services/analytics';
 
 interface ChoiceModalProps {
   choice: ChoiceModalPayload;
@@ -163,6 +164,7 @@ export function ChoiceModal({
                       rel="noreferrer"
                       onClick={(e) => {
                         e.stopPropagation();
+                        track('proposal_open', { law: law.id, from: 'choice' });
                         onOpenProposalLink(lawId);
                       }}
                       className="inline-flex items-center gap-1 text-xs font-extrabold text-sky-800 hover:underline"

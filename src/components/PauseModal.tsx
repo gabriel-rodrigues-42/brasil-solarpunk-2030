@@ -262,6 +262,9 @@ function PauseModalView({
             <BookOpen className="w-3.5 h-3.5 text-yellow-300" />
             {tText(UI_STRINGS.howToPlay, lang)}
           </button>
+          <p className="text-[10px] leading-snug text-center font-semibold text-[#0d261e]/70 px-1">
+            {tText(UI_STRINGS.privacyNote, lang)}
+          </p>
         </div>
       </div>
     </ComicModal>
