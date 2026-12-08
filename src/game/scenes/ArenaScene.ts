@@ -18,7 +18,7 @@ import { WEAPONS, WEAPONS_BY_ID, type WeaponId } from '../../data/weapons';
 import { LAWS, LAWS_BY_ID, type LawId } from '../../data/laws';
 import { ALLIES, type AllyDef } from '../../data/allies';
 import { CIVIC_PROBLEMS, type CivicProblemDef } from '../../data/civicProblems';
-import { COSMETICS, type CosmeticId } from '../../data/cosmetics';
+import { COSMETICS, COSMETICS_BY_ID, type CosmeticId } from '../../data/cosmetics';
 import { createSeededRng } from '../../data/dailyCities';
 import {
   BOSS_ROSTER,
@@ -218,6 +218,13 @@ const SOLAR_BUILDING_KEYS = [
   TEXTURE_KEYS.buildingSolarC,
 ] as const;
 
+/**
+ * Held poses yield to the run cycle above these speeds, so Gabriel never glides
+ * across the ground frozen in a fist-pump or cast frame. Dash always wins.
+ */
+const POSE_RUN_OVERRIDE_SPEED = { victory: 24, majorCast: 60 } as const;
+type HeldPose = keyof typeof POSE_RUN_OVERRIDE_SPEED;
+
 function hotspotLabelText(district: DistrictDef, def: CivicProblemDef, lang: Lang): string {
   return `${district.shortName[lang]} • ${def.title[lang]}`;
 }
@@ -227,6 +234,7 @@ export class ArenaScene extends Phaser.Scene {
   private paused = false;
   private lang: Lang = 'pt';
   private cosmetic: CosmeticId = 'default';
+  private auraDrawnKey = '';
   private reduceShake = false;
   private citySlug = 'goiania';
   private cityName = 'Goiânia';
@@ -337,6 +345,9 @@ export class ArenaScene extends Phaser.Scene {
   private ghosts: AfterimageGhost[] = [];
   private floatingTexts: FloatingText[] = [];
   private rings: ExpandingRing[] = [];
+  /** Hidden, reusable effect objects: avoids a new canvas/texture (Text) or command buffer (Graphics) per hit. */
+  private floatingTextPool: Phaser.GameObjects.Text[] = [];
+  private ringGfxPool: Phaser.GameObjects.Graphics[] = [];
   private lightningLines: LightningLine[] = [];
   private pendingBoss: PendingBossSpawn | null = null;
   private bossArenaLock: BossArenaLock | null = null;
@@ -424,6 +435,7 @@ export class ArenaScene extends Phaser.Scene {
 
     this.playerShadow = this.add.image(HALF_WORLD, HALF_WORLD + 20, TEXTURE_KEYS.shadowOval).setDepth(5).setScale(0.82);
     this.playerAura = this.add.graphics().setDepth(6);
+    this.auraDrawnKey = '';
     this.player = this.add
       .sprite(HALF_WORLD, HALF_WORLD, TEXTURE_KEYS.player, 0)
       .setScale(this.playerBaseScale)
@@ -814,8 +826,12 @@ export class ArenaScene extends Phaser.Scene {
     this.decals = [];
     this.floatingTexts.forEach((f) => f.text.destroy());
     this.floatingTexts = [];
+    this.floatingTextPool.forEach((t) => t.destroy());
+    this.floatingTextPool = [];
     this.rings.forEach((r) => r.gfx.destroy());
     this.rings = [];
+    this.ringGfxPool.forEach((g) => g.destroy());
+    this.ringGfxPool = [];
     this.lightningLines.forEach((l) => l.gfx.destroy());
     this.lightningLines = [];
     this.pendingBoss?.gfx.destroy();
@@ -1011,7 +1027,7 @@ export class ArenaScene extends Phaser.Scene {
     haptics.trigger('dash');
 
     this.player.setScale(this.playerBaseScale * 1.24, this.playerBaseScale * 0.78);
-    const cos = COSMETICS.find((c) => c.id === this.cosmetic) ?? COSMETICS[0];
+    const cos = this.cosmeticDef;
     this.spawnRing(this.player.x, this.player.y, 56, cos.trailColor, 260);
     this.spawnDebrisBurst(this.player.x, this.player.y + 12, cos.trailColor, 5, 110);
 
@@ -1084,7 +1100,7 @@ export class ArenaScene extends Phaser.Scene {
     this.gratitude -= MUTIRAO_COST;
     this.mutiraoCooldownLeftMs = MUTIRAO_COOLDOWN_MS;
     this.shieldSec = Math.max(this.shieldSec, 2.5);
-    this.playerMajorCastMs = 420;
+    this.triggerPose('majorCast', 420);
     soundEngine.playMutirao();
     haptics.trigger('law');
     this.triggerHitStop(34);
@@ -1224,7 +1240,7 @@ export class ArenaScene extends Phaser.Scene {
     this.addSolarpunkProgress(eff.solarpunkInstant, this.player.x, this.player.y, 650, false);
     this.score += 380;
     this.shieldSec = Math.max(this.shieldSec, 2.2);
-    this.playerMajorCastMs = 450;
+    this.triggerPose('majorCast', 450);
     soundEngine.playLawPassed();
     haptics.trigger('law');
 
@@ -1268,8 +1284,9 @@ export class ArenaScene extends Phaser.Scene {
 
       const best = scored[0].opt;
       const def = WEAPONS_BY_ID[best.weaponId];
-      const namePt = best.willEvolve && def.evolution ? def.evolution.name.pt : def.name.pt;
-      const nameEn = best.willEvolve && def.evolution ? def.evolution.name.en : def.name.en;
+      const name = best.willEvolve && def.evolution ? def.evolution.name : def.name;
+      const namePt = name.pt;
+      const nameEn = name.en;
       const labelPt = best.willEvolve
         ? `★ ${namePt} (EVOLUÍDA!)`
         : best.isNew
@@ -1283,8 +1300,7 @@ export class ArenaScene extends Phaser.Scene {
 
       this.autoUpgradeToast = {
         weaponId: best.weaponId,
-        labelPt,
-        labelEn,
+        label: { pt: labelPt, en: labelEn },
       };
       this.autoUpgradeToastMs = 2800;
       this.applyWeaponChoice(best.weaponId);
@@ -1401,7 +1417,7 @@ export class ArenaScene extends Phaser.Scene {
       if (!this.victoryOffered) {
         this.victoryOffered = true;
         this.paused = true;
-        this.playerVictoryPoseMs = 2800;
+        this.triggerPose('victory', 2800);
         soundEngine.stopMusic();
         gameBus.emit('modal:victory', this.buildRunSummary(true));
       }
@@ -1678,22 +1694,25 @@ export class ArenaScene extends Phaser.Scene {
 
   private spawnFloatingText(x: number, y: number, msg: string, color: string, size = 15) {
     if (this.floatingTexts.length > 30) return;
-    const text = this.add
-      .text(x, y, msg, {
-        fontFamily: 'Lilita One, Fredoka, system-ui, sans-serif',
-        fontSize: `${size}px`,
-        fontStyle: '900',
-        color,
-        stroke: '#051410',
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5)
-      .setDepth(75);
+    const pooled = this.floatingTextPool.pop();
+    const text = pooled
+      ? pooled.setPosition(x, y).setColor(color).setFontSize(size).setText(msg).setAlpha(1).setVisible(true)
+      : this.add
+          .text(x, y, msg, {
+            fontFamily: 'Lilita One, Fredoka, system-ui, sans-serif',
+            fontSize: `${size}px`,
+            fontStyle: '900',
+            color,
+            stroke: '#051410',
+            strokeThickness: 4,
+          })
+          .setOrigin(0.5)
+          .setDepth(75);
     this.floatingTexts.push({ text, vy: -52, lifeMs: 740, maxLifeMs: 740 });
   }
 
   private spawnRing(x: number, y: number, maxRadius: number, color: number, durationMs: number) {
-    const gfx = this.add.graphics().setDepth(32);
+    const gfx = this.ringGfxPool.pop()?.setVisible(true) ?? this.add.graphics().setDepth(32);
     this.rings.push({ gfx, x, y, maxRadius, color, lifeMs: durationMs, maxLifeMs: durationMs });
   }
 
@@ -1853,7 +1872,7 @@ export class ArenaScene extends Phaser.Scene {
         }
 
         const isFinal = Boolean(enemy.bossDef?.isFinalBoss);
-        this.playerVictoryPoseMs = 750;
+        this.triggerPose('victory', 750);
         const bark = Phaser.Utils.Array.GetRandom(GABRIEL_BARKS_BOSS);
         this.showVignette(bark[this.lang]);
         this.addSolarpunkProgress(isFinal ? 15 : 8, ex, ey, 540, isFinal);
@@ -2066,7 +2085,7 @@ export class ArenaScene extends Phaser.Scene {
       this.dashGhostTimerMs -= dtMs;
       if (this.dashGhostTimerMs <= 0) {
         this.dashGhostTimerMs = 45;
-        const cos = COSMETICS.find((c) => c.id === this.cosmetic) ?? COSMETICS[0];
+        const cos = this.cosmeticDef;
         const ghost = this.add
           .image(this.player.x, this.player.y, TEXTURE_KEYS.player, 6)
           .setOrigin(0.5, 0.78)
@@ -2151,9 +2170,9 @@ export class ArenaScene extends Phaser.Scene {
     if (this.dashTimerMs > 0) {
       targetAnim = 'gabriel_dash';
       if (Math.abs(this.dashDirX) > 0.15) this.player.setFlipX(this.dashDirX < 0);
-    } else if (this.playerVictoryPoseMs > 0) {
+    } else if (this.playerVictoryPoseMs > 0 && speedMag <= POSE_RUN_OVERRIDE_SPEED.victory) {
       targetAnim = 'gabriel_victory';
-    } else if (this.playerMajorCastMs > 0) {
+    } else if (this.playerMajorCastMs > 0 && speedMag <= POSE_RUN_OVERRIDE_SPEED.majorCast) {
       targetAnim = 'gabriel_cast';
     } else if (speedMag > 24) {
       targetAnim = runningNorth ? 'gabriel_run_up' : 'gabriel_run_side';
@@ -2184,6 +2203,23 @@ export class ArenaScene extends Phaser.Scene {
     this.playerShadow.setPosition(this.player.x, this.player.y + 16);
   }
 
+  /** Allocation-free count; called from per-frame spawner logic. */
+  private completedDistrictCount(): number {
+    let n = 0;
+    for (const d of DISTRICTS) if (this.districtProgress[d.id].completed) n++;
+    return n;
+  }
+
+  private get cosmeticDef() {
+    return COSMETICS_BY_ID[this.cosmetic] ?? COSMETICS[0];
+  }
+
+  /** Starts (or extends, never shortens) a held victory / major-cast pose. */
+  private triggerPose(kind: HeldPose, ms: number) {
+    if (kind === 'victory') this.playerVictoryPoseMs = Math.max(this.playerVictoryPoseMs, ms);
+    else this.playerMajorCastMs = Math.max(this.playerMajorCastMs, ms);
+  }
+
   /** Prevents Gabriel from ever vanishing behind isometric building roofs! */
   private updateBuildingOcclusion() {
     let occluded = false;
@@ -2211,18 +2247,23 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private updatePlayerAuraAndPointer() {
-    const cos = COSMETICS.find((c) => c.id === this.cosmetic) ?? COSMETICS[0];
-    this.playerAura.clear();
-
-    this.playerAura.lineStyle(2.5, cos.ringColor, 0.55);
-    this.playerAura.strokeCircle(this.player.x, this.player.y + 12, 26);
-
-    if (this.shieldSec > 0) {
-      this.playerAura.lineStyle(4, 0x4ade80, 0.9);
-      this.playerAura.fillStyle(0x10b981, 0.18);
-      this.playerAura.fillCircle(this.player.x, this.player.y, 40);
-      this.playerAura.strokeCircle(this.player.x, this.player.y, 40);
+    // The aura geometry is drawn around (0,0) and only rebuilt when the cosmetic or shield
+    // state changes; every other frame it just follows the player.
+    const shielded = this.shieldSec > 0;
+    const auraKey = `${this.cosmetic}|${shielded}`;
+    if (auraKey !== this.auraDrawnKey) {
+      this.auraDrawnKey = auraKey;
+      this.playerAura.clear();
+      this.playerAura.lineStyle(2.5, this.cosmeticDef.ringColor, 0.55);
+      this.playerAura.strokeCircle(0, 12, 26);
+      if (shielded) {
+        this.playerAura.lineStyle(4, 0x4ade80, 0.9);
+        this.playerAura.fillStyle(0x10b981, 0.18);
+        this.playerAura.fillCircle(0, 0, 40);
+        this.playerAura.strokeCircle(0, 0, 40);
+      }
     }
+    this.playerAura.setPosition(this.player.x, this.player.y);
 
     this.pointerArrow.clear();
     if (this.hotspots.length === 0) return;
@@ -2288,14 +2329,14 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private updateSpawners(dtMs: number) {
-    const incompleteCount = DISTRICTS.filter((d) => !this.districtProgress[d.id].completed).length;
+    const incompleteCount = DISTRICTS.length - this.completedDistrictCount();
     const desiredHotspots = incompleteCount > 0 ? Math.min(4, incompleteCount) : 3;
     if (this.hotspots.length < desiredHotspots) {
       this.spawnCivicHotspot(false);
     }
 
     // 3 Escalating Mandato Bosses (triggered by District milestones OR timer!) + Endless Bosses
-    const completedDistricts = DISTRICTS.filter((d) => this.districtProgress[d.id].completed).length;
+    const completedDistricts = this.completedDistrictCount();
     const hasBoss = Boolean(this.pendingBoss) || this.enemies.some((e) => e.isBoss);
     if (!hasBoss) {
       if (this.nextBossStageIdx < BOSS_ROSTER.length) {
@@ -2969,7 +3010,9 @@ export class ArenaScene extends Phaser.Scene {
 
   private updateHotspots(dtSec: number) {
     let currentFix: HudSnapshot['activeFix'] = null;
-    const volunteerBonus = 1 + this.allies.filter((a) => a.def.id === 'solar_volunteer').length * 0.16;
+    let volunteers = 0;
+    for (const a of this.allies) if (a.def.id === 'solar_volunteer') volunteers++;
+    const volunteerBonus = 1 + volunteers * 0.16;
     const escalationMult = Math.min(2.2, 1 + this.problemsFixed * 0.04);
 
     for (let i = this.hotspots.length - 1; i >= 0; i--) {
@@ -2995,8 +3038,7 @@ export class ArenaScene extends Phaser.Scene {
         const rate = (1 / effectiveDuration) * this.fixSpeedMult * volunteerBonus;
         h.progress = Math.min(1, h.progress + rate * dtSec);
         currentFix = {
-          actionPt: h.def.actionLabel.pt,
-          actionEn: h.def.actionLabel.en,
+          action: h.def.actionLabel,
           progress: h.progress,
         };
       } else if (h.progress > 0) {
@@ -3030,7 +3072,7 @@ export class ArenaScene extends Phaser.Scene {
         this.hotspots.splice(i, 1);
 
         this.problemsFixed++;
-        this.playerVictoryPoseMs = 680;
+        this.triggerPose('victory', 680);
 
         // Track named District completion!
         const dp = this.districtProgress[dId];
@@ -3040,9 +3082,9 @@ export class ArenaScene extends Phaser.Scene {
           dp.completed = true;
           this.transformDistrictBuildings(dId);
           this.score += 380;
-          this.playerVictoryPoseMs = 950;
+          this.triggerPose('victory', 950);
           this.addSolarpunkProgress(8, hx, hy, 560, false);
-          const doneCount = DISTRICTS.filter((d) => this.districtProgress[d.id].completed).length;
+          const doneCount = this.completedDistrictCount();
           this.showBanner(
             this.lang === 'pt'
               ? `BAIRRO ILUMINADO: ${dDef.name.pt.toUpperCase()} (${doneCount}/4)!`
@@ -3123,7 +3165,7 @@ export class ArenaScene extends Phaser.Scene {
           if (this.xp >= this.xpToNext) {
             this.xp -= this.xpToNext;
             this.level++;
-            this.playerVictoryPoseMs = 650;
+            this.triggerPose('victory', 650);
             this.xpToNext = Math.round(this.xpToNext * 1.28 + 25);
             this.openWeaponLevelUpModal();
           }
@@ -3188,7 +3230,8 @@ export class ArenaScene extends Phaser.Scene {
       f.text.y += f.vy * dtSec;
       f.text.setAlpha(Math.max(0, f.lifeMs / f.maxLifeMs));
       if (f.lifeMs <= 0) {
-        f.text.destroy();
+        f.text.setVisible(false);
+        this.floatingTextPool.push(f.text);
         this.floatingTexts.splice(i, 1);
       }
     }
@@ -3202,7 +3245,8 @@ export class ArenaScene extends Phaser.Scene {
       r.gfx.lineStyle(4.5 * (1 - t) + 1, r.color, Math.max(0, 0.9 * (1 - t)));
       r.gfx.strokeCircle(r.x, r.y, curR);
       if (r.lifeMs <= 0) {
-        r.gfx.destroy();
+        r.gfx.clear().setVisible(false);
+        this.ringGfxPool.push(r.gfx);
         this.rings.splice(i, 1);
       }
     }
@@ -3266,10 +3310,8 @@ export class ArenaScene extends Phaser.Scene {
       },
       boss: activeBoss
         ? {
-            namePt: activeBoss.bossDef?.name.pt ?? ENEMIES[activeBoss.kind].name.pt,
-            nameEn: activeBoss.bossDef?.name.en ?? ENEMIES[activeBoss.kind].name.en,
-            subtitlePt: activeBoss.bossDef?.subtitle.pt ?? '',
-            subtitleEn: activeBoss.bossDef?.subtitle.en ?? '',
+            name: activeBoss.bossDef?.name ?? ENEMIES[activeBoss.kind].name,
+            subtitle: activeBoss.bossDef?.subtitle ?? null,
             hp: activeBoss.hp,
             maxHp: activeBoss.maxHp,
           }
@@ -3285,10 +3327,8 @@ export class ArenaScene extends Phaser.Scene {
       },
       districts: DISTRICTS.map((d) => ({
         id: d.id,
-        namePt: d.name.pt,
-        nameEn: d.name.en,
-        shortPt: d.shortName.pt,
-        shortEn: d.shortName.en,
+        name: d.name,
+        short: d.shortName,
         fixed: this.districtProgress[d.id].fixed,
         target: d.targetFixes,
         completed: this.districtProgress[d.id].completed,

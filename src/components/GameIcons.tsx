@@ -1,4 +1,5 @@
-import type { WeaponId } from '../data/weapons';
+import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
+import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { LawId } from '../data/laws';
 import type { CosmeticId } from '../data/cosmetics';
 
@@ -125,6 +126,34 @@ export function WeaponEmblem({ id, className = 'w-12 h-12' }: { id: WeaponId; cl
         className="w-full h-full object-contain select-none"
       />
     </div>
+  );
+}
+
+/** Weapon emblem + (evolved) name + level/★ chip, used by the HUD arsenal strip and the pause loadout. */
+export function WeaponChip({
+  id,
+  level,
+  evolved,
+  lang,
+  className = '',
+  emblemClassName = 'w-5 h-5 rounded-md border-[1.5px] shadow-none p-0.5',
+}: {
+  id: WeaponId;
+  level: number;
+  evolved: boolean;
+  lang: Lang;
+  className?: string;
+  emblemClassName?: string;
+}) {
+  const def = WEAPONS_BY_ID[id];
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] text-xs font-extrabold text-[#0d261e] ${className}`}
+    >
+      <WeaponEmblem id={id} className={emblemClassName} />
+      <span>{tText(evolved && def.evolution ? def.evolution.name : def.name, lang)}</span>
+      <span className="text-emerald-800 font-black">{evolved ? '★' : `${tText(UI_STRINGS.level, lang)}${level}`}</span>
+    </span>
   );
 }
 

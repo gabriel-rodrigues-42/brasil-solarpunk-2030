@@ -1,10 +1,15 @@
-import type { Lang } from '../i18n/translations';
+import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { RunSummary } from '../game/types';
 
 export function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/** Score/number with the player's locale grouping (1.234 in PT, 1,234 in EN). */
+export function formatScore(n: number, lang: Lang): string {
+  return n.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US');
 }
 
 export function buildChallengeGameUrl(summary: RunSummary, playerName: string): string {
@@ -23,7 +28,7 @@ export function buildChallengeGameUrl(summary: RunSummary, playerName: string): 
 
 export function buildShareText(summary: RunSummary, playerName: string, lang: Lang): string {
   const gameUrl = buildChallengeGameUrl(summary, playerName);
-  const pts = summary.score.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US');
+  const pts = formatScore(summary.score, lang);
   const pct = Math.round(summary.solarpunkPct);
 
   if (lang === 'pt') {
@@ -128,7 +133,7 @@ export function generateShareCardDataUrl(
   // Main Title
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 66px system-ui, -apple-system, sans-serif';
-  ctx.fillText(lang === 'pt' ? 'BRASIL SOLARPUNK' : 'SOLARPUNK BRAZIL', 78, 192);
+  ctx.fillText(tText(UI_STRINGS.titleMain, lang), 78, 192);
 
   ctx.fillStyle = '#6ee7b7';
   ctx.font = '700 32px system-ui, -apple-system, sans-serif';
@@ -182,7 +187,7 @@ export function generateShareCardDataUrl(
   const stats = [
     {
       label: lang === 'pt' ? 'PONTUAÇÃO' : 'SCORE',
-      value: summary.score.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US'),
+      value: formatScore(summary.score, lang),
       accent: '#fde047',
     },
     {

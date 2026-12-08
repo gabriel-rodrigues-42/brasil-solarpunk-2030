@@ -1,4 +1,5 @@
 import { ExternalLink, RefreshCw } from 'lucide-react';
+import { ComicModal } from './ComicModal';
 import type { ChoiceModalPayload } from '../game/types';
 import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { LAWS_BY_ID, type LawId } from '../data/laws';
@@ -31,183 +32,181 @@ export function ChoiceModal({
   const isLaw = choice.kind === 'law';
 
   return (
-    <div className="fixed inset-0 app-viewport z-40 flex items-center justify-center bg-[#071812]/80 backdrop-blur-sm p-3 sm:p-6">
-      <div className="animate-modal-pop w-full max-w-4xl max-h-[calc(var(--app-h,100dvh)-2rem)] flex flex-col rounded-3xl comic-panel overflow-hidden">
-        {/* Authentic Brazilian Solarpunk Azulejo Top Border */}
-        <div className="comic-azulejo-strip shrink-0" />
-
-        {/* Illustrated Gabriel Portrait + Comic Speech Header */}
-        <div className="shrink-0 px-4 sm:px-6 pt-4 pb-3.5 border-b-[2.5px] border-[#0d261e]/15 bg-[#fffdf7]/70">
-          <div className="flex items-center gap-3.5">
-            <HeroPortraitBadge mood="determined" className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24" />
-            <div className="flex-1 min-w-0">
-              <div
-                className={`${
-                  isLaw ? 'comic-ribbon-emerald' : 'comic-ribbon-gold'
-                } rounded-xl px-3.5 py-0.5 text-xs sm:text-sm lg:text-base font-display tracking-wider uppercase`}
-              >
-                <span>
-                  {isLaw ? tText(UI_STRINGS.passLawTitle, lang) : tText(UI_STRINGS.levelUpTitle, lang)}
-                </span>
-              </div>
-              <div className="comic-speech rounded-2xl px-3.5 py-2 mt-2 text-xs sm:text-sm lg:text-base font-bold leading-snug">
-                {isLaw ? tText(UI_STRINGS.passLawSub, lang) : tText(UI_STRINGS.levelUpSub, lang)}
-              </div>
+    <ComicModal
+      overlayClassName="p-3 sm:p-6"
+      panelClassName="max-w-4xl max-h-[calc(var(--app-h,100dvh)-2rem)] flex flex-col"
+    >
+      {/* Illustrated Gabriel Portrait + Comic Speech Header */}
+      <div className="shrink-0 px-4 sm:px-6 pt-4 pb-3.5 border-b-[2.5px] border-[#0d261e]/15 bg-[#fffdf7]/70">
+        <div className="flex items-center gap-3.5">
+          <HeroPortraitBadge mood="determined" className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24" />
+          <div className="flex-1 min-w-0">
+            <div
+              className={`${
+                isLaw ? 'comic-ribbon-emerald' : 'comic-ribbon-gold'
+              } rounded-xl px-3.5 py-0.5 text-xs sm:text-sm lg:text-base font-display tracking-wider uppercase`}
+            >
+              <span>
+                {isLaw ? tText(UI_STRINGS.passLawTitle, lang) : tText(UI_STRINGS.levelUpTitle, lang)}
+              </span>
+            </div>
+            <div className="comic-speech rounded-2xl px-3.5 py-2 mt-2 text-xs sm:text-sm lg:text-base font-bold leading-snug">
+              {isLaw ? tText(UI_STRINGS.passLawSub, lang) : tText(UI_STRINGS.levelUpSub, lang)}
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Wide Uncramped Upgrade / Law Cards — ZERO text truncation on titles! */}
-        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 lg:p-6">
-          {!isLaw && choice.weaponOptions && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
-              {choice.weaponOptions.map((opt, idx) => {
-                const def = WEAPONS_BY_ID[opt.weaponId];
-                const title = tText(opt.willEvolve && def.evolution ? def.evolution.name : def.name, lang);
-                const badgeCls = opt.willEvolve
-                  ? 'bg-[#0d261e] text-[#fde047]'
-                  : opt.isNew
-                    ? 'bg-[#facc15] text-[#0d261e]'
-                    : 'bg-[#bae6fd] text-[#0c4a6e]';
-                const badgeLabel = opt.willEvolve
-                  ? lang === 'pt'
-                    ? '★ EVOLUÇÃO'
-                    : '★ EVOLVE'
-                  : opt.isNew
-                    ? tText(UI_STRINGS.newBadge, lang)
-                    : `${tText(UI_STRINGS.level, lang)} ${opt.nextLevel}`;
-                return (
-                  <button
-                    key={opt.weaponId}
-                    type="button"
-                    onClick={() => onPickWeapon(opt.weaponId)}
-                    style={{ animationDelay: `${idx * 70}ms` }}
-                    className={`animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer ${
-                      opt.willEvolve ? 'comic-card-evolve' : 'comic-card hover:bg-[#fffef9]'
-                    }`}
-                  >
-                    {/* Top Icon + Status Badge row so title ALWAYS gets 100% full card width! */}
-                    <div className="flex md:w-full items-center justify-between gap-2 shrink-0">
-                      <WeaponEmblem id={opt.weaponId} className="w-14 h-14 lg:w-16 lg:h-16" />
+      {/* Wide Uncramped Upgrade / Law Cards — ZERO text truncation on titles! */}
+      <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 lg:p-6">
+        {!isLaw && choice.weaponOptions && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
+            {choice.weaponOptions.map((opt, idx) => {
+              const def = WEAPONS_BY_ID[opt.weaponId];
+              const title = tText(opt.willEvolve && def.evolution ? def.evolution.name : def.name, lang);
+              const badgeCls = opt.willEvolve
+                ? 'bg-[#0d261e] text-[#fde047]'
+                : opt.isNew
+                  ? 'bg-[#facc15] text-[#0d261e]'
+                  : 'bg-[#bae6fd] text-[#0c4a6e]';
+              const badgeLabel = opt.willEvolve
+                ? lang === 'pt'
+                  ? '★ EVOLUÇÃO'
+                  : '★ EVOLVE'
+                : opt.isNew
+                  ? tText(UI_STRINGS.newBadge, lang)
+                  : `${tText(UI_STRINGS.level, lang)} ${opt.nextLevel}`;
+              return (
+                <button
+                  key={opt.weaponId}
+                  type="button"
+                  onClick={() => onPickWeapon(opt.weaponId)}
+                  style={{ animationDelay: `${idx * 70}ms` }}
+                  className={`animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer ${
+                    opt.willEvolve ? 'comic-card-evolve' : 'comic-card hover:bg-[#fffef9]'
+                  }`}
+                >
+                  {/* Top Icon + Status Badge row so title ALWAYS gets 100% full card width! */}
+                  <div className="flex md:w-full items-center justify-between gap-2 shrink-0">
+                    <WeaponEmblem id={opt.weaponId} className="w-14 h-14 lg:w-16 lg:h-16" />
+                    <span
+                      className={`hidden md:inline-block text-xs font-black px-2.5 py-1 rounded-lg border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e] ${badgeCls}`}
+                    >
+                      {badgeLabel}
+                    </span>
+                  </div>
+
+                  <div className="flex-1 min-w-0 w-full">
+                    <div className="flex md:hidden items-start justify-between gap-2 mb-1">
+                      <h3 className="font-display text-base text-[#0d261e] leading-tight">{title}</h3>
                       <span
-                        className={`hidden md:inline-block text-xs font-black px-2.5 py-1 rounded-lg border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e] ${badgeCls}`}
+                        className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-lg border-2 border-[#0d261e] ${badgeCls}`}
                       >
                         {badgeLabel}
                       </span>
                     </div>
 
-                    <div className="flex-1 min-w-0 w-full">
-                      <div className="flex md:hidden items-start justify-between gap-2 mb-1">
-                        <h3 className="font-display text-base text-[#0d261e] leading-tight">{title}</h3>
-                        <span
-                          className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-lg border-2 border-[#0d261e] ${badgeCls}`}
-                        >
-                          {badgeLabel}
-                        </span>
-                      </div>
+                    <h3 className="hidden md:block font-display text-lg lg:text-xl text-[#0d261e] leading-snug mb-1.5">
+                      {title}
+                    </h3>
 
-                      <h3 className="hidden md:block font-display text-lg lg:text-xl text-[#0d261e] leading-snug mb-1.5">
-                        {title}
-                      </h3>
+                    <p className="text-xs sm:text-sm font-semibold text-[#234d3e] leading-relaxed">
+                      {opt.willEvolve && def.evolution
+                        ? tText(def.evolution.description, lang)
+                        : opt.isNew
+                          ? tText(def.description, lang)
+                          : tText(def.upgradeDesc, lang)}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-                      <p className="text-xs sm:text-sm font-semibold text-[#234d3e] leading-relaxed">
-                        {opt.willEvolve && def.evolution
-                          ? tText(def.evolution.description, lang)
-                          : opt.isNew
-                            ? tText(def.description, lang)
-                            : tText(def.upgradeDesc, lang)}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {isLaw && choice.lawOptions && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
-              {choice.lawOptions.map((lawId, idx) => {
-                const law = LAWS_BY_ID[lawId];
-                return (
-                  <div
-                    key={lawId}
-                    style={{ animationDelay: `${idx * 70}ms` }}
-                    className="animate-card-pop comic-card flex flex-col justify-between rounded-2xl p-4 lg:p-5"
+        {isLaw && choice.lawOptions && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
+            {choice.lawOptions.map((lawId, idx) => {
+              const law = LAWS_BY_ID[lawId];
+              return (
+                <div
+                  key={lawId}
+                  style={{ animationDelay: `${idx * 70}ms` }}
+                  className="animate-card-pop comic-card flex flex-col justify-between rounded-2xl p-4 lg:p-5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onPickLaw(lawId)}
+                    className="text-left flex-1 cursor-pointer group"
                   >
+                    <div className="flex items-center justify-between mb-2.5">
+                      <LawEmblem id={lawId} className="w-13 h-13 lg:w-15 lg:h-15" />
+                      <span className="inline-flex items-center gap-1 text-xs font-black px-2.5 py-0.5 rounded-lg bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e]">
+                        <SolarpunkSunIcon className="w-4 h-4" />+{law.effects.solarpunkInstant}%
+                      </span>
+                    </div>
+                    <h3 className="font-display text-base lg:text-xl text-[#0d261e] group-hover:text-emerald-800 mb-1.5 leading-snug">
+                      {tText(law.title, lang)}
+                    </h3>
+                    <p className="text-xs lg:text-sm font-extrabold text-emerald-800 mb-2 leading-snug">
+                      {tText(law.shortEffect, lang)}
+                    </p>
+                    <p className="text-xs font-semibold text-[#2d5244] leading-relaxed border-t-2 border-dashed border-[#0d261e]/20 pt-2">
+                      {tText(law.realProposalSummary, lang)}
+                    </p>
+                  </button>
+
+                  <div className="mt-3.5 pt-2.5 border-t-2 border-[#0d261e]/15 flex items-center justify-between gap-2">
+                    <a
+                      href={tText(law.proposalUrl, lang)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenProposalLink(lawId);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-extrabold text-sky-800 hover:underline"
+                    >
+                      <span>{tText(UI_STRINGS.readProposal, lang)}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
                     <button
                       type="button"
                       onClick={() => onPickLaw(lawId)}
-                      className="text-left flex-1 cursor-pointer group"
+                      className="comic-btn-gold rounded-xl text-xs lg:text-sm font-display px-4 py-1.5 cursor-pointer"
                     >
-                      <div className="flex items-center justify-between mb-2.5">
-                        <LawEmblem id={lawId} className="w-13 h-13 lg:w-15 lg:h-15" />
-                        <span className="inline-flex items-center gap-1 text-xs font-black px-2.5 py-0.5 rounded-lg bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e]">
-                          <SolarpunkSunIcon className="w-4 h-4" />+{law.effects.solarpunkInstant}%
-                        </span>
-                      </div>
-                      <h3 className="font-display text-base lg:text-xl text-[#0d261e] group-hover:text-emerald-800 mb-1.5 leading-snug">
-                        {tText(law.title, lang)}
-                      </h3>
-                      <p className="text-xs lg:text-sm font-extrabold text-emerald-800 mb-2 leading-snug">
-                        {tText(law.shortEffect, lang)}
-                      </p>
-                      <p className="text-xs font-semibold text-[#2d5244] leading-relaxed border-t-2 border-dashed border-[#0d261e]/20 pt-2">
-                        {tText(law.realProposalSummary, lang)}
-                      </p>
+                      {lang === 'pt' ? 'Aprovar' : 'Pass'}
                     </button>
-
-                    <div className="mt-3.5 pt-2.5 border-t-2 border-[#0d261e]/15 flex items-center justify-between gap-2">
-                      <a
-                        href={tText(law.proposalUrl, lang)}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenProposalLink(lawId);
-                        }}
-                        className="inline-flex items-center gap-1 text-xs font-extrabold text-sky-800 hover:underline"
-                      >
-                        <span>{tText(UI_STRINGS.readProposal, lang)}</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => onPickLaw(lawId)}
-                        className="comic-btn-gold rounded-xl text-xs lg:text-sm font-display px-4 py-1.5 cursor-pointer"
-                      >
-                        {lang === 'pt' ? 'Aprovar' : 'Pass'}
-                      </button>
-                    </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Reroll Comic Footer */}
-        <div className="shrink-0 px-4 sm:px-6 py-3 bg-[#efe0bb] border-t-[3px] border-[#0d261e] flex items-center justify-between gap-2">
-          <span className="comic-stat-box inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs lg:text-sm font-black">
-            <GratitudeCrestIcon className="w-4 h-4 lg:w-5 lg:h-5" />
-            <span className="tabular-nums">{choice.gratitude}</span>
-          </span>
-          <button
-            type="button"
-            disabled={!choice.canReroll}
-            onClick={onReroll}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs lg:text-sm font-display ${
-choice.canReroll ? 'comic-btn-cream cursor-pointer' : 'comic-btn-disabled'
-            }`}
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>{lang === 'pt' ? 'Sortear novamente' : 'Reroll'}</span>
-            <span className="inline-flex items-center gap-0.5 font-black text-amber-800">
-              <GratitudeCrestIcon className="w-4 h-4" />
-              {choice.rerollCost}
-            </span>
-          </button>
-        </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
-    </div>
+
+      {/* Reroll Comic Footer */}
+      <div className="shrink-0 px-4 sm:px-6 py-3 bg-[#efe0bb] border-t-[3px] border-[#0d261e] flex items-center justify-between gap-2">
+        <span className="comic-stat-box inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs lg:text-sm font-black">
+          <GratitudeCrestIcon className="w-4 h-4 lg:w-5 lg:h-5" />
+          <span className="tabular-nums">{choice.gratitude}</span>
+        </span>
+        <button
+          type="button"
+          disabled={!choice.canReroll}
+          onClick={onReroll}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs lg:text-sm font-display ${
+choice.canReroll ? 'comic-btn-cream cursor-pointer' : 'comic-btn-disabled'
+          }`}
+        >
+          <RefreshCw className="w-4 h-4" />
+          <span>{lang === 'pt' ? 'Sortear novamente' : 'Reroll'}</span>
+          <span className="inline-flex items-center gap-0.5 font-black text-amber-800">
+            <GratitudeCrestIcon className="w-4 h-4" />
+            {choice.rerollCost}
+          </span>
+        </button>
+      </div>
+    </ComicModal>
   );
 }

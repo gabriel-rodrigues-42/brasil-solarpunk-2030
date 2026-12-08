@@ -1,9 +1,11 @@
-import { Volume2, VolumeX, Globe, Play, Trophy, Vibrate, Swords, Sparkles, MapPin } from 'lucide-react';
+import { formatScore } from '../services/shareCard';
+import { Play, Trophy, Swords, Sparkles, MapPin } from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
+import { SettingsQuickButtons } from './SettingsQuickButtons';
 import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
 import { DISTRICTS } from '../data/districts';
-import { GratitudeCrestIcon, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
+import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
 
 interface TitleScreenProps {
   lang: Lang;
@@ -90,38 +92,16 @@ export function TitleScreen({
         <span>gabriel-rodrigues.com</span>
       </a>
 
-      <div className="flex items-center gap-1.5 lg:gap-2">
-        <button
-          type="button"
-          onClick={onToggleLang}
-          className="comic-btn-cream inline-flex items-center gap-1 rounded-xl px-2.5 lg:px-3 py-1.5 text-[11px] lg:text-xs font-black cursor-pointer"
-        >
-          <Globe className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-emerald-700" />
-          {lang === 'pt' ? 'PT' : 'EN'}
-        </button>
-        <button
-          type="button"
-          onClick={onToggleHaptics}
-          aria-label="Toggle Haptics"
-          className="comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5 lg:p-2 cursor-pointer"
-        >
-          <Vibrate
-            className={`w-4 h-4 ${profile.hapticsEnabled ? 'text-emerald-700' : 'text-slate-400'}`}
-          />
-        </button>
-        <button
-          type="button"
-          onClick={onToggleMute}
-          aria-label="Toggle Audio"
-          className="comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5 lg:p-2 cursor-pointer"
-        >
-          {profile.muted ? (
-            <VolumeX className="w-4 h-4 text-rose-600" />
-          ) : (
-            <Volume2 className="w-4 h-4 text-emerald-700" />
-          )}
-        </button>
-      </div>
+      <SettingsQuickButtons
+        lang={lang}
+        muted={profile.muted}
+        hapticsEnabled={profile.hapticsEnabled}
+        onToggleLang={onToggleLang}
+        onToggleHaptics={onToggleHaptics}
+        onToggleMute={onToggleMute}
+        responsive
+        className="gap-1.5 lg:gap-2"
+      />
     </div>
   );
 
@@ -149,7 +129,7 @@ export function TitleScreen({
             <span className="comic-stat-box inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-black">
               <Trophy className="w-3.5 h-3.5 text-amber-600" />
               <span className="tabular-nums">
-                {profile.bestScore.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US')}
+                {formatScore(profile.bestScore, lang)}
               </span>
             </span>
           )}
@@ -221,11 +201,11 @@ export function TitleScreen({
               </div>
               <h1 className="game-logo-text mt-1.5 text-[34px] leading-[0.96] tracking-wide">
                 <span className="text-[#fffdf5] block">
-                  {lang === 'pt' ? 'BRASIL SOLARPUNK' : 'SOLARPUNK BRAZIL'}
+                  {tText(UI_STRINGS.titleMain, lang)}
                 </span>
                 <span className="text-[#fde047] text-[38px] inline-block -mt-0.5">2030</span>
               </h1>
-              <p className="mt-1 inline-block rounded-lg bg-[#0d261e]/88 border-[2px] border-[#fde047] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#fffdf5] uppercase shadow-md">
+              <p className="comic-ribbon-gold mt-1.5 rounded-lg px-2.5 py-0.5 text-[10px] font-black tracking-wider uppercase">
                 {tText(UI_STRINGS.subtitle, lang)}
               </p>
             </div>
@@ -234,7 +214,16 @@ export function TitleScreen({
 
         <div className="flex-1" />
 
-        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom">{actionDock}</div>
+        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom">
+          {/* Mobile pitch: Gabriel says what the game is about, right above the CTA */}
+          <div className="animate-dock-up mb-2.5 flex items-center gap-3 pl-0.5">
+            <HeroPortraitBadge mood="coach" className="w-12 h-12" />
+            <p className="comic-speech rounded-xl px-3 py-1.5 text-[13px] font-extrabold leading-snug">
+              {tText(UI_STRINGS.pitch, lang)}
+            </p>
+          </div>
+          {actionDock}
+        </div>
       </div>
 
       {/* DESKTOP WIDESCREEN BALANCED COMIC LOBBY (>= md) — ZERO empty right void! */}
@@ -281,7 +270,7 @@ export function TitleScreen({
                 </div>
                 <h1 className="game-logo-text mt-3 text-5xl lg:text-6xl xl:text-[66px] leading-[0.95]">
                   <span className="text-[#10b981] block">
-                    {lang === 'pt' ? 'BRASIL SOLARPUNK' : 'SOLARPUNK BRAZIL'}
+                    {tText(UI_STRINGS.titleMain, lang)}
                   </span>
                   <span className="text-[#facc15]">2030</span>
                 </h1>
@@ -351,7 +340,7 @@ export function TitleScreen({
                       <Trophy className="w-4 h-4 text-amber-600" />
                       <span>
                         {lang === 'pt' ? 'Recorde:' : 'Best:'}{' '}
-                        {profile.bestScore.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-US')}
+                        {formatScore(profile.bestScore, lang)}
                       </span>
                     </span>
                     <span className="inline-flex items-center gap-1 text-amber-800">
