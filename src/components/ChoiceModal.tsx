@@ -1,8 +1,9 @@
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { ComicModal } from './ComicModal';
 import type { ChoiceModalPayload } from '../game/types';
-import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
+import { WEAPONS, WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { LAWS_BY_ID, type LawId } from '../data/laws';
+import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import {
   GratitudeCrestIcon,
@@ -17,6 +18,7 @@ interface ChoiceModalProps {
   choice: ChoiceModalPayload;
   lang: Lang;
   onPickWeapon: (id: WeaponId) => void;
+  onPickPassive: (id: PassiveId) => void;
   onPickLaw: (id: LawId) => void;
   onReroll: () => void;
   onOpenProposalLink: (id: LawId) => void;
@@ -26,6 +28,7 @@ export function ChoiceModal({
   choice,
   lang,
   onPickWeapon,
+  onPickPassive,
   onPickLaw,
   onReroll,
   onOpenProposalLink,
@@ -117,6 +120,69 @@ export function ChoiceModal({
                         : opt.isNew
                           ? tText(def.description, lang)
                           : tText(def.upgradeDesc, lang)}
+                    </p>
+                    {def.evolution && !opt.willEvolve && (
+                      <p className="mt-1.5 text-[11px] font-bold text-amber-800 leading-snug">
+                        ★ {lang === 'pt' ? 'Evolui no Nv. 5 com' : 'Evolves at Lv 5 with'}{' '}
+                        {PASSIVES_BY_ID[def.evolution.pairedPassive].icon}{' '}
+                        {tText(PASSIVES_BY_ID[def.evolution.pairedPassive].name, lang)}{' '}
+                        {lang === 'pt' ? 'ou a lei' : 'or the law'} {tText(LAWS_BY_ID[def.evolution.requiredLaw].title, lang)}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+            {choice.passiveOptions?.map((opt, idx) => {
+              const def = PASSIVES_BY_ID[opt.passiveId];
+              const badgeCls = opt.isNew ? 'bg-[#fde68a] text-[#0d261e]' : 'bg-[#fed7aa] text-[#7c2d12]';
+              const badgeLabel = opt.isNew
+                ? lang === 'pt'
+                  ? 'NOVO ITEM'
+                  : 'NEW ITEM'
+                : `${tText(UI_STRINGS.level, lang)} ${opt.nextLevel}`;
+              return (
+                <button
+                  key={opt.passiveId}
+                  type="button"
+                  onClick={() => onPickPassive(opt.passiveId)}
+                  style={{ animationDelay: `${((choice.weaponOptions?.length ?? 0) + idx) * 70}ms` }}
+                  className="animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer comic-card hover:bg-[#fffef9]"
+                >
+                  <div className="flex md:w-full items-center justify-between gap-2 shrink-0">
+                    <span
+                      className="w-14 h-14 lg:w-16 lg:h-16 rounded-2xl border-[3px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] grid place-items-center text-3xl lg:text-4xl"
+                      style={{ backgroundColor: `${def.color}33` }}
+                      aria-hidden
+                    >
+                      {def.icon}
+                    </span>
+                    <span
+                      className={`hidden md:inline-block text-xs font-black px-2.5 py-1 rounded-lg border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e] ${badgeCls}`}
+                    >
+                      {badgeLabel}
+                    </span>
+                  </div>
+                  <div className="flex-1 min-w-0 w-full">
+                    <div className="flex md:hidden items-start justify-between gap-2 mb-1">
+                      <h3 className="font-display text-base text-[#0d261e] leading-tight">{tText(def.name, lang)}</h3>
+                      <span
+                        className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-lg border-2 border-[#0d261e] ${badgeCls}`}
+                      >
+                        {badgeLabel}
+                      </span>
+                    </div>
+                    <h3 className="hidden md:block font-display text-lg lg:text-xl text-[#0d261e] leading-snug mb-1.5">
+                      {tText(def.name, lang)}
+                    </h3>
+                    <p className="text-xs sm:text-sm font-semibold text-[#234d3e] leading-relaxed">
+                      {tText(def.description, lang)}
+                    </p>
+                    <p className="mt-1.5 text-[11px] font-bold text-amber-800 leading-snug">
+                      ★ {lang === 'pt' ? 'Evolui:' : 'Evolves:'}{' '}
+                      {WEAPONS.filter((w) => w.evolution?.pairedPassive === opt.passiveId)
+                        .map((w) => tText(w.name, lang))
+                        .join(', ')}
                     </p>
                   </div>
                 </button>

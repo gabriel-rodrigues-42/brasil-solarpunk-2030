@@ -7,6 +7,7 @@ import type {
 } from './types';
 import type { LawId } from '../data/laws';
 import type { WeaponId } from '../data/weapons';
+import type { PassiveId } from '../data/passives';
 import type { CosmeticId } from '../data/cosmetics';
 import type { Lang } from '../i18n/translations';
 
@@ -29,6 +30,7 @@ type EventMap = {
   'cmd:trigger_mutirao': void;
   'cmd:reroll_choice': void;
   'cmd:pick_weapon': WeaponId;
+  'cmd:pick_passive': PassiveId;
   'cmd:pick_law': LawId;
   'cmd:accept_revive': void;
   'cmd:decline_revive': void;

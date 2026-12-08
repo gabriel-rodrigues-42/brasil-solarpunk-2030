@@ -3,6 +3,7 @@ import { Pause, Shield, Heart, Zap, MapPin, Sparkles, Check, Map as MapIcon, X }
 import { useHudSnapshot } from '../game/hudStore';
 import type { DistrictId, HudSnapshot } from '../game/types';
 import type { WeaponId } from '../data/weapons';
+import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { formatTime, formatScore } from '../services/shareCard';
 import { LAWS } from '../data/laws';
@@ -382,6 +383,16 @@ function GameHudView({
                   />
                 );
               })}
+              {(Object.entries(hud.passives) as [PassiveId, number][]).map(([id, lv]) => (
+                <span
+                  key={id}
+                  title={tText(PASSIVES_BY_ID[id].name, lang)}
+                  className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-1.5 py-0.5 text-xs font-black text-[#0d261e] bg-orange-100"
+                >
+                  <span aria-hidden>{PASSIVES_BY_ID[id].icon}</span>
+                  {lv}
+                </span>
+              ))}
               {hud.lawsPassed.length > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-200 border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-2.5 py-0.5 text-xs font-black text-[#0d261e]">
                   {tText(UI_STRINGS.lawsPassed, lang)}: {hud.lawsPassed.length}/{LAWS.length}
@@ -413,10 +424,16 @@ function GameHudView({
         {/* Non-Blocking Auto-Upgrade Toast Banner */}
         {hud.autoUpgradeToast && !hud.boss && (
           <div className="animate-modal-pop mx-auto inline-flex items-center gap-2 rounded-2xl comic-hud-plaque border-[3px] px-3.5 py-1.5 bg-[#fef9c3]">
-            <WeaponEmblem
-              id={hud.autoUpgradeToast.weaponId}
-              className="w-8 h-8 rounded-xl border-2 shadow-none p-0.5"
-            />
+            {hud.autoUpgradeToast.weaponId ? (
+              <WeaponEmblem
+                id={hud.autoUpgradeToast.weaponId}
+                className="w-8 h-8 rounded-xl border-2 shadow-none p-0.5"
+              />
+            ) : (
+              <span className="w-8 h-8 rounded-xl border-2 border-[#0d261e] bg-white grid place-items-center text-lg">
+                {hud.autoUpgradeToast.icon}
+              </span>
+            )}
             <div className="text-left">
               <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800 leading-none">
                 {lang === 'pt' ? 'AUTO-UPGRADE ATIVADO' : 'AUTO-UPGRADE'}

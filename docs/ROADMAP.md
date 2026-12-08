@@ -42,18 +42,18 @@ Goal: a public build that's fair, paced at 6–8 minutes, and measurable.
 |---|---|
 | Boss chain: 45 s gap, time floors on district triggers, 4 s telegraph so the player can finish a fix | ✅ this PR |
 | Arena lock: 15 s, draining arc + `🔒 Ns` label on the ring, chip on the boss bar, fade out, 45 s no-re-lock | ✅ this PR |
-| Pacing (P0-2), first step: `targetFixes` 3/3/3/4, fix time +0.6 s per completed district | ✅ this PR (4/4 now at 1:31–1:46, was ~2:03) |
-| Pacing (P0-2), real fix: tie enemy pressure to mandate progress, then slow district refills | ⏳ see note below |
+| Pacing (P0-2), first step: `targetFixes` 3/3/3/4, fix time +0.6 s per completed district | ✅ PR #4 |
+| Pacing (P0-2), real fix: threat clock tied to mandate progress, stall pressure, paced hotspot refills, `targetFixes` 4/4/4/5, fix channel ×1.8 | ✅ PR #5 (bot clears 4/4 at ~4:15 and beats the final boss) |
 | Revive (P0-3): first revive costs `min(180, 60 + 40 × phase)` | ✅ this PR |
 | Absolute `og:image` / `twitter:image` + `og:url` (P0-4), via `SITE_URL` at build time | ✅ this PR |
 | Cloudflare Pages deploy workflow + PR previews + cache headers (P0-5) | ✅ workflow in this PR. **Needs:** Pages project, secrets, CNAME. |
 | CI: typecheck + build + 60 s headless smoke run (P0-6) | ✅ this PR |
 | PostHog cookieless analytics + privacy note | ✅ code in this PR. **Needs:** `POSTHOG_KEY` repo variable. |
-| Score rewards deeds over kills (audit P1) | ⏳ |
+| Score rewards deeds over kills (audit P1): kills ×0.4, fix 600, district 1500, law 800, boss 1500 | ✅ PR #5 |
 | Legal review of real names, proposals and party references before going public | ⏳ owner: Gabriel |
 | Closed beta with 10–20 players; read the death and district funnels in PostHog | ⏳ |
 
-**Pacing note (measured 2026-12-08).** Gating hotspot refills (max 2 open, 10–18 s gaps) slowed districts as intended, but both bots then died at 1:15–1:46. The player gets stronger by completing districts, while enemy scaling runs on the clock. So the arc can't be stretched to 5–6 min until spawn pressure follows mandate progress (districts and boss phase) instead of elapsed time. This change was reverted. It's the first task of the next v4.4 PR.
+**Pacing note (measured 2026-12-08, solved in PR #5).** Gating hotspot refills (max 2 open, 10–18 s gaps) slowed districts as intended, but both bots then died at 1:15–1:46. The player gets stronger by completing districts, while enemy scaling runs on the clock. So the arc can't be stretched to 5–6 min until spawn pressure follows mandate progress (districts and boss phase) instead of elapsed time. PR #5 does exactly that. See "Threat clock" below.
 
 | Bot run (this PR) | Result |
 |---|---|
@@ -64,6 +64,24 @@ Goal: a public build that's fair, paced at 6–8 minutes, and measurable.
 
 **Exit check:** `kite` bot reaches 4/4 districts at 5:00–6:00, `idle` dies before 1:30, `bot` survives past 1:30, no boss chains, WhatsApp preview renders from the production URL.
 
+### Threat clock (PR #5)
+
+All enemy scaling (HP, damage, speed, spawn rate, crowd size, enemy mix, bullet damage, horde size) reads `threatSec` instead of wall time:
+
+- **Rate:** 0.45×, plus 0.1× per mandate step (district done or boss down), capped at 1.0×.
+- **Floor:** never below 20 s × steps, so rushing districts still raises the heat.
+- **Stall pressure:** +0.5× when there has been no civic fix for 30 s. Idling is punished.
+- **Hotspots:** at most 2 open. Refills come back in the district you just fixed, after 10 s + 4 s per completed district (4 s when the map is empty).
+- **Ring hordes:** every 55 s.
+
+| Bot run (PR #5, `kite`/`bot` ×2–3 each) | Result |
+|---|---|
+| `idle` | died at 1:14 (target < 1:30 ✅) |
+| `bot` | best: 4/4 at ~4:15, final boss beaten at 4:45. Others died at 2:52–3:16 (target > 1:30 ✅) |
+| `kite` | died at 4:14–4:38 with 3–4 districts. One run reached 4/4 at ~4:15 |
+| Bosses | boss 1 at ~1:20–1:30 (12–21 s fight), boss 2 at ~3:00 (9–41 s), final ≥ 4:30 |
+| Main killer | Mercenary fire in the late game (the bots don't dodge bullets; people do) |
+
 ### Manual setup still needed (Gabriel)
 
 1. Cloudflare → Pages → create project `brasil-solarpunk-2030` (Direct Upload).
@@ -73,9 +91,21 @@ Goal: a public build that's fair, paced at 6–8 minutes, and measurable.
 
 ---
 
-## v4.5: Build depth
+## v4.5: Build depth (core landed in PR #5)
 
 Goal: a build that keeps changing through a 7-minute run, instead of "all 5 weapons by 0:33".
+
+**Done in PR #5:** 4+4 slots, all 6 passives, Ciclovia Solar and Bomba de Sementes, and evolutions for all 7 weapons (Lv 5 + paired passive *or* law). Pairing hints show on the level-up cards, passives show in the HUD and pause menu, and the XP curve is gentler (×1.22 + 22). **Still to do:** Boto Guardião and Rede Comunitária (they unlock with Map 2), and real art for the 2 new weapon icons (they're SVG placeholders).
+
+| Weapon | Paired passive | Law (civic route) | Evolution |
+|---|---|---|---|
+| Pulso Solar | ☕ Cafezinho | Sistema Brasil | Rede Elétrica Nacional |
+| Raio de Transparência | 🧲 Ímã da Feira | Transparência Radical | (existing) |
+| Lâminas Dumont | 🩴 Havaianas Turbo | Desafio Dumont | (existing) |
+| Nova Cívica | 🤝 Espírito de Mutirão | Educação Aberta | Onda do Mutirão (+25% radius, heals 4 HP per pulse) |
+| Canhão Fotovoltaico | 🚩 Bandeira do Bairro | Energia Solar | Usina Solar Móvel (+1 shell, +20% blast) |
+| Ciclovia Solar | 🦺 Colete Comunitário | Reindustrialização Verde | Malha Cicloviária (+30% width, +60% damage) |
+| Bomba de Sementes | 🚩 Bandeira do Bairro | Cerrado Vivo | Reflorestamento Relâmpago (+1 bomb, 2.5 s roots) |
 
 ### Slots
 

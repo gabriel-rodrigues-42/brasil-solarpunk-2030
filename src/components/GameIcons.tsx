@@ -110,6 +110,8 @@ const WEAPON_ICON_META: Record<WeaponId, { src: string; tray: string }> = {
   dumont_blades: { src: '/assets/icons/weapon_dumont_blades.png', tray: 'bg-emerald-200' },
   civic_nova: { src: '/assets/icons/weapon_civic_nova.png', tray: 'bg-lime-200' },
   photovoltaic_cannon: { src: '/assets/icons/weapon_photovoltaic_cannon.png', tray: 'bg-orange-200' },
+  ciclovia_solar: { src: '/assets/icons/weapon_ciclovia_solar.svg', tray: 'bg-yellow-200' },
+  seed_bomb: { src: '/assets/icons/weapon_seed_bomb.svg', tray: 'bg-lime-200' },
 };
 
 export function WeaponEmblem({ id, className = 'w-12 h-12' }: { id: WeaponId; className?: string }) {

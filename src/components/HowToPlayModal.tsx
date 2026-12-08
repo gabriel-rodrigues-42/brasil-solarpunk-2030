@@ -63,6 +63,11 @@ export function HowToPlayModal({ lang, onClose }: HowToPlayModalProps) {
             <p className="text-xs sm:text-sm text-[#0d261e] font-bold mt-0.5 leading-snug">
               {tText(UI_STRINGS.howItWorks1, lang)}
             </p>
+            <p className="text-[11px] sm:text-xs text-sky-900 font-bold mt-1 leading-snug">
+              {lang === 'pt'
+                ? 'Até 4 armas + 4 itens. Arma no Nv. 5 + seu item par (ou lei) = ★ EVOLUÇÃO.'
+                : 'Up to 4 weapons + 4 items. A Lv 5 weapon + its paired item (or law) = ★ EVOLUTION.'}
+            </p>
           </div>
         </div>
 

@@ -4,6 +4,7 @@ import { useHudSnapshot } from '../game/hudStore';
 import type { HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { WeaponId } from '../data/weapons';
+import { MAX_PASSIVE_SLOTS, PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import type { ReactNode } from 'react';
 import { LAWS, LAWS_BY_ID } from '../data/laws';
 import { ALLIES } from '../data/allies';
@@ -160,6 +161,29 @@ function PauseModalView({
               })}
             </div>
           </div>
+
+          {Object.keys(hud.passives).length > 0 && (
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-wider text-orange-800 mb-1.5">
+                {lang === 'pt' ? 'Itens' : 'Items'} ({Object.keys(hud.passives).length}/{MAX_PASSIVE_SLOTS})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(Object.entries(hud.passives) as [PassiveId, number][]).map(([id, lv]) => (
+                  <span
+                    key={id}
+                    className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] bg-orange-100 px-2 py-1 text-xs font-extrabold text-[#0d261e]"
+                  >
+                    <span aria-hidden>{PASSIVES_BY_ID[id].icon}</span>
+                    {tText(PASSIVES_BY_ID[id].name, lang)}
+                    <span className="text-emerald-800 font-black">
+                      {tText(UI_STRINGS.level, lang)}
+                      {lv}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {hud.activeAllies.length > 0 && (
             <div>

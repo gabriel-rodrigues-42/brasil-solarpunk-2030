@@ -45,18 +45,18 @@ const STATE = `(() => {
   const p = s.player;
   const dp = s.districtProgress || {};
   return {
-    t: Math.round(s.timeSurvivedSec), running: s.running, paused: s.paused,
+    t: Math.round(s.timeSurvivedSec), threat: Math.round(s.threatSec ?? 0), running: s.running, paused: s.paused,
     hp: Math.round(s.hp), maxHp: s.maxHp, lvl: s.level, solar: +s.solarpunkPct.toFixed(1),
     grat: s.gratitude, score: Math.round(s.score), fixed: s.problemsFixed, kills: s.enemiesDefeated,
     districts: Object.values(dp).filter((d) => d.completed).length, bossIdx: s.nextBossStageIdx,
     boss: s.enemies.some((e) => e.isBoss), lock: s.bossArenaLock ? Math.ceil(s.bossArenaLock.timerMs / 1000) : null, enemies: s.enemies.length, allies: s.allies.length,
-    laws: s.passedLaws.length, weapons: JSON.stringify(s.weaponLevels), fps: Math.round(g.loop.actualFps),
+    laws: s.passedLaws.length, weapons: JSON.stringify(s.weaponLevels), passives: JSON.stringify(s.passiveLevels ?? {}), cause: s.lastDamageSourceEn, fps: Math.round(g.loop.actualFps),
     px: p.x, py: p.y,
     hs: s.hotspots.map((h) => [h.x, h.y]),
     en: s.enemies.map((e) => [e.sprite.x, e.sprite.y, e.isBoss ? 1 : 0]),
   };
 })()`;
-const log = []; let lastLog = -99; let lastShop = 0; let deadAt = null; let revives = 0;
+const log = []; let lastLog = -99; let lastShop = 0; let deadAt = null; let revives = 0; let deathCause = null;
 const bossEvents = []; let prevBoss = false; let prevLock = null;
 const t0 = Date.now();
 // Wall-clock budget: software-GL CI runners play at ~7 fps, so game time runs ~3-4x slower than real time.
@@ -83,17 +83,17 @@ while ((Date.now() - t0) / 1000 < wallSec) {
   prevLock = st.lock;
   if (st.t - lastLog >= 15) {
     lastLog = st.t;
-    const { hs, en, px, py, ...rest } = st;
+    const { hs, en, px, py, cause, ...rest } = st;
     rest.hotspots = hs.length; log.push(rest); console.log(JSON.stringify(rest));
     if ([30, 60, 120, 180, 240, 300, 360].some((m) => Math.abs(st.t - m) < 8)) await shot(`t${st.t}`);
   }
-  if (!st.running || modal === 'gameover' || st.t >= maxSec) { deadAt = st.t; await shot('end'); break; }
+  if (!st.running || modal === 'gameover' || st.t >= maxSec) { deadAt = st.t; deathCause = st.t >= maxSec ? null : st.cause; await shot('end'); break; }
   if ((mode === 'bot' || mode === 'kite') && !st.paused) {
     let tx = st.px, ty = st.py;
     const near = st.en.filter(([x, y]) => Math.hypot(x - st.px, y - st.py) < 150);
     if (st.hs.length) { const h = st.hs.reduce((a, b) => (Math.hypot(a[0] - st.px, a[1] - st.py) < Math.hypot(b[0] - st.px, b[1] - st.py) ? a : b)); tx = h[0]; ty = h[1]; }
     let dx = tx - st.px, dy = ty - st.py;
-    if (st.hp < st.maxHp * 0.4 && near.length) { // kite away from the crowd
+    if ((!st.hs.length || st.hp < st.maxHp * 0.4) && near.length) { // no deed to do, or low HP: kite away from the crowd
       const cx = near.reduce((a, e) => a + e[0], 0) / near.length, cy = near.reduce((a, e) => a + e[1], 0) / near.length;
       dx = st.px - cx; dy = st.py - cy;
     }
@@ -117,6 +117,6 @@ while ((Date.now() - t0) / 1000 < wallSec) {
   await sleep(150);
 }
 await setHeld(new Set());
-fs.writeFileSync(`${out}/${mode}_log.json`, JSON.stringify({ mode, deadAt, reachedSec, revives, errors, bossEvents, log }, null, 1));
+fs.writeFileSync(`${out}/${mode}_log.json`, JSON.stringify({ mode, deadAt, deathCause, reachedSec, revives, errors, bossEvents, log }, null, 1));
 console.log(JSON.stringify({ mode, deadAt, reachedSec, revives, bossEvents, errors: errors.slice(0, 5) }));
 ws.close();

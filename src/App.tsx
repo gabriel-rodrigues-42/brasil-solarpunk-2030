@@ -324,6 +324,10 @@ export function App() {
             setChoice(null);
             gameBus.emit('cmd:pick_weapon', wId);
           }}
+          onPickPassive={(pId) => {
+            setChoice(null);
+            gameBus.emit('cmd:pick_passive', pId);
+          }}
           onPickLaw={(lId: LawId) => {
             setChoice(null);
             gameBus.emit('cmd:pick_law', lId);

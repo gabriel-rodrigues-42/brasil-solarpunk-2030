@@ -1,6 +1,7 @@
 import type { LocalizedText } from '../i18n/translations';
 import type { LawId } from '../data/laws';
 import type { WeaponId } from '../data/weapons';
+import type { PassiveId } from '../data/passives';
 import type { CosmeticId } from '../data/cosmetics';
 import type { AllyTypeId } from '../data/allies';
 import type { MetaUpgradeId } from '../data/metaUpgrades';
@@ -44,7 +45,9 @@ export interface DistrictHudState {
 }
 
 export interface AutoUpgradeToast {
-  weaponId: WeaponId;
+  /** Weapon emblem to show, or null for a passive (then `icon` is used). */
+  weaponId: WeaponId | null;
+  icon?: string;
   label: LocalizedText;
 }
 
@@ -78,6 +81,7 @@ export interface HudSnapshot {
   activeAllies: AllyTypeId[];
   dashCooldownRatio: number;
   weapons: Partial<Record<WeaponId, number>>;
+  passives: Partial<Record<PassiveId, number>>;
   evolvedWeapons: WeaponId[];
   lawsPassed: LawId[];
   shop: ShopCosts;
@@ -101,9 +105,16 @@ export interface WeaponChoiceOption {
   willEvolve?: boolean;
 }
 
+export interface PassiveChoiceOption {
+  passiveId: PassiveId;
+  nextLevel: number;
+  isNew: boolean;
+}
+
 export interface ChoiceModalPayload {
   kind: 'weapon' | 'law';
   weaponOptions?: WeaponChoiceOption[];
+  passiveOptions?: PassiveChoiceOption[];
   lawOptions?: LawId[];
   rerollCost: number;
   canReroll: boolean;

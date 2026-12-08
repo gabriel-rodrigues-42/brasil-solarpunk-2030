@@ -1,15 +1,20 @@
 import type { LocalizedText } from '../i18n/translations';
 import type { LawId } from './laws';
+import type { PassiveId } from './passives';
 
 export type WeaponId =
   | 'solar_pulse'
   | 'transparency_beam'
   | 'dumont_blades'
   | 'civic_nova'
-  | 'photovoltaic_cannon';
+  | 'photovoltaic_cannon'
+  | 'ciclovia_solar'
+  | 'seed_bomb';
 
 export interface WeaponEvolutionDef {
+  /** Evolves at max level with EITHER this law passed (civic route) OR this passive owned (build route). */
   requiredLaw: LawId;
+  pairedPassive: PassiveId;
   name: LocalizedText;
   description: LocalizedText;
 }
@@ -49,6 +54,7 @@ export const WEAPONS: WeaponDef[] = [
     baseCooldownMs: 490,
     evolution: {
       requiredLaw: 'sistema_brasil',
+      pairedPassive: 'cafezinho',
       name: {
         pt: 'Rede Elétrica Nacional',
         en: 'National Solar Grid',
@@ -80,6 +86,7 @@ export const WEAPONS: WeaponDef[] = [
     baseCooldownMs: 1320,
     evolution: {
       requiredLaw: 'transparencia_radical',
+      pairedPassive: 'ima_feira',
       name: {
         pt: 'Portal da Transparência',
         en: 'Open Transparency Portal',
@@ -111,6 +118,7 @@ export const WEAPONS: WeaponDef[] = [
     baseCooldownMs: 0,
     evolution: {
       requiredLaw: 'desafio_dumont',
+      pairedPassive: 'havaianas',
       name: {
         pt: 'Frota Dumont Turbo',
         en: 'Dumont Turbo Fleet',
@@ -140,6 +148,15 @@ export const WEAPONS: WeaponDef[] = [
     maxLevel: 5,
     baseDamage: 36,
     baseCooldownMs: 2450,
+    evolution: {
+      requiredLaw: 'educacao_aberta',
+      pairedPassive: 'espirito_mutirao',
+      name: { pt: 'Onda do Mutirão', en: 'Mutirão Wave' },
+      description: {
+        pt: 'EVOLUÇÃO: Onda 25% maior que cura 4 de vida a cada pulso!',
+        en: 'EVOLUTION: 25% wider wave that heals you 4 HP every pulse!',
+      },
+    },
   },
   {
     id: 'photovoltaic_cannon',
@@ -160,6 +177,67 @@ export const WEAPONS: WeaponDef[] = [
     maxLevel: 5,
     baseDamage: 56,
     baseCooldownMs: 1900,
+    evolution: {
+      requiredLaw: 'energia_solar',
+      pairedPassive: 'bandeira',
+      name: { pt: 'Usina Solar Móvel', en: 'Mobile Solar Plant' },
+      description: {
+        pt: 'EVOLUÇÃO: +1 esfera por disparo e explosões 20% maiores!',
+        en: 'EVOLUTION: +1 shell per volley and 20% bigger blasts!',
+      },
+    },
+  },
+  {
+    id: 'ciclovia_solar',
+    icon: '🚲',
+    color: '#facc15',
+    name: { pt: 'Ciclovia Solar', en: 'Solar Bike Lane' },
+    description: {
+      pt: 'Gabriel deixa um rastro de ciclovia brilhante que queima quem atravessa.',
+      en: 'Gabriel leaves a glowing bike-lane trail that burns enemies who cross it.',
+    },
+    upgradeDesc: {
+      pt: '+25% dano por segundo e rastro mais longo.',
+      en: '+25% damage per second and a longer trail.',
+    },
+    maxLevel: 5,
+    baseDamage: 24, // damage per second while standing in the trail
+    baseCooldownMs: 120, // trail segment drop interval
+    evolution: {
+      requiredLaw: 'reindustrializacao_verde',
+      pairedPassive: 'colete',
+      name: { pt: 'Malha Cicloviária', en: 'Bike-Lane Network' },
+      description: {
+        pt: 'EVOLUÇÃO: Rastro 30% mais largo com +60% de dano!',
+        en: 'EVOLUTION: 30% wider trail with +60% damage!',
+      },
+    },
+  },
+  {
+    id: 'seed_bomb',
+    icon: '🌱',
+    color: '#84cc16',
+    name: { pt: 'Bomba de Sementes', en: 'Seed Bomb' },
+    description: {
+      pt: 'Arremessa bombas de sementes que explodem em raízes e prendem inimigos por 1,5 s.',
+      en: 'Lobs seed bombs that burst into roots, holding enemies in place for 1.5 s.',
+    },
+    upgradeDesc: {
+      pt: '+25% dano, explosão maior e bombas extras nos níveis 3 e 5.',
+      en: '+25% damage, bigger burst & extra bombs at Lv.3 and Lv.5.',
+    },
+    maxLevel: 5,
+    baseDamage: 34,
+    baseCooldownMs: 2600,
+    evolution: {
+      requiredLaw: 'cerrado_vivo',
+      pairedPassive: 'bandeira',
+      name: { pt: 'Reflorestamento Relâmpago', en: 'Flash Reforestation' },
+      description: {
+        pt: 'EVOLUÇÃO: +1 bomba e raízes que prendem por 2,5 s!',
+        en: 'EVOLUTION: +1 bomb and roots that hold for 2.5 s!',
+      },
+    },
   },
 ];
 
