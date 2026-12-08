@@ -1,160 +1,185 @@
-# Brasil Solarpunk 2030 — Roadmap to v5.0
+# Brasil Solarpunk 2030 — Roadmap
 
-Set on 2026-12-08 in a `/grill-me` interview, after the v4.3 game-director audit
-([docs/audits/GAME_AUDIT_REPORT_V4.md](audits/GAME_AUDIT_REPORT_V4.md)) and two playtest reports from Gabriel:
+Last aligned: **2026-12-08**, in two `/grill-me` interviews:
+1. after the v4.3 game-director audit ([GAME_AUDIT_REPORT_V4.md](audits/GAME_AUDIT_REPORT_V4.md)) and Gabriel's playtest notes;
+2. for the new Amazon-on-fire map idea.
 
-1. after killing a big boss, another boss spawned right after it;
-2. the red boss ring that locks movement had no visible timer;
-3. all 4 districts were done, so beating the boss should "level up" to a new map.
+Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 
-Order agreed: **Fix → Build → Map 2.** Each release must pass its exit check before the next starts.
+**The arc:** Gabriel climbs the mandate ladder, and each map is a Brazilian biome with one signature hazard.
+
+| Map | Mandate | Biome | Signature hazard | Status |
+|---|---|---|---|---|
+| 1 | City Hall | Cerrado city | Lobby crowds and mercenaries | **Playable** |
+| 2 | State government | Amazon river capital | **Flood tide** | v5.1 |
+| 3 | Federal environmental task force | Amazon frontier **on fire** | **Spreading wildfire** from illegal mining camps | v5.2 |
+| 4 | Congress | Brasília | (finale, design later) | teaser card |
+
+---
+
+## Where we are (2026-12-08)
+
+| Area | State |
+|---|---|
+| Core loop | Kill for XP, do good deeds for Gratitude, spend Gratitude on heals, allies, laws and the revive. 4 districts, 3 bosses. |
+| Bosses | Telegraphed (4 s). Never chain (45 s gap). Time floors 1:00 / 2:30 / 4:30. 15 s arena lock with a countdown. |
+| Pacing | Threat clock follows mandate progress, plus stall pressure. A full mandate takes about 4–5 min (bots). The `idle` bot dies at 1:14. |
+| Score | Deeds beat kills: kills ×0.4, fix 600, district 1500, law 800, boss 1500. |
+| Build | 4 weapon + 4 passive slots. 7 weapons, 6 passives. Every weapon evolves at Lv 5 with its paired passive or its law. |
+| Ship-readiness | CI (build + headless smoke) ✅. Pages deploy workflow ✅ (waits on Cloudflare setup). Absolute OG ✅. Cookieless PostHog ✅ (waits on key). |
+| PRs | #1–#4 merged. **#5** (pacing + build depth) open, CI green. |
+
+### Still open from v4.4 / v4.5
+
+| Item | Owner | Status |
+|---|---|---|
+| Cloudflare Pages project, secrets and CNAME (README, "Cloudflare Pages setup") | Gabriel | ⏳ when home |
+| `POSTHOG_KEY` repo variable | Gabriel | ⏳ |
+| Legal review of real names, proposals and party references | Gabriel | ⏳ before going public |
+| Closed beta: 10–20 players on Map 1; read the death and district funnels | Gabriel + Claude | ⏳ right after deploy, runs alongside v5.0 |
+| Real icon art for Ciclovia Solar and Bomba de Sementes | Gemini (Antigravity) | ⏳ brief in ART_BRIEFS.md (§0) |
+| Evolution exit check: no weapon above 35% of total damage over 5 bot runs | Claude | ⏳ needs per-weapon damage logging |
 
 ---
 
 ## Decisions
 
+### Interview 1 (v4.4 → v4.5)
+
 | # | Topic | Decision |
 |---|---|---|
-| 1 | Map flow | Clearing a map (4/4 districts + the final boss) **unlocks the next map**. The run ends in victory; the next map is picked from a map-select screen. Meta upgrades carry over between maps. |
-| 2 | Theme | **Mandate ladder + biomes.** Map 1: Cerrado city / City Hall (today's game). Map 2: State government in an Amazon river capital. Map 3: Brasília / Congress. |
-| 3 | Scope | **Map 2 now, Map 3 as a teaser** (locked card on map select). |
-| 4 | Map 2 hook | **River flood tide.** About every 60 s the river rises and low streets flood: the player moves slower in water and stilt walkways stay dry. Drainage-garden fixes permanently shrink the flood zone. Enemies are also slowed in water. |
-| 5 | Build system | **Slots + passives + evolutions.** 4 weapon slots + 4 passive slots. A weapon evolves at Lv 5 when you own its paired passive. Law evolutions stay as the civic route. |
-| 6 | Arena lock | **15 s lock with a countdown** on the ring and on the boss bar, then it fades. No re-lock within 45 s. |
-| 7 | Hosting | **Cloudflare Pages** on a subdomain (default `jogo.gabriel-rodrigues.com`; needs a CNAME). |
-| 8 | Sequencing | v4.4 fixes → v4.5 build depth → v5.0 Map 2. |
-| 9 | Analytics | **PostHog, cookieless**: memory-only id, no person profiles, privacy note in the pause menu. Events: `run_start`, `district_done`, `boss_spawn`, `death{t,cause,map}`, `map_clear`, `share_click`, `proposal_open`. |
-| 10 | New content | The weapon and passive list below, approved as proposed. |
+| 1 | Map flow | Clearing a map (4/4 districts + final boss) unlocks the next one, picked from a map-select screen. Meta upgrades carry over. |
+| 2 | Theme | Mandate ladder + biomes (now 4 maps, see interview 2). |
+| 5 | Build | 4 + 4 slots, passives, evolutions. Law evolutions stay as the civic route. ✅ |
+| 6 | Arena lock | 15 s with a countdown, then a 45 s no-re-lock window. ✅ |
+| 7 | Hosting | Cloudflare Pages, `jogo.gabriel-rodrigues.com`. |
+| 9 | Analytics | PostHog, cookieless, with `map` on every event. ✅ |
 
-Defaults set during the interview (change any of them with a PR to this file):
+### Interview 2 (the Amazon-on-fire map)
 
-- Bosses never chain: at least **45 s** between one boss dying and the next being queued.
-- District triggers for bosses only fire after the time floors **1:00 / 2:30 / 4:30**. The time fallbacks are 2:00 / 4:30 / 6:40.
-- Map 2 unlocks by beating the Map 1 final boss.
-
----
-
-## v4.4: Fix and ship (about 1 week)
-
-Goal: a public build that's fair, paced at 6–8 minutes, and measurable.
-
-| Item | Status |
-|---|---|
-| Boss chain: 45 s gap, time floors on district triggers, 4 s telegraph so the player can finish a fix | ✅ this PR |
-| Arena lock: 15 s, draining arc + `🔒 Ns` label on the ring, chip on the boss bar, fade out, 45 s no-re-lock | ✅ this PR |
-| Pacing (P0-2), first step: `targetFixes` 3/3/3/4, fix time +0.6 s per completed district | ✅ PR #4 |
-| Pacing (P0-2), real fix: threat clock tied to mandate progress, stall pressure, paced hotspot refills, `targetFixes` 4/4/4/5, fix channel ×1.8 | ✅ PR #5 (bot clears 4/4 at ~4:15 and beats the final boss) |
-| Revive (P0-3): first revive costs `min(180, 60 + 40 × phase)` | ✅ this PR |
-| Absolute `og:image` / `twitter:image` + `og:url` (P0-4), via `SITE_URL` at build time | ✅ this PR |
-| Cloudflare Pages deploy workflow + PR previews + cache headers (P0-5) | ✅ workflow in this PR. **Needs:** Pages project, secrets, CNAME. |
-| CI: typecheck + build + 60 s headless smoke run (P0-6) | ✅ this PR |
-| PostHog cookieless analytics + privacy note | ✅ code in this PR. **Needs:** `POSTHOG_KEY` repo variable. |
-| Score rewards deeds over kills (audit P1): kills ×0.4, fix 600, district 1500, law 800, boss 1500 | ✅ PR #5 |
-| Legal review of real names, proposals and party references before going public | ⏳ owner: Gabriel |
-| Closed beta with 10–20 players; read the death and district funnels in PostHog | ⏳ |
-
-**Pacing note (measured 2026-12-08, solved in PR #5).** Gating hotspot refills (max 2 open, 10–18 s gaps) slowed districts as intended, but both bots then died at 1:15–1:46. The player gets stronger by completing districts, while enemy scaling runs on the clock. So the arc can't be stretched to 5–6 min until spawn pressure follows mandate progress (districts and boss phase) instead of elapsed time. PR #5 does exactly that. See "Threat clock" below.
-
-| Bot run (this PR) | Result |
-|---|---|
-| `idle` | died at 1:03 (target < 1:30 ✅) |
-| `bot` | 4/4 districts at 1:31, boss 1 at 1:04, boss 2 at 2:34, died at 3:25 (target > 1:30 ✅) |
-| `kite` | 4/4 districts at 1:46, boss 1 at 1:04, boss 2 at 2:34 (78 s after boss 1 died), died at 3:49 at 83.8% |
-| Boss chain | none: every boss was ≥ 45 s after the previous kill. Locks ended at 15 s or on the kill. |
-
-**Exit check:** `kite` bot reaches 4/4 districts at 5:00–6:00, `idle` dies before 1:30, `bot` survives past 1:30, no boss chains, WhatsApp preview renders from the production URL.
-
-### Threat clock (PR #5)
-
-All enemy scaling (HP, damage, speed, spawn rate, crowd size, enemy mix, bullet damage, horde size) reads `threatSec` instead of wall time:
-
-- **Rate:** 0.45×, plus 0.1× per mandate step (district done or boss down), capped at 1.0×.
-- **Floor:** never below 20 s × steps, so rushing districts still raises the heat.
-- **Stall pressure:** +0.5× when there has been no civic fix for 30 s. Idling is punished.
-- **Hotspots:** at most 2 open. Refills come back in the district you just fixed, after 10 s + 4 s per completed district (4 s when the map is empty).
-- **Ring hordes:** every 55 s.
-
-| Bot run (PR #5, `kite`/`bot` ×2–3 each) | Result |
-|---|---|
-| `idle` | died at 1:14 (target < 1:30 ✅) |
-| `bot` | best: 4/4 at ~4:15, final boss beaten at 4:45. Others died at 2:52–3:16 (target > 1:30 ✅) |
-| `kite` | died at 4:14–4:38 with 3–4 districts. One run reached 4/4 at ~4:15 |
-| Bosses | boss 1 at ~1:20–1:30 (12–21 s fight), boss 2 at ~3:00 (9–41 s), final ≥ 4:30 |
-| Main killer | Mercenary fire in the late game (the bots don't dodge bullets; people do) |
-
-### Manual setup still needed (Gabriel)
-
-1. Cloudflare → Pages → create project `brasil-solarpunk-2030` (Direct Upload).
-2. GitHub repo → Settings → Secrets: `CLOUDFLARE_API_TOKEN` (Pages:Edit) and `CLOUDFLARE_ACCOUNT_ID`.
-3. Pages → Custom domains → `jogo.gabriel-rodrigues.com`, then add the CNAME it shows at your DNS host.
-4. Optional repo variables: `SITE_URL` (if the domain differs), `POSTHOG_KEY` (project API key; EU cloud users also set `VITE_POSTHOG_HOST`).
-
----
-
-## v4.5: Build depth (core landed in PR #5)
-
-Goal: a build that keeps changing through a 7-minute run, instead of "all 5 weapons by 0:33".
-
-**Done in PR #5:** 4+4 slots, all 6 passives, Ciclovia Solar and Bomba de Sementes, and evolutions for all 7 weapons (Lv 5 + paired passive *or* law). Pairing hints show on the level-up cards, passives show in the HUD and pause menu, and the XP curve is gentler (×1.22 + 22). **Still to do:** Boto Guardião and Rede Comunitária (they unlock with Map 2), and real art for the 2 new weapon icons (they're SVG placeholders).
-
-| Weapon | Paired passive | Law (civic route) | Evolution |
-|---|---|---|---|
-| Pulso Solar | ☕ Cafezinho | Sistema Brasil | Rede Elétrica Nacional |
-| Raio de Transparência | 🧲 Ímã da Feira | Transparência Radical | (existing) |
-| Lâminas Dumont | 🩴 Havaianas Turbo | Desafio Dumont | (existing) |
-| Nova Cívica | 🤝 Espírito de Mutirão | Educação Aberta | Onda do Mutirão (+25% radius, heals 4 HP per pulse) |
-| Canhão Fotovoltaico | 🚩 Bandeira do Bairro | Energia Solar | Usina Solar Móvel (+1 shell, +20% blast) |
-| Ciclovia Solar | 🦺 Colete Comunitário | Reindustrialização Verde | Malha Cicloviária (+30% width, +60% damage) |
-| Bomba de Sementes | 🚩 Bandeira do Bairro | Cerrado Vivo | Reflorestamento Relâmpago (+1 bomb, 2.5 s roots) |
-
-### Slots
-
-- 4 weapon slots, 4 passive slots. When the slots are full, level-up offers only upgrades of what you own (plus Gratitude as a fallback).
-- Weapon levels 1–5. **Evolution = weapon Lv 5 + its paired passive**, offered in a boss chest.
-- Law evolutions stay as the "civic" route and don't use slots.
-
-### New weapons (9 in total)
-
-| Weapon | Unlock | What it does |
+| # | Topic | Decision |
 |---|---|---|
-| **Ciclovia Solar** | Map 1 | Gabriel leaves a glowing bike-lane trail that burns enemies who cross it |
-| **Bomba de Sementes** | Map 1 | Lobbed seed bombs burst into roots that hold enemies in place for 1.5 s |
-| **Boto Guardião** | Map 2 clear | A pink river-dolphin spirit dives through the nearest enemy line, then circles back |
-| **Rede Comunitária** | Map 2 clear | A thrown fishing net that slows a crowd and pulls pickups toward you |
+| 1 | Placement | The fire map is a **new Map 3**. Map 2 stays the river/flood capital, and Brasília moves to **Map 4**. |
+| 2 | Role | On Map 3, Gabriel leads a **federal environmental task force** in the forest frontier. Brasília/Congress is the Map 4 finale. |
+| 3 | Enemies | Illegal **machinery** (dredge rafts, excavators, smuggling planes) and **armed crime-ring security**. Bosses are the **financiers**. **Workers are freed, not fought**, and they become allies. |
+| 4 | Hazard | Mining camps keep starting fires that **spread tile by tile** and burn whoever stands in them. Deeds put out fire and replant. **Destroying a district's camp stops new fires there.** A **"Floresta em pé %" (forest standing)** meter replaces Solarpunk %: if it hits 0, you lose. |
+| 5 | Build order | **v5.0** map framework → **v5.1** Map 2 → **v5.2** Map 3. |
+| 6 | Art | Generated by **Gemini in Antigravity** from the briefs in [ART_BRIEFS.md](ART_BRIEFS.md). Tinted Map 1 placeholders keep the code from waiting on art. |
+| 7 | Map 3 reward | **Avião-Tanque** (a water-bomber weapon that also puts out fire) + **Brigadistas** allies (freed workers who put out nearby fires). |
 
-### Passives
-
-| Passive | Effect per level |
-|---|---|
-| **Cafezinho** | −8% cooldowns |
-| **Bandeira do Bairro** | +10% area |
-| **Ímã da Feira** | +30% pickup radius |
-| **Espírito de Mutirão** | +15% Gratitude found |
-| **Havaianas Turbo** | +8% move speed |
-| **Colete Comunitário** | −1 damage taken per hit |
-
-Example evolution: Pulso Solar + Cafezinho → *Supernova Cidadã*. The full pairing table is written when v4.5 starts, so it can account for v4.4 telemetry.
-
-**Exit check:** the `kite` bot fills its slots by about 3:00 and reaches at least one evolution before the final boss. No weapon is above 35% of total damage in 5 bot runs.
+Defaults (change any with a PR to this file):
+- Map 4 is a locked teaser card until v5.2 ships.
+- Map unlocks are saved on the device, like meta upgrades.
+- Every map's bosses use the 1:00 / 2:30 / 4:30 floors and never chain.
+- Map 3 deeds: put out a fire, replant, free workers, sink a dredge.
 
 ---
 
-## v5.0: Map 2, the Amazon river capital
+## v5.0: Map framework (next)
 
-- **Map select** after the Map 1 victory: Map 1 (replayable), Map 2 (unlocked), Map 3 Brasília (locked teaser card).
-- **Biome:** river capital. Palafitas (stilt houses), floating market, açaí boats, mangrove-green palette. New tileset and 4 districts.
-- **Flood tide:** about every 60 s the water rises for ~15 s, with a telegraph (water-line ripple + sound). Flooded tiles slow the player and enemies. Stilt walkways and fixed drainage gardens stay dry. Each drainage fix permanently shrinks the flood mask.
-- **Civic problems:** drainage gardens, river cleanup, riverside clinic boat, school-boat route.
-- **Enemies and bosses:** themed river variants of the current roster, plus a Map 2 boss trio on the same 1:00 / 2:30 / 4:30 floors. Bosses still never chain.
-- **Unlocks on clear:** Boto Guardião and Rede Comunitária join the pool for every map.
-- **Analytics:** every event already carries `map`, so Map 2 funnels come for free.
+Goal: the game knows what "a map" is, and Map 1 runs on that framework with no behaviour change.
 
-**Exit check:** a first-time player clears Map 2 in 7–9 minutes in about 30–40% of attempts (PostHog), and the flood tide is named in at least half of beta feedback as "what makes Map 2 different".
+- **`src/data/maps/`**: one `MapDef` per map:
+  - id, mandate, biome palette;
+  - districts (names, targets);
+  - civic problems;
+  - enemy roster and mix;
+  - boss trio;
+  - ground tiles, buildings and props;
+  - music key;
+  - hazard id;
+  - "progress meter" label (Solarpunk % / Floresta em pé %);
+  - unlock rule.
+- **`ArenaScene` refactor:** read everything map-specific from the `MapDef`. Split the 3.5k-line scene into systems (hazards, spawners, hotspots, weapons) so new hazards plug in through a `HazardSystem` interface (`update`, `isBlocking(x,y)`, `speedMult(x,y)`, `draw`).
+- **Map select** on the title screen, after the first clear:
+  - Map 1 is always open;
+  - Map 2 shows as "coming soon" until v5.1;
+  - Map 3 shows its silhouette;
+  - Map 4 is a locked teaser.
+- **Saves:** `storage.ts` remembers cleared maps. Leaderboard and share card are per map.
+- **Victory screen:** "Mandato cumprido! Próximo: Governo do Estado →".
+- **Analytics:** `map` comes from the `MapDef`, plus a `map_select` event.
+
+**Exit check:**
+- Map 1 bot numbers are unchanged within noise (4/4 at about 4–5 min, idle < 1:30).
+- `smoke.sh` passes.
+- Adding an empty `MapDef` gives a playable tinted map with no scene edits.
+
+## v5.1: Map 2, the Amazon river capital (State government)
+
+- **Biome:** palafitas, floating market, açaí boats, mangrove palette. 4 districts.
+- **Flood tide:**
+  - every ~60 s the water rises for ~15 s, with a telegraph (water-line ripple + sound);
+  - flooded tiles slow the player and enemies;
+  - stilt walkways and fixed drainage gardens stay dry;
+  - each drainage fix permanently shrinks the flood mask.
+- **Deeds:** drainage gardens, river cleanup, clinic boat, school-boat route.
+- **Enemies and bosses:** river variants of the roster, plus a new boss trio.
+- **Clear unlocks:** Boto Guardião and Rede Comunitária, in every map's pool.
+
+**Exit check:**
+- A first-time player clears it in 7–9 min in about 30–40% of attempts.
+- The flood is named as "what makes Map 2 different" in at least half of beta feedback.
+
+## v5.2: Map 3, Amazônia em chamas (federal task force)
+
+**Fantasy:** the forest is burning and illegal gold mining is behind it. You lead the task force that shuts it down, frees the workers and puts the forest back.
+
+- **Biome:** deep forest frontier.
+  - Burning canopy, smoke haze, scarred clearings.
+  - A muddy river with dredge rafts, airstrips, and a mercury-grey water tint near camps.
+  - The palette shifts from smoke-orange to living green as the forest recovers.
+- **Districts (4):** e.g. *Rio Turvo*, *Pista Clandestina*, *Clareira do Garimpo*, *Terra Indígena* (protected; fires here drain the meter twice as fast). Each one holds **one mining camp**.
+- **Fire system** (a `HazardSystem` on a coarse grid of about 96 px cells):
+  - Each live camp ignites a nearby cell every ~8–12 s.
+  - Burning cells spread to neighbours with a chance per tick. Wind direction changes each phase and biases the spread.
+  - Cells burn out to ash after ~20 s.
+  - Standing in fire deals damage over time.
+  - Enemies avoid fire, except the boss "Patrão do Fogo".
+  - **Burning cells drain "Floresta em pé %" (forest standing).** The meter rises with deeds and drops with burning area. At 0% you lose ("A floresta caiu").
+- **Camps:**
+  - Each one is a destructible structure, a mini-objective with an HP bar and guards.
+  - Destroying a camp stops new fires in that district, frees its workers (+Brigadistas) and counts toward the district.
+- **Deeds (civic problems):**
+  - **Apagar foco** (stand in it to put it out);
+  - **Replantar** (on ash; regrows the forest and the meter);
+  - **Libertar trabalhadores** (a channel at a worker pen);
+  - **Afundar balsa** (a dredge raft in the river; the river near it clears).
+- **Enemies:**
+  - **Escavadeira** (slow tank; leaves a fire trail when damaged);
+  - **Seguranças do garimpo** (ranged, like mercenaries);
+  - **Drone de vigilância** (fast, erratic);
+  - **Avião contrabandista** (a fly-over that drops fire bombs on a telegraphed line).
+- **Bosses (the financiers):**
+  1. **O Atravessador do Ouro**: buys the gold, and summons guards.
+  2. **O Patrão do Fogo**: walks through fire and sets lines of flame.
+  3. **O Barão do Mercúrio**: the final boss. Poison pools, and he calls in the planes.
+  Same 1:00 / 2:30 / 4:30 floors, no chaining.
+- **Laws (civic route):**
+  - gold traceability (*ouro rastreável*);
+  - protecting Indigenous lands;
+  - federal brigades.
+  Each passed law could, for example, slow the fire spread or weaken a camp. Exact numbers are set at build time; laws must link to real proposals before release (legal review).
+- **Clear reward:** **Avião-Tanque** (a water bomber that strafes a line, damaging enemies and putting out every fire it crosses) + **Brigadistas** ally type (puts out fires near them), both kept for every map.
+- **Tone guardrails:**
+  - Never target workers or Indigenous people.
+  - Villains are machinery, armed crime and financiers.
+  - The finale shows the forest regrowing, the river clearing, and workers re-employed as brigadistas.
+
+**Exit check:**
+- The forest meter is the thing players talk about.
+- Clearing takes 7–9 min.
+- Fire never covers more than about 35% of the map in bot runs with deeds being done; never unwinnable.
+- No console errors, and stable fps on a mid-range phone (fire drawn as one batched layer).
+
+## v5.3+: Map 4, Brasília (Congress finale)
+
+Design in a later interview, after v5.2 telemetry. Working idea: the votes you win across Maps 1–3 become your power in a final session-of-Congress showdown.
 
 ---
 
 ## Not now
 
-- Map 3 gameplay (Brasília / Congress). Teaser only until v5.0 data is in.
-- Accounts, cloud saves, cookies. They would break the "no login, no cookies" promise in the privacy note.
-- The daily mandate and community counter from the audit's next-level pitch. Revisit after v5.0.
+- Accounts, cloud saves, cookies. They would break the "no login, no cookies" promise.
+- The daily mandate and community counter from the audit pitch. Revisit after v5.2.
+- Multiplayer or co-op.
