@@ -83,6 +83,7 @@ export class HazardSystem {
             .tileSprite((gx + 0.5) * CELL, (gy + 0.5) * CELL, CELL, CELL, WATER_KEY)
             .setDepth(3)
             .setAlpha(0)
+            .setVisible(false)
             .setData('cell', i),
         );
       }
@@ -163,7 +164,12 @@ export class HazardSystem {
         this.props.push(this.s.add.image(p, WALK_Y, WALKWAY_KEY).setDepth(2.6).setScale(0.95));
       }
       if (clearOfPlaza(WALK_X, p)) {
-        this.props.push(this.s.add.image(WALK_X, p, WALKWAY_KEY).setDepth(2.6).setScale(0.95).setAngle(90));
+        // A real vertical walkway when its art is loaded (the rotated one looked sideways).
+        this.props.push(
+          this.s.textures.exists('river_walkway_v')
+            ? this.s.add.image(WALK_X, p, 'river_walkway_v').setDepth(2.6).setScale(0.95)
+            : this.s.add.image(WALK_X, p, WALKWAY_KEY).setDepth(2.6).setScale(0.95).setAngle(90),
+        );
       }
     }
   }
@@ -201,12 +207,12 @@ export class HazardSystem {
     this.gfx.clear();
     const warnPulse = this.phase === 'warn' ? 0.18 + Math.sin(this.s.timeSurvivedSec * 10) * 0.1 : 0;
     if (this.level <= 0 && warnPulse <= 0) {
-      this.waterTiles.forEach((w) => w.setAlpha(0));
+      this.waterTiles.forEach((w) => w.setAlpha(0).setVisible(false));
       return;
     }
     if (this.waterTiles.length > 0) {
       for (const w of this.waterTiles) {
-        w.setAlpha(Math.max(this.level * 0.85, warnPulse));
+        w.setVisible(true).setAlpha(Math.max(this.level * 0.95, warnPulse));
         w.tilePositionX = this.s.timeSurvivedSec * 6;
       }
       return;

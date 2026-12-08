@@ -23,9 +23,9 @@ const ZONES_PER_DISTRICT = 2;
 const CAPTURE_SEC = 3;
 const FLIP_SEC = 4;
 /** Vote % per second for each zone you hold (the Rodoviária's count double). */
-const OURS_RATE = 0.02;
+const OURS_RATE = 0.04; // v5.9: ×2 so the tug-of-war reads (audit item 7)
 /** Vote % per second lost for each zone the lobby holds. */
-const LOBBY_RATE = 0.05;
+const LOBBY_RATE = 0.1;
 const DOUBLE_DISTRICT: DistrictId = 'sw';
 const START_BASE = 30;
 const START_PER_MAP = 5;
@@ -106,6 +106,14 @@ export class VoteSystem {
       this.s.anims.create({ key: LOBISTA_ANIM, frames: [{ key: LOBISTA_KEY, frame: 0 }], frameRate: 1, repeat: -1 });
     }
 
+    // The Rodoviária do Povo is a landmark in its district.
+    const rd = this.s.mapDef.districtsById[DOUBLE_DISTRICT];
+    if (rd && this.s.textures.exists('congress_rodoviaria')) {
+      const rx = ((rd.minNx + rd.maxNx) / 2) * WORLD_SIZE;
+      const ry = ((rd.minNy + rd.maxNy) / 2) * WORLD_SIZE;
+      this.props.push(this.s.add.image(rx, ry, 'congress_rodoviaria').setOrigin(0.5, 0.75).setScale(1.1).setDepth(9 + ry / 400));
+    }
+
     for (const d of this.s.mapDef.districts) {
       for (let k = 0; k < ZONES_PER_DISTRICT; k++) {
         let x = 0;
@@ -116,7 +124,8 @@ export class VoteSystem {
           const farFromPlaza = Math.hypot(x - HALF_WORLD, y - HALF_WORLD) > 420;
           const clearOfBuildings = !this.s.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < 150);
           const apart = !this.zones.some((z) => Math.hypot(z.x - x, z.y - y) < 420);
-          if (farFromPlaza && clearOfBuildings && apart) break;
+          const clearOfProps = !this.props.some((p) => Math.hypot((p as Phaser.GameObjects.Image).x - x, (p as Phaser.GameObjects.Image).y - y) < 220);
+          if (farFromPlaza && clearOfBuildings && apart && clearOfProps) break;
         }
         const img = this.s.textures.exists(ZONE_KEYS.neutral)
           ? this.s.add.image(x, y, ZONE_KEYS.neutral).setDisplaySize(ZONE_R * 2.15, ZONE_R * 2.15).setDepth(2.9).setAlpha(0.95)
@@ -258,7 +267,10 @@ export class VoteSystem {
     track('zone_flipped', { district: z.districtId, t: Math.round(this.s.timeSurvivedSec) });
     // Its lobbyists move on to the next zone that isn't the lobby's.
     for (const e of this.s.enemies) {
-      if (this.flippers.has(e.id) && Math.hypot(e.sprite.x - z.x, e.sprite.y - z.y) < ZONE_R + 40) e.zoneTarget = this.pickTarget(e.sprite.x, e.sprite.y);
+      // Everyone on their way to (or standing in) this zone moves on.
+      const t = e.zoneTarget;
+      const headed = t && Math.hypot(t.x - z.x, t.y - z.y) < ZONE_R + 40;
+      if (this.flippers.has(e.id) && (headed || Math.hypot(e.sprite.x - z.x, e.sprite.y - z.y) < ZONE_R + 40)) e.zoneTarget = this.pickTarget(e.sprite.x, e.sprite.y);
     }
   }
 
@@ -280,7 +292,7 @@ export class VoteSystem {
     }
     const net = (gain - loss) * sec;
     if (net > 0 && gainZone) {
-      this.s.mandate.addSolarpunkProgress(net, gainZone.x, gainZone.y, 0, false);
+      this.s.mandate.addSolarpunkProgress(net, gainZone.x, gainZone.y, 0, false, true);
     } else if (net < 0 && !this.s.reachedSolarpunk100) {
       const low = this.s.solarpunkPct < LOW_VOTES_PCT;
       this.s.solarpunkPct = Math.max(0, this.s.solarpunkPct + net * (low ? 0.6 : 1));

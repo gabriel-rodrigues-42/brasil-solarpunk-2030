@@ -346,7 +346,8 @@ export class FireSystem {
     if (this.flickerMs >= 150) {
       this.flickerMs = 0;
       this.flickerFrame = 1 - this.flickerFrame;
-      this.fireImgs.forEach((img) => img.setFrame(this.flickerFrame));
+      // Staggered: half the cells flick on each beat, so the fire doesn't pulse in unison.
+      this.fireImgs.forEach((img, i) => img.setFrame((this.flickerFrame + (i & 1)) % 2));
     }
 
     // Standing in fire burns (a steady trickle, no hit-stop or invulnerability).
@@ -420,6 +421,8 @@ export class FireSystem {
 
   private updateMeter(dtSec: number) {
     if (this.burning.size === 0) return;
+    // Overtime (forest already saved): fires still burn, but the meter no longer drains.
+    if (this.s.reachedSolarpunk100) return;
     let weighted = 0;
     for (const i of this.burning) {
       const [cx, cy] = this.center(i);
@@ -565,6 +568,13 @@ export class FireSystem {
         const tile = this.s.add.tileSprite(h.x, h.y + 6, W, H, key).setDepth(2.8);
         if (key === '__WHITE') tile.setTint(0x8a8f8c);
         tile.setMask(maskGfx.createGeometryMask());
+        // Feathered bank: soft rings of mud and reeds instead of a hard ellipse edge.
+        const rim = this.s.add.graphics().setDepth(2.85);
+        for (let k = 0; k < 4; k++) {
+          rim.lineStyle(10 - k * 2, 0x3f2d1f, 0.22 - k * 0.04);
+          rim.strokeEllipse(h.x, h.y + 6, W - k * 6, H - k * 5);
+        }
+        this.props.push(rim);
         this.pools.push({ hotspotId: h.id, tile, maskGfx });
         // Water doesn't burn.
         this.forEachCellWithin(h.x, h.y, 120, (i) => {

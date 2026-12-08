@@ -389,7 +389,7 @@ Everything below ships before inviting the 20 closed-beta players (Interview 11,
    - Governador-Sombra: decoy clones;
    - Barão do Mercúrio: poison pools.
 
-### PR C: maps and art (audit 6–8; Gemini batch for the art)
+### PR C: maps and art (audit 6–8; Gemini batch for the art), done in #27
 6. **Map 2.**
    - Clearer flood water.
    - Dry cells are hidden (`setVisible(false)`), and the flood draws as batched images instead of about 70 TileSprites.
