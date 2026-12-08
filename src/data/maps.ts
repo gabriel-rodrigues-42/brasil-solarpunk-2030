@@ -98,6 +98,8 @@ const FIRE_ART: MapArtFile[] = [
   { key: 'fire_boss_atravessador', path: `${F}boss_atravessador_sheet.png`, frame: 320 },
   { key: 'fire_boss_patrao', path: `${F}boss_patrao_fogo_sheet.png`, frame: 320 },
   { key: 'fire_boss_barao', path: `${F}boss_barao_mercurio_sheet.png`, frame: 320 },
+  { key: 'fire_water_bolt', path: `${F}proj_water_bolt.png` },
+  { key: 'fire_water_splash', path: `${F}fx_water_splash.png` },
 ];
 
 const CONGRESS_DISTRICTS = withDistrictNames({

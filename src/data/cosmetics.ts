@@ -12,8 +12,12 @@ export interface CosmeticDef {
   trailColor: number;
   /** Unlocked by clearing this map instead of by real-world deeds. */
   requiresMap?: string;
-  /** Tints Gabriel's sprite (the golden suit). */
+  /** Tints Gabriel's sprite until/unless the outfit sheet is available. */
   playerTint?: number;
+  /** Gabriel's 8-frame outfit sheet (2048×256, same poses as gabriel_sheet.png). */
+  sheet?: string;
+  /** 256² idle preview for the skin card. */
+  preview?: string;
 }
 
 export const COSMETICS: CosmeticDef[] = [
@@ -46,6 +50,8 @@ export const COSMETICS: CosmeticDef[] = [
     requiredDeeds: 1,
     ringColor: 0xfacc15,
     trailColor: 0xfde047,
+    sheet: '/assets/sprites/skins/gabriel_ipe_cape_sheet.png',
+    preview: '/assets/sprites/skins/gabriel_ipe_cape_preview.png',
   },
   {
     id: 'cerrado_visor',
@@ -61,6 +67,8 @@ export const COSMETICS: CosmeticDef[] = [
     requiredDeeds: 3,
     ringColor: 0x38bdf8,
     trailColor: 0x7dd3fc,
+    sheet: '/assets/sprites/skins/gabriel_cerrado_visor_sheet.png',
+    preview: '/assets/sprites/skins/gabriel_cerrado_visor_preview.png',
   },
   {
     id: 'solar_aura',
@@ -76,6 +84,8 @@ export const COSMETICS: CosmeticDef[] = [
     requiredDeeds: 5,
     ringColor: 0x4ade80,
     trailColor: 0xfacc15,
+    sheet: '/assets/sprites/skins/gabriel_solar_aura_sheet.png',
+    preview: '/assets/sprites/skins/gabriel_solar_aura_preview.png',
   },
   {
     id: 'mandato_dourado',
@@ -90,6 +100,8 @@ export const COSMETICS: CosmeticDef[] = [
     ringColor: 0xfacc15,
     trailColor: 0xfde047,
     playerTint: 0xffe39a,
+    sheet: '/assets/sprites/skins/gabriel_mandato_dourado_sheet.png',
+    preview: '/assets/sprites/skins/gabriel_mandato_dourado_preview.png',
   },
 ];
 
@@ -117,3 +129,6 @@ export const REAL_GOOD_DEEDS_IDEAS: LocalizedText[] = [
     en: 'Suggested a practical improvement for my city or school',
   },
 ];
+
+/** Texture key for a skin's outfit sheet. */
+export const skinTextureKey = (id: CosmeticId) => `skin_${id}`;

@@ -215,8 +215,15 @@ export class WeaponSystem {
     chainLightning = false,
     exposesEnemies = false,
   ) {
-    const sprite = this.s.add.image(x, y, texKey).setDepth(28);
+    // Map 3 (Serra do Fogo): the Solar Pulse becomes a water bolt that puts fires out.
+    const water = texKey === TEXTURE_KEYS.projSolar && this.s.fire.active;
+    const tex = water && this.s.textures.exists('fire_water_bolt') ? 'fire_water_bolt' : texKey;
+    const sprite = this.s.add.image(x, y, tex).setDepth(28);
     sprite.setRotation(angle);
+    if (water) {
+      if (tex === 'fire_water_bolt') sprite.setDisplaySize(40, 20);
+      else sprite.setTint(0x38bdf8);
+    }
     this.s.projectiles.push({
       sprite,
       vx: Math.cos(angle) * speed,
@@ -231,6 +238,7 @@ export class WeaponSystem {
       trailTimer: 0,
       chainLightning,
       exposesEnemies,
+      water,
       source: this.s.dmgSource,
     });
   }

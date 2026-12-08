@@ -81,9 +81,9 @@ export class FxSystem {
     this.s.rings.push({ gfx, x, y, maxRadius, color, lifeMs: durationMs, maxLifeMs: durationMs });
   }
 
-  spawnLightningBolt(x1: number, y1: number, x2: number, y2: number) {
+  spawnLightningBolt(x1: number, y1: number, x2: number, y2: number, color = 0xfde047) {
     const gfx = this.s.add.graphics().setDepth(36);
-    gfx.lineStyle(3.5, 0xfde047, 0.95);
+    gfx.lineStyle(3.5, color, 0.95);
     const midX = (x1 + x2) / 2 + randInt(-16, 16);
     const midY = (y1 + y2) / 2 + randInt(-16, 16);
     gfx.beginPath();
