@@ -54,7 +54,7 @@ export const WEAPONS: WeaponDef[] = [
       en: '+22% damage, faster fire rate & extra bolts at Lv.2 and Lv.4.',
     },
     maxLevel: 5,
-    baseDamage: 26,
+    baseDamage: 18, // v5.9: was 26 (45–65% of all damage in the audit)
     baseCooldownMs: 490,
     evolution: {
       requiredLaw: 'sistema_brasil',
@@ -118,7 +118,7 @@ export const WEAPONS: WeaponDef[] = [
       en: '+1 orbiting drone, faster spin speed & higher damage.',
     },
     maxLevel: 5,
-    baseDamage: 22,
+    baseDamage: 30, // v5.9: was 22 (1–6% of damage in the audit)
     baseCooldownMs: 0,
     evolution: {
       requiredLaw: 'desafio_dumont',
@@ -179,7 +179,7 @@ export const WEAPONS: WeaponDef[] = [
       en: 'Bigger blast radius, +30% AoE damage & extra shells.',
     },
     maxLevel: 5,
-    baseDamage: 56,
+    baseDamage: 50, // v5.9: was 56 (took 40% of damage once Solar Pulse was trimmed)
     baseCooldownMs: 1900,
     evolution: {
       requiredLaw: 'energia_solar',

@@ -29,6 +29,7 @@ import { HudSystem } from '../arena/systems/HudSystem';
 import { HazardSystem } from '../arena/systems/HazardSystem';
 import { FireSystem } from '../arena/systems/FireSystem';
 import { VoteSystem } from '../arena/systems/VoteSystem';
+import { BossSignatureSystem } from '../arena/systems/BossSignatureSystem';
 import { COSMETICS_BY_ID, skinTextureKey } from '../../data/cosmetics';
 import { allyCapFor, damageBonusFor, passiveSlotsFor, startsWithRevive } from '../../data/rewards';
 import { MAX_PASSIVE_SLOTS } from '../../data/passives';
@@ -49,6 +50,7 @@ export class ArenaScene extends Phaser.Scene {
   readonly hazard = new HazardSystem(this);
   readonly fire = new FireSystem(this);
   readonly vote = new VoteSystem(this);
+  readonly bossSig = new BossSignatureSystem(this);
 
   running = false;
   paused = false;
@@ -822,6 +824,7 @@ export class ArenaScene extends Phaser.Scene {
     // Map 3: the fire grid and one mining camp per district (after the layout, before the first deeds).
     this.fire.reset();
     this.vote.reset();
+    this.bossSig.reset();
 
     // Open with 2 civic objectives (NW close to spawn for instant action); the rest refill on the pacing gap.
     this.mandate.spawnCivicHotspot(true, 'nw');
@@ -928,6 +931,7 @@ export class ArenaScene extends Phaser.Scene {
     this.hazard.update(dtSec);
     this.fire.update(dtSec);
     if (this.running) this.vote.update(dtSec);
+    if (this.running) this.bossSig.update(dtSec);
     if (!this.running) return;
     this.playerSys.updatePlayerMovement(dtSec, dtMs);
     this.world.updateBuildingOcclusion();
