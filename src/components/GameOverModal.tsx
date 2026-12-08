@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { ComicModal } from './ComicModal';
 import { Download, RotateCcw, Share2, Trophy, Check, Sparkles } from 'lucide-react';
 import type { RunSummary } from '../game/types';
@@ -46,6 +47,17 @@ export function GameOverModal({
   const [displayScore, setDisplayScore] = useState(0);
 
   const isNewRecord = summary.score > previousBestScore && summary.score > 0;
+  const onEnter = useCallback(
+    (e: KeyboardEvent) => {
+      // Only when this is the only modal (not while How to Play / Civic Hub is on top).
+      if (e.key === 'Enter' && openModalCount() <= 1) {
+        e.preventDefault();
+        onPlayAgain();
+      }
+    },
+    [onPlayAgain],
+  );
+  useHotkeys(onEnter);
 
   useEffect(() => {
     let rafId = 0;
@@ -356,6 +368,7 @@ export function GameOverModal({
         >
           <RotateCcw className="w-5 h-5" />
           <span>{tText(UI_STRINGS.playAgain, lang)}</span>
+          <KeyCap className="ml-1">Enter</KeyCap>
         </button>
         <button
           type="button"

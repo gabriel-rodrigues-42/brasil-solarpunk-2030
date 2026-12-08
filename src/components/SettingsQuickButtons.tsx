@@ -1,4 +1,6 @@
-import { Globe, Vibrate, Volume2, VolumeX } from 'lucide-react';
+import { useState } from 'react';
+import { Globe, Keyboard, Vibrate, Volume2, VolumeX } from 'lucide-react';
+import { ControlsModal } from './ControlsModal';
 import type { Lang } from '../i18n/translations';
 
 interface SettingsQuickButtonsProps {
@@ -25,6 +27,7 @@ export function SettingsQuickButtons({
   className = '',
 }: SettingsQuickButtonsProps) {
   const lg = (cls: string) => (responsive ? ` ${cls}` : '');
+  const [controlsOpen, setControlsOpen] = useState(false);
   const iconBtn = `comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5${lg('lg:p-2')} cursor-pointer`;
   return (
     <div className={`flex items-center ${className}`}>
@@ -42,6 +45,16 @@ export function SettingsQuickButtons({
       <button type="button" onClick={onToggleMute} aria-label="Toggle Audio" className={iconBtn}>
         {muted ? <VolumeX className="w-4 h-4 text-rose-600" /> : <Volume2 className="w-4 h-4 text-emerald-700" />}
       </button>
+      <button
+        type="button"
+        onClick={() => setControlsOpen(true)}
+        aria-label={lang === 'pt' ? 'Controles do teclado' : 'Keyboard controls'}
+        title={lang === 'pt' ? 'Controles' : 'Controls'}
+        className={iconBtn}
+      >
+        <Keyboard className="w-4 h-4 text-emerald-700" />
+      </button>
+      {controlsOpen && <ControlsModal lang={lang} onClose={() => setControlsOpen(false)} />}
     </div>
   );
 }
