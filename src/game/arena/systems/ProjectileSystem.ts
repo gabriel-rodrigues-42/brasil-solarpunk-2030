@@ -5,6 +5,16 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 export class ProjectileSystem {
   constructor(readonly s: ArenaScene) {}
 
+  /** A small water splash (sprite if loaded, else a blue ring). */
+  private splash(x: number, y: number) {
+    if (this.s.textures.exists('fire_water_splash')) {
+      const img = this.s.add.image(x, y, 'fire_water_splash').setDisplaySize(56, 56).setDepth(29).setAlpha(0.95);
+      this.s.tweens.add({ targets: img, scale: img.scale * 1.5, alpha: 0, duration: 260, onComplete: () => img.destroy() });
+    } else {
+      this.s.fx.spawnRing(x, y, 26, 0x7dd3fc, 220);
+    }
+  }
+
   updateProjectiles(dtMs: number, dtSec: number) {
     for (let i = this.s.projectiles.length - 1; i >= 0; i--) {
       const p = this.s.projectiles[i];
@@ -19,6 +29,15 @@ export class ProjectileSystem {
           p.trailTimer = 45;
           this.s.fx.spawnDebrisBurst(p.sprite.x, p.sprite.y, 0xfb923c, 1, 35);
         }
+      }
+
+      // Water bolts put out the fire they fly into (and splash).
+      if (p.water && this.s.fire.isBurning(p.sprite.x, p.sprite.y)) {
+        this.s.fire.extinguishAround(p.sprite.x, p.sprite.y, 70, true);
+        this.splash(p.sprite.x, p.sprite.y);
+        p.sprite.destroy();
+        this.s.projectiles.splice(i, 1);
+        continue;
       }
 
       if (p.lifeMs <= 0) {
@@ -110,6 +129,7 @@ export class ProjectileSystem {
                 }
               }
               this.s.enemySys.damageEnemy(e, ei, projDmg);
+              if (p.water) this.splash(hitX, hitY);
 
               // Evolution: Rede Elétrica Nacional chain lightning jumps to 2 nearby enemies!
               if (p.chainLightning) {
@@ -118,7 +138,7 @@ export class ProjectileSystem {
                   const target2 = this.s.enemies[ci];
                   if (target2.id === e.id) continue;
                   if (Math.hypot(target2.sprite.x - hitX, target2.sprite.y - hitY) <= 170) {
-                    this.s.fx.spawnLightningBolt(hitX, hitY, target2.sprite.x, target2.sprite.y);
+                    this.s.fx.spawnLightningBolt(hitX, hitY, target2.sprite.x, target2.sprite.y, p.water ? 0x7dd3fc : undefined);
                     this.s.enemySys.damageEnemy(target2, ci, p.damage * 0.65);
                     chained++;
                   }

@@ -175,6 +175,8 @@ export interface ProjectileEntity {
   hitIds: Set<number>;
   trailTimer: number;
   chainLightning?: boolean;
+  /** Map 3: the Solar Pulse shoots water — it puts out the fire it crosses. */
+  water?: boolean;
   exposesEnemies?: boolean;
   /** Who gets credit for this projectile's damage ("Seu arsenal" panel). */
   source: DamageSource;

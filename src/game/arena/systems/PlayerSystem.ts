@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TEXTURE_KEYS } from '../../assetManifest';
+import { randInt } from '../../../services/seed';
 import { COSMETICS, COSMETICS_BY_ID } from '../../../data/cosmetics';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
@@ -149,7 +149,7 @@ export class PlayerSystem {
         this.s.dashGhostTimerMs = 45;
         const cos = this.cosmeticDef;
         const ghost = this.s.add
-          .image(this.s.player.x, this.s.player.y, TEXTURE_KEYS.player, 6)
+          .image(this.s.player.x, this.s.player.y, this.s.playerTexture, 6)
           .setOrigin(0.5, 0.78)
           .setScale(this.s.player.scaleX, this.s.player.scaleY)
           .setFlipX(this.s.player.flipX)
@@ -243,8 +243,9 @@ export class PlayerSystem {
       targetAnim = 'gabriel_cast';
     }
 
-    if (this.s.player.anims.currentAnim?.key !== targetAnim) {
-      this.s.player.play(targetAnim, true);
+    const animKey = this.s.playerAnim(targetAnim);
+    if (this.s.player.anims.currentAnim?.key !== animKey) {
+      this.s.player.play(animKey, true);
     }
 
     if (speedMag > 24) {
@@ -252,8 +253,13 @@ export class PlayerSystem {
       this.s.footstepDustTimerMs -= dtMs;
       if (this.s.footstepDustTimerMs <= 0) {
         this.s.footstepDustTimerMs = 150;
-        const puff = this.s.add.circle(this.s.player.x, this.s.player.y + 16, 4.5, 0xd1fae5, 0.38).setDepth(4);
-        this.s.decals.push({ obj: puff, lifeMs: 280, maxLifeMs: 280 });
+        // Skins leave a glowing trail of their colour; the default jacket kicks up dust.
+        const skinned = this.s.cosmetic !== 'default';
+        const cos = this.cosmeticDef;
+        const puff = this.s.add
+          .circle(this.s.player.x + randInt(-6, 6), this.s.player.y + 14, skinned ? 6.5 : 4.5, skinned ? cos.trailColor : 0xd1fae5, skinned ? 0.75 : 0.38)
+          .setDepth(4);
+        this.s.decals.push({ obj: puff, lifeMs: skinned ? 520 : 280, maxLifeMs: skinned ? 520 : 280 });
       }
     }
 
@@ -284,8 +290,19 @@ export class PlayerSystem {
     if (auraKey !== this.s.auraDrawnKey) {
       this.s.auraDrawnKey = auraKey;
       this.s.playerAura.clear();
-      this.s.playerAura.lineStyle(2.5, this.cosmeticDef.ringColor, 0.55);
-      this.s.playerAura.strokeCircle(0, 12, 26);
+      const cos = this.cosmeticDef;
+      if (this.s.cosmetic === 'default') {
+        this.s.playerAura.lineStyle(2.5, cos.ringColor, 0.55);
+        this.s.playerAura.strokeCircle(0, 12, 26);
+      } else {
+        // Skins: a glowing double ring with a soft fill, pulsed below.
+        this.s.playerAura.fillStyle(cos.ringColor, 0.16);
+        this.s.playerAura.fillEllipse(0, 14, 74, 30);
+        this.s.playerAura.lineStyle(4, cos.ringColor, 0.85);
+        this.s.playerAura.strokeEllipse(0, 14, 74, 30);
+        this.s.playerAura.lineStyle(2, cos.trailColor, 0.7);
+        this.s.playerAura.strokeEllipse(0, 14, 56, 22);
+      }
       if (shielded) {
         this.s.playerAura.lineStyle(4, 0x4ade80, 0.9);
         this.s.playerAura.fillStyle(0x10b981, 0.18);
@@ -294,6 +311,12 @@ export class PlayerSystem {
       }
     }
     this.s.playerAura.setPosition(this.s.player.x, this.s.player.y);
+    if (this.s.cosmetic !== 'default') {
+      const pulse = 1 + Math.sin(this.s.timeSurvivedSec * 4) * 0.08;
+      this.s.playerAura.setScale(pulse).setAlpha(0.8 + Math.sin(this.s.timeSurvivedSec * 4) * 0.2);
+    } else {
+      this.s.playerAura.setScale(1).setAlpha(1);
+    }
 
     this.s.pointerArrow.clear();
     if (this.s.hotspots.length === 0) return;

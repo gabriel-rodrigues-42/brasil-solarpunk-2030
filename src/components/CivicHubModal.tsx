@@ -12,7 +12,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { LAWS, type LawId } from '../data/laws';
-import { COSMETICS, REAL_GOOD_DEEDS_IDEAS, type CosmeticId } from '../data/cosmetics';
+import { COSMETICS, REAL_GOOD_DEEDS_IDEAS, type CosmeticDef, type CosmeticId } from '../data/cosmetics';
 import { META_UPGRADES, getMetaUpgradeCost, type MetaUpgradeId } from '../data/metaUpgrades';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { getTodayKey, type PlayerProfile } from '../services/storage';
@@ -98,22 +98,22 @@ export function CivicHubModal({
           <button
             type="button"
             onClick={onClose}
-            className="comic-btn-cream inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black cursor-pointer"
+            className="comic-btn-cream inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-black cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 text-[#0d261e]" />
             <span>{lang === 'pt' ? 'Voltar' : 'Back'}</span>
           </button>
 
-          <div className="comic-ribbon-emerald rounded-xl px-3 py-0.5 font-display text-xs sm:text-sm truncate">
+          <div className="comic-ribbon-emerald rounded-xl px-3 py-0.5 font-display text-sm sm:text-base truncate">
             {tText(UI_STRINGS.civicHub, lang)}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="comic-stat-box inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] font-black text-amber-800 tabular-nums">
+            <span className="comic-stat-box inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[13px] font-black text-amber-800 tabular-nums">
               <GratitudeCrestIcon className="w-3.5 h-3.5" />
               {profile.metaGratitude}
             </span>
-            <span className="comic-stat-box inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[11px] font-black text-emerald-800 tabular-nums">
+            <span className="comic-stat-box inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[13px] font-black text-emerald-800 tabular-nums">
               <HeartHandshake className="w-3.5 h-3.5" />
               {deedsCount}
             </span>
@@ -125,23 +125,24 @@ export function CivicHubModal({
           <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-[#e3d2a8] p-1 border-2 border-[#0d261e]">
             {(
               [
-                ['proposals', `${lang === 'pt' ? 'Propostas' : 'Policies'} ${readCount}/${LAWS.length}`],
-                ['projects', lang === 'pt' ? 'Bairro' : 'Upgrades'],
-                ['deeds', lang === 'pt' ? 'Ações' : 'Deeds'],
-                ['cosmetics', lang === 'pt' ? 'Visuais' : 'Skins'],
+                ['proposals', lang === 'pt' ? 'Propostas' : 'Policies', `${readCount}/${LAWS.length}`],
+                ['projects', lang === 'pt' ? 'Bairro' : 'Upgrades', null],
+                ['deeds', lang === 'pt' ? 'Ações' : 'Deeds', null],
+                ['cosmetics', lang === 'pt' ? 'Visuais' : 'Skins', null],
               ] as const
-            ).map(([id, label]) => (
+            ).map(([id, label, sub]) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`rounded-xl py-1.5 px-1 text-[10px] sm:text-xs font-display transition cursor-pointer truncate ${
+                className={`rounded-xl py-1.5 px-1 text-[13px] sm:text-sm font-display leading-tight transition cursor-pointer flex flex-col items-center justify-center min-w-0 ${
                   tab === id
                     ? 'bg-[#facc15] text-[#0d261e] border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e]'
                     : 'text-[#214538] hover:text-[#0d261e]'
                 }`}
               >
-                {label}
+                <span className="truncate max-w-full">{label}</span>
+                {sub && <span className="text-[11px] font-black opacity-80 leading-none">{sub}</span>}
               </button>
             ))}
           </div>
@@ -150,7 +151,7 @@ export function CivicHubModal({
 
       {toast && (
         <div className="shrink-0 max-w-2xl w-full mx-auto px-3.5 pt-2">
-          <div className="rounded-xl bg-[#fef08a] border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-3 py-1.5 text-xs font-black text-[#0d261e] text-center">
+          <div className="rounded-xl bg-[#fef08a] border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-3 py-1.5 text-sm font-black text-[#0d261e] text-center">
             {toast}
           </div>
         </div>
@@ -161,10 +162,10 @@ export function CivicHubModal({
         <div className="max-w-2xl mx-auto">
           {/* TAB 1: REAL PROPOSALS */}
           {tab === 'proposals' && (
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-3 mb-1">
+            <div className="space-y-3.5">
+              <div className="flex items-center gap-3 mb-4">
                 <HeroPortraitBadge mood="coach" className="w-14 h-14" />
-                <div className="comic-speech flex-1 rounded-2xl px-3 py-1.5 text-[11px] sm:text-xs font-bold leading-snug">
+                <div className="comic-speech flex-1 rounded-2xl px-3 py-1.5 text-[13px] sm:text-sm font-bold leading-snug">
                   {lang === 'pt'
                     ? 'Abra a proposta real em gabriel-rodrigues.com para desbloquear a confirmação de leitura (+1 ação real)!'
                     : 'Open the real proposal on gabriel-rodrigues.com first to unlock confirming it as read (+1 real deed)!'}
@@ -191,15 +192,15 @@ export function CivicHubModal({
                     >
                       <LawEmblem id={law.id} className="w-11 h-11" />
                       <div className="flex-1 min-w-0">
-                        <div className="font-display text-sm sm:text-base text-[#0d261e] leading-tight truncate">
+                        <div className="font-display text-base sm:text-base text-[#0d261e] leading-tight truncate">
                           {tText(law.title, lang)}
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+                          <span className="text-xs font-black uppercase tracking-wider text-emerald-800">
                             {tText(law.stage, lang)}
                           </span>
                           {isRead && (
-                            <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-200 border border-[#0d261e] px-1.5 py-0.5 text-[9px] font-black text-[#0d261e]">
+                            <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-200 border border-[#0d261e] px-1.5 py-0.5 text-[11px] font-black text-[#0d261e]">
                               <CheckCircle2 className="w-3 h-3" />
                               {lang === 'pt' ? 'Lida' : 'Read'}
                             </span>
@@ -215,16 +216,16 @@ export function CivicHubModal({
 
                     {isOpen && (
                       <div className="px-3 pb-3 pt-2 border-t-2 border-dashed border-[#0d261e]/20 space-y-2 bg-[#fbf4e2]">
-                        <p className="text-xs font-bold text-[#0d261e] leading-relaxed">
+                        <p className="text-sm font-bold text-[#0d261e] leading-relaxed">
                           {tText(law.realProposalSummary, lang)}
                         </p>
-                        <p className="text-[11px] font-semibold text-[#1e4638] leading-snug bg-[#fffdf7] rounded-xl px-2.5 py-1.5 border-2 border-[#0d261e]/20">
+                        <p className="text-[13px] font-semibold text-[#1e4638] leading-snug bg-[#fffdf7] rounded-xl px-2.5 py-1.5 border-2 border-[#0d261e]/20">
                           <span className="font-black text-emerald-800">
                             {lang === 'pt' ? 'Por que importa: ' : 'Why it matters: '}
                           </span>
                           {tText(law.whyItMatters, lang)}
                         </p>
-                        <p className="text-[11px] font-extrabold text-amber-900 bg-[#fef3c7] rounded-xl px-2.5 py-1.5 border-2 border-[#0d261e]/25">
+                        <p className="text-[13px] font-extrabold text-amber-900 bg-[#fef3c7] rounded-xl px-2.5 py-1.5 border-2 border-[#0d261e]/25">
                           {lang === 'pt' ? 'No jogo: ' : 'In-game: '}
                           {tText(law.shortEffect, lang)}
                         </p>
@@ -237,7 +238,7 @@ export function CivicHubModal({
                               track('proposal_open', { law: law.id, from: 'hub' });
                               onOpenProposalLink(law.id);
                             }}
-                            className="comic-btn-cream inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-black text-sky-900"
+                            className="comic-btn-cream inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-sm font-black text-sky-900"
                           >
                             <span>{tText(UI_STRINGS.readProposal, lang)}</span>
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -247,7 +248,7 @@ export function CivicHubModal({
                             type="button"
                             disabled={isRead || !canConfirmRead}
                             onClick={() => onMarkProposalRead(law.id)}
-                            className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-display ${
+                            className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-sm font-display ${
                               isRead
                                 ? 'bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] cursor-default'
                                 : canConfirmRead
@@ -290,19 +291,19 @@ export function CivicHubModal({
             <div className="space-y-3">
               <div className="comic-stat-box rounded-2xl p-3 flex items-center justify-between gap-3 bg-[#fef3c7]">
                 <div>
-                  <div className="font-display text-sm text-[#0d261e] flex items-center gap-1.5">
+                  <div className="font-display text-base text-[#0d261e] flex items-center gap-1.5">
                     <Building2 className="w-4 h-4 text-emerald-700" />
                     <span>
                       {lang === 'pt' ? 'Projetos de Bairro (Permanente)' : 'Neighborhood Projects (Permanent)'}
                     </span>
                   </div>
-                  <p className="text-[11px] font-bold text-[#274e3f] mt-0.5">
+                  <p className="text-[13px] font-bold text-[#274e3f] mt-0.5">
                     {lang === 'pt'
                       ? '10% da Gratidão de cada partida entra no seu fundo para melhorias permanentes!'
                       : '10% of Gratitude earned each run goes into your permanent upgrade fund!'}
                   </p>
                 </div>
-                <span className="comic-stat-box inline-flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-sm font-black text-amber-800 shrink-0 tabular-nums">
+                <span className="comic-stat-box inline-flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-base font-black text-amber-800 shrink-0 tabular-nums">
                   <GratitudeCrestIcon className="w-4 h-4" />
                   {profile.metaGratitude}
                 </span>
@@ -322,12 +323,12 @@ export function CivicHubModal({
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <h3 className="font-display text-sm text-[#0d261e]">{tText(up.name, lang)}</h3>
-                          <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-200 border-2 border-[#0d261e] text-[#0d261e] tabular-nums">
+                          <h3 className="font-display text-base text-[#0d261e]">{tText(up.name, lang)}</h3>
+                          <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-emerald-200 border-2 border-[#0d261e] text-[#0d261e] tabular-nums">
                             {lv}/{up.maxLevel}
                           </span>
                         </div>
-                        <p className="text-xs font-semibold text-[#234d3e] leading-snug">
+                        <p className="text-sm font-semibold text-[#234d3e] leading-snug">
                           {tText(up.description, lang)}
                         </p>
                       </div>
@@ -336,7 +337,7 @@ export function CivicHubModal({
                         type="button"
                         disabled={!canBuy}
                         onClick={() => onBuyMetaUpgrade(up.id)}
-                        className={`w-full rounded-xl py-2 text-xs font-display inline-flex items-center justify-center gap-1.5 ${
+                        className={`w-full rounded-xl py-2 text-sm font-display inline-flex items-center justify-center gap-1.5 ${
                           maxed
                             ? 'bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] cursor-default'
                             : canBuy
@@ -364,8 +365,8 @@ export function CivicHubModal({
           {/* TAB 3: REAL GOOD DEEDS */}
           {tab === 'deeds' && (
             <div className="space-y-3">
-              <div className="comic-stat-box rounded-2xl p-3.5 space-y-2.5 bg-[#fffdf7]">
-                <p className="text-xs font-black text-[#0d261e]">
+              <div className="comic-stat-box rounded-2xl p-3.5 space-y-3.5 bg-[#fffdf7]">
+                <p className="text-sm font-black text-[#0d261e]">
                   {lang === 'pt'
                     ? `Registre até 2 boas ações reais por dia (${loggedCategoriesToday.length}/2 hoje) para desbloquear visuais:`
                     : `Log up to 2 real good deeds per day (${loggedCategoriesToday.length}/2 today) to unlock skins:`}
@@ -388,7 +389,7 @@ export function CivicHubModal({
                           ? 'Descreva sua boa ação real de hoje...'
                           : 'Describe your real good deed today...'
                     }
-                    className="flex-1 min-w-0 rounded-xl bg-[#fbf4e2] border-2 border-[#0d261e] px-3 py-2 text-xs font-bold text-[#0d261e] placeholder:text-[#5b7469] focus:outline-none focus:bg-white disabled:opacity-60"
+                    className="flex-1 min-w-0 rounded-xl bg-[#fbf4e2] border-2 border-[#0d261e] px-3 py-2 text-sm font-bold text-[#0d261e] placeholder:text-[#5b7469] focus:outline-none focus:bg-white disabled:opacity-60"
                   />
                   <button
                     type="button"
@@ -398,7 +399,7 @@ export function CivicHubModal({
                       customDeed.trim().length < 4
                     }
                     onClick={() => triggerDeed('custom', customDeed)}
-                    className="comic-btn-gold rounded-xl font-display text-xs px-3.5 py-2 shrink-0 cursor-pointer disabled:opacity-50"
+                    className="comic-btn-gold rounded-xl font-display text-sm px-3.5 py-2 shrink-0 cursor-pointer disabled:opacity-50"
                   >
                     +1
                   </button>
@@ -415,7 +416,7 @@ export function CivicHubModal({
                         type="button"
                         disabled={disabled}
                         onClick={() => triggerDeed(cat, tText(idea, lang))}
-                        className={`w-full text-left rounded-xl border-2 px-3 py-2 text-xs font-bold flex items-center justify-between gap-2 transition ${
+                        className={`w-full text-left rounded-xl border-2 px-3 py-2 text-sm font-bold flex items-center justify-between gap-2 transition ${
                           disabled
                             ? 'bg-[#efe4c8] border-[#0d261e]/25 text-[#5c7268] cursor-default'
                             : 'bg-[#fbf4e2] hover:bg-[#fef3c7] border-[#0d261e] text-[#0d261e] cursor-pointer'
@@ -435,16 +436,16 @@ export function CivicHubModal({
 
               {profile.realGoodDeeds.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-[10px] font-black uppercase tracking-wider text-emerald-900 px-1">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 px-1">
                     {lang === 'pt' ? 'Registradas' : 'Logged Deeds'}
                   </h4>
                   {profile.realGoodDeeds.slice(0, 10).map((entry) => (
                     <div
                       key={entry.id}
-                      className="comic-stat-box rounded-xl px-3 py-2 text-xs font-bold text-[#0d261e] flex items-center justify-between gap-2"
+                      className="comic-stat-box rounded-xl px-3 py-2 text-sm font-bold text-[#0d261e] flex items-center justify-between gap-2"
                     >
                       <span className="truncate">{entry.text}</span>
-                      <span className="text-[10px] font-black text-emerald-800 shrink-0 tabular-nums">
+                      <span className="text-xs font-black text-emerald-800 shrink-0 tabular-nums">
                         {new Date(entry.createdAt).toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'en-US')}
                       </span>
                     </div>
@@ -473,9 +474,10 @@ export function CivicHubModal({
                     }`}
                   >
                     <div>
+                      <SkinPreview cos={cos} dim={!unlocked} />
                       <div className="flex items-center justify-between mb-1.5">
-                        <CosmeticEmblem id={cos.id} className="w-9 h-9" />
-                        <span className="text-[10px] font-black text-amber-800 inline-flex items-center gap-0.5">
+                        <CosmeticEmblem id={cos.id} className="w-7 h-7" />
+                        <span className="text-xs font-black text-amber-800 inline-flex items-center gap-0.5">
                           <Sparkles className="w-3 h-3" />
                           {mapLocked
                             ? lang === 'pt'
@@ -488,10 +490,10 @@ export function CivicHubModal({
                             : `${Math.min(deedsCount, cos.requiredDeeds)}/${cos.requiredDeeds}`}
                         </span>
                       </div>
-                      <h3 className="font-display text-xs sm:text-sm text-[#0d261e] leading-tight">
+                      <h3 className="font-display text-sm sm:text-base text-[#0d261e] leading-tight">
                         {tText(cos.name, lang)}
                       </h3>
-                      <p className="text-[11px] font-semibold text-[#234d3e] mt-1 leading-snug">
+                      <p className="text-[13px] font-semibold text-[#234d3e] mt-1 leading-snug">
                         {tText(cos.description, lang)}
                       </p>
                     </div>
@@ -500,7 +502,7 @@ export function CivicHubModal({
                       type="button"
                       disabled={!unlocked || equipped}
                       onClick={() => onEquipCosmetic(cos.id)}
-                      className={`w-full rounded-xl py-1.5 text-[11px] font-display ${
+                      className={`w-full rounded-xl py-1.5 text-[13px] font-display ${
                         equipped
                           ? 'bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] cursor-default'
                           : unlocked
@@ -526,6 +528,27 @@ export function CivicHubModal({
         </div>
       </div>
       </UiScale>
+    </div>
+  );
+}
+
+/** Big preview of Gabriel in the outfit (falls back to a tinted base sprite until the art lands). */
+function SkinPreview({ cos, dim }: { cos: CosmeticDef; dim: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const src = !failed && cos.preview ? cos.preview : '/assets/sprites/gabriel.png';
+  const ring = `#${cos.ringColor.toString(16).padStart(6, '0')}`;
+  return (
+    <div
+      className="relative mx-auto mb-2 w-28 h-28 rounded-2xl border-2 border-[#0d261e]/20 overflow-hidden"
+      style={{ background: `radial-gradient(circle at 50% 70%, ${ring}66, transparent 70%)` }}
+    >
+      <img
+        src={src}
+        alt=""
+        onError={() => setFailed(true)}
+        className={`w-full h-full object-contain ${dim ? 'grayscale opacity-60' : ''}`}
+        draggable={false}
+      />
     </div>
   );
 }

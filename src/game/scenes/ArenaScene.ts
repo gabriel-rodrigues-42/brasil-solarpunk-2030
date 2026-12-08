@@ -4,7 +4,7 @@ import { gameBus } from '../eventBus';
 import type { AutoUpgradeToast, DistrictId, HudAlert, HudSnapshot, StartRunConfig } from '../types';
 import { MAPS, SHARED_REWARD_ART, CANETA_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
-import { registerAllyAnimations, registerSkinAnimations } from '../arena/mapArt';
+import { registerAllyAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
 import { type WeaponId } from '../../data/weapons';
 import { type PassiveId } from '../../data/passives';
 import { type LawId } from '../../data/laws';
@@ -29,7 +29,7 @@ import { HudSystem } from '../arena/systems/HudSystem';
 import { HazardSystem } from '../arena/systems/HazardSystem';
 import { FireSystem } from '../arena/systems/FireSystem';
 import { VoteSystem } from '../arena/systems/VoteSystem';
-import { COSMETICS_BY_ID } from '../../data/cosmetics';
+import { COSMETICS_BY_ID, skinTextureKey } from '../../data/cosmetics';
 import { allyCapFor, damageBonusFor, passiveSlotsFor, startsWithRevive } from '../../data/rewards';
 import { MAX_PASSIVE_SLOTS } from '../../data/passives';
 
@@ -608,11 +608,50 @@ export class ArenaScene extends Phaser.Scene {
     this.load.start();
   }
 
-  /** The golden suit tints Gabriel; every other outfit leaves him as drawn. */
+  /** Texture Gabriel is drawn with: his base sheet, or the equipped skin's outfit sheet once loaded. */
+  playerTexture: string = TEXTURE_KEYS.player;
+
+  /** Animation key for a base Gabriel animation on the current outfit. */
+  playerAnim(base: string) {
+    return this.playerTexture === TEXTURE_KEYS.player ? base : skinAnimKey(this.playerTexture, base);
+  }
+
+  /** Puts Gabriel in the equipped skin's outfit (loading the sheet the first time), or back in his jacket. */
   applyCosmeticTint() {
-    const tint = COSMETICS_BY_ID[this.cosmetic]?.playerTint;
-    if (tint) this.player?.setTint(tint);
-    else this.player?.clearTint();
+    const def = COSMETICS_BY_ID[this.cosmetic];
+    const key = def?.sheet ? skinTextureKey(def.id) : null;
+    const wear = (tex: string) => {
+      this.playerTexture = tex;
+      if (tex !== TEXTURE_KEYS.player) {
+        for (const base of ['gabriel_idle', 'gabriel_run_side', 'gabriel_run_up', 'gabriel_cast', 'gabriel_dash', 'gabriel_victory']) {
+          const src = this.anims.get(base);
+          const k = skinAnimKey(tex, base);
+          if (!src || this.anims.exists(k)) continue;
+          this.anims.create({
+            key: k,
+            frames: src.frames.map((f) => ({ key: tex, frame: f.textureFrame })),
+            frameRate: src.frameRate,
+            repeat: src.repeat,
+          });
+        }
+      }
+      // The golden-suit tint is only a fallback while its sheet is missing.
+      if (tex === TEXTURE_KEYS.player && def?.playerTint) this.player?.setTint(def.playerTint);
+      else this.player?.clearTint();
+      const cur = this.player?.anims.currentAnim?.key ?? 'gabriel_idle';
+      const base = cur.includes(':') ? cur.slice(cur.indexOf(':') + 1) : cur;
+      this.player?.play(this.playerAnim(base), true);
+      this.playerSilhouette?.setTexture(tex, 0);
+      this.auraDrawnKey = '';
+    };
+    if (!key || !def?.sheet) return wear(TEXTURE_KEYS.player);
+    if (this.textures.exists(key)) return wear(key);
+    wear(TEXTURE_KEYS.player);
+    this.load.spritesheet(key, def.sheet, { frameWidth: 256, frameHeight: 256 });
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      if (this.textures.exists(key) && this.cosmetic === def.id) wear(key);
+    });
+    this.load.start();
   }
 
   /** Map 1 key → this map's texture when it's loaded, else the Map 1 key. */
@@ -676,7 +715,7 @@ export class ArenaScene extends Phaser.Scene {
 
     this.player.setPosition(HALF_WORLD, HALF_WORLD);
     this.player.setAlpha(1).setScale(this.playerBaseScale).setFlipX(false);
-    this.player.play('gabriel_idle', true);
+    this.player.play(this.playerAnim('gabriel_idle'), true);
     this.playerSilhouette.setAlpha(0);
     this.playerCastPoseMs = 0;
     this.playerMajorCastMs = 0;
