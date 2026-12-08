@@ -361,7 +361,7 @@ Bot results: see the PR description. The original design follows.
 
 Everything below ships before inviting the 20 closed-beta players (Interview 11, #3). Item numbers follow the audit's top 10; repro steps and screenshots are in `docs/AUDIT_GEMINI_2026-12-08.md` and `docs/audit/`. They're grouped into 4 PRs, in this order.
 
-### PR A: friction fixes (audit 1–4)
+### PR A: friction fixes (audit 1–4), done in #25
 1. **Desktop title fold.** At 1440×900 with all maps unlocked, PLAY and the secondary actions must stay above the fold. Tighten the right lobby column in `TitleScreen.tsx`: the map picker becomes the ‹ › chip from mobile, and the dossier card shrinks. The left hero ribbon follows the selected map.
 2. **Back to title from game over.** Add "Voltar ao Início" to `GameOverModal`. "Jogar Novamente" names the map it will start, instead of switching it silently.
 3. **The first minute.**

@@ -19,6 +19,8 @@ interface GameHudProps {
   onToggleAutoUpgrade: () => void;
   /** Alerts as icon pills, story lines behind a 📜 button. */
   compactNotifs?: boolean;
+  /** Name labels under the skill slots (a player's first 3 runs). */
+  showSkillLabels?: boolean;
 }
 
 const QUADRANT_ORDER: DistrictId[] = ['nw', 'ne', 'sw', 'se'];
@@ -82,21 +84,38 @@ interface SkillSlotProps {
   progress: number;
   /** Small top-right counter (e.g. allies 2/6). */
   corner?: string;
+  /** Show the 9 px name under the slot (a player's first runs only). */
+  showLabel?: boolean;
+  /** What it does / why it's locked, shown when a locked slot is tapped. */
+  hint?: string;
 }
 
 /**
  * One skill-bar slot (MMORPG style): a finger-sized square icon with its cost as a badge. Locked
  * slots grey out and fill from the bottom as you get closer to affording them.
  */
-function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, progress, corner }: SkillSlotProps) {
+function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, progress, corner, showLabel, hint }: SkillSlotProps) {
   const fill = Math.max(0, Math.min(1, progress));
+  // Tapping a locked slot explains it instead of doing nothing.
+  const [tip, setTip] = useState(false);
+  useEffect(() => {
+    if (!tip) return;
+    const t = window.setTimeout(() => setTip(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [tip]);
   return (
+    <div className="relative flex flex-col items-center">
+    {tip && hint && (
+      <span className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-20 w-max max-w-[160px] rounded-lg border-2 border-[#0d261e] bg-[#fffaf0] px-2 py-1 text-[11px] font-black text-[#0d261e] text-center leading-tight shadow-[0_2px_0_#0d261e] animate-modal-pop">
+        {label}: {hint}
+      </span>
+    )}
     <button
       type="button"
-      {...pressHandlers(onPress)}
-      disabled={!enabled}
-      aria-label={label}
-      title={label}
+      {...pressHandlers(enabled ? onPress : () => setTip(true))}
+      aria-disabled={!enabled}
+      aria-label={hint ? `${label}: ${hint}` : label}
+      title={hint ? `${label}: ${hint}` : label}
       className={`relative w-14 h-14 sm:w-16 sm:h-16 lg:w-[72px] lg:h-[72px] shrink-0 rounded-xl overflow-visible flex items-center justify-center ${
         enabled ? `${activeClass} cursor-pointer` : 'comic-btn-disabled'
       }`}
@@ -123,6 +142,12 @@ function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, 
         {badge}
       </span>
     </button>
+    {showLabel && (
+      <span className="mt-0.5 text-[9px] font-black uppercase tracking-wide text-white leading-none [text-shadow:0_1px_0_#0d261e,0_0_3px_#0d261e]">
+        {label}
+      </span>
+    )}
+    </div>
   );
 }
 
@@ -143,6 +168,7 @@ function GameHudView({
   onOpenLawShop,
   onTriggerMutirao,
   compactNotifs = false,
+  showSkillLabels = false,
 }: GameHudProps & { hud: HudSnapshot }) {
   const [mapOpen, setMapOpen] = useState(false);
   const [dismissedHint, setDismissedHint] = useState<string | null>(null);
@@ -361,6 +387,15 @@ function GameHudView({
             <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-md bg-[#0d261e] border-2 border-sky-300 px-1.5 text-[10px] sm:text-xs font-black text-[#fde047] leading-tight tabular-nums">
               {hud.level}
             </span>
+            {hud.reviveToken === 'ready' && (
+              <span
+                className="absolute -top-1 -left-1 w-6 h-6 rounded-full bg-lime-300 border-2 border-[#0d261e] grid place-items-center text-xs leading-none shadow-[0_2px_0_#0d261e]"
+                title={lang === 'pt' ? 'Reviver pronto: o povo te levanta 1 vez' : 'Revive ready: the people lift you up once'}
+                aria-label={lang === 'pt' ? 'Reviver pronto' : 'Revive ready'}
+              >
+                ✊
+              </span>
+            )}
           </div>
 
           {/* HP, gratitude and the mission stats float on the map, inked for contrast */}
@@ -587,17 +622,23 @@ function GameHudView({
         <div className="pointer-events-auto flex items-end gap-2 sm:gap-3 mb-1">
           <SkillSlot hotkey={2} kind="allies" enabled={canAlly} activeClass="comic-btn-emerald" onPress={onBuyAlly}
             label={lang === 'pt' ? 'Apoio' : 'Ally'}
+            showLabel={showSkillLabels}
+            hint={hud.shop.maxAlliesReached ? (lang === 'pt' ? 'equipe cheia' : 'team is full') : lang === 'pt' ? `chame um aliado (${hud.shop.allyCost} ✦)` : `hire an ally (${hud.shop.allyCost} ✦)`}
             corner={`${hud.alliesCount}/${hud.maxAllies}`}
             badge={hud.shop.maxAlliesReached ? 'MAX' : <CrestCost n={hud.shop.allyCost} />}
             progress={hud.shop.maxAlliesReached ? 0 : hud.gratitude / Math.max(1, hud.shop.allyCost)}
           />
           <SkillSlot hotkey={3} kind="law" enabled={canLaw} activeClass="comic-btn-gold animate-gold-glow" onPress={onOpenLawShop}
             label={lang === 'pt' ? 'Lei' : 'Law'}
+            showLabel={showSkillLabels}
+            hint={lang === 'pt' ? `aprove uma lei (${hud.shop.lawCost} ✦)` : `pass a law (${hud.shop.lawCost} ✦)`}
             badge={hud.shop.canPassMoreLaws ? <CrestCost n={hud.shop.lawCost} /> : 'MAX'}
             progress={hud.shop.canPassMoreLaws ? hud.gratitude / Math.max(1, hud.shop.lawCost) : 0}
           />
           <SkillSlot hotkey={4} kind="mutirao" enabled={canMutirao} activeClass="comic-btn-gold animate-gold-glow" onPress={onTriggerMutirao}
             label="Mutirão"
+            showLabel={showSkillLabels}
+            hint={lang === 'pt' ? `ataque coletivo na tela toda (${hud.shop.mutiraoCost} ✦)` : `screen-wide team strike (${hud.shop.mutiraoCost} ✦)`}
             badge={
               hud.shop.mutiraoCooldownRatio < 0.99
                 ? `${Math.round(hud.shop.mutiraoCooldownRatio * 100)}%`
@@ -611,6 +652,8 @@ function GameHudView({
         <div className="pointer-events-auto absolute right-0 bottom-0 flex flex-col items-center gap-4 mb-0.5">
           <SkillSlot hotkey={1} kind="heal" enabled={canHeal} activeClass="comic-btn-emerald" onPress={onBuyHeal}
             label={lang === 'pt' ? 'Vida' : 'Heal'}
+            showLabel={showSkillLabels}
+            hint={!hud.shop.healUseful ? (lang === 'pt' ? 'vida já está cheia' : 'health is full') : lang === 'pt' ? `cura (${hud.shop.healCost} ✦)` : `heal (${hud.shop.healCost} ✦)`}
             badge={!hud.shop.healUseful ? (lang === 'pt' ? 'CHEIO' : 'FULL') : <CrestCost n={hud.shop.healCost} />}
             progress={hud.shop.healUseful ? hud.gratitude / Math.max(1, hud.shop.healCost) : 0}
           />

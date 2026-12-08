@@ -864,9 +864,21 @@ export class ArenaScene extends Phaser.Scene {
     gameBus.emit('run:gameover', summary);
   }
 
+  /** Last pause state pushed to Phaser's tweens and clock. */
+  private pauseSynced = false;
+
   update(_time: number, delta: number) {
     const dtMs = Math.min(delta, 50);
     const dtSec = dtMs / 1000;
+
+    // Pause really pauses: tweens (planes, stamps, confetti) and scene timers freeze with the game.
+    const freeze = this.paused && this.running;
+    if (freeze !== this.pauseSynced) {
+      this.pauseSynced = freeze;
+      if (freeze) this.tweens.pauseAll();
+      else this.tweens.resumeAll();
+      this.time.paused = freeze;
+    }
 
     for (const p of this.petals) {
       p.swayPhase += dtSec * 2.2;

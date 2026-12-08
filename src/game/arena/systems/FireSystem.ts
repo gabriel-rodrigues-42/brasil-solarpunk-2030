@@ -115,6 +115,8 @@ export class FireSystem {
   private nextWindAtSec = WIND_PERIOD_SEC;
   private nextPlaneAtSec = PLANE_FIRST_SEC;
   private planeBusy = false;
+  /** The in-flight smuggler plane's timers and objects (cancelled on reset). */
+  private planeParts: { events: Phaser.Time.TimerEvent[]; objs: Phaser.GameObjects.GameObject[] } = { events: [], objs: [] };
   private patraoAcc = 0;
   private warnedBurn = false;
   private warnedLow = false;
@@ -190,6 +192,9 @@ export class FireSystem {
     this.burnAcc = 0;
     this.atmosAcc = 0;
     this.patraoAcc = 0;
+    this.planeParts.events.forEach((e) => e.remove(false));
+    this.planeParts.objs.forEach((o) => o.destroy());
+    this.planeParts = { events: [], objs: [] };
     this.planeBusy = false;
     this.warnedBurn = false;
     this.warnedLow = false;
@@ -679,7 +684,7 @@ export class FireSystem {
       },
     });
 
-    this.s.time.delayedCall(PLANE_WARN_MS, () => {
+    const flyEvt = this.s.time.delayedCall(PLANE_WARN_MS, () => {
       warnEvt.remove();
       warn.destroy();
       if (!this.s.running || !this.active) {
@@ -687,9 +692,10 @@ export class FireSystem {
         return;
       }
       const right = Math.cos(ang) >= 0;
-      const plane = this.s.textures.exists(PLANE_KEY)
+      const plane: Phaser.GameObjects.Image = this.s.textures.exists(PLANE_KEY)
         ? this.s.add.image(x1, y1, PLANE_KEY).setScale(0.9).setDepth(88).setFlipX(!right).setRotation(right ? ang + 0.5 : ang - Math.PI - 0.5)
         : this.s.add.image(x1, y1, '__WHITE').setDisplaySize(80, 40).setTint(0xf5f5f4).setDepth(88).setRotation(ang);
+      this.planeParts.objs.push(plane);
       let hit = false;
       let lastCell = -1;
       this.s.tweens.add({
@@ -716,5 +722,6 @@ export class FireSystem {
         },
       });
     });
+    this.planeParts = { events: [warnEvt, flyEvt], objs: [warn] };
   }
 }

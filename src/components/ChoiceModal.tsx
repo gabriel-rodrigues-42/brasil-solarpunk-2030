@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { KeyCap, useHotkeys } from './KeyCap';
-import { ExternalLink, RefreshCw } from 'lucide-react';
+import { ExternalLink, RefreshCw, Sparkles } from 'lucide-react';
 import { ComicModal } from './ComicModal';
 import type { ChoiceModalPayload } from '../game/types';
 import { WEAPONS, WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
@@ -23,6 +23,8 @@ interface ChoiceModalProps {
   onPickPassive: (id: PassiveId) => void;
   onPickLaw: (id: LawId) => void;
   onReroll: () => void;
+  /** Weapon/item cards only: turn auto-upgrade on for the rest of the run (and remember it). */
+  onAutoFromNow?: () => void;
   onOpenProposalLink: (id: LawId) => void;
 }
 
@@ -33,6 +35,7 @@ export function ChoiceModal({
   onPickPassive,
   onPickLaw,
   onReroll,
+  onAutoFromNow,
   onOpenProposalLink,
 }: ChoiceModalProps) {
   const isLaw = choice.kind === 'law';
@@ -288,7 +291,7 @@ export function ChoiceModal({
       </div>
 
       {/* Reroll Comic Footer */}
-      <div className="shrink-0 px-4 sm:px-6 py-3 bg-[#efe0bb] border-t-[3px] border-[#0d261e] flex items-center justify-between gap-2">
+      <div className="shrink-0 px-4 sm:px-6 py-3 bg-[#efe0bb] border-t-[3px] border-[#0d261e] flex flex-wrap items-center justify-between gap-2">
         <span className="comic-stat-box inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs lg:text-sm font-black">
           <GratitudeCrestIcon className="w-4 h-4 lg:w-5 lg:h-5" />
           <span className="tabular-nums">{choice.gratitude}</span>
@@ -309,6 +312,17 @@ choice.canReroll ? 'comic-btn-cream cursor-pointer' : 'comic-btn-disabled'
             {choice.rerollCost}
           </span>
         </button>
+        {!isLaw && onAutoFromNow && (
+          <button
+            type="button"
+            onClick={onAutoFromNow}
+            title={lang === 'pt' ? 'Escolhe sozinho daqui pra frente (pode desligar no menu de pausa)' : 'Picks for you from now on (turn it off in the pause menu)'}
+            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs lg:text-sm font-display comic-btn-cream cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-amber-600" />
+            <span>{lang === 'pt' ? 'Auto daqui pra frente' : 'Auto from now on'}</span>
+          </button>
+        )}
       </div>
     </ComicModal>
   );

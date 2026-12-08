@@ -148,6 +148,20 @@ function PauseModalView({
           </div>
         </div>
 
+        {/* Revive token: earned by liberating 2 districts (or ready from the start after clearing Map 1) */}
+        {hud.reviveToken !== 'locked' && (
+          <div
+            className={`rounded-2xl border-2 border-[#0d261e] px-3 py-2 flex items-center gap-2 text-sm font-black text-[#0d261e] ${
+              hud.reviveToken === 'ready' ? 'bg-lime-200' : 'bg-stone-200 opacity-70'
+            }`}
+          >
+            <span className="text-lg" aria-hidden>✊</span>
+            {hud.reviveToken === 'ready'
+              ? lang === 'pt' ? 'Reviver pronto: o povo te levanta 1 vez' : 'Revive ready: the people lift you up once'
+              : lang === 'pt' ? 'Reviver já usado nesta partida' : 'Revive already used this run'}
+          </div>
+        )}
+
         {/* Loadout Blueprint Card */}
         <div className="comic-stat-box rounded-2xl p-3 space-y-2.5 bg-[#fffdf7]">
           <div>

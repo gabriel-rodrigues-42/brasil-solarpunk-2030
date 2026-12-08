@@ -32,8 +32,8 @@ export const HINTS: Record<HintId, { pt: string; en: string }> = {
     en: '💡 Stand in a caucus ring for 3 s to win it: your caucuses add votes. Briefcase lobbyists (purple) try to buy them back!',
   },
   hotspot: {
-    pt: '💡 Fique dentro do círculo dourado para consertar o problema. Boas ações valem mais que abates!',
-    en: '💡 Stand inside the golden circle to fix the problem. Good deeds score more than kills!',
+    pt: '💡 Fique dentro do círculo brilhante para consertar o problema. Boas ações valem mais que abates!',
+    en: '💡 Stand inside the glowing circle to fix the problem. Good deeds score more than kills!',
   },
   chest: {
     pt: '💡 Baú do Mandato! Encoste nele para subir o nível das suas melhores armas.',
