@@ -59,7 +59,10 @@ const STATE = `(() => {
 const log = []; let lastLog = -99; let lastShop = 0; let deadAt = null; let revives = 0;
 const bossEvents = []; let prevBoss = false; let prevLock = null;
 const t0 = Date.now();
-while ((Date.now() - t0) / 1000 < maxSec + 60) {
+// Wall-clock budget: software-GL CI runners play at ~7 fps, so game time runs ~3-4x slower than real time.
+const wallSec = Number(process.env.PLAYTEST_WALL_SEC ?? maxSec + 60);
+let reachedSec = 0;
+while ((Date.now() - t0) / 1000 < wallSec) {
   // Modals: pick first law/weapon, accept revive once, keep playing on victory
   const modal = await ev(`(() => {
     const btns = [...document.querySelectorAll('button')];
@@ -74,6 +77,7 @@ while ((Date.now() - t0) / 1000 < maxSec + 60) {
   if (modal === 'revive') revives++;
   const st = await ev(STATE);
   if (!st) { await sleep(500); continue; }
+  reachedSec = st.t;
   if (st.boss !== prevBoss) { bossEvents.push({ t: st.t, event: st.boss ? 'boss_spawn' : 'boss_down', bossIdx: st.bossIdx, districts: st.districts }); prevBoss = st.boss; }
   if ((st.lock === null) !== (prevLock === null)) bossEvents.push({ t: st.t, event: st.lock === null ? 'lock_end' : 'lock_start', secs: st.lock });
   prevLock = st.lock;
@@ -113,6 +117,6 @@ while ((Date.now() - t0) / 1000 < maxSec + 60) {
   await sleep(150);
 }
 await setHeld(new Set());
-fs.writeFileSync(`${out}/${mode}_log.json`, JSON.stringify({ mode, deadAt, revives, errors, bossEvents, log }, null, 1));
-console.log(JSON.stringify({ mode, deadAt, revives, bossEvents, errors: errors.slice(0, 5) }));
+fs.writeFileSync(`${out}/${mode}_log.json`, JSON.stringify({ mode, deadAt, reachedSec, revives, errors, bossEvents, log }, null, 1));
+console.log(JSON.stringify({ mode, deadAt, reachedSec, revives, bossEvents, errors: errors.slice(0, 5) }));
 ws.close();

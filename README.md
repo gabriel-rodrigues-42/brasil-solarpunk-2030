@@ -83,7 +83,7 @@ These need `npm run dev` running and `google-chrome`. They always run headless w
 
 ```bash
 scripts/playtest/run.sh kite 480     # modes: bot | kite (strafes bosses) | idle (never moves)
-scripts/playtest/smoke.sh            # CI gate: 60 s kite run, must survive 30 s with zero console errors
+scripts/playtest/smoke.sh            # CI gate: kite run must reach 0:30 of game time with zero console errors
 ```
 
 Logs and screenshots go to `playtest-out/` (gitignored). `<mode>_log.json` includes a boss and lock timeline (`bossEvents`).

@@ -27,7 +27,7 @@ jobs:
           npm run dev -- --port 5173 --strictPort > dev.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5173/ >/dev/null && exit 0; sleep 1; done
           cat dev.log; exit 1
-      - name: Headless playtest smoke (60 s kite run, zero console errors)
+      - name: Headless playtest smoke (kite run to 0:30, zero console errors)
         run: scripts/playtest/smoke.sh playtest-out
       - name: Upload playtest artifacts
         if: always()
