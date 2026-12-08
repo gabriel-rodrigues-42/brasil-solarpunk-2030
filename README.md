@@ -51,19 +51,28 @@ src/
     assetManifest.ts       TEXTURE_KEYS for every sprite
     scenes/
       BootScene.ts         Loads art, generates procedural fallback textures
-      ArenaScene.ts        The whole run: player, weapons, enemies, bosses, hotspots, districts,
-                           economy, arena lock, HUD snapshots (~3.4k lines; split it in v4.5)
+      ArenaScene.ts        Run state and lifecycle (start, update loop, bus commands); map art loading
+    arena/
+      shared.ts            Tuning constants and entity types shared by the scene and its systems
+      mapArt.ts            Clones Map 1 animations onto a map's own sheets
+      systems/             Behaviour, one class per concern, each holding a reference to the scene:
+                           World, Progression (cards/laws/chests), Fx, Mandate (hotspots, districts,
+                           threat, overtime), Boss, Enemy, Weapon, Projectile, Pickup, Player, Hud,
+                           Hazard (Map 2 flood tide)
   components/              React UI: TitleScreen, GameHud, ChoiceModal (level-up/laws), CivicHubModal,
                            PauseModal, GameOverModal, HowToPlayModal, plus shared ComicModal,
                            SettingsQuickButtons and GameIcons
-  data/                    Game content as plain data: weapons, laws, enemies, barks (boss roster),
-                           districts, civicProblems, allies, cosmetics, metaUpgrades, dailyCities
+  data/                    Game content as plain data: maps (the mandate ladder), weapons, laws, enemies,
+                           barks (boss rosters), districts, civicProblems, allies, cosmetics,
+                           metaUpgrades, dailyCities
   i18n/translations.ts     PT-BR (default) and EN strings, via tText()
   services/
     analytics.ts           Cookieless PostHog capture (memory-only id, off in dev/bot runs)
     audio.ts               Procedural Web Audio SFX and music
     haptics.ts             Vibration patterns
-    leaderboard.ts         Pluggable adapter (localStorage now)
+    leaderboard.ts         Pluggable adapter (localStorage now), per map
+    runHistory.ts          "Meu histórico": local run log + D1 sync
+    seed.ts                ?seed= replayable RNG (rand/randInt/randFloat)
     shareCard.ts           1080×1080 share-card PNG, Web Share / WhatsApp
     storage.ts             Persistent meta progress and settings
 scripts/playtest/          Headless, muted Chrome bots (see below)
@@ -73,7 +82,9 @@ docs/                      ROADMAP.md and audits/
 ```
 
 **Where to change things:**
-- Tuning lives in `src/data/*` (content) and the constants at the top of `ArenaScene.ts`: boss pacing, arena lock, boss chest.
+- Tuning lives in `src/data/*` (content) and `src/game/arena/shared.ts`: boss pacing, arena lock, boss chest, threat clock.
+- **A new map** is a `MapDef` in `src/data/maps.ts`: districts, deeds, bosses, threat multiplier, art skin, hazard, victory line. Art files go in `public/assets/maps/<map>/`; list each landed file in that map's `*_ART_READY` array, and anything missing falls back to tinted Map 1 art.
+- Gameplay randomness must use `rand()` / `randInt()` / `randFloat()` from `services/seed.ts`, never `Math.random`, so `?seed=` runs stay replayable.
 - New UI text goes in `src/i18n/translations.ts` in both languages.
 - The scene and React talk only through `gameBus`. Add new events to `EventMap` in `eventBus.ts`.
 
@@ -84,7 +95,11 @@ These need `npm run dev` running and `google-chrome`. They always run headless w
 ```bash
 scripts/playtest/run.sh kite 480     # modes: bot | kite (strafes bosses) | idle (never moves)
 scripts/playtest/smoke.sh            # CI gate: kite run must reach 0:30 of game time with zero console errors
+SEED=1 scripts/playtest/run.sh bot   # replayable: same spawns, drops and card offers (?seed=1)
+MAP=river scripts/playtest/run.sh bot  # play a specific map (dev-only ?map=, ignores unlocks)
 ```
+
+**Refactor baselines:** before changing gameplay code, record `SEED=1` and `SEED=2` runs of bot, kite and idle, then compare each change against them. Seeded runs are still real-time, so expect small drift; look for changed district times, victory time and errors, not exact scores.
 
 Logs and screenshots go to `playtest-out/` (gitignored). `<mode>_log.json` includes a boss and lock timeline (`bossEvents`).
 

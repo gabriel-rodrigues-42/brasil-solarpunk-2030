@@ -117,7 +117,9 @@ Defaults (change any with a PR to this file):
 
 ---
 
-## v5.0: Map framework (next)
+## v5.0: Map framework (in progress on `v5-maps`)
+
+Status 2026-12-08: done on the branch: `?seed=`, Map 1 baselines, the system split, `MapDef` + map select + unlocks, per-map leaderboard/history/analytics. Map 2 runs on tinted Map 1 art plus the flood tide; Gemini art is being generated.
 
 Goal: the game knows what "a map" is, and Map 1 runs on that framework with no behaviour change.
 
