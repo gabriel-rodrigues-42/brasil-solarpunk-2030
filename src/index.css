@@ -443,6 +443,21 @@
   animation: modal-spring 0.34s cubic-bezier(0.22, 1.25, 0.36, 1) both;
 }
 
+/* Title-screen sheets rise from the bottom edge on phones instead of popping. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (max-width: 639px) {
+  .comic-sheet.animate-modal-pop {
+    animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
 @keyframes card-pop {
   0% {
     opacity: 0;

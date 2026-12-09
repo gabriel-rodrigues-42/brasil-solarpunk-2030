@@ -1,24 +1,33 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { formatScore } from '../services/shareCard';
-import { Play, Trophy, Swords, Sparkles, MapPin, History, Settings, ChevronLeft, ChevronRight, X, Lock, Calendar, Clock } from 'lucide-react';
+import {
+  Play,
+  Trophy,
+  Swords,
+  Sparkles,
+  MapPin,
+  History,
+  Settings,
+  X,
+  Calendar,
+  CircleHelp,
+  SlidersHorizontal,
+  ChevronRight,
+} from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import { VolumeSliders } from './VolumeSliders';
+import { LoadoutSheet } from './LoadoutSheet';
+import { DailyChallengeModal } from './DailyChallengeModal';
 import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
-import {
-  DAILY_TWISTS_BY_ID,
-  formatCountdown,
-  getSecondsUntilNextDaily,
-  type DailyChallengeDef,
-} from '../data/dailyChallenge';
+import { formatCountdown, getSecondsUntilNextDaily, type DailyChallengeDef } from '../data/dailyChallenge';
 import type { LocalDailyAttempt } from '../services/dailyService';
 import { MAPS, MAP_LADDER, isMapUnlocked, type MapId } from '../data/maps';
 import { STARTER_WEAPONS, isStarterWeaponUnlocked, type StarterWeaponId } from '../data/rewards';
-import { PACTS, crownsText, pactBonusPct, type PactId } from '../data/pacts';
-import { WEAPONS_BY_ID } from '../data/weapons';
-import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon, WeaponEmblem } from './GameIcons';
+import type { PactId } from '../data/pacts';
+import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
 import { assetUrl } from '../services/assetUrl';
 
 interface TitleScreenProps {
@@ -122,6 +131,8 @@ export function TitleScreen({
 }: TitleScreenProps) {
   const onEnter = useCallback(
     (e: KeyboardEvent) => {
+      // A keyboard-focused button or link keeps Enter for itself, so the pills open instead of starting a run.
+      if (e.target instanceof Element && e.target.matches('button:focus-visible, a:focus-visible')) return;
       if (e.key === 'Enter' && openModalCount() === 0) {
         e.preventDefault();
         onPlay();
@@ -136,7 +147,8 @@ export function TitleScreen({
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
-  const [lockedPreviewId, setLockedPreviewId] = useState<StarterWeaponId | null>(null);
+  const [sheet, setSheet] = useState<'loadout' | 'daily' | null>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
   const [dailyCountdownSec, setDailyCountdownSec] = useState(() => getSecondsUntilNextDaily());
 
   useEffect(() => {
@@ -144,366 +156,156 @@ export function TitleScreen({
     return () => window.clearInterval(id);
   }, []);
 
-  const dailyMapDef = MAPS[dailyChallenge.mapId];
-  const dailyWeaponDef = WEAPONS_BY_ID[dailyChallenge.startingWeapon];
   const dailyStatusText = dailyAttempt
-    ? dailyAttempt.submitted
-      ? `${formatScore(dailyAttempt.score, lang)} pts${dailyAttempt.rank ? ` • #${dailyAttempt.rank}` : ''}`
-      : `${formatScore(dailyAttempt.score, lang)} pts (${lang === 'pt' ? 'offline' : 'offline'})`
+    ? `${formatScore(dailyAttempt.score, lang)} pts${
+        dailyAttempt.submitted ? (dailyAttempt.rank ? ` • #${dailyAttempt.rank}` : '') : ' (offline)'
+      }`
     : lang === 'pt'
       ? 'Não jogado'
       : 'Not played';
 
-  const renderDailyCard = (variant: 'mobile' | 'desktop') => {
-    const isDesktop = variant === 'desktop';
-    return (
-      <div
-        data-daily-card={variant}
-        className={`rounded-2xl border-[3px] border-[#0d261e] bg-[#fffaf0]/95 shadow-[0_3.5px_0_#0d261e] ${
-          isDesktop ? 'p-3 space-y-2' : 'px-2.5 py-2 space-y-1.5'
-        }`}
-      >
-        {/* Top bar: Daily title + status + countdown */}
-        <div className="flex items-center justify-between gap-1.5 flex-wrap">
-          <div className="inline-flex items-center gap-1 rounded-lg bg-[#fde047] border-2 border-[#0d261e] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0d261e]">
-            <Calendar className="w-3 h-3 shrink-0" />
-            <span>{lang === 'pt' ? 'Desafio do Dia • 5m' : 'Daily Challenge • 5m'}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span
-              data-daily-status
-              className={`rounded-lg border border-[#0d261e]/40 px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
-                dailyAttempt
-                  ? 'bg-emerald-200 text-[#0d261e]'
-                  : 'bg-[#efe4c8] text-[#2b5244]'
-              }`}
-            >
-              {dailyAttempt ? (dailyAttempt.submitted ? '✓ ' : '⏳ ') : ''}
-              {dailyStatusText}
-            </span>
-            <span
-              title={lang === 'pt' ? 'Próximo desafio (00:00 BRT)' : 'Next challenge (00:00 BRT)'}
-              className="inline-flex items-center gap-0.5 rounded-lg bg-[#0d261e] px-1.5 py-0.5 text-[10px] font-black text-[#fde047] tabular-nums"
-            >
-              <Clock className="w-2.5 h-2.5" />
-              {formatCountdown(dailyCountdownSec)}
-            </span>
-          </div>
-        </div>
-
-        {/* Middle row: Map + Starting Weapon + Twist pills */}
-        <div className="flex items-center gap-2 min-w-0">
-          <WeaponEmblem
-            id={dailyChallenge.startingWeapon}
-            className={`${isDesktop ? 'w-9 h-9' : 'w-8 h-8'} rounded-lg border-2 shadow-none p-0.5 shrink-0`}
-          />
-          <div className="flex-1 min-w-0">
-            <div className="text-[11px] font-black text-[#0d261e] leading-tight truncate">
-              {lang === 'pt' ? `Mapa ${dailyMapDef.order}` : `Map ${dailyMapDef.order}`}: {dailyMapDef.cityName} •{' '}
-              <span className="text-emerald-800">{tText(dailyWeaponDef.name, lang)}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1 mt-0.5">
-              {dailyChallenge.twists.map((tId) => {
-                const tw = DAILY_TWISTS_BY_ID[tId];
-                return (
-                  <span
-                    key={tId}
-                    title={tText(tw.description, lang)}
-                    className="inline-flex items-center gap-0.5 rounded-md border border-[#0d261e]/35 bg-amber-100/90 px-1.5 py-[1px] text-[10px] font-extrabold text-[#0d261e] leading-tight"
-                  >
-                    <span aria-hidden>{tw.icon}</span>
-                    <span>{tText(tw.shortLabel, lang)}</span>
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-
-          {!isDesktop && (
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                data-daily-play-btn
-                onClick={onPlayDaily}
-                className="comic-btn-emerald rounded-xl px-2.5 py-1.5 font-display text-xs inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>{dailyAttempt ? (lang === 'pt' ? 'Treinar' : 'Practice') : lang === 'pt' ? 'Iniciar' : 'Start'}</span>
-              </button>
-              <button
-                type="button"
-                data-daily-lb-btn
-                onClick={onOpenDailyLeaderboard}
-                aria-label={lang === 'pt' ? 'Ranking do Dia' : 'Daily Leaderboard'}
-                title={lang === 'pt' ? 'Ranking do Dia' : 'Daily Leaderboard'}
-                className="comic-btn-cream rounded-xl p-1.5 inline-flex items-center justify-center cursor-pointer"
-              >
-                <Trophy className="w-4 h-4 text-amber-600" />
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Desktop actions + fairness footnote */}
-        {isDesktop && (
-          <div className="flex items-center gap-2 pt-0.5">
-            <button
-              type="button"
-              data-daily-play-btn
-              onClick={onPlayDaily}
-              className="flex-1 comic-btn-emerald rounded-xl py-1.5 px-3 font-display text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>
-                {dailyAttempt
-                  ? lang === 'pt'
-                    ? 'Treinar Desafio (5 min)'
-                    : 'Practice Daily (5 min)'
-                  : lang === 'pt'
-                    ? 'Iniciar Desafio do Dia'
-                    : 'Start Daily Challenge'}
-              </span>
-            </button>
-            <button
-              type="button"
-              data-daily-lb-btn
-              onClick={onOpenDailyLeaderboard}
-              className="comic-btn-cream rounded-xl py-1.5 px-3 font-display text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-            >
-              <Trophy className="w-4 h-4 text-amber-600" />
-              <span>{lang === 'pt' ? 'Ranking' : 'Leaderboard'}</span>
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  };
-  // Mandato Livre (endless), unlocked by clearing Map 4.
-  const freeMandateToggle = clearedMaps.includes('congress') ? (
-    <button
-      type="button"
-      onClick={onToggleFreeMandate}
-      aria-pressed={profile.freeMandate}
-      className={`w-full rounded-xl border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-3 py-1.5 font-display text-sm inline-flex items-center justify-center gap-2 cursor-pointer ${
-        profile.freeMandate ? 'bg-violet-300 text-[#0d261e]' : 'bg-[#fffaf0] text-[#0d261e]/80'
-      }`}
-    >
-      <span aria-hidden>♾</span>
-      {lang === 'pt' ? 'Mandato Livre (sem fim)' : 'Free Mandate (endless)'}
-      <span className="rounded-md bg-[#0d261e] px-1.5 text-[10px] font-black text-[#fde047]">{profile.freeMandate ? 'ON' : 'OFF'}</span>
-    </button>
-  ) : null;
-  // Phone map picker: cycle through the unlocked maps of the mandate ladder.
-  const openMaps = MAP_LADDER.filter((id) => isMapUnlocked(id, clearedMaps));
-  const cycleMap = (dir: 1 | -1) => {
-    const i = Math.max(0, openMaps.indexOf(selectedMapDef.id));
-    onSelectMap(openMaps[(i + dir + openMaps.length) % openMaps.length]);
-  };
-
   const totalMetaLevels = Object.values(profile.metaLevels).reduce((a, b) => a + b, 0);
 
-  // Starting weapon picker (v6.2): compact, finger-friendly, sits right above Play on mobile & desktop.
-  const firstLockedStarter = STARTER_WEAPONS.find((k) => !isStarterWeaponUnlocked(k.id, clearedMaps)) ?? null;
-  const activeLockedDef =
-    (lockedPreviewId && !isStarterWeaponUnlocked(lockedPreviewId, clearedMaps)
-      ? STARTER_WEAPONS.find((k) => k.id === lockedPreviewId)
-      : null) ?? firstLockedStarter;
-  const lockedReqMap = activeLockedDef?.unlockedBy ? MAPS[activeLockedDef.unlockedBy] : null;
-  const starterPicker = (
-    <div className="rounded-2xl border-[2.5px] border-[#0d261e] bg-[#fffaf0]/95 shadow-[0_3px_0_#0d261e] px-2.5 py-2 space-y-1.5">
-      <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider leading-none">
-        <span className="text-emerald-900/80">{lang === 'pt' ? 'Arma inicial' : 'Starting weapon'}</span>
-        <span className="text-[#0d261e] truncate">{tText(WEAPONS_BY_ID[selectedStarter].name, lang)}</span>
-      </div>
-      <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={lang === 'pt' ? 'Arma inicial' : 'Starting weapon'}>
-        {STARTER_WEAPONS.map((kit) => {
-          const unlocked = isStarterWeaponUnlocked(kit.id, clearedMaps);
-          const selected = selectedStarter === kit.id;
-          const reqMap = kit.unlockedBy ? MAPS[kit.unlockedBy] : null;
-          const unlockLabel = reqMap
-            ? lang === 'pt'
-              ? `Vença ${reqMap.mandate.pt} para liberar`
-              : `Clear ${reqMap.mandate.en} to unlock`
-            : '';
-          const fullName = tText(WEAPONS_BY_ID[kit.id].name, lang);
-          return (
-            <button
-              key={kit.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              aria-disabled={!unlocked}
-              title={unlocked ? fullName : `${fullName} — ${unlockLabel}`}
-              onMouseEnter={() => {
-                if (!unlocked) setLockedPreviewId(kit.id);
-              }}
-              onClick={() => {
-                if (unlocked) {
-                  setLockedPreviewId(null);
-                  onSelectStarter(kit.id);
-                } else {
-                  setLockedPreviewId(kit.id);
-                }
-              }}
-              className={`relative rounded-xl border-2 px-1 py-1.5 min-h-[52px] flex flex-col items-center justify-center gap-0.5 transition ${
-                selected
-                  ? 'border-[#0d261e] bg-[#fde047] text-[#0d261e] shadow-[0_2px_0_#0d261e] ring-2 ring-[#0d261e]/25 cursor-pointer'
-                  : unlocked
-                    ? 'border-[#0d261e] bg-[#fffdf7] text-[#0d261e] hover:bg-[#fef3c7] shadow-[0_2px_0_#0d261e] active:translate-y-0.5 cursor-pointer'
-                    : 'border-[#0d261e]/45 bg-[#e8dfc8] text-[#4b6158] cursor-not-allowed'
-              }`}
-            >
-              <div className="relative">
-                <WeaponEmblem
-                  id={kit.id}
-                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg border-[1.5px] shadow-none p-0.5 ${unlocked ? '' : 'grayscale opacity-55'}`}
-                />
-                {!unlocked && (
-                  <span
-                    aria-hidden
-                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0d261e] text-[#fde047] grid place-items-center"
-                  >
-                    <Lock className="w-2.5 h-2.5" />
-                  </span>
-                )}
-              </div>
-              <span className={`text-[9px] sm:text-[10px] font-black leading-none truncate max-w-full ${unlocked ? '' : 'opacity-70'}`}>
-                {tText(kit.shortName, lang)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      {activeLockedDef && lockedReqMap && (
-        <div className="flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-extrabold text-[#365246] leading-tight text-center">
-          <Lock className="w-3 h-3 shrink-0 text-amber-700" />
-          <span className="truncate">
-            {tText(WEAPONS_BY_ID[activeLockedDef.id].name, lang)}:{' '}
-            {lang === 'pt'
-              ? `Vença ${lockedReqMap.mandate.pt} para liberar`
-              : `Clear ${lockedReqMap.mandate.en} to unlock`}
+  // Progressive disclosure: a first-time player has nothing to choose, so the Loadout pill stays hidden.
+  const hasLoadoutChoices =
+    clearedMaps.length > 0 ||
+    MAP_LADDER.filter((id) => isMapUnlocked(id, clearedMaps)).length > 1 ||
+    STARTER_WEAPONS.filter((k) => isStarterWeaponUnlocked(k.id, clearedMaps)).length > 1;
+  const activePactCount = clearedMaps.includes(selectedMapDef.id)
+    ? (profile.selectedPactsByMap[selectedMapDef.id]?.length ?? 0)
+    : 0;
+  const freeMandateOn = profile.freeMandate && clearedMaps.includes('congress');
+  const starterName = STARTER_WEAPONS.find((k) => k.id === selectedStarter)?.shortName;
+  const loadoutSummary = `${tText(UI_STRINGS.map, lang)} ${selectedMapDef.order}${
+    starterName ? ` • ${tText(starterName, lang)}` : ''
+  }`;
+
+  const pillClass =
+    'comic-btn-cream min-w-0 min-h-[52px] rounded-2xl px-2.5 py-1 flex items-center gap-1.5 text-left cursor-pointer';
+  const captionClass =
+    'flex items-center gap-1 text-[10px] font-black uppercase tracking-wider leading-none text-emerald-800 whitespace-nowrap';
+
+  const pillRow = (
+    <div className="flex items-stretch gap-2">
+      {hasLoadoutChoices && (
+        <button
+          type="button"
+          data-loadout-pill
+          onClick={() => setSheet('loadout')}
+          aria-haspopup="dialog"
+          className={`${pillClass} flex-[1.5]`}
+        >
+          <SlidersHorizontal className="w-4 h-4 shrink-0 text-emerald-700" aria-hidden />
+          <span className="flex-1 min-w-0">
+            <span className={captionClass}>
+              {tText(UI_STRINGS.loadout, lang)}
+              {activePactCount > 0 && (
+                <span data-loadout-pacts className="rounded bg-rose-700 px-1 py-px text-[#fde047] tabular-nums">
+                  ⚔ {activePactCount}/3
+                </span>
+              )}
+              {freeMandateOn && <span className="rounded bg-violet-300 px-1 text-[#0d261e]">♾</span>}
+            </span>
+            <span className="block truncate text-[12px] lg:text-sm font-black leading-tight mt-0.5">{loadoutSummary}</span>
           </span>
-        </div>
+          <ChevronRight className="hidden md:block w-4 h-4 shrink-0 text-[#0d261e]/60" aria-hidden />
+        </button>
       )}
+
+      <button
+        type="button"
+        data-daily-pill
+        onClick={() => setSheet('daily')}
+        aria-haspopup="dialog"
+        className={`${pillClass} flex-1 relative !overflow-visible`}
+      >
+        <Calendar className="w-4 h-4 shrink-0 text-amber-700" aria-hidden />
+        <span className="flex-1 min-w-0">
+          <span className={captionClass}>{tText(UI_STRINGS.dailyShort, lang)}</span>
+          <span className="block truncate text-[12px] lg:text-sm font-black leading-tight mt-0.5 tabular-nums">
+            {dailyAttempt
+              ? `${dailyAttempt.submitted ? '✓' : '⏳'} ${formatScore(dailyAttempt.score, lang)} pts`
+              : formatCountdown(dailyCountdownSec)}
+          </span>
+        </span>
+        <ChevronRight
+          className={`${hasLoadoutChoices ? 'hidden md:block' : ''} w-4 h-4 shrink-0 text-[#0d261e]/60`}
+          aria-hidden
+        />
+        {!dailyAttempt && (
+          <span
+            data-daily-unplayed
+            className="absolute -top-1.5 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 border-2 border-[#0d261e]"
+          >
+            <span className="sr-only">{tText(UI_STRINGS.dailyUnplayed, lang)}</span>
+          </span>
+        )}
+      </button>
     </div>
   );
 
-  // One map chip with arrows (once Map 1 is cleared) + Hard-Mode pacts & crowns on cleared map cards.
-  const isSelectedMapCleared = clearedMaps.includes(selectedMapDef.id);
-  const selectedMapCrowns = profile.mapCrowns[selectedMapDef.id] ?? 0;
-  const selectedMapPacts = isSelectedMapCleared ? profile.selectedPactsByMap[selectedMapDef.id] ?? [] : [];
-  const selectedBonusPct = pactBonusPct(selectedMapPacts);
+  const iconButtonClass =
+    'comic-btn-cream rounded-xl w-12 shrink-0 inline-flex items-center justify-center cursor-pointer';
 
-  const mapChip = (
-    <>
-      {(openMaps.length > 1 || isSelectedMapCleared) && (
-        <div className="space-y-1.5">
-          <div className="flex items-stretch gap-1.5">
-            {openMaps.length > 1 && (
-              <button
-                type="button"
-                onClick={() => cycleMap(-1)}
-                aria-label={lang === 'pt' ? 'Mapa anterior' : 'Previous map'}
-                className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-            )}
-            <div
-              data-map-card={selectedMapDef.id}
-              data-crowns={selectedMapCrowns}
-              style={{ backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.92), rgba(13,38,30,0.38)), url(${selectedMapDef.card})` }}
-              className="flex-1 min-w-0 rounded-xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-3 py-1.5 flex items-center justify-between gap-2"
-            >
-              <div className="min-w-0">
-                <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a] leading-none">
-                  {lang === 'pt' ? 'Mapa' : 'Map'} {selectedMapDef.order}
-                  {isSelectedMapCleared && selectedMapCrowns === 0 ? ' ✓' : ''}
-                  {openMaps.length > 1 ? ` • ${openMaps.indexOf(selectedMapDef.id) + 1}/${openMaps.length}` : ''}
-                </div>
-                <div className="font-display text-base leading-tight text-white truncate">{selectedMapDef.mandate[lang]}</div>
-              </div>
-              {selectedMapCrowns > 0 && (
-                <span
-                  data-map-crowns={selectedMapCrowns}
-                  title={
-                    lang === 'pt'
-                      ? `Mandato Difícil concluído com ${selectedMapCrowns}/3 pactos`
-                      : `Hard Mandate cleared with ${selectedMapCrowns}/3 pacts`
-                  }
-                  className="shrink-0 rounded-lg bg-[#0d261e]/90 border-2 border-[#fde047] px-2 py-0.5 text-sm font-black tracking-wider text-[#fde047] leading-none shadow-[0_2px_0_#0d261e]"
-                >
-                  {crownsText(selectedMapCrowns)}
-                </span>
-              )}
-            </div>
-            {openMaps.length > 1 && (
-              <button
-                type="button"
-                onClick={() => cycleMap(1)}
-                aria-label={lang === 'pt' ? 'Próximo mapa' : 'Next map'}
-                className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            )}
+  // Shared by the phone cover and the desktop lobby: challenge stamp, pills, Play, utility row.
+  const actionDock = (
+    <div className="animate-dock-up space-y-2.5 w-full">
+      {/* Friend Challenge Comic Stamp (?desafio=...) */}
+      {challenge && (
+        <div className="comic-panel rounded-2xl px-3.5 py-2 text-center">
+          <div className="inline-flex items-center gap-1 text-[10px] lg:text-xs font-black uppercase tracking-wider text-rose-700">
+            <Swords className="w-3.5 h-3.5" />
+            <span>{lang === 'pt' ? 'DESAFIO RECEBIDO!' : 'FRIEND CHALLENGE!'}</span>
           </div>
-
-          {/* Compact Hard-Mode Pacts toggle panel — shown once this map is cleared */}
-          {isSelectedMapCleared && (
-            <div
-              data-pact-panel={selectedMapDef.id}
-              className="rounded-xl border-[2.5px] border-[#0d261e] bg-[#fffaf0]/95 shadow-[0_2.5px_0_#0d261e] px-2 py-1.5 space-y-1"
-            >
-              <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider leading-none">
-                <span className="inline-flex items-center gap-1 text-rose-800">
-                  <span aria-hidden>⚔️</span>
-                  <span>{lang === 'pt' ? 'Mandato Difícil' : 'Hard Mandate'}</span>
-                </span>
-                <span
-                  className={`rounded-md px-1.5 py-[2px] text-[10px] font-black tabular-nums ${
-                    selectedBonusPct > 0
-                      ? 'bg-rose-700 text-[#fde047] border border-[#0d261e]'
-                      : 'text-[#3a5449]'
-                  }`}
-                >
-                  {selectedBonusPct > 0
-                    ? `${crownsText(selectedMapPacts.length)} +${selectedBonusPct}% ${lang === 'pt' ? 'pts & ✦' : 'score & ✦'}`
-                    : lang === 'pt'
-                      ? '0/3 pactos'
-                      : '0/3 pacts'}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-1">
-                {PACTS.map((pact) => {
-                  const active = selectedMapPacts.includes(pact.id);
-                  return (
-                    <button
-                      key={pact.id}
-                      type="button"
-                      data-pact-toggle={pact.id}
-                      aria-pressed={active}
-                      title={tText(pact.description, lang)}
-                      onClick={() => onTogglePact(selectedMapDef.id, pact.id)}
-                      className={`rounded-lg border-2 px-1 py-1 text-[10px] font-black leading-tight flex items-center justify-center gap-1 transition cursor-pointer ${
-                        active
-                          ? 'border-[#0d261e] bg-rose-600 text-white shadow-[0_2px_0_#0d261e]'
-                          : 'border-[#0d261e]/45 bg-[#f4ebd4] text-[#1e3d31] hover:bg-[#fef3c7]'
-                      }`}
-                    >
-                      <span aria-hidden className="text-xs leading-none shrink-0">
-                        {pact.icon}
-                      </span>
-                      <span className="truncate">{tText(pact.shortLabel, lang)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <p className="text-xs lg:text-sm font-extrabold text-[#0d261e]">
+            {lang === 'pt'
+              ? `${challenge.challengerName} fez ${challenge.targetScore.toLocaleString('pt-BR')} pts em ${city.name}. Consegue bater?`
+              : `${challenge.challengerName} scored ${challenge.targetScore.toLocaleString('en-US')} pts in ${city.name}. Can you beat it?`}
+          </p>
         </div>
       )}
-    </>
+
+      {pillRow}
+
+      <button
+        type="button"
+        onClick={onPlay}
+        className="w-full comic-btn-gold btn-shine animate-cta-pulse rounded-2xl py-3.5 px-6 font-display text-2xl lg:text-3xl tracking-wide inline-flex items-center justify-center gap-2.5 cursor-pointer"
+      >
+        <Play className="w-6 h-6 lg:w-7 lg:h-7 fill-[#0d261e]" />
+        <span>{tText(UI_STRINGS.play, lang)}</span>
+        <KeyCap className="ml-1">Enter</KeyCap>
+      </button>
+
+      <div className="flex items-stretch gap-2 h-11">
+        <button
+          type="button"
+          onClick={onOpenCivicHub}
+          className="comic-btn-cream flex-1 min-w-0 rounded-xl px-2 font-display text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <HudActionComicIcon kind="law" className="w-5 h-5 shrink-0" />
+          <span className="truncate">{tText(UI_STRINGS.civicHub, lang)}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenHowToPlay}
+          aria-label={tText(UI_STRINGS.howToPlay, lang)}
+          title={tText(UI_STRINGS.howToPlay, lang)}
+          className={iconButtonClass}
+        >
+          <CircleHelp className="w-5 h-5 text-[#0d261e]" />
+        </button>
+        <button
+          type="button"
+          onClick={onOpenHistory}
+          aria-label={tText(UI_STRINGS.history, lang)}
+          title={tText(UI_STRINGS.history, lang)}
+          className={iconButtonClass}
+        >
+          <History className="w-5 h-5 text-[#0d261e]" />
+        </button>
+      </div>
+    </div>
   );
 
   const utilityBar = (
@@ -570,72 +372,6 @@ export function TitleScreen({
     </div>
   );
 
-  const actionDock = (
-    <div className="animate-dock-up space-y-2 lg:space-y-2.5 w-full">
-      {/* Friend Challenge Comic Stamp (?desafio=...) */}
-      {challenge && (
-        <div className="comic-panel rounded-2xl px-3.5 py-2 text-center">
-          <div className="inline-flex items-center gap-1 text-[10px] lg:text-xs font-black uppercase tracking-wider text-rose-700">
-            <Swords className="w-3.5 h-3.5" />
-            <span>{lang === 'pt' ? 'DESAFIO RECEBIDO!' : 'FRIEND CHALLENGE!'}</span>
-          </div>
-          <p className="text-xs lg:text-sm font-extrabold text-[#0d261e]">
-            {lang === 'pt'
-              ? `${challenge.challengerName} fez ${challenge.targetScore.toLocaleString('pt-BR')} pts em ${city.name}. Consegue bater?`
-              : `${challenge.challengerName} scored ${challenge.targetScore.toLocaleString('en-US')} pts in ${city.name}. Can you beat it?`}
-          </p>
-        </div>
-      )}
-
-      {mapChip}
-
-      {starterPicker}
-
-      {freeMandateToggle}
-
-      {/* Primary Chunky Comic Play Button */}
-      <button
-        type="button"
-        onClick={onPlay}
-        className="w-full comic-btn-gold btn-shine animate-cta-pulse rounded-2xl py-3 lg:py-3.5 px-6 font-display text-2xl lg:text-3xl tracking-wide inline-flex items-center justify-center gap-2.5 cursor-pointer"
-      >
-        <Play className="w-6 h-6 lg:w-7 lg:h-7 fill-[#0d261e]" />
-        <span>{tText(UI_STRINGS.play, lang)}</span>
-        <KeyCap className="ml-1">Enter</KeyCap>
-      </button>
-
-      {/* Secondary Tactile Sunlit Cream Comic Buttons — single 3-column row so everything stays above the 900px fold */}
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          onClick={onOpenCivicHub}
-          className="comic-btn-cream rounded-2xl py-2 lg:py-2.5 px-2 font-display text-[12px] lg:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
-        >
-          <HudActionComicIcon kind="law" className="w-5 h-5 lg:w-6 lg:h-6 shrink-0" />
-          <span className="truncate">{tText(UI_STRINGS.civicHub, lang)}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenHowToPlay}
-          className="comic-btn-cream rounded-2xl py-2 lg:py-2.5 px-2 font-display text-[12px] lg:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
-        >
-          <SolarpunkSunIcon className="w-5 h-5 lg:w-6 lg:h-6 shrink-0" />
-          <span className="truncate">{tText(UI_STRINGS.howToPlay, lang)}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenHistory}
-          className="comic-btn-cream rounded-2xl py-2 lg:py-2.5 px-2 font-display text-[12px] lg:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
-        >
-          <History className="w-5 h-5 lg:w-6 lg:h-6 shrink-0 text-[#0d261e]" />
-          <span className="truncate">{lang === 'pt' ? 'Histórico' : 'History'}</span>
-        </button>
-      </div>
-    </div>
-  );
-
   return (
     <div className="fixed inset-0 app-viewport z-30 overflow-hidden bg-[#102c22]">
       {/* MOBILE PORTRAIT COMIC GAME COVER (< md) */}
@@ -653,8 +389,8 @@ export function TitleScreen({
         </picture>
         <AnimatedPetalsLayer />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[28%] bg-gradient-to-b from-[#0b231b]/75 via-[#0b231b]/30 to-transparent z-[5]" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] bg-gradient-to-t from-[#091e17]/95 via-[#0b241c]/65 to-transparent z-[5]" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[18%] bg-gradient-to-b from-[#0b231b]/55 via-[#0b231b]/20 to-transparent z-[5]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-[#091e17]/95 via-[#0b241c]/60 to-transparent z-[5]" />
 
         {/* Gear menu: settings plus the pitch and the player's record, kept off the cover */}
         {menuOpen && (
@@ -762,57 +498,7 @@ export function TitleScreen({
 
         <div className="flex-1" />
 
-        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom pb-2 animate-dock-up space-y-2">
-          {challenge && (
-            <div className="comic-panel rounded-2xl px-3.5 py-2 text-center">
-              <div className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-rose-700">
-                <Swords className="w-3.5 h-3.5" />
-                <span>{lang === 'pt' ? 'DESAFIO RECEBIDO!' : 'FRIEND CHALLENGE!'}</span>
-              </div>
-              <p className="text-xs font-extrabold text-[#0d261e]">
-                {lang === 'pt'
-                  ? `${challenge.challengerName} fez ${challenge.targetScore.toLocaleString('pt-BR')} pts em ${city.name}. Consegue bater?`
-                  : `${challenge.challengerName} scored ${challenge.targetScore.toLocaleString('en-US')} pts in ${city.name}. Can you beat it?`}
-              </p>
-            </div>
-          )}
-
-          {renderDailyCard('mobile')}
-
-          {mapChip}
-
-          {starterPicker}
-
-          {freeMandateToggle}
-
-          <button
-            type="button"
-            onClick={onPlay}
-            className="w-full comic-btn-gold btn-shine animate-cta-pulse rounded-2xl py-3.5 px-6 font-display text-2xl tracking-wide inline-flex items-center justify-center gap-2.5 cursor-pointer"
-          >
-            <Play className="w-6 h-6 fill-[#0d261e]" />
-            <span>{tText(UI_STRINGS.play, lang)}</span>
-          </button>
-
-          {/* Icon dock: the secondary screens as small labelled icons */}
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { label: tText(UI_STRINGS.civicHub, lang), icon: <HudActionComicIcon kind="law" className="w-6 h-6" />, onClick: onOpenCivicHub },
-              { label: tText(UI_STRINGS.howToPlay, lang), icon: <SolarpunkSunIcon className="w-6 h-6" />, onClick: onOpenHowToPlay },
-              { label: lang === 'pt' ? 'Histórico' : 'History', icon: <History className="w-6 h-6 text-[#0d261e]" />, onClick: onOpenHistory },
-            ].map((b) => (
-              <button
-                key={b.label}
-                type="button"
-                onClick={b.onClick}
-                className="comic-btn-cream rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-              >
-                {b.icon}
-                <span className="text-[10px] font-black leading-tight text-center truncate max-w-full">{b.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom">{actionDock}</div>
       </div>
 
       {/* DESKTOP WIDESCREEN BALANCED COMIC LOBBY (>= md) — ZERO empty right void! */}
@@ -832,7 +518,7 @@ export function TitleScreen({
           </picture>
           <AnimatedPetalsLayer />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#081c16]/70 to-transparent z-[5]" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-[#081c16]/92 via-[#081c16]/60 to-transparent z-[5]" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#081c16]/60 to-transparent z-[5]" />
           <div className="absolute top-4 left-4 right-4 z-10 flex items-center justify-between gap-2">
             <div className="comic-ribbon-gold rounded-xl px-3.5 py-1 text-xs font-black uppercase tracking-wider truncate">
               <MapPin className="w-3.5 h-3.5 shrink-0" />
@@ -842,9 +528,6 @@ export function TitleScreen({
                   : `${lang === 'pt' ? 'Mapa' : 'Map'} ${selectedMapDef.order} • ${selectedMapDef.mandate[lang]} — ${selectedMapDef.cityName}`}
               </span>
             </div>
-          </div>
-          <div className="absolute bottom-4 left-4 right-4 z-10">
-            {renderDailyCard('desktop')}
           </div>
         </div>
 
@@ -874,64 +557,35 @@ export function TitleScreen({
                   <span className="block">{tText(UI_STRINGS.titleMain, lang)}</span>
                   <span className="logo-splash mt-1">2030</span>
                 </h1>
-                <p className="mt-2.5 max-w-md text-sm lg:text-base font-bold text-[#1d4537] leading-snug [@media(max-height:820px)]:hidden">
+                <p className="mt-2.5 max-w-md text-sm lg:text-base font-bold text-[#1d4537] leading-snug">
                   {tText(UI_STRINGS.tagline, lang)}
                 </p>
               </div>
 
-              {/* Editorial Daily Mission & 4-Districts Comic Dossier Card */}
-              <div className="comic-stat-box rounded-2xl p-3.5 lg:p-4 bg-[#fffdf7] space-y-2.5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-200 border-2 border-[#0d261e] px-2.5 py-0.5 text-xs font-black text-[#0d261e]">
-                      <MapPin className="w-3.5 h-3.5" />
-                      {lang === 'pt' ? `Missão em ${missionCity}` : `Mission in ${missionCity}`}
-                    </span>
-                    <span className="text-xs font-extrabold text-[#2b5848]">
-                      {lang === 'pt' ? 'Ilumine 4 bairros • 3 Fases' : 'Liberate 4 districts • 3 Phases'}
-                    </span>
-                  </div>
-
-                  {/* Quick Auto-Build Toggle right in the Lobby */}
-                  <button
-                    type="button"
-                    onClick={onToggleAutoUpgrade}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] px-2.5 py-1 text-xs font-black cursor-pointer transition shadow-[0_2px_0_#0d261e] active:translate-y-0.5 ${
-                      profile.autoUpgrade
-                        ? 'bg-[#fde047] text-[#0d261e]'
-                        : 'bg-[#efe4c8] text-[#3a5449]'
-                    }`}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>
-                      {lang === 'pt'
-                        ? `Auto-Upgrade: ${profile.autoUpgrade ? 'ON' : 'OFF'}`
-                        : `Auto-Build: ${profile.autoUpgrade ? 'ON' : 'OFF'}`}
-                    </span>
-                  </button>
-                </div>
-
-                {/* Progress Strip: Record, Banked Gratitude, Bairro Perks */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t-2 border-dashed border-[#0d261e]/15 text-xs font-black">
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex items-center gap-1 text-[#0d261e]">
-                      <Trophy className="w-4 h-4 text-amber-600" />
-                      <span>
-                        {lang === 'pt' ? 'Recorde:' : 'Best:'}{' '}
-                        {formatScore(profile.bestScore, lang)}
-                      </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-amber-800">
-                      <GratitudeCrestIcon className="w-4 h-4" />
-                      <span>{profile.metaGratitude}</span>
-                    </span>
-                  </div>
-                  <span className="text-emerald-800">
-                    {lang === 'pt'
-                      ? `Melhorias de Bairro: Nv. ${totalMetaLevels}`
-                      : `Neighborhood Perks: Lv. ${totalMetaLevels}`}
-                  </span>
-                </div>
+              {/* Record, banked Gratitude, neighborhood perks and the auto-build switch */}
+              <div className="comic-stat-box rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+                <span className="inline-flex items-center gap-1">
+                  <Trophy className="w-4 h-4 text-amber-600" />
+                  {lang === 'pt' ? 'Recorde:' : 'Best:'} {formatScore(profile.bestScore, lang)}
+                </span>
+                <span title={tText(UI_STRINGS.gratitude, lang)} className="inline-flex items-center gap-1 text-amber-800">
+                  <GratitudeCrestIcon className="w-4 h-4" />
+                  {profile.metaGratitude}
+                </span>
+                <span className="text-emerald-800">
+                  {lang === 'pt' ? `Bairro: Nv. ${totalMetaLevels}` : `Perks: Lv. ${totalMetaLevels}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleAutoUpgrade}
+                  aria-pressed={profile.autoUpgrade}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] px-2.5 py-1 cursor-pointer transition shadow-[0_2px_0_#0d261e] active:translate-y-0.5 ${
+                    profile.autoUpgrade ? 'bg-[#fde047] text-[#0d261e]' : 'bg-[#efe4c8] text-[#3a5449]'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {lang === 'pt' ? 'Auto-Upgrade' : 'Auto-Build'}: {profile.autoUpgrade ? 'ON' : 'OFF'}
+                </button>
               </div>
 
               {actionDock}
@@ -947,6 +601,33 @@ export function TitleScreen({
           </div>
         </div>
       </div>
+
+      {sheet === 'loadout' && (
+        <LoadoutSheet
+          lang={lang}
+          profile={profile}
+          clearedMaps={clearedMaps}
+          selectedStarter={selectedStarter}
+          onSelectMap={onSelectMap}
+          onSelectStarter={onSelectStarter}
+          onTogglePact={onTogglePact}
+          onToggleFreeMandate={onToggleFreeMandate}
+          onPlay={onPlay}
+          onClose={closeSheet}
+        />
+      )}
+      {sheet === 'daily' && (
+        <DailyChallengeModal
+          lang={lang}
+          challenge={dailyChallenge}
+          attempt={dailyAttempt}
+          statusText={dailyStatusText}
+          countdownSec={dailyCountdownSec}
+          onPlayDaily={onPlayDaily}
+          onOpenLeaderboard={onOpenDailyLeaderboard}
+          onClose={closeSheet}
+        />
+      )}
     </div>
   );
 }

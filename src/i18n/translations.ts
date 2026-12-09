@@ -35,12 +35,84 @@ export const UI_STRINGS = {
     en: 'PLAY NOW',
   },
   civicHub: {
-    pt: 'Propostas & Ações',
+    pt: 'Propostas e Feitos',
     en: 'Proposals & Deeds',
   },
   howToPlay: {
     pt: 'Como Jogar',
     en: 'How to Play',
+  },
+  history: {
+    pt: 'Histórico',
+    en: 'History',
+  },
+  loadout: {
+    pt: 'Equipamento',
+    en: 'Loadout',
+  },
+  done: {
+    pt: 'Pronto',
+    en: 'Done',
+  },
+  playNow: {
+    pt: 'Jogar Agora',
+    en: 'Play Now',
+  },
+  map: {
+    pt: 'Mapa',
+    en: 'Map',
+  },
+  previousMap: {
+    pt: 'Mapa anterior',
+    en: 'Previous map',
+  },
+  nextMap: {
+    pt: 'Próximo mapa',
+    en: 'Next map',
+  },
+  hardMandate: {
+    pt: 'Mandato Difícil',
+    en: 'Hard Mandate',
+  },
+  freeMandate: {
+    pt: 'Mandato Livre (sem fim)',
+    en: 'Free Mandate (endless)',
+  },
+  startingWeapon: {
+    pt: 'Arma inicial',
+    en: 'Starting weapon',
+  },
+  dailyShort: {
+    pt: 'Desafio • 5m',
+    en: 'Daily • 5m',
+  },
+  dailyChallenge: {
+    pt: 'Desafio do Dia',
+    en: 'Daily Challenge',
+  },
+  dailyUnplayed: {
+    pt: 'Ainda não jogado hoje',
+    en: 'Not played today',
+  },
+  dailyStart: {
+    pt: 'Iniciar Desafio',
+    en: 'Start Daily',
+  },
+  dailyPractice: {
+    pt: 'Treinar',
+    en: 'Practice',
+  },
+  dailyLeaderboard: {
+    pt: 'Ranking',
+    en: 'Leaderboard',
+  },
+  nextChallenge: {
+    pt: 'Próximo desafio (00:00 BRT)',
+    en: 'Next challenge (00:00 BRT)',
+  },
+  dailyFairPlay: {
+    pt: 'Mesma base para todos: sem melhorias de Bairro nem Pactos. Só a 1ª partida conta no ranking; treinos ilimitados.',
+    en: 'Same baseline for everyone: no neighborhood perks or pacts. Only your 1st run ranks; practice is unlimited.',
   },
   howToPlaySubtitle: {
     pt: 'Domine a economia da Gratidão e transforme o Brasil em 100% Solarpunk.',
