@@ -554,7 +554,7 @@ export class EnemySystem {
         ny += nx * wave;
       }
 
-      const wade = this.s.hazard.speedMult(e.sprite.x, e.sprite.y, false);
+      const wade = this.s.hazard.speedMult(e.sprite.x, e.sprite.y, false) * this.s.weapons.rainSlowMult(e.sprite.x, e.sprite.y);
       let moveVx = nx * e.speed * wade;
       let moveVy = ny * e.speed * wade;
       if (e.rootedMs > 0) {

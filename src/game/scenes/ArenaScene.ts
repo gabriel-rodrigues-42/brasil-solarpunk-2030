@@ -201,6 +201,9 @@ export class ArenaScene extends Phaser.Scene {
   /** Ciclovia Solar trail segments, drawn into one ground-level Graphics. */
   trailSegs: { x: number; y: number; lifeMs: number }[] = [];
   trailGfx!: Phaser.GameObjects.Graphics;
+  /** Esquadrilha da Chuva (evolved Avião-Tanque) rain puddles: slow enemies −40% & extinguish fires for 4 s. */
+  rainPuddles: { x: number; y: number; radius: number; lifeMs: number; maxLifeMs: number; extAccMs: number }[] = [];
+  rainPuddleGfx!: Phaser.GameObjects.Graphics;
   /** Mercenary aim telegraph lines, redrawn each frame. */
   aimGfx!: Phaser.GameObjects.Graphics;
   dashDodgeShown = false;
@@ -354,6 +357,7 @@ export class ArenaScene extends Phaser.Scene {
       .setDepth(82);
 
     this.pointerArrow = this.add.graphics().setDepth(84);
+    this.rainPuddleGfx = this.add.graphics().setDepth(3.2);
     this.trailGfx = this.add.graphics().setDepth(4);
     this.aimGfx = this.add.graphics().setDepth(8);
     this.cameras.main.startFollow(this.player, true, 0.11, 0.11);
@@ -646,6 +650,8 @@ export class ArenaScene extends Phaser.Scene {
     this.floatingTextPool = [];
     this.rings = [];
     this.ringsGfx?.clear();
+    this.rainPuddles = [];
+    this.rainPuddleGfx?.clear();
     this.lightningLines = [];
     this.lightningGfx?.clear();
     this.pendingBoss?.gfx.destroy();
@@ -895,6 +901,8 @@ export class ArenaScene extends Phaser.Scene {
     this.trailSegs = [];
     this.trailTickMs = 0;
     this.trailGfx?.clear();
+    this.rainPuddles = [];
+    this.rainPuddleGfx?.clear();
     this.passiveLevels = {};
     this.areaMult = 1;
     this.armor = 0;
@@ -959,6 +967,7 @@ export class ArenaScene extends Phaser.Scene {
     this.running = true;
     this.paused = false;
     soundEngine.setMusicPhase(1);
+    soundEngine.setBossActive(false, true);
     soundEngine.startMusic();
     haptics.trigger('tap');
     this.world.cullStaticWorld(true);
@@ -992,6 +1001,7 @@ export class ArenaScene extends Phaser.Scene {
     this.paused = false;
     this.joyPointerId = null;
     this.joyGfx.clear();
+    soundEngine.setBossActive(false, true);
     soundEngine.stopMusic();
 
     const summary = this.hud.buildRunSummary(isVictoryEnd);
@@ -1091,6 +1101,8 @@ export class ArenaScene extends Phaser.Scene {
     this.world.updateBuildingOcclusion();
     this.playerSys.updatePlayerAuraAndPointer();
     this.bosses.updateBossTelegraphAndLock(dtMs);
+    const bossLayerOn = Boolean(this.bossArenaLock) || this.enemies.some((e) => e.isBoss);
+    soundEngine.setBossActive(bossLayerOn);
     this.enemySys.updateSpawners(dtMs);
     this.weapons.updateWeapons(dtMs, dtSec);
     this.weapons.updateAllies(dtMs, dtSec);

@@ -564,3 +564,34 @@
   background: rgba(13, 38, 30, 0.35);
   border-radius: 999px;
 }
+
+/* Chunky comic range sliders for Music & Effects volume */
+.comic-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid #0d261e;
+  outline: none;
+  cursor: pointer;
+}
+.comic-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fde047;
+  border: 2.5px solid #0d261e;
+  box-shadow: 0 2px 0 #0d261e;
+  cursor: pointer;
+}
+.comic-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fde047;
+  border: 2.5px solid #0d261e;
+  box-shadow: 0 2px 0 #0d261e;
+  cursor: pointer;
+}

@@ -4,6 +4,7 @@ import { formatScore } from '../services/shareCard';
 import { Play, Trophy, Swords, Sparkles, MapPin, History, Settings, ChevronLeft, ChevronRight, X, Lock } from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
+import { VolumeSliders } from './VolumeSliders';
 import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
 import { MAPS, MAP_LADDER, isMapUnlocked, type MapId } from '../data/maps';
@@ -19,6 +20,8 @@ interface TitleScreenProps {
   challenge: ActiveChallenge | null;
   onToggleLang: () => void;
   onToggleMute: () => void;
+  onChangeMusicVolume: (val: number) => void;
+  onChangeSfxVolume: (val: number) => void;
   onToggleHaptics: () => void;
   onToggleAutoUpgrade: () => void;
   onPlay: () => void;
@@ -84,6 +87,8 @@ export function TitleScreen({
   challenge,
   onToggleLang,
   onToggleMute,
+  onChangeMusicVolume,
+  onChangeSfxVolume,
   onToggleHaptics,
   onToggleAutoUpgrade,
   onPlay,
@@ -112,6 +117,7 @@ export function TitleScreen({
   const missionCity = selectedMapDef.id === 'goiania' ? city.name : selectedMapDef.cityName;
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
   const [lockedPreviewId, setLockedPreviewId] = useState<StarterWeaponId | null>(null);
   // Mandato Livre (endless), unlocked by clearing Map 4.
   const freeMandateToggle = clearedMaps.includes('congress') ? (
@@ -260,7 +266,7 @@ export function TitleScreen({
   );
 
   const utilityBar = (
-    <div className="w-full flex items-center justify-between gap-2">
+    <div className="w-full flex items-center justify-between gap-2 relative">
       <a
         href="https://gabriel-rodrigues.com/"
         target="_blank"
@@ -271,16 +277,55 @@ export function TitleScreen({
         <span>gabriel-rodrigues.com</span>
       </a>
 
-      <SettingsQuickButtons
-        lang={lang}
-        muted={profile.muted}
-        hapticsEnabled={profile.hapticsEnabled}
-        onToggleLang={onToggleLang}
-        onToggleHaptics={onToggleHaptics}
-        onToggleMute={onToggleMute}
-        responsive
-        className="gap-1.5 lg:gap-2"
-      />
+      <div className="flex items-center gap-1.5 lg:gap-2 relative">
+        <SettingsQuickButtons
+          lang={lang}
+          muted={profile.muted}
+          hapticsEnabled={profile.hapticsEnabled}
+          onToggleLang={onToggleLang}
+          onToggleHaptics={onToggleHaptics}
+          onToggleMute={onToggleMute}
+          responsive
+          className="gap-1.5 lg:gap-2"
+        />
+        <button
+          type="button"
+          onClick={() => setDesktopMenuOpen((o) => !o)}
+          aria-label={lang === 'pt' ? 'Configurações de áudio' : 'Audio settings'}
+          title={lang === 'pt' ? 'Configurações de áudio' : 'Audio settings'}
+          aria-expanded={desktopMenuOpen}
+          className="comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5 lg:p-2 cursor-pointer"
+        >
+          {desktopMenuOpen ? <X className="w-4 h-4 text-[#0d261e]" /> : <Settings className="w-4 h-4 text-emerald-700" />}
+        </button>
+
+        {desktopMenuOpen && (
+          <>
+            <button
+              type="button"
+              aria-label={lang === 'pt' ? 'Fechar' : 'Close'}
+              onClick={() => setDesktopMenuOpen(false)}
+              className="fixed inset-0 z-20 cursor-default"
+            />
+            <div className="absolute right-0 top-full mt-2 z-30 w-72">
+              <div className="comic-panel rounded-2xl overflow-hidden text-left animate-modal-pop">
+                <div className="comic-azulejo-strip" />
+                <div className="p-3 space-y-2">
+                  <VolumeSliders
+                    lang={lang}
+                    musicVolume={profile.musicVolume}
+                    sfxVolume={profile.sfxVolume}
+                    muted={profile.muted}
+                    onChangeMusicVolume={onChangeMusicVolume}
+                    onChangeSfxVolume={onChangeSfxVolume}
+                    compact
+                  />
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 
@@ -443,6 +488,15 @@ export function TitleScreen({
                       className="gap-2"
                     />
                   </div>
+                  <VolumeSliders
+                    lang={lang}
+                    musicVolume={profile.musicVolume}
+                    sfxVolume={profile.sfxVolume}
+                    muted={profile.muted}
+                    onChangeMusicVolume={onChangeMusicVolume}
+                    onChangeSfxVolume={onChangeSfxVolume}
+                    compact
+                  />
                 </div>
               </div>
             )}

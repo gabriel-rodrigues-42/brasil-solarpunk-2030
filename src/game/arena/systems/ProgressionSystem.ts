@@ -44,6 +44,30 @@ export class ProgressionSystem {
     return this.s.passedLaws.includes(evo.requiredLaw) || (this.s.passiveLevels[evo.pairedPassive] ?? 0) > 0;
   }
 
+  /** Owned max-level unevolved weapons that will evolve immediately upon taking this passive. */
+  weaponsCompletedByPassive(passiveId: PassiveId): WeaponId[] {
+    return WEAPONS.filter(
+      (w) =>
+        w.evolution &&
+        !this.s.evolvedWeapons.has(w.id) &&
+        (this.s.weaponLevels[w.id] ?? 0) >= w.maxLevel &&
+        w.evolution.pairedPassive === passiveId &&
+        !this.canEvolve(w.evolution),
+    ).map((w) => w.id);
+  }
+
+  /** Owned max-level unevolved weapons that will evolve immediately upon passing this law. */
+  weaponsCompletedByLaw(lawId: LawId): WeaponId[] {
+    return WEAPONS.filter(
+      (w) =>
+        w.evolution &&
+        !this.s.evolvedWeapons.has(w.id) &&
+        (this.s.weaponLevels[w.id] ?? 0) >= w.maxLevel &&
+        w.evolution.requiredLaw === lawId &&
+        !this.canEvolve(w.evolution),
+    ).map((w) => w.id);
+  }
+
   /**
    * Baú do Mandato: the boss payoff. Spends `CHEST_LEVELS` level-ups on the highest-level
    * owned weapons (so builds focus instead of spreading), and if a weapon is maxed but missing
@@ -296,9 +320,15 @@ export class ProgressionSystem {
       const options = Phaser.Utils.Array.Shuffle([...remaining])
         .slice(0, 3)
         .map((l) => l.id);
+      const lawCompletesEvolutions: Partial<Record<LawId, WeaponId[]>> = {};
+      for (const lId of options) {
+        const evos = this.weaponsCompletedByLaw(lId);
+        if (evos.length > 0) lawCompletesEvolutions[lId] = evos;
+      }
       const payload: ChoiceModalPayload = {
         kind: 'law',
         lawOptions: options,
+        lawCompletesEvolutions,
         rerollCost,
         canReroll: remaining.length > 3 && this.s.gratitude >= this.getLawCost() + rerollCost,
         gratitude: this.s.gratitude,
@@ -528,7 +558,15 @@ export class ProgressionSystem {
     return PASSIVES.flatMap((p) => {
       const cur = this.s.passiveLevels[p.id] ?? 0;
       if ((cur === 0 && slotsFull) || cur >= p.maxLevel) return [];
-      return [{ passiveId: p.id, nextLevel: cur + 1, isNew: cur === 0 }];
+      const completesEvolutions = this.weaponsCompletedByPassive(p.id);
+      return [
+        {
+          passiveId: p.id,
+          nextLevel: cur + 1,
+          isNew: cur === 0,
+          ...(completesEvolutions.length > 0 ? { completesEvolutions } : {}),
+        },
+      ];
     });
   }
 

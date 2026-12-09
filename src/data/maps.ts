@@ -199,6 +199,7 @@ export const ENDING_PANELS = [1, 2, 3, 4].map((n) => assetUrl(`${C}ending_panel_
 export const SHARED_REWARD_ART: MapArtFile[] = [
   { key: 'fire_water_curtain', path: assetUrl(`${F}proj_water_curtain.webp`) },
   { key: 'fire_water_bomber', path: assetUrl(`${F}weapon_aviao_tanque.webp`) },
+  { key: 'fire_water_splash', path: assetUrl(`${F}fx_water_splash.webp`) },
 ];
 
 const R = '/assets/maps/river/';

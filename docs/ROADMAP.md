@@ -454,6 +454,22 @@ Implements backlog items **1, 3, and 7** from [PERF_AUDIT_2026-12-09.md](PERF_AU
 
 ---
 
+## v6.3 Backlog B (`v6.3-backlog-b`, 2026-12-09)
+
+Implements backlog items **2 and 10** from [PERF_AUDIT_2026-12-09.md](PERF_AUDIT_2026-12-09.md) with zero other gameplay/balance changes:
+
+- **Item 2 — Reward-weapon evolutions + recipe hints:**
+  - **Avião-Tanque** (`aviao_tanque`, Map 3 reward) → **Esquadrilha da Chuva / Rain Squadron** (`pairedPassive: 'colete'`, `requiredLaw: 'energia_solar'` — *Cidade Esponja & Energia Limpa*): launches two crossing water bombers in an X through the target each strafe and leaves 4 s rain puddles along their flight lines that slow enemies (−40%) and extinguish Map 3 `FireSystem` fire cells. Reuses `fire_water_bomber`, `fire_water_curtain`, `fire_water_splash`, and a single batched ground-level `rainPuddleGfx` layer.
+  - **Caneta da Reforma** (`caneta_reforma`, Map 4 reward) → **Canetada Final / Final Stamp** (`pairedPassive: 'espirito_mutirao'`, `requiredLaw: 'cartorio_digital'` — *Cartório Digital*): stamps the 2 densest enemy clusters per cast, roots enemies for `1.1 s` (up from `0.55 s`), and awards extra Gratitude on kills through `addGratitude()` so the active combo multiplier applies.
+  - Both weapons integrate with law evolution callouts (`src/data/laws.ts`), Mandate Chest evolution catalysts, and evolution UI across HUD/Pause/GameOver.
+  - **Recipe hints:** `ChoiceModal` gives any weapon, passive, or law card that completes an evolution recipe a gold glow (`comic-card-evolve` + `animate-gold-glow`) and a `"★ Completa evolução!" / "★ Completes an evolution!"` tag; `PauseModal` displays a compact ≥11 px evolution recipe checklist (`Nv 5 ✓/✗ · [passive icon] ✓/✗ · 📜 law ✓/✗`) with the evolution name under each owned weapon without overflow at `430×932`.
+- **Item 10 — Audio feel (`src/services/audio.ts`):**
+  - Replaced `setInterval`-driven groove playback with a Web Audio lookahead scheduler (`100 ms` lookahead against `AudioContext.currentTime`, `25 ms` tick) preserving all 4 map grooves (`baiao`, `carimbo`, `boi`, `marcha`) with zero tempo drift and clean background-tab recovery.
+  - Added a dynamic **boss percussion layer** (heavier surdo + caixa pattern) routed through a dedicated `bossLayerGain` that fades in over `~1 s` while a boss or boss arena lock is active and fades out over `~2 s` after the boss dies, cleanly respecting pause/resume and mute.
+  - Added separate persisted **Music** and **Effects** volume sliders (`0–100%`, safe defaults `100` in `storage.ts`) inside `PauseModal` and the Title Screen settings/gear menus on both phone and desktop, behind the existing master mute toggle and `?mute=1` lock.
+
+---
+
 ## Not now
 
 - Accounts, cloud saves, cookies. They would break the "no login, no cookies" promise.
