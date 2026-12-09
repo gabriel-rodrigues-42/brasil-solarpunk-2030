@@ -39,6 +39,8 @@ export class PlayerSystem {
     }
   }
 
+  private burnComboLockUntil = 0;
+
   /** OLÉ! perfect dodge (v6.2): bullet graze or melee contact within 0.2 s of dash start. Max once per dash. */
   triggerOle() {
     if (this.s.dashDodgeShown) return;
@@ -92,7 +94,12 @@ export class PlayerSystem {
   /** Map 3 fire: a steady burn (no hit-stop, shake or invulnerability window). */
   burnPlayer(amount: number, sourcePt: string, sourceEn: string) {
     if (this.s.shieldSec > 0) return;
-    this.s.stepComboDown();
+    // A burn is many small ticks: it costs one combo step per 2 s of standing in it, not one per tick.
+    const now = this.s.time.now;
+    if (now >= this.burnComboLockUntil) {
+      this.s.stepComboDown();
+      this.burnComboLockUntil = now + 2000;
+    }
     this.s.hp = Math.max(0, this.s.hp - amount);
     this.s.lastDamageSourcePt = sourcePt;
     this.s.lastDamageSourceEn = sourceEn;
