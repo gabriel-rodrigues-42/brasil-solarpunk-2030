@@ -15,8 +15,9 @@ export const RUN_SEED: number | null = raw !== null && /^\d{1,10}$/.test(raw) ? 
 
 let source: () => number = Math.random;
 
-export function reseedRandom() {
-  source = RUN_SEED === null ? Math.random : createSeededRng(RUN_SEED);
+export function reseedRandom(overrideSeed?: number | null) {
+  const seed = overrideSeed ?? RUN_SEED;
+  source = seed === null ? Math.random : createSeededRng(seed);
 }
 
 /** Float in [0, 1). */

@@ -66,5 +66,6 @@ export default defineConfig({
   server: {
     port: 5173,
     allowedHosts: true,
+    ...(process.env.VITE_API_PROXY ? { proxy: { '/api': process.env.VITE_API_PROXY } } : {}),
   },
 });

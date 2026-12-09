@@ -39,6 +39,7 @@ import { MAX_PASSIVE_SLOTS } from '../../data/passives';
 import type { MedalId } from '../../data/medals';
 import { pactRewardMult, sanitizePacts, type PactId } from '../../data/pacts';
 import type { RelicId } from '../../data/relics';
+import { DAILY_DURATION_SEC, type DailyTwistId } from '../../data/dailyChallenge';
 
 export class ArenaScene extends Phaser.Scene {
   // Systems (src/game/arena/systems): behaviour lives there, run state lives here.
@@ -127,6 +128,12 @@ export class ArenaScene extends Phaser.Scene {
   startingWeapon: WeaponId = 'solar_pulse';
   /** Active hard-mode pacts for this run (v6.4). */
   activePacts: PactId[] = [];
+  /** Daily Challenge ("Desafio do Dia", v6.6) run state. */
+  isDaily = false;
+  dailyDayKey = '';
+  dailyTwists: DailyTwistId[] = [];
+  dailyDurationSec = DAILY_DURATION_SEC;
+  dailyIsPractice = false;
   /** Medals already earned (persisted + earned this run) to avoid duplicate emits. */
   earnedMedals = new Set<MedalId>();
   /** Tier-2 meta perk state for this run. */
@@ -459,13 +466,22 @@ export class ArenaScene extends Phaser.Scene {
     return this.activePacts.includes(id);
   }
 
+  hasDailyTwist(id: DailyTwistId): boolean {
+    return this.isDaily && this.dailyTwists.includes(id);
+  }
+
+  /** Boss arrival time multiplier (0.65 when Daily Challenge `early_bosses` twist is active). */
+  get bossTimeScale(): number {
+    return this.hasDailyTwist('early_bosses') ? 0.65 : 1;
+  }
+
   /** Additive score & gratitude multiplier from active hard-mode pacts (1.0 / 1.25 / 1.5 / 1.75). */
   get pactRewardMult(): number {
     return pactRewardMult(this.activePacts);
   }
 
   get enemySpeedPactMult(): number {
-    return this.hasPact('fast_enemies') ? 1.25 : 1;
+    return (this.hasPact('fast_enemies') ? 1.25 : 1) * (this.hasDailyTwist('fast_enemies') ? 1.2 : 1);
   }
 
   get bossHpPactMult(): number {
@@ -477,7 +493,9 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   get hazardSpeedPactMult(): number {
-    return this.hasPact('no_revive_hazards') ? 1.25 : 1;
+    const pactMult = this.hasPact('no_revive_hazards') ? 1.25 : 1;
+    const tideMult = this.hasDailyTwist('fast_tide') && this.mapDef.hazard === 'flood' ? 2 : 1;
+    return pactMult * tideMult;
   }
 
   /** Emits a medal unlock once per medal across the player's profile. */
@@ -871,19 +889,28 @@ export class ArenaScene extends Phaser.Scene {
     this.mapDef = map;
     soundEngine.stopMusic();
     soundEngine.setMusicStyle(map.music);
-    this.clearedMaps = [...(cfg.clearedMaps ?? [])];
+
+    // Daily Challenge (v6.6): equal baseline for every player — ignore Civic Hub upgrades, pacts & campaign ladder bonuses.
+    const daily = cfg.daily ?? null;
+    this.isDaily = daily !== null;
+    this.dailyDayKey = daily?.dayKey ?? '';
+    this.dailyTwists = daily ? [...daily.twists] : [];
+    this.dailyDurationSec = daily?.durationSec ?? DAILY_DURATION_SEC;
+    this.dailyIsPractice = daily?.isPractice ?? false;
+
+    this.clearedMaps = this.isDaily ? [] : [...(cfg.clearedMaps ?? [])];
     this.allyPool = allyPool(this.clearedMaps);
-    this.activePacts = sanitizePacts(cfg.activePacts);
+    this.activePacts = this.isDaily ? [] : sanitizePacts(cfg.activePacts);
     this.earnedMedals = new Set(cfg.earnedMedals ?? []);
     this.applyGroundSkin();
-    reseedRandom();
+    reseedRandom(daily ? daily.seed : null);
     soundEngine.unlock();
     this.lang = cfg.lang;
     this.cosmetic = cfg.cosmetic;
     this.applyCosmeticTint();
     this.citySlug = cfg.citySlug;
     this.cityName = cfg.cityName;
-    this.citySeed = cfg.citySeed;
+    this.citySeed = daily ? daily.seed : cfg.citySeed;
     this.reduceShake = cfg.reduceShake;
     this.autoUpgrade = cfg.autoUpgrade;
     this.autoUpgradeToast = null;
@@ -899,15 +926,15 @@ export class ArenaScene extends Phaser.Scene {
     this.world.buildCityLayout(this.citySeed);
     this.hazard.reset(this.citySeed);
 
-    // Apply permanent Projetos de Bairro meta perks (Tier 1 & Tier 2)
-    const clinicLv = cfg.metaLevels.solar_clinic ?? 0;
-    const magnetLv = cfg.metaLevels.community_magnet ?? 0;
-    const seedLv = cfg.metaLevels.civic_seed ?? 0;
-    const bikeLv = cfg.metaLevels.express_bike ?? 0;
-    const freeRerollLv = cfg.metaLevels.free_reroll ?? 0;
-    const extraCardLv = cfg.metaLevels.extra_card ?? 0;
-    const startingAllyLv = cfg.metaLevels.starting_ally ?? 0;
-    const cheaperLawsLv = cfg.metaLevels.cheaper_laws ?? 0;
+    // Apply permanent Projetos de Bairro meta perks (disabled in Daily Challenge so scores are fair).
+    const clinicLv = this.isDaily ? 0 : cfg.metaLevels.solar_clinic ?? 0;
+    const magnetLv = this.isDaily ? 0 : cfg.metaLevels.community_magnet ?? 0;
+    const seedLv = this.isDaily ? 0 : cfg.metaLevels.civic_seed ?? 0;
+    const bikeLv = this.isDaily ? 0 : cfg.metaLevels.express_bike ?? 0;
+    const freeRerollLv = this.isDaily ? 0 : cfg.metaLevels.free_reroll ?? 0;
+    const extraCardLv = this.isDaily ? 0 : cfg.metaLevels.extra_card ?? 0;
+    const startingAllyLv = this.isDaily ? 0 : cfg.metaLevels.starting_ally ?? 0;
+    const cheaperLawsLv = this.isDaily ? 0 : cfg.metaLevels.cheaper_laws ?? 0;
 
     this.freeRerollsLeft = freeRerollLv;
     this.levelUpCardCount = 3 + (extraCardLv > 0 ? 1 : 0);
@@ -923,7 +950,8 @@ export class ArenaScene extends Phaser.Scene {
     this.playerVx = 0;
     this.playerVy = 0;
 
-    this.maxHp = 130 + clinicLv * 15;
+    const baseMaxHp = 130 + clinicLv * 15;
+    this.maxHp = this.hasDailyTwist('glass_cannon') ? Math.round(baseMaxHp * 0.75) : baseMaxHp;
     this.hp = this.maxHp;
     this.shieldSec = 2.6;
     this.invulnMs = 0;
@@ -931,15 +959,16 @@ export class ArenaScene extends Phaser.Scene {
     this.xp = 0;
     this.xpToNext = 55;
     this.level = 1;
-    this.gratitude = seedLv * 10;
-    this.gratitudeEarned = seedLv * 10;
+    const startGrat = this.hasDailyTwist('civic_windfall') ? 130 : seedLv * 10;
+    this.gratitude = startGrat;
+    this.gratitudeEarned = startGrat;
     this.solarpunkPct = map.startPct;
     this.world.updateAtmosphere(map.startPct);
     this.reachedSolarpunk100 = false;
     this.victoryOffered = false;
     this.victoryHold = false;
     this.endlessMode = false;
-    this.freeMandate = Boolean(cfg.freeMandate);
+    this.freeMandate = this.isDaily ? false : Boolean(cfg.freeMandate);
     this.overtimeSteps = 0;
     this.overtimeBank = 0;
     this.hintText = null;
@@ -969,11 +998,11 @@ export class ArenaScene extends Phaser.Scene {
     this.fixSpeedMult = 1 + magnetLv * 0.08;
     this.magnetMult = 1 + magnetLv * 0.18;
     this.enemySlowPct = 0;
-    this.fireRateMult = 1;
+    this.fireRateMult = this.hasDailyTwist('glass_cannon') ? 1.15 : 1;
     this.moveSpeedMult = 1 + bikeLv * 0.05;
     this.dashCooldownMaxMs = Math.round(BASE_DASH_COOLDOWN_MS * Math.pow(0.9, bikeLv));
     this.dashShockwave = false;
-    this.damageMult = damageBonusFor(this.clearedMaps);
+    this.damageMult = damageBonusFor(this.clearedMaps) * (this.hasDailyTwist('glass_cannon') ? 1.25 : 1);
     this.xpMult = 1;
     this.hpRegenPerSec = 0;
     this.extraProjectiles = 0;
@@ -1105,7 +1134,7 @@ export class ArenaScene extends Phaser.Scene {
     this.paused = this.victoryHold;
   }
 
-  finalizeRun(isVictoryEnd: boolean) {
+  finalizeRun(isVictoryEnd: boolean, dailyFinishedByTime = false) {
     this.running = false;
     this.victoryHold = false;
     this.paused = false;
@@ -1113,8 +1142,9 @@ export class ArenaScene extends Phaser.Scene {
     this.joyGfx.clear();
     soundEngine.setBossActive(false, true);
     soundEngine.stopMusic();
+    if (dailyFinishedByTime) soundEngine.playLawPassed();
 
-    const summary = this.hud.buildRunSummary(isVictoryEnd);
+    const summary = this.hud.buildRunSummary(isVictoryEnd, dailyFinishedByTime);
     track('arsenal', {
       t: Math.round(this.timeSurvivedSec),
       victory: isVictoryEnd,
@@ -1175,6 +1205,11 @@ export class ArenaScene extends Phaser.Scene {
 
     if (this.oleBurstMs > 0) this.oleBurstMs = Math.max(0, this.oleBurstMs - rawDtMs);
     this.timeSurvivedSec += dtSec;
+    if (this.isDaily && this.timeSurvivedSec >= this.dailyDurationSec) {
+      this.timeSurvivedSec = this.dailyDurationSec;
+      this.finalizeRun(true, true);
+      return;
+    }
     if (this.freeMandate && this.timeSurvivedSec >= 300) this.checkMedal('free_mandate_5m');
     this.mandate.advanceThreat(dtSec);
     this.score += dtSec * 4 * this.comboMult * this.pactRewardMult;

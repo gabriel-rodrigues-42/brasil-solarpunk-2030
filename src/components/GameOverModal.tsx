@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { ComicModal } from './ComicModal';
-import { Download, RotateCcw, Home, Share2, Trophy, Check, Sparkles } from 'lucide-react';
+import { Download, RotateCcw, Home, Share2, Trophy, Check, Sparkles, Calendar, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
 import type { RunSummary } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { leaderboardService, type LeaderboardEntry } from '../services/leaderboard';
 import { formatTime, generateShareCardDataUrl, shareRunWithCard, formatScore } from '../services/shareCard';
+import { DAILY_TWISTS_BY_ID, formatDayLabel, getDailyDayKey } from '../data/dailyChallenge';
+import { getCurrentDailyNickname, type DailyRunResolution } from '../services/dailyService';
+import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
 import { LAWS_BY_ID } from '../data/laws';
 import {
   GratitudeCrestIcon,
@@ -31,6 +34,10 @@ interface GameOverModalProps {
   onBackToTitle: () => void;
   /** The map "Play again" will start (it can differ from the one just played after a clear). */
   nextMapLabel: string;
+  /** Daily Challenge resolution & nickname controls when summary.isDaily is true (v6.6). */
+  dailyResolution?: DailyRunResolution | null;
+  dailyNicknameSeed?: number;
+  onRerollDailyNickname?: () => void;
 }
 
 export function GameOverModal({
@@ -44,6 +51,9 @@ export function GameOverModal({
   onOpenCivicHub,
   onBackToTitle,
   nextMapLabel,
+  dailyResolution = null,
+  dailyNicknameSeed = 0,
+  onRerollDailyNickname,
 }: GameOverModalProps) {
   const [name, setName] = useState(defaultPlayerName);
   const [saved, setSaved] = useState(false);
@@ -51,7 +61,12 @@ export function GameOverModal({
   const [cardUrl, setCardUrl] = useState<string>('');
   const [displayScore, setDisplayScore] = useState(0);
 
-  const isNewRecord = summary.score > previousBestScore && summary.score > 0;
+  const isDaily = Boolean(summary.isDaily);
+  const dailyDayKey = summary.dailyDayKey ?? getDailyDayKey();
+  const isDailyFinish = isDaily && Boolean(summary.dailyFinishedByTime);
+  const isDailyPractice = isDaily && (dailyResolution ? dailyResolution.isPractice : Boolean(summary.dailyIsPractice));
+  const dailyNickname = dailyResolution?.attempt.nickname ?? getCurrentDailyNickname(dailyNicknameSeed);
+  const isNewRecord = !isDaily && summary.score > previousBestScore && summary.score > 0;
   const onEnter = useCallback(
     (e: KeyboardEvent) => {
       // Only when this is the only modal (not while How to Play / Civic Hub is on top).
@@ -79,13 +94,16 @@ export function GameOverModal({
   }, [summary.score]);
 
   useEffect(() => {
-    void leaderboardService.getTopEntries(5, summary.mapId).then(setEntries);
-  }, []);
+    if (!isDaily) {
+      void leaderboardService.getTopEntries(5, summary.mapId).then(setEntries);
+    }
+  }, [isDaily, summary.mapId]);
 
   useEffect(() => {
-    const url = generateShareCardDataUrl(summary, name.trim(), realDeedsCount, lang);
+    const shareName = isDaily ? dailyNickname : name.trim();
+    const url = generateShareCardDataUrl(summary, shareName, realDeedsCount, lang);
     setCardUrl(url);
-  }, [summary, name, realDeedsCount, lang]);
+  }, [summary, name, realDeedsCount, lang, isDaily, dailyNickname]);
 
   const handleSave = async () => {
     const clean = name.trim() || (lang === 'pt' ? 'Cidadão Solarpunk' : 'Solarpunk Citizen');
@@ -114,20 +132,36 @@ export function GameOverModal({
   };
 
   const handleShare = () => {
-    void shareRunWithCard(summary, name.trim(), cardUrl, lang);
+    void shareRunWithCard(summary, isDaily ? dailyNickname : name.trim(), cardUrl, lang);
   };
 
-  const titleText = summary.isVictoryEnd
-    ? tText(UI_STRINGS.solarpunkVictoryTitle, lang)
-    : tText(UI_STRINGS.runOverTitle, lang);
+  const titleText = isDaily
+    ? isDailyFinish
+      ? lang === 'pt'
+        ? 'DESAFIO DO DIA CONCLUÍDO!'
+        : 'DAILY CHALLENGE COMPLETE!'
+      : lang === 'pt'
+        ? 'DESAFIO DO DIA ENCERRADO'
+        : 'DAILY CHALLENGE ENDED'
+    : summary.isVictoryEnd
+      ? tText(UI_STRINGS.solarpunkVictoryTitle, lang)
+      : tText(UI_STRINGS.runOverTitle, lang);
 
-  const subText = summary.isVictoryEnd
-    ? lang === 'pt'
-      ? `Transformamos ${summary.cityName} em 100% Solarpunk!${summary.overtimeBank > 0 ? ` Prorrogação: +${summary.overtimeBank} pts no banco.` : ''} Compartilhe seu card e desafie amigos.`
-      : `We transformed ${summary.cityName} into 100% Solarpunk!${summary.overtimeBank > 0 ? ` Overtime: +${summary.overtimeBank} pts banked.` : ''} Share your card & challenge friends.`
-    : lang === 'pt'
-      ? `Derrubado por: ${summary.causeOfDeathPt}. Cada reforma deixou ${summary.cityName} mais Solarpunk!`
-      : `Defeated by: ${summary.causeOfDeathEn}. Every reform brought ${summary.cityName} closer to Solarpunk!`;
+  const subText = isDaily
+    ? isDailyFinish
+      ? lang === 'pt'
+        ? `Você completou os 5:00 do Desafio do Dia em ${summary.cityName}!`
+        : `You finished all 5:00 of the Daily Challenge in ${summary.cityName}!`
+      : lang === 'pt'
+        ? `Derrubado por: ${summary.causeOfDeathPt} em ${formatTime(summary.timeSurvivedSec)}.`
+        : `Defeated by: ${summary.causeOfDeathEn} at ${formatTime(summary.timeSurvivedSec)}.`
+    : summary.isVictoryEnd
+      ? lang === 'pt'
+        ? `Transformamos ${summary.cityName} em 100% Solarpunk!${summary.overtimeBank > 0 ? ` Prorrogação: +${summary.overtimeBank} pts no banco.` : ''} Compartilhe seu card e desafie amigos.`
+        : `We transformed ${summary.cityName} into 100% Solarpunk!${summary.overtimeBank > 0 ? ` Overtime: +${summary.overtimeBank} pts banked.` : ''} Share your card & challenge friends.`
+      : lang === 'pt'
+        ? `Derrubado por: ${summary.causeOfDeathPt}. Cada reforma deixou ${summary.cityName} mais Solarpunk!`
+        : `Defeated by: ${summary.causeOfDeathEn}. Every reform brought ${summary.cityName} closer to Solarpunk!`;
 
   return (
     <ComicModal
@@ -138,11 +172,25 @@ export function GameOverModal({
         {/* Illustrated Gabriel Victory / Resolute Comic Header */}
         <div className="flex items-center gap-3">
           <HeroPortraitBadge
-            mood={summary.isVictoryEnd ? 'victory' : 'resolute'}
+            mood={isDaily ? (isDailyFinish ? 'victory' : 'resolute') : summary.isVictoryEnd ? 'victory' : 'resolute'}
             className="w-20 h-20 sm:w-24 sm:h-24"
           />
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
+              {isDaily && (
+                <span className="inline-flex items-center gap-1 rounded-lg bg-[#fde047] border-2 border-[#0d261e] px-2 py-0.5 text-[10px] font-black text-[#0d261e]">
+                  <Calendar className="w-3 h-3" />
+                  {formatDayLabel(dailyDayKey, lang)}
+                </span>
+              )}
+              {isDailyPractice && (
+                <span
+                  data-daily-practice-badge
+                  className="inline-flex items-center gap-1 rounded-lg bg-sky-200 border-2 border-[#0d261e] px-2 py-0.5 text-[10px] font-black uppercase text-[#0d261e]"
+                >
+                  {lang === 'pt' ? 'TREINO' : 'PRACTICE'}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-200 border-2 border-[#0d261e] px-2 py-0.5 text-[11px] font-black text-[#0d261e]">
                 <SolarpunkSunIcon className="w-3.5 h-3.5" />
                 {summary.cityName} • {Math.round(summary.solarpunkPct)}%
@@ -157,7 +205,7 @@ export function GameOverModal({
 
             <div
               className={`${
-                summary.isVictoryEnd ? 'comic-ribbon-gold' : 'comic-ribbon-crimson'
+                (isDaily ? isDailyFinish : summary.isVictoryEnd) ? 'comic-ribbon-gold' : 'comic-ribbon-crimson'
               } rounded-xl px-3 py-0.5 text-lg sm:text-xl font-display leading-tight`}
             >
               {titleText}
@@ -168,6 +216,94 @@ export function GameOverModal({
             </div>
           </div>
         </div>
+
+        {/* Daily Challenge Submission / Practice Status Banner */}
+        {isDaily && (
+          <div className="space-y-2">
+            {isDailyPractice ? (
+              <div
+                data-daily-end-status="practice"
+                className="rounded-2xl border-[2.5px] border-[#0d261e] bg-sky-100 shadow-[0_3px_0_#0d261e] px-3 py-2.5 space-y-1"
+              >
+                <div className="text-xs font-black text-sky-950 uppercase tracking-wide">
+                  🏋️ {lang === 'pt' ? 'Corrida de Treino — não enviada ao ranking' : 'Practice Run — not submitted'}
+                </div>
+                {dailyResolution && (
+                  <div className="text-[11px] font-extrabold text-[#153c2e]">
+                    {lang === 'pt'
+                      ? `Sua pontuação oficial de hoje (${dailyResolution.attempt.nickname}): ${formatScore(dailyResolution.attempt.score, lang)} pts${dailyResolution.attempt.rank ? ` (#${dailyResolution.attempt.rank})` : ''}.`
+                      : `Your official score today (${dailyResolution.attempt.nickname}): ${formatScore(dailyResolution.attempt.score, lang)} pts${dailyResolution.attempt.rank ? ` (#${dailyResolution.attempt.rank})` : ''}.`}
+                  </div>
+                )}
+              </div>
+            ) : !dailyResolution ? (
+              <div
+                data-daily-end-status="submitting"
+                className="rounded-2xl border-[2.5px] border-[#0d261e] bg-amber-100 shadow-[0_3px_0_#0d261e] px-3 py-2 text-xs font-black text-[#0d261e] animate-pulse"
+              >
+                {lang === 'pt' ? 'Enviando sua pontuação oficial do dia...' : 'Submitting your official daily score...'}
+              </div>
+            ) : dailyResolution.submitState === 'submitted' || dailyResolution.submitState === 'duplicate' ? (
+              <div
+                data-daily-end-status="submitted"
+                className="rounded-2xl border-[2.5px] border-[#0d261e] bg-emerald-200 shadow-[0_3px_0_#0d261e] px-3 py-2.5 flex items-center justify-between gap-2 flex-wrap"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-800 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-[#0d261e]">
+                      {lang === 'pt' ? 'Pontuação oficial enviada!' : 'Official score submitted!'}
+                    </div>
+                    <div className="text-[11px] font-extrabold text-emerald-950 truncate">
+                      {dailyResolution.attempt.nickname} • {formatScore(dailyResolution.attempt.score, lang)} pts
+                    </div>
+                  </div>
+                </div>
+                {dailyResolution.attempt.rank !== null && (
+                  <span className="rounded-xl bg-[#0d261e] text-[#fde047] px-2.5 py-1 font-display text-base tabular-nums shrink-0">
+                    #{dailyResolution.attempt.rank}
+                    {dailyResolution.attempt.total ? ` / ${dailyResolution.attempt.total}` : ''}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div
+                data-daily-end-status="offline"
+                className="rounded-2xl border-[2.5px] border-[#0d261e] bg-amber-100 shadow-[0_3px_0_#0d261e] px-3 py-2 flex items-start gap-2 text-xs font-extrabold text-amber-950"
+              >
+                <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-800" />
+                <span>
+                  {lang === 'pt'
+                    ? `Resultado oficial salvo localmente (${formatScore(dailyResolution.attempt.score, lang)} pts) — será enviado automaticamente quando voltar a ficar online.`
+                    : `Official result saved locally (${formatScore(dailyResolution.attempt.score, lang)} pts) — will submit automatically when online.`}
+                </span>
+              </div>
+            )}
+
+            {/* Twists & Fairness Baseline */}
+            {summary.dailyTwists && summary.dailyTwists.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {summary.dailyTwists.map((tId) => {
+                  const tw = DAILY_TWISTS_BY_ID[tId];
+                  return (
+                    <span
+                      key={tId}
+                      title={tText(tw.description, lang)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#0d261e]/35 bg-amber-100 px-2 py-0.5 text-[10px] font-black text-[#0d261e]"
+                    >
+                      <span aria-hidden>{tw.icon}</span>
+                      <span>{tText(tw.name, lang)}</span>
+                    </span>
+                  );
+                })}
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2b5244]">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                  {lang === 'pt' ? 'Base igual (sem melhorias do Bairro)' : 'Equal baseline (no Civic Hub perks)'}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Banked Meta-Progression Reward Banner */}
         <div className="rounded-2xl bg-[#fef3c7] border-[2.5px] border-[#0d261e] shadow-[0_3px_0_#0d261e] px-3 py-2 flex items-center justify-between text-xs">
@@ -294,7 +430,17 @@ export function GameOverModal({
 
         <FeedbackPanel lang={lang} where="gameover" runSec={summary.timeSurvivedSec} score={summary.score} />
 
-        {/* Save to Ranking */}
+        {/* Daily Challenge Global Leaderboard OR Campaign Local Ranking */}
+        {isDaily ? (
+          <DailyLeaderboardPanel
+            dayKey={dailyDayKey}
+            lang={lang}
+            nicknameSeed={dailyNicknameSeed}
+            onRerollNickname={onRerollDailyNickname ?? (() => {})}
+            refreshToken={dailyResolution ? 1 : 0}
+            compact
+          />
+        ) : (
         <div className="comic-stat-box rounded-2xl p-3 space-y-2 bg-[#fffdf7]">
           <div className="text-xs font-black text-[#0d261e] flex items-center gap-1.5">
             <Trophy className="w-4 h-4 text-amber-600" />
@@ -343,6 +489,7 @@ export function GameOverModal({
             </div>
           )}
         </div>
+        )}
 
         {/* Share & PNG Card */}
         <div className="grid grid-cols-2 gap-2">
@@ -374,7 +521,13 @@ export function GameOverModal({
         >
           <RotateCcw className="w-5 h-5 shrink-0" />
           <span className="flex flex-col items-start leading-tight min-w-0">
-            <span>{tText(UI_STRINGS.playAgain, lang)}</span>
+            <span>
+              {isDaily
+                ? lang === 'pt'
+                  ? 'Treinar Novamente'
+                  : 'Practice Again'
+                : tText(UI_STRINGS.playAgain, lang)}
+            </span>
             <span className="text-[11px] font-black opacity-75 truncate max-w-full">{nextMapLabel}</span>
           </span>
           <KeyCap className="ml-1">Enter</KeyCap>

@@ -28,6 +28,21 @@ import { META_UPGRADES, getMetaUpgradeCost, isMetaUpgradeUnlocked, type MetaUpgr
 import { MEDALS_BY_ID, type MedalDef, type MedalId } from './data/medals';
 import { crownsText, pactBonusPct, type PactId } from './data/pacts';
 import { getDailyCitySeed, parseChallengeFromUrl } from './data/dailyCities';
+import {
+  DAILY_DAY_RE,
+  getDailyChallengeForDay,
+  getDailyDayKey,
+} from './data/dailyChallenge';
+import {
+  fetchDailyLeaderboard,
+  getLocalDailyAttempt,
+  hasPlayedDailyToday,
+  onDailyChange,
+  resolveFinishedDailyRun,
+  retryPendingDailySubmissions,
+  type DailyRunResolution,
+  type LocalDailyAttempt,
+} from './services/dailyService';
 
 const GameHud = lazy(() => import('./components/GameHud').then((m) => ({ default: m.GameHud })));
 const ChoiceModal = lazy(() => import('./components/ChoiceModal').then((m) => ({ default: m.ChoiceModal })));
@@ -37,6 +52,9 @@ const GameOverModal = lazy(() => import('./components/GameOverModal').then((m) =
 const CivicHubModal = lazy(() => import('./components/CivicHubModal').then((m) => ({ default: m.CivicHubModal })));
 const HowToPlayModal = lazy(() => import('./components/HowToPlayModal').then((m) => ({ default: m.HowToPlayModal })));
 const RunHistoryModal = lazy(() => import('./components/RunHistoryModal').then((m) => ({ default: m.RunHistoryModal })));
+const DailyLeaderboardModal = lazy(() =>
+  import('./components/DailyLeaderboardModal').then((m) => ({ default: m.DailyLeaderboardModal })),
+);
 
 type ScreenState = 'title' | 'playing' | 'gameover';
 
@@ -116,6 +134,33 @@ export function App() {
   const [civicHubOpen, setCivicHubOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [dailyLeaderboardOpen, setDailyLeaderboardOpen] = useState(false);
+  const [dailyResolution, setDailyResolution] = useState<DailyRunResolution | null>(null);
+  const activeRunModeRef = useRef<'campaign' | 'daily'>('campaign');
+
+  // Daily Challenge day key (rolls over at midnight America/Sao_Paulo; dev `?dailyDay=YYYY-MM-DD` override)
+  const devDailyDay = useMemo(() => {
+    if (!import.meta.env.DEV) return null;
+    const raw = new URLSearchParams(location.search).get('dailyDay');
+    return raw && DAILY_DAY_RE.test(raw) ? raw : null;
+  }, []);
+  const [dailyDayKey, setDailyDayKey] = useState<string>(() => devDailyDay ?? getDailyDayKey());
+  const dailyChallenge = useMemo(() => getDailyChallengeForDay(dailyDayKey), [dailyDayKey]);
+  const [dailyAttempt, setDailyAttempt] = useState<LocalDailyAttempt | null>(() => getLocalDailyAttempt(dailyDayKey));
+
+  useEffect(() => {
+    if (devDailyDay) return;
+    const id = window.setInterval(() => {
+      const next = getDailyDayKey();
+      setDailyDayKey((cur) => (cur === next ? cur : next));
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [devDailyDay]);
+
+  useEffect(() => {
+    setDailyAttempt(getLocalDailyAttempt(dailyDayKey));
+    return onDailyChange(() => setDailyAttempt(getLocalDailyAttempt(dailyDayKey)));
+  }, [dailyDayKey]);
 
   // Medal toast queue (compact in-run banner in GameHud) + atomic refs so medals never double-award.
   const [medalToast, setMedalToast] = useState<MedalDef | null>(null);
@@ -142,10 +187,16 @@ export function App() {
     };
   }, []);
 
-  // Upload any runs saved while offline.
+  // Upload any runs or offline daily submissions saved while offline.
   useEffect(() => {
     void syncPending();
-  }, []);
+    void retryPendingDailySubmissions().then(() => {
+      // Refresh caller's rank quietly on load if they already played today.
+      if (getLocalDailyAttempt(dailyDayKey)) {
+        void fetchDailyLeaderboard(dailyDayKey, false);
+      }
+    });
+  }, [dailyDayKey]);
 
   const updateProfile = useCallback((updater: (prev: PlayerProfile) => PlayerProfile) => {
     setProfile((prev) => {
@@ -299,6 +350,21 @@ export function App() {
           window.setTimeout(() => setAutoStart((n) => n + 1), 0);
         }
         recordRun(runSummary, runSummary.mapId);
+
+        if (runSummary.isDaily) {
+          setDailyResolution(null);
+          void resolveFinishedDailyRun(runSummary, profileRef.current.dailyNicknameSeed).then((res) => {
+            setDailyResolution(res);
+          });
+          // Daily runs do NOT change campaign unlocks, clearedMaps, bestScore, crowns, or clear medals.
+          updateProfile((prev) => ({
+            ...prev,
+            totalProblemsFixed: prev.totalProblemsFixed + runSummary.problemsFixed,
+            metaGratitude: prev.metaGratitude + runSummary.metaGratitudeAwarded,
+          }));
+          return;
+        }
+
         const clearedThisRun = runSummary.isVictoryEnd || runSummary.reachedSolarpunk100;
         const earnedCrowns = clearedThisRun ? runSummary.activePacts.length : 0;
         updateProfile((prev) => {
@@ -341,6 +407,7 @@ export function App() {
   const effectiveStarter = resolveStarterWeapon(profile.selectedStarter, effectiveClearedMaps);
 
   const startRun = () => {
+    activeRunModeRef.current = 'campaign';
     soundEngine.unlock();
     soundEngine.playUiClick();
     haptics.trigger('tap');
@@ -350,6 +417,7 @@ export function App() {
     setRelicModal(null);
     setVictorySummary(null);
     setSummary(null);
+    setDailyResolution(null);
     setPaused(false);
     setScreen('playing');
     const curProfile = profileRef.current;
@@ -382,6 +450,72 @@ export function App() {
       pendingStartConfigRef.current = startConfig;
       ensureGame(map.id);
     }
+  };
+
+  const startDailyRun = () => {
+    activeRunModeRef.current = 'daily';
+    soundEngine.unlock();
+    soundEngine.playUiClick();
+    haptics.trigger('tap');
+    updateProfile((p) => ({ ...p, runsStarted: (p.runsStarted ?? 0) + 1 }));
+    setChoice(null);
+    setRelicModal(null);
+    setVictorySummary(null);
+    setSummary(null);
+    setDailyResolution(null);
+    setDailyLeaderboardOpen(false);
+    setPaused(false);
+    setScreen('playing');
+
+    const curProfile = profileRef.current;
+    const map = getMap(dailyChallenge.mapId);
+    const isPractice = hasPlayedDailyToday(dailyChallenge.dayKey);
+    track('daily_started', {
+      day: dailyChallenge.dayKey,
+      map: map.id,
+      starter: dailyChallenge.startingWeapon,
+      twists: dailyChallenge.twists.join(','),
+      practice: isPractice,
+    });
+
+    const startConfig: StartRunConfig = {
+      mapId: map.id,
+      clearedMaps: [],
+      cosmetic: curProfile.equippedCosmetic,
+      lang: curProfile.lang,
+      citySlug: map.id,
+      cityName: map.cityName,
+      citySeed: dailyChallenge.seed,
+      reduceShake: curProfile.reduceShake,
+      autoUpgrade: curProfile.autoUpgrade,
+      metaLevels: curProfile.metaLevels,
+      freeMandate: false,
+      startingWeapon: dailyChallenge.startingWeapon,
+      activePacts: [],
+      earnedMedals: [...earnedMedalsRef.current],
+      daily: {
+        dayKey: dailyChallenge.dayKey,
+        seed: dailyChallenge.seed,
+        twists: dailyChallenge.twists,
+        durationSec: dailyChallenge.durationSec,
+        isPractice,
+      },
+    };
+    if (sceneReadyRef.current) {
+      gameBus.emit('cmd:start', startConfig);
+    } else {
+      pendingStartConfigRef.current = startConfig;
+      ensureGame(map.id);
+    }
+  };
+
+  const handleRerollDailyNickname = () => {
+    soundEngine.playUiClick();
+    haptics.trigger('tap');
+    updateProfile((p) => ({
+      ...p,
+      dailyNicknameSeed: ((p.dailyNicknameSeed ?? 0) + 1) % 1_000_000,
+    }));
   };
   // The victory card's "Next map" button: once the finished run lands on the summary, start the next map.
   const [autoStart, setAutoStart] = useState(0);
@@ -605,6 +739,14 @@ export function App() {
           onOpenHistory={() => {
             haptics.trigger('tap');
             setHistoryOpen(true);
+          }}
+          dailyChallenge={dailyChallenge}
+          dailyAttempt={dailyAttempt}
+          onPlayDaily={startDailyRun}
+          onOpenDailyLeaderboard={() => {
+            soundEngine.playUiClick();
+            haptics.trigger('tap');
+            setDailyLeaderboardOpen(true);
           }}
           onHeroLoad={scheduleWarmup}
         />
@@ -851,7 +993,7 @@ export function App() {
           onSetUiSize={setUiSize}
           autoUpgrade={profile.autoUpgrade}
           onResume={() => handlePauseToggle(false)}
-          onRestart={startRun}
+          onRestart={() => (activeRunModeRef.current === 'daily' ? startDailyRun() : startRun())}
           onQuitToTitle={() => {
             gameBus.emit('cmd:pause', true);
             setPaused(false);
@@ -879,11 +1021,18 @@ export function App() {
           previousBestScore={prevBestBeforeRun}
           realDeedsCount={profile.realGoodDeeds.length}
           onSavePlayerName={(name) => updateProfile((p) => ({ ...p, playerName: name }))}
-          onPlayAgain={startRun}
+          onPlayAgain={() => (summary.isDaily ? startDailyRun() : startRun())}
           nextMapLabel={(() => {
+            if (summary.isDaily) {
+              const m = getMap(dailyChallenge.mapId);
+              return `${profile.lang === 'pt' ? 'Desafio do Dia' : 'Daily Challenge'} • ${m.cityName} (5:00)`;
+            }
             const m = getMap(profile.selectedMap);
             return `${profile.lang === 'pt' ? 'Mapa' : 'Map'} ${m.order} • ${m.mandate[profile.lang]}`;
           })()}
+          dailyResolution={dailyResolution}
+          dailyNicknameSeed={profile.dailyNicknameSeed}
+          onRerollDailyNickname={handleRerollDailyNickname}
           onBackToTitle={() => {
             soundEngine.playUiClick();
             setSummary(null);
@@ -915,6 +1064,17 @@ export function App() {
       )}
 
       {historyOpen && <RunHistoryModal lang={profile.lang} onClose={() => setHistoryOpen(false)} />}
+
+      {dailyLeaderboardOpen && (
+        <DailyLeaderboardModal
+          challenge={dailyChallenge}
+          lang={profile.lang}
+          nicknameSeed={profile.dailyNicknameSeed}
+          onRerollNickname={handleRerollDailyNickname}
+          onPlayDaily={startDailyRun}
+          onClose={() => setDailyLeaderboardOpen(false)}
+        />
+      )}
       </Suspense>
     </div>
   );

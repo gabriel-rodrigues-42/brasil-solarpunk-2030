@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { LAWS_BY_ID } from '../data/laws';
 import { RELICS_BY_ID } from '../data/relics';
 import { PACTS_BY_ID, crownsText, pactBonusPct } from '../data/pacts';
+import { DAILY_TWISTS_BY_ID, formatDayLabel } from '../data/dailyChallenge';
 import { ALLIES, BRIGADISTA, RIVER_ALLIES } from '../data/allies';
 import { HeroPortraitBadge, LawEmblem, PassiveEmblem, WeaponEmblem } from './GameIcons';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
@@ -158,6 +159,37 @@ function PauseModalView({
             <div className="font-display text-lg text-rose-600 tabular-nums">{hud.enemiesDefeated}</div>
           </div>
         </div>
+
+        {/* Daily Challenge active rules box */}
+        {hud.daily && (
+          <div className="rounded-2xl border-2 border-[#0d261e] bg-amber-100/90 px-3 py-2 space-y-1">
+            <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-[#0d261e]">
+              <span>
+                📅 {lang === 'pt' ? 'Desafio do Dia' : 'Daily Challenge'} ({formatDayLabel(hud.daily.dayKey, lang)})
+                {hud.daily.isPractice ? (lang === 'pt' ? ' • TREINO' : ' • PRACTICE') : ''}
+              </span>
+              <span className="rounded-md bg-[#0d261e] text-[#fde047] px-1.5 py-[1px] tabular-nums">
+                ⏱ {formatTime(hud.daily.secLeft)}
+              </span>
+            </div>
+            <div className="space-y-0.5">
+              {hud.daily.twists.map((tId) => {
+                const tw = DAILY_TWISTS_BY_ID[tId];
+                return (
+                  <div key={tId} className="text-[11px] font-bold text-[#1d4234]">
+                    {tw.icon} <span className="font-black text-[#0d261e]">{tText(tw.name, lang)}:</span>{' '}
+                    {tText(tw.description, lang)}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="text-[10px] font-bold text-emerald-900/85 pt-0.5 border-t border-[#0d261e]/15">
+              {lang === 'pt'
+                ? 'Base igual para todos: melhorias do Bairro e Pactos desativados.'
+                : 'Equal baseline: Civic Hub upgrades & Pacts disabled.'}
+            </div>
+          </div>
+        )}
 
         {/* Active Hard-Mode Pacts ("Mandato Difícil") */}
         {hud.activePacts.length > 0 && (

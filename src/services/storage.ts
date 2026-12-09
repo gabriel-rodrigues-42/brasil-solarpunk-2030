@@ -67,6 +67,8 @@ export interface PlayerProfile {
   selectedPactsByMap: Partial<Record<MapId, PactId[]>>;
   /** Best hard-mode crowns earned per map (1..3 = ★..★★★, v6.4). */
   mapCrowns: Partial<Record<MapId, number>>;
+  /** Numeric reroll seed for deterministic generated Daily Challenge nicknames (v6.6). */
+  dailyNicknameSeed: number;
 }
 
 const DEFAULT_META_LEVELS: Record<MetaUpgradeId, number> = {
@@ -111,6 +113,7 @@ const DEFAULT_PROFILE: PlayerProfile = {
   wonStarterWeapons: [],
   selectedPactsByMap: {},
   mapCrowns: {},
+  dailyNicknameSeed: 0,
 };
 
 export function getTodayKey(): string {
@@ -216,6 +219,10 @@ export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile 
       wonStarterWeapons,
       selectedPactsByMap: sanitizePactsByMap(parsed.selectedPactsByMap),
       mapCrowns: sanitizeMapCrowns(parsed.mapCrowns),
+      dailyNicknameSeed:
+        typeof parsed.dailyNicknameSeed === 'number' && Number.isFinite(parsed.dailyNicknameSeed)
+          ? Math.max(0, Math.min(999_999, Math.floor(parsed.dailyNicknameSeed)))
+          : 0,
     };
   } catch {
     return freshProfile();

@@ -7,6 +7,7 @@ import type { DistrictId, HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { MedalDef } from '../data/medals';
 import { PACTS_BY_ID, pactBonusPct } from '../data/pacts';
+import { DAILY_TWISTS_BY_ID } from '../data/dailyChallenge';
 import { formatTime, formatScore } from '../services/shareCard';
 import { GratitudeCrestIcon, HudActionComicIcon, MeterIcon, PassiveEmblem, WeaponEmblem, type HudActionIconKind } from './GameIcons';
 import { assetUrl } from '../services/assetUrl';
@@ -315,7 +316,7 @@ function GameHudView({
   const xpPct = Math.max(0, Math.min(100, (hud.xp / Math.max(1, hud.xpToNext)) * 100));
   const solarPct = Math.max(0, Math.min(100, hud.solarpunkPct));
 
-  const canHeal = hud.shop.healUseful && hud.gratitude >= hud.shop.healCost;
+  const canHeal = !hud.shop.healDisabled && hud.shop.healUseful && hud.gratitude >= hud.shop.healCost;
   const canAlly = hud.gratitude >= hud.shop.allyCost && !hud.shop.maxAlliesReached;
   const canLaw = hud.gratitude >= hud.shop.lawCost && hud.shop.canPassMoreLaws;
   const canMutirao = hud.shop.mutiraoReady;
@@ -586,12 +587,45 @@ function GameHudView({
               <div className="relative flex-1 min-w-[24px] max-w-[120px] h-1.5 bg-[#0d261e] rounded-full overflow-hidden border border-[#0d261e]">
                 <MeterFill pct={Math.max(3, solarPct)} fillClass="bg-gradient-to-r from-emerald-400 via-lime-300 to-yellow-300" durationClass="duration-300" />
               </div>
-              {hud.overtime ? (
+              {hud.daily ? (
+                <span
+                  data-daily-hud-timer
+                  className={`rounded-md px-1.5 py-[1px] whitespace-nowrap font-black [text-shadow:none] ${
+                    hud.daily.secLeft <= 15
+                      ? 'bg-rose-400 text-[#0d261e] animate-pulse'
+                      : 'bg-[#fde047] text-[#0d261e]'
+                  }`}
+                  title={
+                    hud.daily.isPractice
+                      ? lang === 'pt'
+                        ? 'Desafio do Dia (Treino)'
+                        : 'Daily Challenge (Practice)'
+                      : lang === 'pt'
+                        ? 'Desafio do Dia (5:00)'
+                        : 'Daily Challenge (5:00)'
+                  }
+                >
+                  {hud.daily.isPractice ? (lang === 'pt' ? 'TREINO ' : 'PRAC ') : '⏱ '}
+                  {formatTime(hud.daily.secLeft)}
+                </span>
+              ) : hud.overtime ? (
                 <span className="rounded-md bg-amber-300 text-[#0d261e] px-1 whitespace-nowrap animate-pulse [text-shadow:none]">
                   {lang === 'pt' ? 'PRORROG.' : 'OT'} {formatTime(hud.overtime.secLeft)}
                 </span>
               ) : (
                 <span className="whitespace-nowrap">{formatTime(hud.timeSurvivedSec)}</span>
+              )}
+              {hud.daily && hud.daily.twists.length > 0 && (
+                <span
+                  className="inline-flex items-center gap-0.5 rounded-md bg-[#0d261e]/85 border border-[#fde047]/60 px-1 py-[1px] text-[10px] leading-none [text-shadow:none]"
+                  title={hud.daily.twists.map((tId) => tText(DAILY_TWISTS_BY_ID[tId].name, lang)).join(' • ')}
+                >
+                  {hud.daily.twists.map((tId) => (
+                    <span key={tId} aria-hidden>
+                      {DAILY_TWISTS_BY_ID[tId].icon}
+                    </span>
+                  ))}
+                </span>
               )}
               <span className="whitespace-nowrap text-emerald-200" title={currentDistrict ? tText(currentDistrict.name, lang) : hud.cityName}>
                 F{hud.phase}•{completedDistricts}/4
@@ -915,9 +949,31 @@ function GameHudView({
           <SkillSlot hotkey={1} kind="heal" enabled={canHeal} activeClass="comic-btn-emerald" onPress={onBuyHeal}
             label={lang === 'pt' ? 'Vida' : 'Heal'}
             showLabel={showSkillLabels}
-            hint={!hud.shop.healUseful ? (lang === 'pt' ? 'vida já está cheia' : 'health is full') : lang === 'pt' ? `cura (${hud.shop.healCost} ✦)` : `heal (${hud.shop.healCost} ✦)`}
-            badge={!hud.shop.healUseful ? (lang === 'pt' ? 'CHEIO' : 'FULL') : <CrestCost n={hud.shop.healCost} />}
-            progress={hud.shop.healUseful ? hud.gratitude / Math.max(1, hud.shop.healCost) : 0}
+            hint={
+              hud.shop.healDisabled
+                ? lang === 'pt'
+                  ? 'desativado no Desafio do Dia'
+                  : 'disabled in Daily Challenge'
+                : !hud.shop.healUseful
+                  ? lang === 'pt'
+                    ? 'vida já está cheia'
+                    : 'health is full'
+                  : lang === 'pt'
+                    ? `cura (${hud.shop.healCost} ✦)`
+                    : `heal (${hud.shop.healCost} ✦)`
+            }
+            badge={
+              hud.shop.healDisabled
+                ? lang === 'pt'
+                  ? 'BLOQ.'
+                  : 'OFF'
+                : !hud.shop.healUseful
+                  ? lang === 'pt'
+                    ? 'CHEIO'
+                    : 'FULL'
+                  : <CrestCost n={hud.shop.healCost} />
+            }
+            progress={!hud.shop.healDisabled && hud.shop.healUseful ? hud.gratitude / Math.max(1, hud.shop.healCost) : 0}
           />
           <div className="relative">
           <KeyCap className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 h-6 px-1.5 text-[11px]">

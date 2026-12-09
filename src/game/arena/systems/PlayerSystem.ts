@@ -114,8 +114,8 @@ export class PlayerSystem {
         this.revivedByThePeople();
       } else {
         if (this.s.endlessMode) track('overtime_end', { survived: false, bank: this.s.overtimeBank });
-        // Dying in overtime still ends a cleared mandate: it's a victory run.
-        this.s.finalizeRun(this.s.endlessMode);
+        // Dying in overtime still ends a cleared mandate: it's a victory run (except Daily, where death before 5:00 is not a timer finish).
+        this.s.finalizeRun(this.s.isDaily ? false : this.s.endlessMode, false);
       }
     }
   }

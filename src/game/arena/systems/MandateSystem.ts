@@ -61,7 +61,7 @@ export class MandateSystem {
       this.s.solarpunkPct >= 90 &&
       this.s.nextBossStageIdx <= 2 &&
       this.s.bosses.bossGapElapsed() &&
-      this.s.timeSurvivedSec >= BOSS_MIN_AT_SEC[2] &&
+      this.s.timeSurvivedSec >= BOSS_MIN_AT_SEC[2] * this.s.bossTimeScale &&
       !this.s.pendingBoss &&
       !this.s.enemies.some((e) => e.isBoss)
     ) {
@@ -77,7 +77,19 @@ export class MandateSystem {
       haptics.trigger('law');
       this.s.cameras.main.flash(420, 250, 235, 130);
 
-      if (this.s.freeMandate && !this.s.victoryOffered) {
+      if (this.s.isDaily && !this.s.victoryOffered) {
+        // Daily Challenge: 100% awards the +3000 bonus & continues until the 5:00 buzzer (never unlocks campaign maps).
+        this.s.victoryOffered = true;
+        this.s.fire.celebrate();
+        this.s.vote.celebrate();
+        this.s.endlessMode = true;
+        this.s.overtimeStartSec = this.s.timeSurvivedSec;
+        this.s.endlessBossTimerSec = 40;
+        this.s.fx.showBanner(
+          this.s.lang === 'pt' ? '100%! Aguente até 5:00 pelo placar máximo!' : '100%! Hold until 5:00 for max score!',
+          '🏆',
+        );
+      } else if (this.s.freeMandate && !this.s.victoryOffered) {
         // Mandato Livre: no victory card — the mandate keeps going, and so does the lobby.
         this.s.victoryOffered = true;
         this.s.fire.celebrate();
@@ -267,6 +279,7 @@ export class MandateSystem {
 
   /** Overtime clock: bank OVERTIME_BANK_PER_STEP × step every 30 s, and end the run cleanly at 3:00. */
   updateOvertime() {
+    if (this.s.isDaily) return;
     const elapsed = this.s.timeSurvivedSec - this.s.overtimeStartSec;
     const step = Math.floor(elapsed / OVERTIME_STEP_SEC);
     if (step > this.s.overtimeSteps) {
