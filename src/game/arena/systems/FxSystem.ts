@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { LAWS } from '../../../data/laws';
 import { randFloat, randInt } from '../../../services/seed';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
@@ -179,7 +178,7 @@ export class FxSystem {
     if (this.s.hintText) return;
     if (this.s.hotspots.length > 0 && this.s.timeSurvivedSec > 2) this.showHintOnce('hotspot');
     if (this.s.pickups.some((p) => p.kind === 'chest')) this.showHintOnce('chest');
-    if (this.s.passedLaws.length < LAWS.length && this.s.gratitude >= this.s.progression.getLawCost()) this.showHintOnce('law');
+    if (this.s.progression.hasUnpassedLaws() && this.s.gratitude >= this.s.progression.getLawCost()) this.showHintOnce('law');
     if (this.s.reviveToken === 'ready') this.showHintOnce('revive');
   }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { KeyCap, isTypingTarget } from './KeyCap';
 import { UiScale } from './UiScale';
-import { Pause, Shield, Heart, Zap, Check, Map as MapIcon, X, Skull } from 'lucide-react';
+import { Pause, Shield, Heart, Zap, Check, Map as MapIcon, X, Skull, Store, Package } from 'lucide-react';
 import { useHudSnapshot } from '../game/hudStore';
 import type { DistrictId, HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
@@ -163,8 +163,18 @@ function formatCombo(mult: number): string {
   return mult === 2 ? '×2.0' : `×${mult}`;
 }
 
-/** Off-screen boss pointer: red comic arrow + upright skull clamped inside the HUD-free safe area. */
-function BossEdgeArrow({ angle, lang }: { angle: number; lang: Lang }) {
+/** Off-screen pointer: comic arrow + upright badge clamped inside the HUD-free safe area (red for bosses, gold for events). */
+function EdgeArrow({
+  angle,
+  lang,
+  variant,
+  eventKind,
+}: {
+  angle: number;
+  lang: Lang;
+  variant: 'boss' | 'event';
+  eventKind?: 'feira' | 'escolta';
+}) {
   const [vp, setVp] = useState(() => ({
     w: typeof window !== 'undefined' ? window.innerWidth : 430,
     h: typeof window !== 'undefined' ? window.innerHeight : 932,
@@ -193,15 +203,28 @@ function BossEdgeArrow({ angle, lang }: { angle: number; lang: Lang }) {
   const x = Math.max(padL, Math.min(vp.w - padR, cx + ux * t));
   const y = Math.max(padTop, Math.min(vp.h - padBottom, cy + uy * t));
   const deg = (angle * 180) / Math.PI;
+  const isGold = variant === 'event';
+  const label = isGold
+    ? eventKind === 'escolta'
+      ? lang === 'pt'
+        ? 'Escolta do Baú fora da tela'
+        : 'Chest Escort off-screen'
+      : lang === 'pt'
+        ? 'Feira Livre fora da tela'
+        : 'Street Fair off-screen'
+    : lang === 'pt'
+      ? 'Chefe fora da tela'
+      : 'Boss off-screen';
 
   return (
     <div
-      aria-label={lang === 'pt' ? 'Chefe fora da tela' : 'Boss off-screen'}
+      aria-label={label}
+      data-edge-arrow={variant}
       className="pointer-events-none fixed z-10 -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-100 ease-linear"
       style={{ left: `${x}px`, top: `${y}px` }}
     >
       <div className="relative w-11 h-11 flex items-center justify-center">
-        {/* Rotated red comic arrowhead pointing straight at the boss */}
+        {/* Rotated comic arrowhead pointing straight at the target */}
         <div className="absolute inset-0 flex items-center justify-center" style={{ transform: `rotate(${deg}deg)` }}>
           <svg
             width="22"
@@ -210,12 +233,32 @@ function BossEdgeArrow({ angle, lang }: { angle: number; lang: Lang }) {
             className="translate-x-[22px] drop-shadow-[0_2px_0_#0d261e]"
             aria-hidden="true"
           >
-            <polygon points="20,11 4,2 7,11 4,20" fill="#ef4444" stroke="#0d261e" strokeWidth="2.6" strokeLinejoin="round" />
+            <polygon
+              points="20,11 4,2 7,11 4,20"
+              fill={isGold ? '#facc15' : '#ef4444'}
+              stroke="#0d261e"
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
           </svg>
         </div>
-        {/* Upright crimson skull medallion */}
-        <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-b from-red-500 to-rose-700 border-[2.5px] border-[#0d261e] shadow-[0_3px_0_#0d261e,0_0_12px_rgba(239,68,68,0.8)] flex items-center justify-center animate-pulse">
-          <Skull className="w-5 h-5 text-white stroke-[2.5]" aria-hidden="true" />
+        {/* Upright medallion */}
+        <div
+          className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full border-[2.5px] border-[#0d261e] flex items-center justify-center animate-pulse ${
+            isGold
+              ? 'bg-gradient-to-b from-yellow-300 to-amber-500 shadow-[0_3px_0_#0d261e,0_0_12px_rgba(250,204,21,0.85)]'
+              : 'bg-gradient-to-b from-red-500 to-rose-700 shadow-[0_3px_0_#0d261e,0_0_12px_rgba(239,68,68,0.8)]'
+          }`}
+        >
+          {isGold ? (
+            eventKind === 'escolta' ? (
+              <Package className="w-5 h-5 text-[#0d261e] stroke-[2.5]" aria-hidden="true" />
+            ) : (
+              <Store className="w-5 h-5 text-[#0d261e] stroke-[2.5]" aria-hidden="true" />
+            )
+          ) : (
+            <Skull className="w-5 h-5 text-white stroke-[2.5]" aria-hidden="true" />
+          )}
         </div>
       </div>
     </div>
@@ -292,7 +335,10 @@ function GameHudView({
 
   return (
     <div className="fixed inset-0 app-viewport w-full z-20 pointer-events-none overflow-hidden">
-      {hud.bossEdge && <BossEdgeArrow angle={hud.bossEdge.angle} lang={lang} />}
+      {hud.bossEdge && <EdgeArrow angle={hud.bossEdge.angle} lang={lang} variant="boss" />}
+      {hud.eventEdge && (
+        <EdgeArrow angle={hud.eventEdge.angle} lang={lang} variant="event" eventKind={hud.eventEdge.kind} />
+      )}
       <UiScale className="flex flex-col justify-between px-2.5 sm:px-5 lg:px-7">
       {/* TOP BAR — Responsive Mobile + Larger Desktop-Scale Comic HUD Plaques */}
       <div className="safe-top flex flex-col gap-2 max-w-6xl w-full mx-auto">
@@ -333,6 +379,8 @@ function GameHudView({
                   className={`absolute rounded-full -translate-x-1/2 -translate-y-1/2 border border-[#0d261e] ${
                     pt.kind === 'boss'
                       ? 'w-2.5 h-2.5 lg:w-3.5 lg:h-3.5 bg-rose-500 animate-pulse'
+                      : pt.kind === 'event'
+                        ? 'w-2.5 h-2.5 lg:w-3 lg:h-3 bg-yellow-300 ring-1 ring-amber-600 animate-pulse'
                       : pt.kind === 'zone_ours'
                         ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-emerald-400 border-2'
                         : pt.kind === 'zone_lobby'
@@ -638,6 +686,68 @@ function GameHudView({
                 durationClass="duration-100"
               />
             </div>
+          </div>
+        )}
+
+        {/* Active Mid-Run Pop-Up Event Chip (Fake News countdown, Escolta cart HP, Feira timer) */}
+        {hud.activeEvent && !hud.boss && (
+          <div className="w-full max-w-xs sm:max-w-sm mx-auto" data-event-chip={hud.activeEvent.kind}>
+            {hud.activeEvent.kind === 'fake_news' && (
+              <div className="mx-auto w-fit inline-flex items-center gap-2 rounded-full border-2 border-[#0d261e] bg-gradient-to-r from-fuchsia-600 via-pink-500 to-rose-500 shadow-[0_3px_0_#0d261e] px-3 py-1 text-white">
+                <span aria-hidden className="text-sm leading-none">📰</span>
+                <span className="font-display text-xs sm:text-sm uppercase tracking-wide">
+                  {lang === 'pt' ? 'Fake News' : 'Fake News'}
+                </span>
+                <span className="rounded-full bg-[#fef08a] text-[#0d261e] border border-[#0d261e] px-1.5 py-[1px] text-[10px] sm:text-xs font-black leading-none">
+                  +50% XP &amp; ✦
+                </span>
+                <span className="rounded-full bg-[#0d261e] text-[#fde047] px-1.5 py-[1px] text-[11px] font-black tabular-nums leading-none">
+                  {hud.activeEvent.secLeft}s
+                </span>
+              </div>
+            )}
+            {hud.activeEvent.kind === 'feira' && (
+              <div className="mx-auto w-fit inline-flex items-center gap-1.5 rounded-full border-2 border-[#0d261e] bg-gradient-to-r from-amber-300 to-yellow-200 shadow-[0_3px_0_#0d261e] px-3 py-1 text-[#0d261e]">
+                <span aria-hidden className="text-sm leading-none">🎪</span>
+                <span className="font-display text-xs sm:text-sm uppercase">
+                  {lang === 'pt' ? 'Feira Livre' : 'Street Fair'}
+                </span>
+                <span className="rounded-full bg-[#0d261e] text-[#fde047] px-1.5 py-[1px] text-[11px] font-black tabular-nums leading-none">
+                  {hud.activeEvent.secLeft}s
+                </span>
+              </div>
+            )}
+            {hud.activeEvent.kind === 'escolta' && (
+              <div className="rounded-xl border-2 border-[#0d261e] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] shadow-[0_3px_0_#0d261e] px-2.5 py-1 text-[#0d261e]">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-black leading-none mb-1">
+                  <span className="inline-flex items-center gap-1 font-display text-xs uppercase truncate">
+                    <span aria-hidden>🛒</span>
+                    {hud.activeEvent.escorting
+                      ? lang === 'pt'
+                        ? 'Escoltando Baú'
+                        : 'Escorting Chest'
+                      : lang === 'pt'
+                        ? 'Escolta (fique perto!)'
+                        : 'Escort (stay close!)'}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 shrink-0 tabular-nums">
+                    <span className="text-emerald-900">
+                      {Math.round((hud.activeEvent.progress ?? 0) * 100)}%
+                    </span>
+                    <span className="rounded-full bg-[#0d261e] text-[#fde047] px-1.5 py-[1px] text-[10px]">
+                      {hud.activeEvent.secLeft}s
+                    </span>
+                  </span>
+                </div>
+                <div className="relative w-full h-2 bg-[#0d261e] rounded-full overflow-hidden">
+                  <MeterFill
+                    pct={((hud.activeEvent.hp ?? 0) / Math.max(1, hud.activeEvent.maxHp ?? 1)) * 100}
+                    fillClass="bg-gradient-to-r from-emerald-500 via-lime-400 to-yellow-300"
+                    durationClass="duration-150"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         )}
 

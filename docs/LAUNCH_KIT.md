@@ -72,7 +72,7 @@ Everything in the game that touches the real world, for a lawyer to review.
 - **Tone guardrails** (ROADMAP and ART_BRIEFS): workers, Indigenous people, voters and public servants are never enemies; the villains are machinery, armed crime and lobby roles.
 
 ### Proposals and links
-The 8 in-game laws link to real proposal pages on the author's site:
+The 8 core in-game laws link to real proposal pages on the author's site:
 
 | Law | Link |
 |---|---|
@@ -85,7 +85,20 @@ The 8 in-game laws link to real proposal pages on the author's site:
 | Moradia Que Vira Sua | `/projetos/moradia-que-vira-sua/` |
 | Rua Boa (Sombra & Ipês) | `/projetos/rua-boa/` |
 
-- Confirm that linking a game to the author's own policy proposals is fine under **electoral rules**. If Gabriel is or will be a candidate, check the rules on electoral advertising (propaganda eleitoral), the timing, and any required disclaimers.
+The 8 map-specific laws (v6.5, generic public policy types with no bill numbers, parties, or politicians) link to external public/institutional reference pages:
+
+| Map | Law (PT / EN) | PT Source URL | EN Source URL |
+|---|---|---|---|
+| Map 1 (Goiânia) | Orçamento Participativo / Participatory Budgeting | `https://pt.wikipedia.org/wiki/Or%C3%A7amento_participativo` | `https://www.participatorybudgeting.org/about-pb/` |
+| Map 1 (Goiânia) | Corredores Verdes Urbanos / Urban Green Corridors | `https://www.gov.br/mma/pt-br/assuntos/meio-ambiente-urbano-recursos-hidricos-qualidade-ambiental/cidades-verdes-resilientes` | `https://www.wri.org/cities` |
+| Map 2 (Maré Alta) | Plano de Drenagem Urbana / Urban Drainage Plan | `https://www.gov.br/ana/pt-br/assuntos/saneamento-basico` | `https://en.wikipedia.org/wiki/Sustainable_drainage_system` |
+| Map 2 (Maré Alta) | Proteção de Manguezais e Várzeas / Mangrove & Floodplain Protection | `https://www.gov.br/icmbio/pt-br/assuntos/biodiversidade/pan/pan-manguezal` | `https://www.mangrovealliance.org/` |
+| Map 3 (Serra do Fogo) | Brigadas Florestais Permanentes / Permanent Forest Brigades | `https://www.gov.br/ibama/pt-br/assuntos/fiscalizacao-e-protecao-ambiental/manejo-integrado-do-fogo/prevfogo` | `https://www.fao.org/forestry/firemanagement/en/` |
+| Map 3 (Serra do Fogo) | Rastreabilidade de Minérios / Mineral Supply Traceability | `https://www.gov.br/anm/pt-br` | `https://www.worldbank.org/ext/en/topic/metals-and-minerals` |
+| Map 4 (Brasília) | Lei da Transparência Ativa / Active Transparency Law | `https://www.gov.br/acessoainformacao/pt-br` | `https://www.gov.br/cgu/pt-br/assuntos/transparencia-publica` |
+| Map 4 (Brasília) | Regulação do Lobby e Conflito de Interesses / Lobbying & Conflict-of-Interest Rules | `https://transparenciainternacional.org.br/` | `https://en.wikipedia.org/wiki/Lobbying` |
+
+- Confirm that linking a game to the author's own policy proposals and external public-policy reference pages is fine under **electoral rules** and third-party linking practices. If Gabriel is or will be a candidate, check the rules on electoral advertising (propaganda eleitoral), the timing, and any required disclaimers.
 - The in-game effects (+30% speed, etc.) are game mechanics, not policy claims. Consider a one-line disclaimer on the title screen or in How to Play.
 
 ### Places and architecture

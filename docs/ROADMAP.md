@@ -494,6 +494,28 @@ Implements backlog items **6 and 8** from [PERF_AUDIT_2026-12-09.md](PERF_AUDIT_
 
 ---
 
+## v6.5 Backlog D (`v6.5-backlog-d`, 2026-12-09)
+
+Implements backlog items **5 and 9** from [PERF_AUDIT_2026-12-09.md](PERF_AUDIT_2026-12-09.md) with zero other gameplay/balance changes:
+
+- **Item 5 — Mid-run pop-up events (`EventSystem`, `src/data/relics.ts`, `RelicModal`, `GameHud`, `PauseModal`):**
+  - Spawns 1–2 optional events per run strictly between boss fights (never during a boss fight or boss arena lock, with a 6 s post-boss breather), roughly every ~2 min (`100–128 s` first window, `110–135 s` gap), seeded through `seed.ts` without repeating an event type in the same run.
+  - Each event announces with a banner + compact alert pill, a gold minimap dot, an active HUD chip, and a gold off-screen edge arrow (reusing `GameHud`'s shared `EdgeArrow` component). Ignoring any event has zero penalty.
+  - **Feira Livre (Street Fair):** a travelling vendor stall (`event_vendor_stall.webp`, lazy-loaded after frame 1) appears nearby for 30 s. Walking into it pauses the run and opens a 3-relic picker (`RelicModal`) priced 40–80 ✦ (scaled gently by run time) drawn from 8 run-long relics (*Sacola de Feira*, *Chapéu de Palha*, *Café Coado na Hora*, *Apito de Mutirão*, *Moeda Solidária*, *Botas do Cerrado*, *Chave da Oficina*, *Lupa Cidadã*). Owned relics display in the Pause loadout card.
+  - **Escolta do Baú (Chest Escort):** a slow solar supply cart (`event_supply_cart.webp`, lazy-loaded) spawns on a clear road intersection and travels along roads toward the central plaza only while Gabriel is within 160 px; nearby non-boss enemies target and damage it. Reaching the plaza drops a bonus Mandate Chest (`openMandateChest` flow); destruction or 60 s expiry fails quietly.
+  - **Onda de Fake News (Fake News Surge):** 20 s surge of fast, weak pink-tinted enemies (`disinfo_bot` / `lobbyist` variants) granting `+50%` XP and `+50%` ✦ while live, shown with a pink/gold countdown chip.
+  - Fires cookieless analytics `event_started` and `event_completed` with `type` and `map`.
+- **Item 9 — Map-specific laws, reward-weapon evolution laws & biome polish (`src/data/laws.ts`, `src/data/weapons.ts`, `ProgressionSystem`, `HazardSystem`, `FireSystem`, `VoteSystem`, `ChoiceModal`, `CivicHubModal`, `docs/LAUNCH_KIT.md`):**
+  - Added 8 generic real-policy laws (2 per map, Maps 1–4) with `96×96` hand-drawn WebP comic emblems and verified public source URLs (also added to the legal-review checklist in `docs/LAUNCH_KIT.md`):
+    - **Map 1 (`goiania`):** *Orçamento Participativo* (+35% civic fix speed & +35% civic fix Gratitude), *Corredores Verdes Urbanos* (+6% extra Solarpunk & +30 HP on district liberation, +15% move speed).
+    - **Map 2 (`river`):** *Plano de Drenagem Urbana* (−35% flood duration, wider drainage radius + immediate local drain, +15% fix speed), *Proteção de Manguezais e Várzeas* (+35% longer tide interval, halves flood slow on Gabriel, +20 Max HP).
+    - **Map 3 (`fire`):** *Brigadas Florestais Permanentes* (−40% fire spread, +45% extinguish radius + immediate local extinguish, +20% ally damage, +12% area), *Rastreabilidade de Minérios* (camps ignite 45% slower & take +40% damage, −25% forest drain, +15% weapon damage).
+    - **Map 4 (`congress`):** *Lei da Transparência Ativa* (+45% caucus capture speed, +35% held-zone vote gain, +18% XP & +18% ✦), *Regulação do Lobby e Conflito de Interesses* (−40% lobby flip speed, +35% longer flipper wave gaps, −12% enemy speed).
+  - **Dedicated reward-weapon evolution laws (reachable on every map):** `aviao_tanque` now evolves with `brigadas_florestais` (Map 3) and `caneta_reforma` now evolves with `transparencia_ativa` (Map 4), removing their old shared `energia_solar` / `cartorio_digital` overlap. Because these two laws are map-specific, `isLawAvailableForRun()` automatically adds a weapon's evolution law to the Law Shop pool on *any* map whenever the player owns that reward weapon (and both laws also carry useful all-map stat bonuses), keeping both civic and passive evolution routes reachable everywhere. Updated evolution callouts, `ChoiceModal` gold glow/badges, `PauseModal` recipe hints, and the `CivicHubModal` Proposals tab.
+  - **Biome polish:** Map 3 replaces Cerrado petals with capped, wind-driven drifting embers (22 max, 8 under `reduceShake`, single shared `Graphics` layer, wrapped & culled strictly to camera `worldView`); Map 2 draws animated lapping shoreline foam along precomputed wet-to-dry water edges (single shared `Graphics` layer, culled to `worldView`, gentler under `reduceShake`).
+
+---
+
 ## Not now
 
 - Accounts, cloud saves, cookies. They would break the "no login, no cookies" promise.

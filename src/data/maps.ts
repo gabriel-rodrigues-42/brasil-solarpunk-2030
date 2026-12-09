@@ -112,6 +112,12 @@ export const BASE_ALLY_ART: MapArtFile[] = [
   { key: TEXTURE_KEYS.allyJournalist, path: assetUrl(`${S}ally_journalist_sheet.webp`), frame: 256 },
 ];
 
+/** Mid-run pop-up event sprites (v6.5 Item 5; lazy-loaded right after frame 1). */
+export const EVENT_ART: MapArtFile[] = [
+  { key: 'event_vendor_stall', path: assetUrl(`${S}event_vendor_stall.webp`) },
+  { key: 'event_supply_cart', path: assetUrl(`${S}event_supply_cart.webp`) },
+];
+
 const F = '/assets/maps/fire/';
 /** Map 3 frame-1 art (all converted to WebP). */
 const FIRE_ART: MapArtFile[] = [

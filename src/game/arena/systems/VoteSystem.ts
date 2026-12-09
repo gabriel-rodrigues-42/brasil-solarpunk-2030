@@ -223,7 +223,7 @@ export class VoteSystem {
             this.s.fx.spawnFloatingText(z.x, z.y - ZONE_R - 10, this.s.lang === 'pt' ? 'DISPUTADA! Tire o lobista daqui!' : 'CONTESTED! Get the lobbyist out!', '#c4b5fd', 15);
           }
         } else {
-          z.capture += dtSec / CAPTURE_SEC;
+          z.capture += (dtSec * this.s.zoneCaptureMult) / CAPTURE_SEC;
           if (z.capture >= 1) this.captureZone(z);
         }
       } else if (z.state !== 'ours') {
@@ -232,7 +232,7 @@ export class VoteSystem {
 
       // The lobby's flip: a lobbyist alone in a zone that isn't theirs.
       if (z.state !== 'lobby' && lobbyIn > 0 && !playerIn) {
-        z.flip += ((dtSec * this.s.hazardSpeedPactMult) / FLIP_SEC) * Math.min(2, lobbyIn);
+        z.flip += ((dtSec * this.s.hazardSpeedPactMult * this.s.zoneFlipSlowMult) / FLIP_SEC) * Math.min(2, lobbyIn);
         if (z.flip >= 1) this.flipZone(z);
       } else if (z.state !== 'lobby') {
         z.flip = Math.max(0, z.flip - dtSec * 0.4);
@@ -287,7 +287,7 @@ export class VoteSystem {
     let gainZone: Zone | null = null;
     for (const z of this.zones) {
       if (z.state === 'ours') {
-        gain += OURS_RATE * (z.districtId === DOUBLE_DISTRICT ? 2 : 1);
+        gain += OURS_RATE * this.s.zoneVoteGainMult * (z.districtId === DOUBLE_DISTRICT ? 2 : 1);
         gainZone = z;
       } else if (z.state === 'lobby') {
         loss += LOBBY_RATE;
@@ -342,7 +342,7 @@ export class VoteSystem {
     const t = this.s.timeSurvivedSec;
     if (t < this.nextFlipperAtSec || this.s.reachedSolarpunk100) return;
     const phase = this.s.mandate.currentPhase();
-    this.nextFlipperAtSec = t + FLIPPER_GAP_SEC[phase - 1] / this.s.hazardSpeedPactMult;
+    this.nextFlipperAtSec = t + (FLIPPER_GAP_SEC[phase - 1] * this.s.flipperGapMult) / this.s.hazardSpeedPactMult;
     for (let k = 0; k < FLIPPER_WAVE[phase - 1]; k++) {
       if (this.flippers.size >= MAX_FLIPPERS + 2 * (phase - 1)) return;
       const target = this.pickTarget(this.s.player.x + randInt(-600, 600), this.s.player.y + randInt(-600, 600));

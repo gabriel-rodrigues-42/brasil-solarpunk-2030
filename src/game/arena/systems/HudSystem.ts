@@ -3,7 +3,6 @@ import type { ArsenalEntry, HudSnapshot, RadarPoint, RunSummary } from '../../ty
 import { getDistrictIdForPos } from '../../../data/districts';
 import { ENEMIES } from '../../../data/enemies';
 import { type WeaponId } from '../../../data/weapons';
-import { LAWS } from '../../../data/laws';
 import { WORLD_SIZE, HALF_WORLD, MUTIRAO_COST, MUTIRAO_COOLDOWN_MS, OVERTIME_SEC } from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
@@ -44,6 +43,7 @@ export class HudSystem {
       startingWeapon: this.s.startingWeapon,
       reviveUsed: this.s.reviveUsed,
       freeMandate: this.s.freeMandate,
+      maxLawsInRun: this.s.progression.getAvailableLaws().length,
     };
   }
 
@@ -65,22 +65,34 @@ export class HudSystem {
         kind: 'boss',
       });
     }
+    const eventTarget = this.s.eventSys.getWorldTarget();
+    if (eventTarget) {
+      radarPoints.push({
+        nx: eventTarget.x / WORLD_SIZE,
+        ny: eventTarget.y / WORLD_SIZE,
+        kind: 'event',
+      });
+    }
+
+    const view = this.s.cameras.main.worldView;
+    const margin = 16;
+    const isOffScreen = (wx: number, wy: number) =>
+      wx < view.x + margin || wx > view.right - margin || wy < view.y + margin || wy > view.bottom - margin;
 
     let bossEdge: { angle: number } | null = null;
-    if (activeBoss) {
-      const view = this.s.cameras.main.worldView;
-      const bx = activeBoss.sprite.x;
-      const by = activeBoss.sprite.y;
-      const margin = 16;
-      const onScreen =
-        bx >= view.x + margin &&
-        bx <= view.right - margin &&
-        by >= view.y + margin &&
-        by <= view.bottom - margin;
-      if (!onScreen) {
-        bossEdge = { angle: Math.atan2(by - view.centerY, bx - view.centerX) };
-      }
+    if (activeBoss && isOffScreen(activeBoss.sprite.x, activeBoss.sprite.y)) {
+      bossEdge = { angle: Math.atan2(activeBoss.sprite.y - view.centerY, activeBoss.sprite.x - view.centerX) };
     }
+    let eventEdge: { angle: number; kind: 'feira' | 'escolta' } | null = null;
+    if (eventTarget && isOffScreen(eventTarget.x, eventTarget.y)) {
+      eventEdge = {
+        angle: Math.atan2(eventTarget.y - view.centerY, eventTarget.x - view.centerX),
+        kind: eventTarget.kind,
+      };
+    }
+
+    const availableLaws = this.s.progression.getAvailableLaws();
+    const canPassMoreLaws = availableLaws.some((l) => !this.s.passedLaws.includes(l.id));
 
     const snapshot: HudSnapshot = {
       meter: { label: this.s.mapDef.progressLabel, icon: this.s.mapDef.hazard === 'fire' ? 'forest' : this.s.mapDef.hazard === 'vote' ? 'votes' : 'sun' },
@@ -110,7 +122,7 @@ export class HudSystem {
         allyCost: this.s.progression.getAllyCost(),
         lawCost: this.s.progression.getLawCost(),
         mutiraoCost: MUTIRAO_COST,
-        canPassMoreLaws: this.s.passedLaws.length < LAWS.length,
+        canPassMoreLaws,
         maxAlliesReached: this.s.allies.length >= this.s.maxAllies,
         healUseful: this.s.progression.isHealUseful(),
         mutiraoReady: this.s.mutiraoCooldownLeftMs <= 0 && this.s.gratitude >= MUTIRAO_COST,
@@ -160,6 +172,10 @@ export class HudSystem {
       comboSeq: this.s.comboSeq,
       comboDir: this.s.comboDir,
       bossEdge,
+      eventEdge,
+      activeEvent: this.s.eventSys.getHudState(),
+      ownedRelics: [...this.s.ownedRelics],
+      maxLawsInRun: availableLaws.length,
       activePacts: [...this.s.activePacts],
     };
 

@@ -8,7 +8,29 @@ import type { AllyTypeId } from '../data/allies';
 import type { MetaUpgradeId } from '../data/metaUpgrades';
 import type { MedalId } from '../data/medals';
 import type { PactId } from '../data/pacts';
+import type { RelicId } from '../data/relics';
 import type { Lang } from '../i18n/translations';
+
+export type PopUpEventKind = 'feira' | 'escolta' | 'fake_news';
+
+export interface RelicChoiceOption {
+  relicId: RelicId;
+  cost: number;
+}
+
+export interface RelicModalPayload {
+  options: RelicChoiceOption[];
+  gratitude: number;
+}
+
+export interface ActiveEventHudState {
+  kind: PopUpEventKind;
+  secLeft: number;
+  hp?: number;
+  maxHp?: number;
+  progress?: number;
+  escorting?: boolean;
+}
 
 export interface HudAlert {
   id: number;
@@ -67,7 +89,7 @@ export interface AutoUpgradeToast {
 export interface RadarPoint {
   nx: number;
   ny: number;
-  kind: 'hotspot' | 'boss' | 'camp' | 'zone' | 'zone_ours' | 'zone_lobby';
+  kind: 'hotspot' | 'boss' | 'camp' | 'zone' | 'zone_ours' | 'zone_lobby' | 'event';
 }
 
 export interface RadarState {
@@ -128,6 +150,14 @@ export interface HudSnapshot {
   comboDir: 'up' | 'down' | null;
   /** Direction (radians from viewport center) to an active off-screen boss; null when no boss or boss is on-screen. */
   bossEdge: { angle: number } | null;
+  /** Direction (radians from viewport center) to an active off-screen pop-up event (Feira / Escolta). */
+  eventEdge: { angle: number; kind: 'feira' | 'escolta' } | null;
+  /** Active mid-run pop-up event state (countdown, cart HP/progress, Fake News bonus chip). */
+  activeEvent: ActiveEventHudState | null;
+  /** Relics purchased at Feira Livre stalls during this run (shown in Pause). */
+  ownedRelics: RelicId[];
+  /** Total laws passable on the current run (global + this map's + owned reward-weapon laws). */
+  maxLawsInRun: number;
   /** Active hard-mode pacts for this run (v6.4). */
   activePacts: PactId[];
 }
@@ -191,6 +221,8 @@ export interface RunSummary {
   reviveUsed: boolean;
   /** Whether Mandato Livre (endless) was active for this run (v6.4). */
   freeMandate: boolean;
+  /** Total laws available in this run's pool (v6.5). */
+  maxLawsInRun?: number;
 }
 
 export interface ArsenalEntry {

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { LAWS, type LawId } from '../data/laws';
 import { COSMETICS, REAL_GOOD_DEEDS_IDEAS, type CosmeticDef, type CosmeticId } from '../data/cosmetics';
-import type { MapId } from '../data/maps';
+import { getMap, type MapId } from '../data/maps';
 import { assetUrl } from '../services/assetUrl';
 import { META_UPGRADES, getMetaUpgradeCost, isMetaUpgradeUnlocked, type MetaUpgradeDef, type MetaUpgradeId } from '../data/metaUpgrades';
 import { MEDALS } from '../data/medals';
@@ -189,8 +189,8 @@ export function CivicHubModal({
                 <HeroPortraitBadge mood="coach" className="w-14 h-14" />
                 <div className="comic-speech flex-1 rounded-2xl px-3 py-1.5 text-[13px] sm:text-sm font-bold leading-snug">
                   {lang === 'pt'
-                    ? 'Abra a proposta real em gabriel-rodrigues.com para desbloquear a confirmação de leitura (+1 ação real)!'
-                    : 'Open the real proposal on gabriel-rodrigues.com first to unlock confirming it as read (+1 real deed)!'}
+                    ? 'Abra a proposta real ou fonte pública oficial para desbloquear a confirmação de leitura (+1 ação real)!'
+                    : 'Open the real proposal or public policy source first to unlock confirming it as read (+1 real deed)!'}
                 </div>
               </div>
 
@@ -217,10 +217,15 @@ export function CivicHubModal({
                         <div className="font-display text-base sm:text-base text-[#0d261e] leading-tight truncate">
                           {tText(law.title, lang)}
                         </div>
-                        <div className="flex items-center gap-2 mt-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                           <span className="text-xs font-black uppercase tracking-wider text-emerald-800">
                             {tText(law.stage, lang)}
                           </span>
+                          {law.mapId && (
+                            <span className="inline-flex items-center gap-0.5 rounded-md bg-sky-100 border border-[#0d261e]/40 px-1.5 py-0.5 text-[10px] font-black text-sky-950">
+                              🗺️ {getMap(law.mapId).cityName}
+                            </span>
+                          )}
                           {isRead && (
                             <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-200 border border-[#0d261e] px-1.5 py-0.5 text-[11px] font-black text-[#0d261e]">
                               <CheckCircle2 className="w-3 h-3" />
@@ -251,6 +256,12 @@ export function CivicHubModal({
                           {lang === 'pt' ? 'No jogo: ' : 'In-game: '}
                           {tText(law.shortEffect, lang)}
                         </p>
+                        {law.sourceLabel && (
+                          <p className="text-[11px] font-bold text-sky-900 px-1">
+                            {lang === 'pt' ? 'Fonte pública: ' : 'Public source: '}
+                            <span className="font-black">{tText(law.sourceLabel, lang)}</span>
+                          </p>
+                        )}
                         <div className="flex items-center justify-between gap-2 pt-0.5">
                           <a
                             href={tText(law.proposalUrl, lang)}
@@ -262,7 +273,13 @@ export function CivicHubModal({
                             }}
                             className="comic-btn-cream inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-sm font-black text-sky-900"
                           >
-                            <span>{tText(UI_STRINGS.readProposal, lang)}</span>
+                            <span>
+                              {law.sourceLabel
+                                ? lang === 'pt'
+                                  ? 'Ler fonte pública ↗'
+                                  : 'Read public source ↗'
+                                : tText(UI_STRINGS.readProposal, lang)}
+                            </span>
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
 

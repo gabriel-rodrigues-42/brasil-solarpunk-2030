@@ -8,7 +8,8 @@ import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import type { ReactNode } from 'react';
-import { LAWS, LAWS_BY_ID } from '../data/laws';
+import { LAWS_BY_ID } from '../data/laws';
+import { RELICS_BY_ID } from '../data/relics';
 import { PACTS_BY_ID, crownsText, pactBonusPct } from '../data/pacts';
 import { ALLIES, BRIGADISTA, RIVER_ALLIES } from '../data/allies';
 import { HeroPortraitBadge, LawEmblem, PassiveEmblem, WeaponEmblem } from './GameIcons';
@@ -335,10 +336,33 @@ function PauseModalView({
             </div>
           )}
 
+          {hud.ownedRelics.length > 0 && (
+            <div data-pause-relics>
+              <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 mb-1.5">
+                {lang === 'pt' ? 'Relíquias da Feira' : 'Street Fair Relics'} ({hud.ownedRelics.length})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {hud.ownedRelics.map((relicId) => {
+                  const r = RELICS_BY_ID[relicId];
+                  return (
+                    <span
+                      key={relicId}
+                      title={tText(r.shortEffect, lang)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl ${r.accent} border-2 border-[#0d261e] px-2 py-1 text-xs font-extrabold text-[#0d261e]`}
+                    >
+                      <span aria-hidden className="text-sm leading-none">{r.icon}</span>
+                      <span>{tText(r.name, lang)}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {hud.lawsPassed.length > 0 && (
             <div>
               <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 mb-1.5">
-                {tText(UI_STRINGS.activeLaws, lang)} ({hud.lawsPassed.length}/{LAWS.length})
+                {tText(UI_STRINGS.activeLaws, lang)} ({hud.lawsPassed.length}/{hud.maxLawsInRun})
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {hud.lawsPassed.map((lawId) => {

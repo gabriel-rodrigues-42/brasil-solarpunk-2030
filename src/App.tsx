@@ -8,6 +8,7 @@ import { useUiScale, type UiSize } from './services/uiScale';
 import { gameBus } from './game/eventBus';
 import type {
   ChoiceModalPayload,
+  RelicModalPayload,
   RunSummary,
   StartRunConfig,
 } from './game/types';
@@ -21,6 +22,7 @@ import { recordRun, syncPending } from './services/runHistory';
 import { HeroPortraitBadge } from './components/GameIcons';
 import { LAWS_BY_ID, type LawId } from './data/laws';
 import type { WeaponId } from './data/weapons';
+import type { RelicId } from './data/relics';
 import type { CosmeticId } from './data/cosmetics';
 import { META_UPGRADES, getMetaUpgradeCost, isMetaUpgradeUnlocked, type MetaUpgradeId } from './data/metaUpgrades';
 import { MEDALS_BY_ID, type MedalDef, type MedalId } from './data/medals';
@@ -29,6 +31,7 @@ import { getDailyCitySeed, parseChallengeFromUrl } from './data/dailyCities';
 
 const GameHud = lazy(() => import('./components/GameHud').then((m) => ({ default: m.GameHud })));
 const ChoiceModal = lazy(() => import('./components/ChoiceModal').then((m) => ({ default: m.ChoiceModal })));
+const RelicModal = lazy(() => import('./components/RelicModal').then((m) => ({ default: m.RelicModal })));
 const PauseModal = lazy(() => import('./components/PauseModal').then((m) => ({ default: m.PauseModal })));
 const GameOverModal = lazy(() => import('./components/GameOverModal').then((m) => ({ default: m.GameOverModal })));
 const CivicHubModal = lazy(() => import('./components/CivicHubModal').then((m) => ({ default: m.CivicHubModal })));
@@ -71,6 +74,7 @@ export function App() {
   const [screen, setScreen] = useState<ScreenState>('title');
   const [paused, setPaused] = useState(false);
   const [choice, setChoice] = useState<ChoiceModalPayload | null>(null);
+  const [relicModal, setRelicModal] = useState<RelicModalPayload | null>(null);
   const [victorySummary, setVictorySummary] = useState<RunSummary | null>(null);
   /** Rewards earned by this clear (first clear only), revealed one chip at a time on the victory card. */
   const [victoryRewards, setVictoryRewards] = useState<RewardChip[]>([]);
@@ -258,6 +262,7 @@ export function App() {
         }
       }),
       gameBus.on('modal:choice', (payload) => setChoice(payload)),
+      gameBus.on('modal:relic', (payload) => setRelicModal(payload)),
       gameBus.on('medal:earned', ({ id, mapOrder }) => grantMedal(id, mapOrder)),
       gameBus.on('modal:victory', (vic) => {
         setVictorySummary(vic);
@@ -284,6 +289,7 @@ export function App() {
       }),
       gameBus.on('run:gameover', (runSummary) => {
         setChoice(null);
+        setRelicModal(null);
         setVictorySummary(null);
         setPaused(false);
         setSummary(runSummary);
@@ -316,7 +322,7 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (screen !== 'playing' || choice || victorySummary || civicHubOpen || howToPlayOpen) return;
+      if (screen !== 'playing' || choice || relicModal || victorySummary || civicHubOpen || howToPlayOpen) return;
       // Typing "p" in the feedback box must not resume the game.
       if (isTypingTarget(e) && e.key !== 'Escape') return;
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
@@ -329,7 +335,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, choice, victorySummary, civicHubOpen, howToPlayOpen]);
+  }, [screen, choice, relicModal, victorySummary, civicHubOpen, howToPlayOpen]);
 
   const effectiveClearedMaps = devClearedMaps ?? profile.clearedMaps;
   const effectiveStarter = resolveStarterWeapon(profile.selectedStarter, effectiveClearedMaps);
@@ -341,6 +347,7 @@ export function App() {
     setPrevBestBeforeRun(profile.bestScore);
     updateProfile((p) => ({ ...p, runsStarted: (p.runsStarted ?? 0) + 1 }));
     setChoice(null);
+    setRelicModal(null);
     setVictorySummary(null);
     setSummary(null);
     setPaused(false);
@@ -664,6 +671,21 @@ export function App() {
         />
       )}
 
+
+      {screen === 'playing' && relicModal && (
+        <RelicModal
+          payload={relicModal}
+          lang={profile.lang}
+          onBuyRelic={(rId: RelicId) => {
+            setRelicModal(null);
+            gameBus.emit('cmd:pick_relic', rId);
+          }}
+          onClose={() => {
+            setRelicModal(null);
+            gameBus.emit('cmd:close_relic_modal');
+          }}
+        />
+      )}
 
       {/* 100% Solarpunk Victory Climax Modal — Comic-Solarpunk Style */}
       {screen === 'playing' && victorySummary && (

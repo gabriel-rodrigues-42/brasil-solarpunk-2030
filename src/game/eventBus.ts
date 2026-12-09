@@ -1,6 +1,7 @@
 import type {
   ChoiceModalPayload,
   HudSnapshot,
+  RelicModalPayload,
   RunSummary,
   StartRunConfig,
 } from './types';
@@ -9,12 +10,14 @@ import type { WeaponId } from '../data/weapons';
 import type { PassiveId } from '../data/passives';
 import type { CosmeticId } from '../data/cosmetics';
 import type { MedalId } from '../data/medals';
+import type { RelicId } from '../data/relics';
 import type { Lang } from '../i18n/translations';
 
 type EventMap = {
   // Phaser -> React
   'hud:update': HudSnapshot;
   'modal:choice': ChoiceModalPayload;
+  'modal:relic': RelicModalPayload | null;
   'modal:victory': RunSummary;
   'run:gameover': RunSummary;
   'scene:ready': void;
@@ -32,6 +35,8 @@ type EventMap = {
   'cmd:pick_weapon': WeaponId;
   'cmd:pick_passive': PassiveId;
   'cmd:pick_law': LawId;
+  'cmd:pick_relic': RelicId;
+  'cmd:close_relic_modal': void;
   'cmd:continue_endless': void;
   'cmd:finish_victory': void;
   'cmd:set_cosmetic': CosmeticId;

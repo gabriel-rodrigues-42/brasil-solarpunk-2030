@@ -223,7 +223,7 @@ export function GameOverModal({
               {tText(UI_STRINGS.lawsPassed, lang)}
             </div>
             <div className="font-display text-lg text-sky-700 tabular-nums">
-              {summary.lawsPassed.length}/8
+              {summary.lawsPassed.length}/{summary.maxLawsInRun ?? 10}
             </div>
           </div>
 

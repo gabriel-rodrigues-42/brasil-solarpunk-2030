@@ -186,6 +186,15 @@ const LAW_ICON_META: Record<LawId, { src: string; tray: string }> = {
   reindustrializacao_verde: { src: assetUrl('/assets/icons/law_green_industry.webp'), tray: 'bg-teal-200' },
   educacao_aberta: { src: assetUrl('/assets/icons/law_housing.webp'), tray: 'bg-indigo-200' },
   cerrado_vivo: { src: assetUrl('/assets/icons/law_green_street.webp'), tray: 'bg-lime-200' },
+  // v6.5 Map-specific laws
+  orcamento_participativo: { src: assetUrl('/assets/icons/law_orcamento_participativo.webp'), tray: 'bg-amber-200' },
+  corredores_verdes: { src: assetUrl('/assets/icons/law_corredores_verdes.webp'), tray: 'bg-emerald-200' },
+  drenagem_urbana: { src: assetUrl('/assets/icons/law_drenagem_urbana.webp'), tray: 'bg-sky-200' },
+  protecao_mangues: { src: assetUrl('/assets/icons/law_protecao_mangues.webp'), tray: 'bg-teal-200' },
+  brigadas_florestais: { src: assetUrl('/assets/icons/law_brigadas_florestais.webp'), tray: 'bg-sky-200' },
+  rastreabilidade_mineral: { src: assetUrl('/assets/icons/law_rastreabilidade_mineral.webp'), tray: 'bg-amber-200' },
+  transparencia_ativa: { src: assetUrl('/assets/icons/law_transparencia_ativa.webp'), tray: 'bg-yellow-200' },
+  regulacao_lobby: { src: assetUrl('/assets/icons/law_regulacao_lobby.webp'), tray: 'bg-violet-200' },
 };
 
 export function LawEmblem({ id, className = 'w-11 h-11' }: { id: LawId; className?: string }) {

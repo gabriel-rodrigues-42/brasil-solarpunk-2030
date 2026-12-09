@@ -214,7 +214,11 @@ export class MandateSystem {
       this.s.world.transformDistrictBuildings(dId);
       this.s.addScore(SCORE_DISTRICT);
       this.s.playerSys.triggerPose('victory', 950);
-      this.addSolarpunkProgress(8, hx, hy, 560, false);
+      this.addSolarpunkProgress(8 + this.s.districtBonusPct, hx, hy, 560, false);
+      if (this.s.districtBonusHeal > 0) {
+        this.s.hp = Math.min(this.s.maxHp, this.s.hp + this.s.districtBonusHeal);
+        this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 44, `+${this.s.districtBonusHeal} HP`, '#4ade80', 16);
+      }
       const doneCount = this.completedDistrictCount();
       if (doneCount >= 2 && this.s.reviveToken === 'locked' && !this.s.noRevivePact) {
         this.s.reviveToken = 'ready';
@@ -357,7 +361,7 @@ export class MandateSystem {
         this.s.playerSys.triggerPose('victory', 680);
 
         const dp = this.creditDistrictFix(dId, hx, hy);
-        const totalGratitude = Math.round(def.baseGratitude * this.s.gratitudeMult);
+        const totalGratitude = Math.round(def.baseGratitude * this.s.gratitudeMult * this.s.fixGratitudeMult);
         const starCount = 4;
         const baseStar = Math.floor(totalGratitude / starCount);
         const rem = totalGratitude - baseStar * starCount;
@@ -378,7 +382,7 @@ export class MandateSystem {
 
         this.s.fx.spawnRing(hx, hy, 185, 0xfacc15, 480);
         this.s.fx.spawnDebrisBurst(hx, hy, 0xfde047, 10, 175);
-        const shownGrat = Math.round(totalGratitude * this.s.comboMult * this.s.pactRewardMult);
+        const shownGrat = Math.round(totalGratitude * this.s.comboMult * this.s.pactRewardMult * this.s.eventSys.gratitudeMult);
         this.s.fx.spawnFloatingText(
           hx,
           hy - 26,

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
 import type { AutoUpgradeToast, DistrictId, HudAlert, HudSnapshot, StartRunConfig } from '../types';
-import { MAPS, BASE_ALLY_ART, SHARED_REWARD_ART, CANETA_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
+import { MAPS, BASE_ALLY_ART, EVENT_ART, SHARED_REWARD_ART, CANETA_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
 import { registerAllyAnimations, registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
 import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../map1Atlas';
@@ -32,11 +32,13 @@ import { HazardSystem } from '../arena/systems/HazardSystem';
 import { FireSystem } from '../arena/systems/FireSystem';
 import { VoteSystem } from '../arena/systems/VoteSystem';
 import { BossSignatureSystem } from '../arena/systems/BossSignatureSystem';
+import { EventSystem } from '../arena/systems/EventSystem';
 import { COSMETICS_BY_ID, skinTextureKey } from '../../data/cosmetics';
 import { allyCapFor, damageBonusFor, passiveSlotsFor, startsWithRevive } from '../../data/rewards';
 import { MAX_PASSIVE_SLOTS } from '../../data/passives';
 import type { MedalId } from '../../data/medals';
 import { pactRewardMult, sanitizePacts, type PactId } from '../../data/pacts';
+import type { RelicId } from '../../data/relics';
 
 export class ArenaScene extends Phaser.Scene {
   // Systems (src/game/arena/systems): behaviour lives there, run state lives here.
@@ -55,6 +57,7 @@ export class ArenaScene extends Phaser.Scene {
   readonly fire = new FireSystem(this);
   readonly vote = new VoteSystem(this);
   readonly bossSig = new BossSignatureSystem(this);
+  readonly eventSys = new EventSystem(this);
 
   running = false;
   paused = false;
@@ -186,6 +189,26 @@ export class ArenaScene extends Phaser.Scene {
   extraProjectiles = 0;
   gratitudeMult = 1;
   allyDamageMult = 1;
+
+  // Relics (v6.5 Item 5) & map-specific law modifiers (v6.5 Item 9)
+  ownedRelics: RelicId[] = [];
+  fixGratitudeMult = 1;
+  enemyGratDropChance = 0;
+  districtBonusPct = 0;
+  districtBonusHeal = 0;
+  floodDurationMult = 1;
+  floodDrainRadiusBonus = 0;
+  floodPeriodMult = 1;
+  floodSlowResist = 0;
+  fireSpreadMult = 1;
+  fireExtinguishMult = 1;
+  campIgnitePeriodMult = 1;
+  campDamageMult = 1;
+  fireDrainMult = 1;
+  zoneCaptureMult = 1;
+  zoneVoteGainMult = 1;
+  zoneFlipSlowMult = 1;
+  flipperGapMult = 1;
 
   // Shop scaling & choice rerolls
   healPurchases = 0;
@@ -488,7 +511,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   addGratitude(base: number): number {
-    const amt = Math.max(1, Math.round(base * this.comboMult * this.pactRewardMult));
+    const amt = Math.max(1, Math.round(base * this.comboMult * this.pactRewardMult * this.eventSys.gratitudeMult));
     this.gratitude += amt;
     this.gratitudeEarned += amt;
     return amt;
@@ -614,6 +637,8 @@ export class ArenaScene extends Phaser.Scene {
       gameBus.on('cmd:pick_weapon', (wId) => this.progression.applyWeaponChoice(wId)),
       gameBus.on('cmd:pick_passive', (pId) => this.progression.applyPassiveChoice(pId)),
       gameBus.on('cmd:pick_law', (lId) => this.progression.applyLawChoice(lId)),
+      gameBus.on('cmd:pick_relic', (rId) => this.eventSys.buyRelic(rId)),
+      gameBus.on('cmd:close_relic_modal', () => this.eventSys.closeRelicModal()),
       gameBus.on('cmd:continue_endless', () => {
         this.endlessMode = true;
         this.overtimeStartSec = this.timeSurvivedSec;
@@ -704,6 +729,7 @@ export class ArenaScene extends Phaser.Scene {
     this.pendingBoss?.gfx.destroy();
     this.pendingBoss = null;
     this.bosses.endArenaLock(false);
+    this.eventSys.clearActive();
     this.orbitBladeHitCooldowns.clear();
   }
 
@@ -953,6 +979,24 @@ export class ArenaScene extends Phaser.Scene {
     this.extraProjectiles = 0;
     this.gratitudeMult = 1;
     this.allyDamageMult = 1;
+    this.ownedRelics = [];
+    this.fixGratitudeMult = 1;
+    this.enemyGratDropChance = 0;
+    this.districtBonusPct = 0;
+    this.districtBonusHeal = 0;
+    this.floodDurationMult = 1;
+    this.floodDrainRadiusBonus = 0;
+    this.floodPeriodMult = 1;
+    this.floodSlowResist = 0;
+    this.fireSpreadMult = 1;
+    this.fireExtinguishMult = 1;
+    this.campIgnitePeriodMult = 1;
+    this.campDamageMult = 1;
+    this.fireDrainMult = 1;
+    this.zoneCaptureMult = 1;
+    this.zoneVoteGainMult = 1;
+    this.zoneFlipSlowMult = 1;
+    this.flipperGapMult = 1;
 
     const starter: WeaponId = cfg.startingWeapon && cfg.startingWeapon in WEAPONS_BY_ID ? cfg.startingWeapon : 'solar_pulse';
     this.startingWeapon = starter;
@@ -1018,6 +1062,7 @@ export class ArenaScene extends Phaser.Scene {
     this.fire.reset();
     this.vote.reset();
     this.bossSig.reset();
+    this.eventSys.reset();
 
     // Open with 2 civic objectives (NW close to spawn for instant action); the rest refill on the pacing gap.
     this.mandate.spawnCivicHotspot(true, 'nw');
@@ -1042,6 +1087,7 @@ export class ArenaScene extends Phaser.Scene {
     const deferred: MapArtFile[] = [
       ...(map.deferredArt ?? []),
       ...BASE_ALLY_ART,
+      ...EVENT_ART,
       ...allySheets.map((sh) => ({ key: sh.key, path: sh.path, frame: 256 })),
       ...(this.clearedMaps.includes('fire') ? SHARED_REWARD_ART : []),
       ...(this.clearedMaps.includes('congress') ? CANETA_ART : []),
@@ -1111,13 +1157,15 @@ export class ArenaScene extends Phaser.Scene {
     const dtMs = rawDtMs * timeScale;
     const dtSec = dtMs / 1000;
 
-    for (const p of this.petals) {
-      p.swayPhase += dtSec * 2.2;
-      p.sprite.x += (p.vx + Math.sin(p.swayPhase) * 14) * dtSec;
-      p.sprite.y += p.vy * dtSec;
-      p.sprite.rotation += p.rotSpeed * dtSec;
-      if (p.sprite.y > WORLD_SIZE - 40) p.sprite.y = 40;
-      if (p.sprite.x > WORLD_SIZE - 40) p.sprite.x = 40;
+    if (!this.fire.active) {
+      for (const p of this.petals) {
+        p.swayPhase += dtSec * 2.2;
+        p.sprite.x += (p.vx + Math.sin(p.swayPhase) * 14) * dtSec;
+        p.sprite.y += p.vy * dtSec;
+        p.sprite.rotation += p.rotSpeed * dtSec;
+        if (p.sprite.y > WORLD_SIZE - 40) p.sprite.y = 40;
+        if (p.sprite.x > WORLD_SIZE - 40) p.sprite.x = 40;
+      }
     }
 
     if (this.hitStopMs > 0) {
@@ -1169,6 +1217,8 @@ export class ArenaScene extends Phaser.Scene {
     const bossLayerOn = Boolean(this.bossArenaLock) || this.enemies.some((e) => e.isBoss);
     soundEngine.setBossActive(bossLayerOn);
     this.enemySys.updateSpawners(dtMs);
+    this.eventSys.update(dtMs, dtSec, bossLayerOn);
+    if (!this.running || this.paused) return;
     this.weapons.updateWeapons(dtMs, dtSec);
     this.weapons.updateAllies(dtMs, dtSec);
     this.dmgSource = 'other';

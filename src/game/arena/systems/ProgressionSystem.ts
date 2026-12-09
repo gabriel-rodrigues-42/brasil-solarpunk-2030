@@ -5,7 +5,7 @@ import { gameBus } from '../../eventBus';
 import type { ChoiceModalPayload, WeaponChoiceOption, PassiveChoiceOption } from '../../types';
 import { WEAPONS, WEAPONS_BY_ID, type WeaponId } from '../../../data/weapons';
 import { MAX_WEAPON_SLOTS, PASSIVES, PASSIVES_BY_ID, PASSIVE_PER_LEVEL, type PassiveId } from '../../../data/passives';
-import { LAWS, LAWS_BY_ID, type LawId } from '../../../data/laws';
+import { LAWS, LAWS_BY_ID, isLawAvailableForRun, type LawId } from '../../../data/laws';
 import type { AllyDef } from '../../../data/allies';
 import { rand } from '../../../services/seed';
 import { GABRIEL_BARKS_LAW, GABRIEL_BARKS_MUTIRAO } from '../../../data/barks';
@@ -305,9 +305,18 @@ export class ProgressionSystem {
     this.s.hud.emitHud();
   }
 
+  /** Laws eligible on the current map (global + this map's + owned reward-weapon evolution laws). */
+  getAvailableLaws() {
+    return LAWS.filter((l) => isLawAvailableForRun(l, this.s.mapDef.id, this.s.weaponLevels));
+  }
+
+  hasUnpassedLaws(): boolean {
+    return this.getAvailableLaws().some((l) => !this.s.passedLaws.includes(l.id));
+  }
+
   tryOpenLawShop() {
     if (!this.s.running || this.s.paused) return;
-    const remaining = LAWS.filter((l) => !this.s.passedLaws.includes(l.id));
+    const remaining = this.getAvailableLaws().filter((l) => !this.s.passedLaws.includes(l.id));
     if (remaining.length === 0) return;
     const cost = this.getLawCost();
     if (this.s.gratitude < cost) return;
@@ -321,10 +330,11 @@ export class ProgressionSystem {
   emitChoiceModal(kind: 'weapon' | 'law') {
     const rerollCost = this.getRerollCost(kind);
     if (kind === 'law') {
-      const remaining = LAWS.filter((l) => !this.s.passedLaws.includes(l.id));
+      const remaining = this.getAvailableLaws().filter((l) => !this.s.passedLaws.includes(l.id));
       const options = Phaser.Utils.Array.Shuffle([...remaining])
         .slice(0, 3)
-        .map((l) => l.id);
+        .map((l) => l.id)
+        .sort((a, b) => this.weaponsCompletedByLaw(b).length - this.weaponsCompletedByLaw(a).length);
       const lawCompletesEvolutions: Partial<Record<LawId, WeaponId[]>> = {};
       for (const lId of options) {
         const evos = this.weaponsCompletedByLaw(lId);
@@ -409,11 +419,15 @@ export class ProgressionSystem {
     const eff = law.effects;
 
     if (eff.fixSpeedMult) this.s.fixSpeedMult *= eff.fixSpeedMult;
+    if (eff.fixGratitudeMult) this.s.fixGratitudeMult *= eff.fixGratitudeMult;
+    if (eff.districtBonusPct) this.s.districtBonusPct += eff.districtBonusPct;
+    if (eff.districtBonusHeal) this.s.districtBonusHeal += eff.districtBonusHeal;
     if (eff.enemySlowPct) this.s.enemySlowPct = Math.min(0.45, this.s.enemySlowPct + eff.enemySlowPct);
     if (eff.fireRateMult) this.s.fireRateMult *= eff.fireRateMult;
     if (eff.moveSpeedMult) this.s.moveSpeedMult *= eff.moveSpeedMult;
     if (eff.dashShockwave) this.s.dashShockwave = true;
     if (eff.damageMult) this.s.damageMult *= eff.damageMult;
+    if (eff.areaBonus) this.s.areaMult += eff.areaBonus;
     if (eff.xpMult) this.s.xpMult *= eff.xpMult;
     if (eff.hpRegenPerSec) this.s.hpRegenPerSec += eff.hpRegenPerSec;
     if (eff.maxHpBonus) {
@@ -423,6 +437,34 @@ export class ProgressionSystem {
     if (eff.extraProjectiles) this.s.extraProjectiles += eff.extraProjectiles;
     if (eff.gratitudeMult) this.s.gratitudeMult *= eff.gratitudeMult;
     if (eff.allyDamageMult) this.s.allyDamageMult *= eff.allyDamageMult;
+    // Map 2 (Maré Alta) flood tide modifiers
+    if (eff.floodDurationMult) {
+      this.s.floodDurationMult *= eff.floodDurationMult;
+      this.s.hazard.onFloodLawChanged();
+    }
+    if (eff.floodDrainRadiusBonus) this.s.floodDrainRadiusBonus += eff.floodDrainRadiusBonus;
+    if (eff.instantDrainAround && this.s.hazard.active) {
+      this.s.hazard.drainAround(this.s.player.x, this.s.player.y, false);
+    }
+    if (eff.floodPeriodMult) {
+      this.s.floodPeriodMult *= eff.floodPeriodMult;
+      this.s.hazard.onFloodLawChanged();
+    }
+    if (eff.floodSlowResist) this.s.floodSlowResist = Math.min(0.8, this.s.floodSlowResist + eff.floodSlowResist);
+    // Map 3 (Serra do Fogo) wildfire & camp modifiers
+    if (eff.fireSpreadMult) this.s.fireSpreadMult *= eff.fireSpreadMult;
+    if (eff.fireExtinguishMult) this.s.fireExtinguishMult *= eff.fireExtinguishMult;
+    if (eff.instantExtinguish && this.s.fire.active) {
+      this.s.fire.extinguishAround(this.s.player.x, this.s.player.y, 320, false);
+    }
+    if (eff.campIgnitePeriodMult) this.s.campIgnitePeriodMult *= eff.campIgnitePeriodMult;
+    if (eff.campDamageMult) this.s.campDamageMult *= eff.campDamageMult;
+    if (eff.fireDrainMult) this.s.fireDrainMult *= eff.fireDrainMult;
+    // Map 4 (Brasília) caucus vote modifiers
+    if (eff.zoneCaptureMult) this.s.zoneCaptureMult *= eff.zoneCaptureMult;
+    if (eff.zoneVoteGainMult) this.s.zoneVoteGainMult *= eff.zoneVoteGainMult;
+    if (eff.zoneFlipSlowMult) this.s.zoneFlipSlowMult *= eff.zoneFlipSlowMult;
+    if (eff.flipperGapMult) this.s.flipperGapMult *= eff.flipperGapMult;
 
     this.s.mandate.addSolarpunkProgress(eff.solarpunkInstant, this.s.player.x, this.s.player.y, 650, false);
     this.s.addScore(SCORE_LAW);
