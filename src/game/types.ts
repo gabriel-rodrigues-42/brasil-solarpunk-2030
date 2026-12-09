@@ -9,6 +9,7 @@ import type { MetaUpgradeId } from '../data/metaUpgrades';
 import type { MedalId } from '../data/medals';
 import type { PactId } from '../data/pacts';
 import type { RelicId } from '../data/relics';
+import type { DailyTwistId } from '../data/dailyChallenge';
 import type { Lang } from '../i18n/translations';
 
 export type PopUpEventKind = 'feira' | 'escolta' | 'fake_news';
@@ -49,6 +50,8 @@ export interface ShopCosts {
   canPassMoreLaws: boolean;
   maxAlliesReached: boolean;
   healUseful: boolean;
+  /** True when the Daily Challenge `no_heal` twist disables the Heal skill. */
+  healDisabled?: boolean;
   mutiraoReady: boolean;
   mutiraoCooldownRatio: number;
 }
@@ -160,6 +163,13 @@ export interface HudSnapshot {
   maxLawsInRun: number;
   /** Active hard-mode pacts for this run (v6.4). */
   activePacts: PactId[];
+  /** Daily Challenge state when playing Desafio do Dia (v6.6). */
+  daily?: {
+    dayKey: string;
+    secLeft: number;
+    twists: DailyTwistId[];
+    isPractice: boolean;
+  } | null;
 }
 
 export interface WeaponChoiceOption {
@@ -223,6 +233,16 @@ export interface RunSummary {
   freeMandate: boolean;
   /** Total laws available in this run's pool (v6.5). */
   maxLawsInRun?: number;
+  /** True when this run was played in Daily Challenge mode (v6.6). */
+  isDaily?: boolean;
+  /** YYYY-MM-DD (America/Sao_Paulo) key of the Daily Challenge. */
+  dailyDayKey?: string;
+  /** Twists active in this Daily Challenge run. */
+  dailyTwists?: DailyTwistId[];
+  /** True when the Daily run finished cleanly at the 5:00 timer (not death). */
+  dailyFinishedByTime?: boolean;
+  /** True when the player had already completed an official Daily attempt earlier today. */
+  dailyIsPractice?: boolean;
 }
 
 export interface ArsenalEntry {
@@ -254,4 +274,12 @@ export interface StartRunConfig {
   activePacts?: PactId[];
   /** Medal IDs already earned before this run so in-run detection won't re-toast them. */
   earnedMedals?: MedalId[];
+  /** Daily Challenge config (v6.6): fixed 5:00 run, baseline meta (no Civic Hub perks), no pacts. */
+  daily?: {
+    dayKey: string;
+    seed: number;
+    twists: DailyTwistId[];
+    durationSec: number;
+    isPractice: boolean;
+  };
 }

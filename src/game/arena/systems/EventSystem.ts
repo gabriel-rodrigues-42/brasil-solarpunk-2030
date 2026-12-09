@@ -103,7 +103,10 @@ export class EventSystem {
     this.clearActive();
     this.eventsTriggered = 0;
     this.usedKinds.clear();
-    this.nextEventAtSec = randFloat(FIRST_EVENT_MIN_SEC, FIRST_EVENT_MAX_SEC);
+    const doubleEvents = this.s.hasDailyTwist('double_events');
+    this.nextEventAtSec = doubleEvents
+      ? randFloat(45, 60)
+      : randFloat(FIRST_EVENT_MIN_SEC, FIRST_EVENT_MAX_SEC);
     this.bossClearDeferUntil = 0;
     this.relicModalOpen = false;
   }
@@ -205,15 +208,21 @@ export class EventSystem {
     }
 
     if (!this.active) {
+      const doubleEvents = this.s.hasDailyTwist('double_events');
+      const maxEvents = doubleEvents ? MAX_EVENTS_PER_RUN * 2 : MAX_EVENTS_PER_RUN;
       if (
-        this.eventsTriggered < MAX_EVENTS_PER_RUN &&
+        this.eventsTriggered < maxEvents &&
         !bossBusy &&
         !this.s.reachedSolarpunk100 &&
         !this.s.activeChoiceKind &&
         this.s.timeSurvivedSec >= this.nextEventAtSec &&
         this.s.timeSurvivedSec >= this.bossClearDeferUntil
       ) {
-        const pool = ALL_EVENT_KINDS.filter((k) => !this.usedKinds.has(k));
+        let pool = ALL_EVENT_KINDS.filter((k) => !this.usedKinds.has(k));
+        if (pool.length === 0) {
+          this.usedKinds.clear();
+          pool = [...ALL_EVENT_KINDS];
+        }
         const pick = pool[Math.floor(rand() * pool.length)] ?? 'feira';
         this.startEvent(pick, false);
       }
@@ -230,7 +239,10 @@ export class EventSystem {
   }
 
   private scheduleNextEvent() {
-    this.nextEventAtSec = this.s.timeSurvivedSec + randFloat(NEXT_EVENT_MIN_GAP_SEC, NEXT_EVENT_MAX_GAP_SEC);
+    const doubleEvents = this.s.hasDailyTwist('double_events');
+    this.nextEventAtSec =
+      this.s.timeSurvivedSec +
+      (doubleEvents ? randFloat(50, 65) : randFloat(NEXT_EVENT_MIN_GAP_SEC, NEXT_EVENT_MAX_GAP_SEC));
   }
 
   private startEvent(kind: PopUpEventKind, forced: boolean) {

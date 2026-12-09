@@ -4,6 +4,7 @@ import { TEXTURE_KEYS } from '../../assetManifest';
 import { gameBus } from '../../eventBus';
 import type { ChoiceModalPayload, WeaponChoiceOption, PassiveChoiceOption } from '../../types';
 import { WEAPONS, WEAPONS_BY_ID, type WeaponId } from '../../../data/weapons';
+import { BEAM_ONLY_WEAPONS } from '../../../data/dailyChallenge';
 import { MAX_WEAPON_SLOTS, PASSIVES, PASSIVES_BY_ID, PASSIVE_PER_LEVEL, type PassiveId } from '../../../data/passives';
 import { LAWS, LAWS_BY_ID, isLawAvailableForRun, type LawId } from '../../../data/laws';
 import type { AllyDef } from '../../../data/allies';
@@ -37,7 +38,12 @@ export class ProgressionSystem {
     return 20 + this.s.rerollCount * 10;
   }
 
+  isHealDisabled(): boolean {
+    return this.s.hasDailyTwist('no_heal');
+  }
+
   isHealUseful(): boolean {
+    if (this.isHealDisabled()) return false;
     return this.s.hp < this.s.maxHp * 0.95;
   }
 
@@ -156,6 +162,7 @@ export class ProgressionSystem {
 
   tryBuyHeal() {
     if (!this.s.running || this.s.paused) return;
+    if (this.isHealDisabled()) return;
     if (!this.isHealUseful()) return;
     const cost = this.getHealCost();
     if (this.s.gratitude < cost) return;
@@ -589,9 +596,11 @@ export class ProgressionSystem {
   getWeaponCandidates(): WeaponChoiceOption[] {
     const candidates: WeaponChoiceOption[] = [];
     const slotsFull = this.ownedCount(this.s.weaponLevels) >= MAX_WEAPON_SLOTS;
+    const beamOnly = this.s.hasDailyTwist('beam_only');
     for (const w of WEAPONS) {
       if (w.unlockedBy && !this.s.clearedMaps.includes(w.unlockedBy)) continue;
       const cur = this.s.weaponLevels[w.id] ?? 0;
+      if (cur === 0 && beamOnly && !BEAM_ONLY_WEAPONS.includes(w.id)) continue;
       if (cur === 0 && slotsFull) continue;
       if (cur < w.maxLevel) {
         const nextLevel = cur + 1;

@@ -1,12 +1,19 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { formatScore } from '../services/shareCard';
-import { Play, Trophy, Swords, Sparkles, MapPin, History, Settings, ChevronLeft, ChevronRight, X, Lock } from 'lucide-react';
+import { Play, Trophy, Swords, Sparkles, MapPin, History, Settings, ChevronLeft, ChevronRight, X, Lock, Calendar, Clock } from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import { VolumeSliders } from './VolumeSliders';
 import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
+import {
+  DAILY_TWISTS_BY_ID,
+  formatCountdown,
+  getSecondsUntilNextDaily,
+  type DailyChallengeDef,
+} from '../data/dailyChallenge';
+import type { LocalDailyAttempt } from '../services/dailyService';
 import { MAPS, MAP_LADDER, isMapUnlocked, type MapId } from '../data/maps';
 import { STARTER_WEAPONS, isStarterWeaponUnlocked, type StarterWeaponId } from '../data/rewards';
 import { PACTS, crownsText, pactBonusPct, type PactId } from '../data/pacts';
@@ -35,6 +42,10 @@ interface TitleScreenProps {
   onSelectStarter: (id: StarterWeaponId) => void;
   onTogglePact: (mapId: MapId, pactId: PactId) => void;
   onToggleFreeMandate: () => void;
+  dailyChallenge: DailyChallengeDef;
+  dailyAttempt: LocalDailyAttempt | null;
+  onPlayDaily: () => void;
+  onOpenDailyLeaderboard: () => void;
   onHeroLoad?: () => void;
 }
 
@@ -103,6 +114,10 @@ export function TitleScreen({
   onSelectStarter,
   onTogglePact,
   onToggleFreeMandate,
+  dailyChallenge,
+  dailyAttempt,
+  onPlayDaily,
+  onOpenDailyLeaderboard,
   onHeroLoad,
 }: TitleScreenProps) {
   const onEnter = useCallback(
@@ -122,6 +137,147 @@ export function TitleScreen({
   const [menuOpen, setMenuOpen] = useState(false);
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
   const [lockedPreviewId, setLockedPreviewId] = useState<StarterWeaponId | null>(null);
+  const [dailyCountdownSec, setDailyCountdownSec] = useState(() => getSecondsUntilNextDaily());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setDailyCountdownSec(getSecondsUntilNextDaily()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const dailyMapDef = MAPS[dailyChallenge.mapId];
+  const dailyWeaponDef = WEAPONS_BY_ID[dailyChallenge.startingWeapon];
+  const dailyStatusText = dailyAttempt
+    ? dailyAttempt.submitted
+      ? `${formatScore(dailyAttempt.score, lang)} pts${dailyAttempt.rank ? ` • #${dailyAttempt.rank}` : ''}`
+      : `${formatScore(dailyAttempt.score, lang)} pts (${lang === 'pt' ? 'offline' : 'offline'})`
+    : lang === 'pt'
+      ? 'Não jogado'
+      : 'Not played';
+
+  const renderDailyCard = (variant: 'mobile' | 'desktop') => {
+    const isDesktop = variant === 'desktop';
+    return (
+      <div
+        data-daily-card={variant}
+        className={`rounded-2xl border-[3px] border-[#0d261e] bg-[#fffaf0]/95 shadow-[0_3.5px_0_#0d261e] ${
+          isDesktop ? 'p-3 space-y-2' : 'px-2.5 py-2 space-y-1.5'
+        }`}
+      >
+        {/* Top bar: Daily title + status + countdown */}
+        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+          <div className="inline-flex items-center gap-1 rounded-lg bg-[#fde047] border-2 border-[#0d261e] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0d261e]">
+            <Calendar className="w-3 h-3 shrink-0" />
+            <span>{lang === 'pt' ? 'Desafio do Dia • 5m' : 'Daily Challenge • 5m'}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span
+              data-daily-status
+              className={`rounded-lg border border-[#0d261e]/40 px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+                dailyAttempt
+                  ? 'bg-emerald-200 text-[#0d261e]'
+                  : 'bg-[#efe4c8] text-[#2b5244]'
+              }`}
+            >
+              {dailyAttempt ? (dailyAttempt.submitted ? '✓ ' : '⏳ ') : ''}
+              {dailyStatusText}
+            </span>
+            <span
+              title={lang === 'pt' ? 'Próximo desafio (00:00 BRT)' : 'Next challenge (00:00 BRT)'}
+              className="inline-flex items-center gap-0.5 rounded-lg bg-[#0d261e] px-1.5 py-0.5 text-[10px] font-black text-[#fde047] tabular-nums"
+            >
+              <Clock className="w-2.5 h-2.5" />
+              {formatCountdown(dailyCountdownSec)}
+            </span>
+          </div>
+        </div>
+
+        {/* Middle row: Map + Starting Weapon + Twist pills */}
+        <div className="flex items-center gap-2 min-w-0">
+          <WeaponEmblem
+            id={dailyChallenge.startingWeapon}
+            className={`${isDesktop ? 'w-9 h-9' : 'w-8 h-8'} rounded-lg border-2 shadow-none p-0.5 shrink-0`}
+          />
+          <div className="flex-1 min-w-0">
+            <div className="text-[11px] font-black text-[#0d261e] leading-tight truncate">
+              {lang === 'pt' ? `Mapa ${dailyMapDef.order}` : `Map ${dailyMapDef.order}`}: {dailyMapDef.cityName} •{' '}
+              <span className="text-emerald-800">{tText(dailyWeaponDef.name, lang)}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+              {dailyChallenge.twists.map((tId) => {
+                const tw = DAILY_TWISTS_BY_ID[tId];
+                return (
+                  <span
+                    key={tId}
+                    title={tText(tw.description, lang)}
+                    className="inline-flex items-center gap-0.5 rounded-md border border-[#0d261e]/35 bg-amber-100/90 px-1.5 py-[1px] text-[10px] font-extrabold text-[#0d261e] leading-tight"
+                  >
+                    <span aria-hidden>{tw.icon}</span>
+                    <span>{tText(tw.shortLabel, lang)}</span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+
+          {!isDesktop && (
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                data-daily-play-btn
+                onClick={onPlayDaily}
+                className="comic-btn-emerald rounded-xl px-2.5 py-1.5 font-display text-xs inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>{dailyAttempt ? (lang === 'pt' ? 'Treinar' : 'Practice') : lang === 'pt' ? 'Iniciar' : 'Start'}</span>
+              </button>
+              <button
+                type="button"
+                data-daily-lb-btn
+                onClick={onOpenDailyLeaderboard}
+                aria-label={lang === 'pt' ? 'Ranking do Dia' : 'Daily Leaderboard'}
+                title={lang === 'pt' ? 'Ranking do Dia' : 'Daily Leaderboard'}
+                className="comic-btn-cream rounded-xl p-1.5 inline-flex items-center justify-center cursor-pointer"
+              >
+                <Trophy className="w-4 h-4 text-amber-600" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Desktop actions + fairness footnote */}
+        {isDesktop && (
+          <div className="flex items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              data-daily-play-btn
+              onClick={onPlayDaily}
+              className="flex-1 comic-btn-emerald rounded-xl py-1.5 px-3 font-display text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>
+                {dailyAttempt
+                  ? lang === 'pt'
+                    ? 'Treinar Desafio (5 min)'
+                    : 'Practice Daily (5 min)'
+                  : lang === 'pt'
+                    ? 'Iniciar Desafio do Dia'
+                    : 'Start Daily Challenge'}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-daily-lb-btn
+              onClick={onOpenDailyLeaderboard}
+              className="comic-btn-cream rounded-xl py-1.5 px-3 font-display text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Trophy className="w-4 h-4 text-amber-600" />
+              <span>{lang === 'pt' ? 'Ranking' : 'Leaderboard'}</span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
   // Mandato Livre (endless), unlocked by clearing Map 4.
   const freeMandateToggle = clearedMaps.includes('congress') ? (
     <button
@@ -606,7 +762,7 @@ export function TitleScreen({
 
         <div className="flex-1" />
 
-        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom pb-2 animate-dock-up space-y-2.5">
+        <div className="relative z-10 max-w-lg w-full mx-auto px-3.5 safe-bottom pb-2 animate-dock-up space-y-2">
           {challenge && (
             <div className="comic-panel rounded-2xl px-3.5 py-2 text-center">
               <div className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-rose-700">
@@ -620,6 +776,8 @@ export function TitleScreen({
               </p>
             </div>
           )}
+
+          {renderDailyCard('mobile')}
 
           {mapChip}
 
@@ -673,16 +831,20 @@ export function TitleScreen({
             />
           </picture>
           <AnimatedPetalsLayer />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#081c16]/85 to-transparent z-[5]" />
-          <div className="absolute bottom-5 left-5 right-5 z-10 flex items-center justify-between gap-2">
-            <div className="comic-ribbon-gold rounded-xl px-4 py-1.5 text-xs lg:text-sm font-black uppercase tracking-wider">
-              <MapPin className="w-4 h-4 shrink-0" />
-              <span>
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#081c16]/70 to-transparent z-[5]" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-[#081c16]/92 via-[#081c16]/60 to-transparent z-[5]" />
+          <div className="absolute top-4 left-4 right-4 z-10 flex items-center justify-between gap-2">
+            <div className="comic-ribbon-gold rounded-xl px-3.5 py-1 text-xs font-black uppercase tracking-wider truncate">
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
                 {selectedMapDef.id === 'goiania'
                   ? `${city.name} (${city.uf}) — ${tText(city.tagline, lang)}`
                   : `${lang === 'pt' ? 'Mapa' : 'Map'} ${selectedMapDef.order} • ${selectedMapDef.mandate[lang]} — ${selectedMapDef.cityName}`}
               </span>
             </div>
+          </div>
+          <div className="absolute bottom-4 left-4 right-4 z-10">
+            {renderDailyCard('desktop')}
           </div>
         </div>
 

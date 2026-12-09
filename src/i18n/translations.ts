@@ -143,8 +143,8 @@ export const UI_STRINGS = {
     en: 'UPGRADE',
   },
   privacyNote: {
-    pt: 'Privacidade: sem cookies e sem login. Contamos só eventos anônimos (partidas, distritos, chefes) e relatórios de erro para equilibrar e consertar o jogo. Seu histórico de partidas fica salvo sob um código aleatório, sem dados pessoais.',
-    en: 'Privacy: no cookies, no login. We only count anonymous events (runs, districts, bosses) and error reports to balance and fix the game. Your run history is saved under a random code, with no personal data.',
+    pt: 'Privacidade: sem cookies e sem login. Contamos só eventos anônimos (partidas, distritos, chefes) e relatórios de erro para equilibrar e consertar o jogo. Seu histórico e o ranking do Desafio do Dia usam apenas um código aleatório e apelidos gerados automaticamente, sem nomes digitados nem dados pessoais.',
+    en: 'Privacy: no cookies, no login. We only count anonymous events (runs, districts, bosses) and error reports to balance and fix the game. Your run history and Daily Challenge leaderboard use only a random code and auto-generated nicknames, with no free-text names or personal data.',
   },
   paused: {
     pt: 'PAUSADO',

@@ -516,8 +516,39 @@ Implements backlog items **5 and 9** from [PERF_AUDIT_2026-12-09.md](PERF_AUDIT_
 
 ---
 
+## v6.6 Backlog E (`v6.6-backlog-e`, 2026-12-09)
+
+Implements backlog item **4** from [PERF_AUDIT_2026-12-09.md](PERF_AUDIT_2026-12-09.md) — **Daily Challenge ("Desafio do Dia") & Anonymous D1 Leaderboard** — with zero other gameplay/balance changes:
+
+- **Deterministic Daily Challenge (`src/data/dailyChallenge.ts`, `ArenaScene`, systems):**
+  - Rolls over daily at **00:00 `America/Sao_Paulo` (UTC-3)** using `Intl.DateTimeFormat` with UTC-3 fallback. Every player worldwide gets the exact same seeded map (rotating across all 4 maps, playable even if locked in campaign without altering `clearedMaps`, campaign unlocks, crowns, or clear medals), fixed starting weapon (from the 4 starter kits), and 1–2 compatible twists drawn from 8 rule modifiers reusing existing systems/multipliers:
+    1. *Agenda Lotada / Packed Schedule* (`double_events`): mid-run pop-up events spawn at ~2× frequency (up to 4 per run).
+    2. *Arsenal de Luz / Light & Beam Arsenal* (`beam_only`): weapon level-ups only offer beam/bolt/pulse energy weapons (paired only with energy starters).
+    3. *Maré Relâmpago / Flash Tide* (`fast_tide`, Map 2 only): flood tide cycles 2× faster.
+    4. *Lobby Acelerado / Swift Lobby* (`fast_enemies`): enemies & bosses move +20% faster.
+    5. *Caixa Cívico Cheio / Civic Windfall* (`civic_windfall`): start with `130 ✦` Gratitude (~3 laws' worth).
+    6. *Sem Cura na Loja / No Heal Skill* (`no_heal`): Heal skill (1) disabled all run.
+    7. *Chefes Antecipados / Early Bosses* (`early_bosses`): boss time floors, timers, and minimum gaps scaled ×0.65.
+    8. *Ritmo Frenético / Turbo Tempo* (`glass_cannon`): +25% damage & +15% fire rate, −25% starting Max HP (never paired with `no_heal`).
+  - **5-minute run & equal baseline:** at `5:00` (`300 s`) the run ends cleanly as a Daily Finish (not death; hitting 100% Solarpunk earlier awards the completion bonus and continues until the 5:00 buzzer). Permanent Civic Hub upgrades (`metaLevels`), Hard-Mode pacts, and campaign ladder clear bonuses are **disabled** in Daily runs so every player competes on an identical baseline (explicitly documented in the UI).
+  - **First-run submission & unlimited practice:** only the player's **first** finished (completed or died) run of the day is persisted as their official attempt and submitted to the leaderboard; later runs on the same day are clearly labeled **Treino / Practice** with their score shown locally and never submitted.
+- **Anonymous D1 Leaderboard (`migrations/0001_daily_leaderboard.sql`, `worker/index.ts`, `src/data/dailyNickname.ts`, `src/services/dailyService.ts`):**
+  - Added D1 table `daily_scores` (`PRIMARY KEY (day, player)` enforcing 1 submission per player key per day, first wins; index on `(day, score DESC, received_at ASC)`). Created both via Wrangler migration `migrations/0001_daily_leaderboard.sql` and lazily via `CREATE TABLE IF NOT EXISTS` in `worker/index.ts`.
+  - **Owner deploy step (D1 migration):**
+    ```bash
+    npx wrangler d1 migrations apply solarpunk-runs --remote
+    ```
+  - **Endpoints:** `POST /api/daily` (submit official attempt with server-side sanity checks: day must be today or yesterday in `America/Sao_Paulo`, map must match that day's deterministic challenge, score cap `MAX_DAILY_SCORE = 250,000` derived from ~2× the 5-min baseline bot projection of ~115k–145k, `timeSec ∈ [1, 315]`, proportional cross-field plausibility check against time/fixes/laws/defeated, and lightweight per-IP / per-player-key rate limiting) and `GET /api/daily?day=YYYY-MM-DD` (Top 10 + caller's own rank via `x-player-key` + optional `includeYesterday=1` for yesterday's Top 3).
+  - **Privacy-safe generated nicknames:** derived deterministically on both client and Worker from `(playerKey, dailyNicknameSeed)` using gender-invariant Brazilian nature/solarpunk words + `#1..#99` (e.g. *Ipê Solar #42*, *Capivara Verde #7*), with a **Trocar nome / Reroll** button stored as `dailyNicknameSeed` in `storage.ts`. Zero free-text names, zero personal data, zero emails.
+- **UI & Analytics (`TitleScreen`, `DailyLeaderboardModal`, `DailyLeaderboardPanel`, `GameHud`, `PauseModal`, `GameOverModal`, `App.tsx`, `docs/LAUNCH_KIT.md`):**
+  - Title Screen entry card on phone (`430×932`) and desktop (`1440×900` & `1366×768`, placed in the left hero panel so `JOGAR AGORA` stays above the fold) showing today's map, starting weapon, twists, player status, and countdown to midnight `America/Sao_Paulo`.
+  - Leaderboard panel accessible from the Title card and embedded directly on the Daily End Screen (today's Top 10 with caller highlighted, yesterday's Top 3, nickname reroll, and graceful offline queue/retry).
+  - Fires cookieless analytics `daily_started` and `daily_submitted` (`score`, `rank`).
+
+---
+
 ## Not now
 
 - Accounts, cloud saves, cookies. They would break the "no login, no cookies" promise.
-- The daily mandate and community counter from the audit pitch. Revisit after v5.2.
+- Global community deed counter from the early audit pitch.
 - Multiplayer or co-op.

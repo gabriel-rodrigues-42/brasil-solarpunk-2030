@@ -107,9 +107,10 @@ The 8 map-specific laws (v6.5, generic public policy types with no bill numbers,
 - **Flags:** the Brazilian flag appears on Gabriel's jacket. No party flags or logos appear anywhere.
 
 ### Privacy (LGPD)
-- No cookies, no login, no accounts. Analytics are anonymous PostHog events (cookieless); run history sits under a random code.
+- No cookies, no login, no accounts. Analytics are anonymous PostHog events (cookieless); run history sits under a random 128-bit player key whose SHA-256 hash is stored in D1 (never the raw key).
+- **Daily Challenge leaderboard (v6.6):** stores only `(day, sha256(playerKey), generatedNickname, score, runStats)` in D1 (`daily_scores`). Display names are **strictly auto-generated** on the server from fixed Brazilian nature/solarpunk wordlists + `#1..#99` (e.g. *"Ipê Solar #42"*, *"Capivara Verde #7"*) using the player key + numeric reroll seed. **No free-text names, no emails, no IP addresses, and no personal data** are accepted or stored in the leaderboard table (IPs are only inspected transiently in-memory for per-isolate rate limiting and never logged or persisted).
 - ⚠️ **Free-text feedback** can contain personal data even though the field says not to enter any. Confirm the retention and processing basis, or strip e-mails and phone numbers before sending.
-- The in-game privacy note (pause menu) describes all of this. Confirm that its wording is sufficient for the LGPD.
+- The in-game privacy note (pause menu) describes all of this (including the anonymous Daily Challenge leaderboard and auto-generated nicknames). Confirm that its wording is sufficient for the LGPD.
 
 ### Assets and code
 - The art is AI-generated (Gemini 4 Neon) from written briefs (`docs/ART_BRIEFS.md`), and the music is procedural Web Audio code. No third-party samples, fonts or images beyond Google Fonts and the npm libraries in `package.json`.

@@ -181,6 +181,6 @@ export class BossSystem {
   }
 
   bossGapElapsed() {
-    return this.s.timeSurvivedSec - this.s.lastBossDefeatedAtSec >= BOSS_MIN_GAP_SEC;
+    return this.s.timeSurvivedSec - this.s.lastBossDefeatedAtSec >= BOSS_MIN_GAP_SEC * this.s.bossTimeScale;
   }
 }

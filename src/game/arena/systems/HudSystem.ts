@@ -10,7 +10,7 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 export class HudSystem {
   constructor(readonly s: ArenaScene) {}
 
-  buildRunSummary(isVictoryEnd: boolean): RunSummary {
+  buildRunSummary(isVictoryEnd: boolean, dailyFinishedByTime = false): RunSummary {
     const metaGratitudeAwarded = Math.max(5, Math.floor(this.s.gratitudeEarned * 0.1));
     const totalDmg = Math.max(1, Object.values(this.s.damageBySource).reduce((a, b) => a + (b ?? 0), 0));
     const arsenal: ArsenalEntry[] = (Object.entries(this.s.weaponLevels) as [WeaponId, number][])
@@ -44,6 +44,15 @@ export class HudSystem {
       reviveUsed: this.s.reviveUsed,
       freeMandate: this.s.freeMandate,
       maxLawsInRun: this.s.progression.getAvailableLaws().length,
+      ...(this.s.isDaily
+        ? {
+            isDaily: true,
+            dailyDayKey: this.s.dailyDayKey,
+            dailyTwists: [...this.s.dailyTwists],
+            dailyFinishedByTime,
+            dailyIsPractice: this.s.dailyIsPractice,
+          }
+        : {}),
     };
   }
 
@@ -125,6 +134,7 @@ export class HudSystem {
         canPassMoreLaws,
         maxAlliesReached: this.s.allies.length >= this.s.maxAllies,
         healUseful: this.s.progression.isHealUseful(),
+        healDisabled: this.s.progression.isHealDisabled(),
         mutiraoReady: this.s.mutiraoCooldownLeftMs <= 0 && this.s.gratitude >= MUTIRAO_COST,
         mutiraoCooldownRatio: 1 - this.s.mutiraoCooldownLeftMs / MUTIRAO_COOLDOWN_MS,
       },
@@ -160,12 +170,13 @@ export class HudSystem {
       phase: this.s.mandate.currentPhase(),
       reviveToken: this.s.reviveToken,
       hintText: this.s.hintText,
-      overtime: this.s.endlessMode
-        ? {
-            secLeft: Math.max(0, Math.ceil(OVERTIME_SEC - (this.s.timeSurvivedSec - this.s.overtimeStartSec))),
-            bank: this.s.overtimeBank,
-          }
-        : null,
+      overtime:
+        this.s.endlessMode && !this.s.isDaily
+          ? {
+              secLeft: Math.max(0, Math.ceil(OVERTIME_SEC - (this.s.timeSurvivedSec - this.s.overtimeStartSec))),
+              bank: this.s.overtimeBank,
+            }
+          : null,
       autoUpgrade: this.s.autoUpgrade,
       autoUpgradeToast: this.s.autoUpgradeToast,
       comboMult: this.s.comboMult,
@@ -177,6 +188,14 @@ export class HudSystem {
       ownedRelics: [...this.s.ownedRelics],
       maxLawsInRun: availableLaws.length,
       activePacts: [...this.s.activePacts],
+      daily: this.s.isDaily
+        ? {
+            dayKey: this.s.dailyDayKey,
+            secLeft: Math.max(0, Math.ceil(this.s.dailyDurationSec - this.s.timeSurvivedSec)),
+            twists: [...this.s.dailyTwists],
+            isPractice: this.s.dailyIsPractice,
+          }
+        : null,
     };
 
     gameBus.emit('hud:update', snapshot);

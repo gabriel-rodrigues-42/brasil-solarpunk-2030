@@ -319,12 +319,13 @@ export class EnemySystem {
       if (this.s.nextBossStageIdx < this.s.mapDef.bosses.length) {
         const nextBoss = this.s.mapDef.bosses[this.s.nextBossStageIdx];
         const idx = this.s.nextBossStageIdx;
+        const scale = this.s.bossTimeScale;
         const districtTrigger =
-          this.s.timeSurvivedSec >= BOSS_MIN_AT_SEC[idx] &&
+          this.s.timeSurvivedSec >= BOSS_MIN_AT_SEC[idx] * scale &&
           ((idx === 0 && completedDistricts >= 1) ||
             (idx === 1 && completedDistricts >= 3) ||
             (idx === 2 && completedDistricts >= 4));
-        if (this.s.bosses.bossGapElapsed() && (districtTrigger || this.s.timeSurvivedSec >= nextBoss.spawnAtSec)) {
+        if (this.s.bosses.bossGapElapsed() && (districtTrigger || this.s.timeSurvivedSec >= nextBoss.spawnAtSec * scale)) {
           this.s.nextBossStageIdx++;
           this.s.bosses.queueTelegraphedBoss(nextBoss);
         }
