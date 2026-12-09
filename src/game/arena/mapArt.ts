@@ -2,12 +2,61 @@ import type Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import type { MapDef } from '../../data/maps';
 
+interface BaseAnimDef {
+  key: string;
+  texture: string;
+  frames: number[];
+  frameRate: number;
+  repeat: number;
+}
+
+/**
+ * Declarative base animation specs so both Map 1 sheets (loaded on demand) and Maps 2–4
+ * skinned sheets can register animations independently without ever loading Map 1 art first.
+ */
+export const BASE_ANIMS: readonly BaseAnimDef[] = [
+  // Gabriel Hero Multi-Pose Animations
+  { key: 'gabriel_idle', texture: TEXTURE_KEYS.player, frames: [0], frameRate: 2, repeat: -1 },
+  { key: 'gabriel_run_side', texture: TEXTURE_KEYS.player, frames: [1, 2], frameRate: 7.5, repeat: -1 },
+  { key: 'gabriel_run_up', texture: TEXTURE_KEYS.player, frames: [4], frameRate: 4, repeat: -1 },
+  { key: 'gabriel_cast', texture: TEXTURE_KEYS.player, frames: [3], frameRate: 6, repeat: 0 },
+  { key: 'gabriel_dash', texture: TEXTURE_KEYS.player, frames: [6], frameRate: 6, repeat: 0 },
+  { key: 'gabriel_victory', texture: TEXTURE_KEYS.player, frames: [7], frameRate: 4, repeat: -1 },
+
+  // Enemy & Boss Animations
+  { key: 'enemy_lobbyist_run', texture: TEXTURE_KEYS.enemyLobbyist, frames: [0, 1], frameRate: 7, repeat: -1 },
+  { key: 'enemy_mercenary_run', texture: TEXTURE_KEYS.enemyMercenary, frames: [0], frameRate: 4, repeat: -1 },
+  { key: 'enemy_bot_hover', texture: TEXTURE_KEYS.enemyBot, frames: [0, 1], frameRate: 6, repeat: -1 },
+  { key: 'enemy_boss_walk', texture: TEXTURE_KEYS.enemyBoss, frames: [0], frameRate: 4, repeat: -1 },
+  { key: 'enemy_influencer_run', texture: TEXTURE_KEYS.enemyInfluencer, frames: [0], frameRate: 4, repeat: -1 },
+  { key: 'enemy_enforcer_run', texture: TEXTURE_KEYS.enemyEnforcer, frames: [0], frameRate: 4, repeat: -1 },
+
+  // Support Ally Animations
+  { key: 'ally_bodyguard_act', texture: TEXTURE_KEYS.allyBodyguard, frames: [0, 1], frameRate: 4.5, repeat: -1 },
+  { key: 'ally_volunteer_act', texture: TEXTURE_KEYS.allyVolunteer, frames: [0, 1], frameRate: 5, repeat: -1 },
+  { key: 'ally_drone_act', texture: TEXTURE_KEYS.allyDrone, frames: [0, 1], frameRate: 6, repeat: -1 },
+  { key: 'ally_journalist_act', texture: TEXTURE_KEYS.allyJournalist, frames: [0, 1], frameRate: 5, repeat: -1 },
+];
+
+/** Registers every base animation whose texture is currently loaded. Safe to call repeatedly. */
+export function registerLoadedBaseAnimations(scene: Phaser.Scene) {
+  for (const a of BASE_ANIMS) {
+    if (scene.anims.exists(a.key) || !scene.textures.exists(a.texture)) continue;
+    scene.anims.create({
+      key: a.key,
+      frames: a.frames.map((frame) => ({ key: a.texture, frame })),
+      frameRate: a.frameRate,
+      repeat: a.repeat,
+    });
+  }
+}
+
 /** Animation key for `baseAnim` played on a map's own sheet. */
 export const skinAnimKey = (skinTexture: string, baseAnim: string) => `${skinTexture}:${baseAnim}`;
 
 /**
- * For every Map 1 sheet this map re-skins (enemies, the boss), clone its animations onto the map's
- * sheet, frame for frame, so systems can swap texture + animation together.
+ * For every Map 1 sheet this map re-skins (enemies, the boss), register its animations onto
+ * the map's sheet directly from BASE_ANIMS (so Map 1 sheets never need to be loaded for Maps 2–4).
  */
 export function registerSkinAnimations(scene: Phaser.Scene, map: MapDef) {
   const targets = new Map<string, string[]>();
@@ -18,17 +67,15 @@ export function registerSkinAnimations(scene: Phaser.Scene, map: MapDef) {
   for (const [base, skin] of Object.entries(map.skins)) if (skin) add(base, skin);
   for (const b of map.bosses) if (b.sheetKey) add(TEXTURE_KEYS.enemyBoss, b.sheetKey);
 
-  const all = scene.anims.toJSON().anims;
-  for (const a of all) {
-    const base = a.frames[0]?.key;
-    const skins = base ? targets.get(base) : undefined;
+  for (const a of BASE_ANIMS) {
+    const skins = targets.get(a.texture);
     if (!skins) continue;
     for (const skin of skins) {
       const key = skinAnimKey(skin, a.key);
       if (scene.anims.exists(key)) continue;
       scene.anims.create({
         key,
-        frames: a.frames.map((f) => ({ key: skin, frame: f.frame })),
+        frames: a.frames.map((frame) => ({ key: skin, frame })),
         frameRate: a.frameRate,
         repeat: a.repeat,
       });

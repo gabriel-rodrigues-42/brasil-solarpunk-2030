@@ -41,7 +41,8 @@ export class HazardSystem {
   /** 0..1 water level (eases in and out). */
   private level = 0;
   private gfx: Phaser.GameObjects.Graphics | null = null;
-  private waterTiles: Phaser.GameObjects.TileSprite[] = [];
+  private waterTiles: Phaser.GameObjects.Image[] = [];
+  private waterShown = false;
   /** Walkways and fixed drain gardens: map dressing that lives for the run. */
   private props: Phaser.GameObjects.Image[] = [];
 
@@ -80,7 +81,8 @@ export class HazardSystem {
         const gy = Math.floor(i / GRID);
         this.waterTiles.push(
           this.s.add
-            .tileSprite((gx + 0.5) * CELL, (gy + 0.5) * CELL, CELL, CELL, WATER_KEY)
+            .image((gx + 0.5) * CELL, (gy + 0.5) * CELL, WATER_KEY)
+            .setDisplaySize(CELL, CELL)
             .setDepth(3)
             .setAlpha(0)
             .setVisible(false)
@@ -88,6 +90,7 @@ export class HazardSystem {
         );
       }
     }
+    this.waterShown = false;
   }
 
   clear() {
@@ -95,6 +98,7 @@ export class HazardSystem {
     this.gfx = null;
     this.waterTiles.forEach((t) => t.destroy());
     this.waterTiles = [];
+    this.waterShown = false;
     this.props.forEach((p) => p.destroy());
     this.props = [];
     this.wet = [];
@@ -204,19 +208,32 @@ export class HazardSystem {
 
   private draw() {
     if (!this.gfx) return;
-    this.gfx.clear();
     const warnPulse = this.phase === 'warn' ? 0.18 + Math.sin(this.s.timeSurvivedSec * 10) * 0.1 : 0;
     if (this.level <= 0 && warnPulse <= 0) {
-      this.waterTiles.forEach((w) => w.setAlpha(0).setVisible(false));
-      return;
-    }
-    if (this.waterTiles.length > 0) {
-      for (const w of this.waterTiles) {
-        w.setVisible(true).setAlpha(Math.max(this.level * 0.95, warnPulse));
-        w.tilePositionX = this.s.timeSurvivedSec * 6;
+      if (this.waterShown) {
+        this.gfx.clear();
+        for (const w of this.waterTiles) w.setAlpha(0).setVisible(false);
+        this.waterShown = false;
       }
       return;
     }
+    this.waterShown = true;
+    if (this.waterTiles.length > 0) {
+      const view = this.s.cameras.main.worldView;
+      const minX = view.x - CELL;
+      const maxX = view.right + CELL;
+      const minY = view.y - CELL;
+      const maxY = view.bottom + CELL;
+      const shimmer = Math.sin(this.s.timeSurvivedSec * 2.4) * 0.04;
+      const alpha = Phaser.Math.Clamp(Math.max(this.level * 0.95 + shimmer, warnPulse), 0, 1);
+      for (const w of this.waterTiles) {
+        const vis = w.x >= minX && w.x <= maxX && w.y >= minY && w.y <= maxY;
+        if (w.visible !== vis) w.setVisible(vis);
+        if (vis) w.setAlpha(alpha);
+      }
+      return;
+    }
+    this.gfx.clear();
     // No water art yet: a translucent river-teal fill with a ripple line on each flooded cell.
     for (let i = 0; i < this.wet.length; i++) {
       if (!this.wet[i]) continue;

@@ -45,6 +45,8 @@ export class WorldSystem {
       p.shadow.destroy();
     });
     this.s.props = [];
+    this.s.lastCullX = -9999;
+    this.s.lastCullY = -9999;
 
     const rng = createSeededRng(seed);
     let idx = 0;
@@ -58,8 +60,9 @@ export class WorldSystem {
         const scale = variant === 2 ? 0.64 : 0.68;
 
         const shadow = this.s.add.image(x + 6, y + 34, TEXTURE_KEYS.shadowOval).setScale(2.3, 1.8).setDepth(4);
+        const [bTex, bFrame] = this.s.resolveTexture(GREY_BUILDING_KEYS[variant]);
         const sprite = this.s.add
-          .image(x, y, this.s.skin(GREY_BUILDING_KEYS[variant]))
+          .image(x, y, bTex, bFrame)
           .setScale(scale)
           .setOrigin(0.5, 0.72)
           .setDepth(10 + y / 400);
@@ -81,8 +84,9 @@ export class WorldSystem {
           const py = y + 34;
           if (Math.hypot(px - HALF_WORLD, py - HALF_WORLD) > 220) {
             const pShadow = this.s.add.image(px, py + 18, TEXTURE_KEYS.shadowOval).setScale(1.05, 0.85).setDepth(4);
+            const [pTex, pFrame] = this.s.resolveTexture(TEXTURE_KEYS.propBarricade);
             const pSprite = this.s.add
-              .image(px, py, this.s.skin(TEXTURE_KEYS.propBarricade))
+              .image(px, py, pTex, pFrame)
               .setScale(0.54)
               .setOrigin(0.5, 0.72)
               .setDepth(10 + py / 400);
@@ -147,7 +151,8 @@ export class WorldSystem {
     if (b.transformed) return;
     b.transformed = true;
     const baseScale = b.variant === 2 ? 0.64 : 0.68;
-    b.sprite.setTexture(this.s.skin(SOLAR_BUILDING_KEYS[b.variant]));
+    const [sTex, sFrame] = this.s.resolveTexture(SOLAR_BUILDING_KEYS[b.variant]);
+    b.sprite.setTexture(sTex, sFrame);
 
     this.s.tweens.add({
       targets: b.sprite,
@@ -158,17 +163,19 @@ export class WorldSystem {
     });
     this.s.fx.spawnDebrisBurst(b.x, b.y - 20, 0xfacc15, 6, 130);
 
-    const key = this.s.skin(this.s.trees.length % 2 === 0 ? TEXTURE_KEYS.treeIpeYellow : TEXTURE_KEYS.treeIpePink);
+    const [tTex, tFrame] = this.s.resolveTexture(this.s.trees.length % 2 === 0 ? TEXTURE_KEYS.treeIpeYellow : TEXTURE_KEYS.treeIpePink);
+    if (!this.s.textures.exists(tTex)) return;
     const angle = randFloat(0.4, 2.7);
     const tx = Phaser.Math.Clamp(b.x + Math.cos(angle) * 92, 80, WORLD_SIZE - 80);
     const ty = Phaser.Math.Clamp(b.y + Math.sin(angle) * 74, 80, WORLD_SIZE - 80);
     const shadow = this.s.add.image(tx, ty + 20, TEXTURE_KEYS.shadowOval).setScale(1.2, 0.9).setDepth(4);
     const sprite = this.s.add
-      .image(tx, ty, key)
+      .image(tx, ty, tTex, tFrame)
       .setOrigin(0.5, 0.78)
       .setScale(0.05)
       .setDepth(10 + ty / 400);
     this.s.trees.push({ sprite, shadow });
+    this.s.lastCullX = -9999;
 
     this.s.tweens.add({
       targets: sprite,
@@ -215,17 +222,62 @@ export class WorldSystem {
     }
   }
 
+  /** Hides off-screen static buildings, trees, props and ADD-blended lamps so WebGL skips offscreen draws & blend switches. */
+  cullStaticWorld(force = false) {
+    const view = this.s.cameras.main.worldView;
+    const cx = view.centerX;
+    const cy = view.centerY;
+    if (!force && Math.abs(cx - this.s.lastCullX) < 64 && Math.abs(cy - this.s.lastCullY) < 64) return;
+    this.s.lastCullX = cx;
+    this.s.lastCullY = cy;
+    const pad = 240;
+    const minX = view.x - pad;
+    const maxX = view.right + pad;
+    const minY = view.y - pad;
+    const maxY = view.bottom + pad;
+
+    for (const b of this.s.buildings) {
+      const vis = b.x >= minX && b.x <= maxX && b.y >= minY && b.y <= maxY;
+      if (b.sprite.visible !== vis) {
+        b.sprite.setVisible(vis);
+        b.shadow.setVisible(vis);
+      }
+    }
+    for (const t of this.s.trees) {
+      const vis = t.sprite.x >= minX && t.sprite.x <= maxX && t.sprite.y >= minY && t.sprite.y <= maxY;
+      if (t.sprite.visible !== vis) {
+        t.sprite.setVisible(vis);
+        t.shadow.setVisible(vis);
+      }
+    }
+    for (const p of this.s.props) {
+      const vis = p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY;
+      if (p.sprite.visible !== vis) {
+        p.sprite.setVisible(vis);
+        p.shadow.setVisible(vis);
+      }
+    }
+    for (const l of this.s.lampGlows) {
+      const vis = l.x >= minX && l.x <= maxX && l.y >= minY && l.y <= maxY;
+      if (l.visible !== vis) l.setVisible(vis);
+    }
+  }
+
   /** Prevents Gabriel from ever vanishing behind isometric building roofs! */
   updateBuildingOcclusion() {
     let occluded = false;
+    const px = this.s.player.x;
+    const py = this.s.player.y;
     for (const b of this.s.buildings) {
-      const behind =
-        Math.abs(this.s.player.x - b.x) < 76 &&
-        this.s.player.y < b.y + 10 &&
-        this.s.player.y > b.y - 115;
-      const targetAlpha = behind ? 0.42 : 1;
-      b.sprite.alpha = Phaser.Math.Linear(b.sprite.alpha, targetAlpha, 0.18);
-      if (behind) occluded = true;
+      if (!b.sprite.visible) continue;
+      const behind = Math.abs(px - b.x) < 76 && py < b.y + 10 && py > b.y - 115;
+      if (behind) {
+        b.sprite.alpha = Phaser.Math.Linear(b.sprite.alpha, 0.42, 0.18);
+        occluded = true;
+      } else if (b.sprite.alpha < 1) {
+        const next = Phaser.Math.Linear(b.sprite.alpha, 1, 0.18);
+        b.sprite.alpha = next > 0.992 ? 1 : next;
+      }
     }
 
     if (!occluded) {

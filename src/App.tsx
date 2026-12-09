@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyCap, isTypingTarget } from './components/KeyCap';
 import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
 import { Trophy, ArrowRight } from 'lucide-react';
 import { MAP_REWARDS, type RewardChip } from './data/rewards';
 import { useUiScale, type UiSize } from './services/uiScale';
-import { createSolarpunkGame } from './game/createGame';
 import { gameBus } from './game/eventBus';
 import type {
   ChoiceModalPayload,
@@ -16,13 +15,6 @@ import { getTodayKey, loadProfile, saveProfile, type PlayerProfile } from './ser
 import { soundEngine } from './services/audio';
 import { haptics } from './services/haptics';
 import { TitleScreen } from './components/TitleScreen';
-import { GameHud } from './components/GameHud';
-import { ChoiceModal } from './components/ChoiceModal';
-import { PauseModal } from './components/PauseModal';
-import { GameOverModal } from './components/GameOverModal';
-import { CivicHubModal } from './components/CivicHubModal';
-import { HowToPlayModal } from './components/HowToPlayModal';
-import { RunHistoryModal } from './components/RunHistoryModal';
 import { getMap, ENDING_PANELS, type MapId } from './data/maps';
 import { recordRun, syncPending } from './services/runHistory';
 import { HeroPortraitBadge } from './components/GameIcons';
@@ -32,13 +24,24 @@ import type { CosmeticId } from './data/cosmetics';
 import { META_UPGRADES, getMetaUpgradeCost, type MetaUpgradeId } from './data/metaUpgrades';
 import { getDailyCitySeed, parseChallengeFromUrl } from './data/dailyCities';
 
+const GameHud = lazy(() => import('./components/GameHud').then((m) => ({ default: m.GameHud })));
+const ChoiceModal = lazy(() => import('./components/ChoiceModal').then((m) => ({ default: m.ChoiceModal })));
+const PauseModal = lazy(() => import('./components/PauseModal').then((m) => ({ default: m.PauseModal })));
+const GameOverModal = lazy(() => import('./components/GameOverModal').then((m) => ({ default: m.GameOverModal })));
+const CivicHubModal = lazy(() => import('./components/CivicHubModal').then((m) => ({ default: m.CivicHubModal })));
+const HowToPlayModal = lazy(() => import('./components/HowToPlayModal').then((m) => ({ default: m.HowToPlayModal })));
+const RunHistoryModal = lazy(() => import('./components/RunHistoryModal').then((m) => ({ default: m.RunHistoryModal })));
+
 type ScreenState = 'title' | 'playing' | 'gameover';
 
 export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
+  const gameBootingRef = useRef(false);
+  const warmupTimerRef = useRef<number | null>(null);
   const sceneReadyRef = useRef(false);
   const pendingStartConfigRef = useRef<StartRunConfig | null>(null);
+  const [engineReady, setEngineReady] = useState(false);
 
   const { city, challenge } = useMemo(() => parseChallengeFromUrl(), []);
   const citySeed = useMemo(() => getDailyCitySeed(), []);
@@ -108,13 +111,45 @@ export function App() {
     });
   };
 
-  useEffect(() => {
-    if (!containerRef.current || gameRef.current) return;
-    gameRef.current = createSolarpunkGame(containerRef.current);
+  const resolveTargetMapId = useCallback((selected: MapId): MapId => {
+    const devMap = import.meta.env.DEV ? new URLSearchParams(location.search).get('map') : null;
+    return getMap(devMap ?? selected).id;
+  }, []);
 
+  /** Lazy-loads the Phaser chunk and boots BootScene for the active map only. */
+  const ensureGame = useCallback((mapId: MapId) => {
+    if (gameRef.current || gameBootingRef.current || !containerRef.current) return;
+    gameBootingRef.current = true;
+    if (warmupTimerRef.current !== null) {
+      window.clearTimeout(warmupTimerRef.current);
+      warmupTimerRef.current = null;
+    }
+    void import('./game/createGame')
+      .then(({ createSolarpunkGame }) => {
+        if (!containerRef.current || gameRef.current) return;
+        gameRef.current = createSolarpunkGame(containerRef.current, mapId);
+      })
+      .catch(() => {
+        gameBootingRef.current = false;
+      });
+  }, []);
+
+  /** After Title Screen hero paints, quietly warm up Phaser + current map art during idle time. */
+  const scheduleWarmup = useCallback(() => {
+    if (gameRef.current || gameBootingRef.current || warmupTimerRef.current !== null) return;
+    const mapId = resolveTargetMapId(profile.selectedMap);
+    warmupTimerRef.current = window.setTimeout(() => {
+      warmupTimerRef.current = null;
+      ensureGame(mapId);
+    }, 900);
+  }, [ensureGame, profile.selectedMap, resolveTargetMapId]);
+
+  useEffect(() => {
     return () => {
+      if (warmupTimerRef.current !== null) window.clearTimeout(warmupTimerRef.current);
       gameRef.current?.destroy(true);
       gameRef.current = null;
+      gameBootingRef.current = false;
     };
   }, []);
 
@@ -122,6 +157,7 @@ export function App() {
     const unsubs = [
       gameBus.on('scene:ready', () => {
         sceneReadyRef.current = true;
+        setEngineReady(true);
         if (pendingStartConfigRef.current) {
           const cfg = pendingStartConfigRef.current;
           pendingStartConfigRef.current = null;
@@ -198,8 +234,7 @@ export function App() {
     setPaused(false);
     setScreen('playing');
     // Dev/bot only: `?map=<id>` plays any map regardless of unlocks.
-    const devMap = import.meta.env.DEV ? new URLSearchParams(location.search).get('map') : null;
-    const map = getMap(devMap ?? profile.selectedMap);
+    const map = getMap(resolveTargetMapId(profile.selectedMap));
     const isMap1 = map.id === 'goiania';
     const startConfig: StartRunConfig = {
       mapId: map.id,
@@ -220,6 +255,7 @@ export function App() {
       gameBus.emit('cmd:start', startConfig);
     } else {
       pendingStartConfigRef.current = startConfig;
+      ensureGame(map.id);
     }
   };
   // The victory card's "Next map" button: once the finished run lands on the summary, start the next map.
@@ -408,9 +444,24 @@ export function App() {
             haptics.trigger('tap');
             setHistoryOpen(true);
           }}
+          onHeroLoad={scheduleWarmup}
         />
       )}
 
+      {screen === 'playing' && !engineReady && (
+        <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#061511] text-emerald-100">
+          <div className="comic-panel rounded-2xl px-6 py-4 text-center space-y-1.5">
+            <div className="font-display text-xl text-[#0d261e]">
+              {profile.lang === 'pt' ? 'Preparando a cidade...' : 'Preparing the city...'}
+            </div>
+            <div className="h-2 w-44 mx-auto rounded-full bg-emerald-950/20 overflow-hidden">
+              <div className="h-full w-2/3 rounded-full bg-emerald-500 animate-pulse" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Suspense fallback={null}>
       {screen === 'playing' && (
         <GameHud
           lang={profile.lang}
@@ -671,6 +722,7 @@ export function App() {
       )}
 
       {historyOpen && <RunHistoryModal lang={profile.lang} onClose={() => setHistoryOpen(false)} />}
+      </Suspense>
     </div>
   );
 }

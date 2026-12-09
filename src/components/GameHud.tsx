@@ -7,6 +7,7 @@ import type { DistrictId, HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { formatTime, formatScore } from '../services/shareCard';
 import { GratitudeCrestIcon, HudActionComicIcon, MeterIcon, WeaponEmblem, type HudActionIconKind } from './GameIcons';
+import { assetUrl } from '../services/assetUrl';
 
 interface GameHudProps {
   lang: Lang;
@@ -384,7 +385,7 @@ function GameHudView({
                 shielded ? 'border-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.95)]' : 'border-[#0d261e]'
               }`}
             >
-              <img src="/assets/portraits/gabriel_coach.png" alt="" className="w-full h-full object-cover object-top scale-110 translate-y-1" />
+              <img src={assetUrl('/assets/portraits/gabriel_coach.webp')} alt="" decoding="async" className="w-full h-full object-cover object-top scale-110 translate-y-1" />
             </div>
             <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-md bg-[#0d261e] border-2 border-sky-300 px-1.5 text-[10px] sm:text-xs font-black text-[#fde047] leading-tight tabular-nums">
               {hud.level}

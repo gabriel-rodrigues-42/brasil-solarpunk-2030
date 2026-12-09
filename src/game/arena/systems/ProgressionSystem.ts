@@ -179,18 +179,23 @@ export class ProgressionSystem {
       rede: 'ally_volunteer_act',
       brigadista: 'ally_volunteer_act',
     };
-    // Map-reward allies wear their own sheet once it's loaded, else a tinted stand-in.
+    // Map-reward allies wear their own sheet once it's loaded, else base ally sheet (or tinted player while deferred sheets stream).
     const ownSheet = def.sheet?.key ?? null;
     const useOwn = ownSheet !== null && this.s.anims.exists(allySheetAnimKey(ownSheet));
+    const baseTex = texMap[def.id];
+    const baseAnim = animMap[def.id];
+    const hasBase = this.s.textures.exists(baseTex) && this.s.anims.exists(baseAnim);
+    const tex = useOwn ? ownSheet! : hasBase ? baseTex : TEXTURE_KEYS.player;
+    const anim = useOwn ? allySheetAnimKey(ownSheet!) : hasBase ? baseAnim : 'gabriel_idle';
     const baseScale = 0.25;
     const shadow = this.s.add.image(x, y + 16, TEXTURE_KEYS.shadowOval).setScale(0.64).setDepth(5);
     const sprite = this.s.add
-      .sprite(x, y, useOwn ? ownSheet! : texMap[def.id], 0)
+      .sprite(x, y, tex, 0)
       .setScale(baseScale)
       .setOrigin(0.5, 0.78)
       .setDepth(22);
-    sprite.play(useOwn ? allySheetAnimKey(ownSheet!) : animMap[def.id]);
-    if (ownSheet && !useOwn) sprite.setTint(def.color);
+    sprite.play(anim);
+    if ((ownSheet && !useOwn) || !hasBase) sprite.setTint(def.color);
     const angle = (this.s.allies.length / Math.max(1, this.s.allies.length + 1)) * Math.PI * 2;
     this.s.allies.push({ def, sprite, shadow, baseScale, angle, fireTimer: 260 });
 
@@ -199,6 +204,43 @@ export class ProgressionSystem {
     this.s.fx.spawnRing(x, y, 92, def.color, 360);
     this.s.fx.spawnFloatingText(x, y - 36, `+ ${def.name[this.s.lang]}!`, '#fef08a', 16);
     this.s.hud.emitHud();
+  }
+
+  /** Upgrades any allies spawned before deferred ally sheets finished loading. */
+  upgradeAllySprites() {
+    const texMap: Record<AllyDef['id'], string> = {
+      bodyguard: TEXTURE_KEYS.allyBodyguard,
+      solar_volunteer: TEXTURE_KEYS.allyVolunteer,
+      audit_drone: TEXTURE_KEYS.allyDrone,
+      journalist: TEXTURE_KEYS.allyJournalist,
+      boto: TEXTURE_KEYS.allyDrone,
+      rede: TEXTURE_KEYS.allyVolunteer,
+      brigadista: TEXTURE_KEYS.allyVolunteer,
+    };
+    const animMap: Record<AllyDef['id'], string> = {
+      bodyguard: 'ally_bodyguard_act',
+      solar_volunteer: 'ally_volunteer_act',
+      audit_drone: 'ally_drone_act',
+      journalist: 'ally_journalist_act',
+      boto: 'ally_drone_act',
+      rede: 'ally_volunteer_act',
+      brigadista: 'ally_volunteer_act',
+    };
+    for (const a of this.s.allies) {
+      const ownSheet = a.def.sheet?.key ?? null;
+      if (ownSheet && this.s.anims.exists(allySheetAnimKey(ownSheet))) {
+        if (a.sprite.texture.key !== ownSheet) {
+          a.sprite.setTexture(ownSheet, 0).clearTint().play(allySheetAnimKey(ownSheet));
+        }
+        continue;
+      }
+      const baseTex = texMap[a.def.id];
+      const baseAnim = animMap[a.def.id];
+      if (this.s.textures.exists(baseTex) && this.s.anims.exists(baseAnim) && a.sprite.texture.key !== baseTex) {
+        a.sprite.setTexture(baseTex, 0).play(baseAnim);
+        if (!ownSheet) a.sprite.clearTint();
+      }
+    }
   }
 
   tryTriggerMutirao() {

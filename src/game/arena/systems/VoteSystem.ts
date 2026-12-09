@@ -79,6 +79,8 @@ export class VoteSystem {
   private zones: Zone[] = [];
   private traps: Trap[] = [];
   private flippers = new Set<number>();
+  private readonly aliveIds = new Set<number>();
+  private gfxDirty = false;
   private props: Phaser.GameObjects.GameObject[] = [];
   private gfx: Phaser.GameObjects.Graphics | null = null;
   private nextFlipperAtSec = FLIPPER_FIRST_SEC;
@@ -329,9 +331,11 @@ export class VoteSystem {
   }
 
   private updateFlippers() {
-    // Forget the dead.
+    // Forget the dead (reuses persistent Set, zero per-frame allocations).
     if (this.flippers.size > 0) {
-      const alive = new Set(this.s.enemies.map((e) => e.id));
+      const alive = this.aliveIds;
+      alive.clear();
+      for (const e of this.s.enemies) alive.add(e.id);
       for (const id of this.flippers) if (!alive.has(id)) this.flippers.delete(id);
     }
     const t = this.s.timeSurvivedSec;
@@ -522,6 +526,23 @@ export class VoteSystem {
   private draw() {
     const g = this.gfx;
     if (!g) return;
+    let hasWork = this.traps.length > 0;
+    if (!hasWork) {
+      for (const z of this.zones) {
+        if (!z.img || (z.capture > 0.01 && z.state !== 'ours') || (z.flip > 0.01 && z.state !== 'lobby')) {
+          hasWork = true;
+          break;
+        }
+      }
+    }
+    if (!hasWork) {
+      if (this.gfxDirty) {
+        g.clear();
+        this.gfxDirty = false;
+      }
+      return;
+    }
+    this.gfxDirty = true;
     g.clear();
     for (const z of this.zones) {
       if (!z.img) {

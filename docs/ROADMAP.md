@@ -1,6 +1,6 @@
 # Brasil Solarpunk 2030 — Roadmap
 
-Last aligned: **2026-12-08**, in two `/grill-me` interviews:
+Last aligned: **2026-12-09** (v6.0 Performance audit + backlog proposal in [PERF_AUDIT_2026-12-09.md](PERF_AUDIT_2026-12-09.md)); earlier `/grill-me` interviews:
 1. after the v4.3 game-director audit ([GAME_AUDIT_REPORT_V4.md](audits/GAME_AUDIT_REPORT_V4.md)) and Gabriel's playtest notes;
 2. for the new Amazon-on-fire map idea.
 
@@ -13,11 +13,11 @@ Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 | 1 | City Hall | Cerrado city | Lobby crowds and mercenaries | **Playable** |
 | 2 | State government | Amazon river capital (Maré Alta) | **Flood tide** | **Playable** (v5.1) |
 | 3 | Federal environmental task force | Amazon frontier **on fire** (Serra do Fogo) | **Spreading wildfire** from illegal mining camps | **Playable** (v5.2) |
-| 4 | Congress | Brasília | (finale, design later) | teaser card |
+| 4 | Congress | Brasília | Caucus vote tug-of-war | **Playable** (v5.6) |
 
 ---
 
-## Where we are (2026-12-08)
+## Where we are (2026-12-09)
 
 | Area | State |
 |---|---|
@@ -27,7 +27,7 @@ Art briefs for the new maps: [ART_BRIEFS.md](ART_BRIEFS.md).
 | Score | Deeds beat kills: kills ×0.4, fix 600, district 1500, law 800, boss 1500. |
 | Build | 4 weapon + 4 passive slots. 7 weapons, 6 passives. Every weapon evolves at Lv 5 with its paired passive or its law. |
 | Ship-readiness | CI (build + headless smoke) ✅. Pages deploy workflow ✅ (waits on Cloudflare setup). Absolute OG ✅. Cookieless PostHog ✅ (waits on key). |
-| PRs | #1–#28 merged, through v5.9 Beta-ready (all 10 Gemini audit items). Next: the closed beta (needs the PostHog `phc_` key), then the legal review and the public launch. |
+| PRs | #1–#29 merged through v5.9 (audit fixes + launch kit); `v6.0-perf` ready for review (5.3× faster Title load, 2.7× faster Map 1 start, 76% smaller assets). **On hold:** no beta invites until Gabriel says the game is good enough to send to friends. Keep building and polishing. |
 
 ### Still open from v4.4 / v4.5
 
@@ -413,20 +413,34 @@ Everything below ships before inviting the 20 closed-beta players (Interview 11,
 - `fetchPriority="high"` on `hero-keyart.jpg`.
 - Audio: a Map 4 groove (procedural), distinct alert tones, and a fade on `stopMusic()` to remove the click.
 
-### Then (after v5.9, owned by Gabriel)
+### Then (after v5.9)
 
-All 4 audit PRs shipped (#25–#28). What's left before the public launch needs people, not code:
+On hold: no beta invites until Gabriel says the game is good enough to send to friends. Keep building and polishing.
 
-The ready-to-use kit is in **`docs/LAUNCH_KIT.md`**: the setup steps, the beta invite text in PT and EN, a tester checklist, the PostHog funnels with healthy targets, and a legal-review checklist of every real-world reference in the game.
+---
 
-| Step | Owner | Needs | Status |
-|---|---|---|---|
-| PostHog Project key (`phc_…`) in Cloudflare **Builds** → `VITE_POSTHOG_KEY`; revoke the `phx_` personal key that reached the bundle | Gabriel | PostHog account | ⏳ |
-| `SITE_URL` = `https://solarpunk2030.gabriel-rodrigues.com` in Cloudflare Builds | Gabriel | Cloudflare | ⏳ |
-| Closed beta: about 20 invited players on the live site | Gabriel | the analytics key above | ⏳ ready to start |
-| Read the death, district and map-clear funnels, plus in-game feedback; then a balance pass | Claude + Gabriel | 1–2 weeks of beta data | ⏳ |
-| Legal review of real names, proposals and party references | Gabriel | a lawyer | ⏳ before going public |
-| Public launch | Gabriel | all of the above | ⏳ |
+## v6.0: Performance (`v6.0-perf`, 2026-12-09)
+
+Full audit, methodology, and ranked next-backlog proposal: **[PERF_AUDIT_2026-12-09.md](PERF_AUDIT_2026-12-09.md)**.
+
+### Decisions
+- **Lazy-load Phaser and all non-title modals:** `App.tsx` dynamically imports `createSolarpunkGame` only after `hero-keyart.webp` finishes loading (+900 ms idle warmup) or immediately on Play click, and wraps `GameHud` + all 6 modals in `React.lazy`.
+- **Load only the active map's frame-1 art up front:** `BootScene` reads `initialMapId` via `preBoot` and loads only `gabriel_sheet.webp`, `chest_mandato.webp`, and the current map's frame-1 essentials (`map.art`). Late-run bosses, Phase 2/3 enemies, and allies stream in the background right after frame 1 renders.
+- **Convert art to WebP + pack Map 1 static atlas + resize oversized UI textures:** 146 PNG/JPGs converted to WebP (q80–83, alpha kept; `og-card.jpg` and fallback `hero-keyart.jpg` kept as JPG). Portraits (`192²`), ending panels (`480²`), skin previews (`192²`), UI icons (`96²`), and map cards (`512×288`) resized to ≤2× max CSS size; 14 dead files removed; Map 1's 7 static buildings + barricade packed into `map1_props_atlas.webp` (77 KB).
+- **Immutable 1-year caching for versioned `/assets/*`:** Vite computes a build-time SHA-256 content hash over `public/assets` (`?v=<rev>` via `assetUrl()`), enabling `public, max-age=31536000, immutable` in `public/_headers` (while unversioned `og-card.jpg`/`hero-keyart.jpg` keep 1-day + SWR).
+- **Runtime hot spots (zero gameplay/visual changes):** batched `Image` flood tiles with offscreen culling on Map 2; single shared `Graphics` layers for expanding rings and chain lightning; pooled debris/decals/afterimages; zero-allocation spatial hash & shooter cap in `EnemySystem`; static world culling for buildings/trees/props/ADD lamps.
+
+### Before / After (production `vite preview`, Fast 3G + 4× CPU)
+
+| Metric | Before | After | Change |
+|---|---:|---:|---:|
+| `public/assets` on disk | 14.67 MB (169 files) | **3.52 MB** (150 files) | **−76.0%** |
+| Initial JS before Title (raw / gzip) | 2,081 kB / 521 kB | **363 kB / 114 kB** | **−82.5% / −78.0%** |
+| Phone (`390×844@2x`) — Time to Title | 11.74 s (1,709 KB) | **2.23 s** (376 KB) | **−81.0% (5.3× faster)** |
+| Phone — First Playable Frame (Map 1) | 17.78 s (3,370 KB) | **6.66 s** (1,021 KB) | **−62.6% (2.7× faster)** |
+| Desktop (`1440×900@1x`) — Time to Title | 11.77 s (1,709 KB) | **2.24 s** (376 KB) | **−81.0% (5.3× faster)** |
+| Desktop — First Playable Frame (Map 1) | 17.79 s (3,370 KB) | **6.67 s** (1,021 KB) | **−62.5% (2.7× faster)** |
+| Phaser textures before Play (Map 1) | 2,497 KB | **262 KB** | **−89.5%** |
 
 ---
 

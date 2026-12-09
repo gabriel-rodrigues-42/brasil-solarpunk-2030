@@ -40,12 +40,22 @@ export class FxSystem {
       const ang = randFloat(0, Math.PI * 2);
       const spd = randFloat(speed * 0.45, speed);
       const sz = randInt(4, 8);
-      const obj =
-        i % 2 === 0
-          ? this.s.add.rectangle(x, y, sz, sz * 0.75, color).setDepth(30)
+      const isRect = i % 2 === 0;
+      let obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Arc;
+      if (isRect) {
+        const pooled = this.s.debrisRectPool.pop();
+        obj = pooled
+          ? pooled.setPosition(x, y).setSize(sz, sz * 0.75).setFillStyle(color, 1).setRotation(0).setAlpha(1).setVisible(true)
+          : this.s.add.rectangle(x, y, sz, sz * 0.75, color).setDepth(30);
+      } else {
+        const pooled = this.s.debrisArcPool.pop();
+        obj = pooled
+          ? pooled.setPosition(x, y).setRadius(sz * 0.48).setFillStyle(color, 1).setRotation(0).setAlpha(1).setVisible(true)
           : this.s.add.circle(x, y, sz * 0.48, color).setDepth(30);
+      }
       this.s.debris.push({
         obj,
+        isRect,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
         vz: randFloat(110, 210),
@@ -55,6 +65,15 @@ export class FxSystem {
         maxLifeMs: 520,
       });
     }
+  }
+
+  /** Spawns a pooled ground decal circle (footstep dust, bloom halo, scorch mark). */
+  spawnDecal(x: number, y: number, radius: number, color: number, alpha: number, depth: number, lifeMs: number) {
+    const pooled = this.s.decalPool.pop();
+    const obj = pooled
+      ? pooled.setPosition(x, y).setRadius(radius).setFillStyle(color, alpha).setDepth(depth).setAlpha(1).setVisible(true)
+      : this.s.add.circle(x, y, radius, color, alpha).setDepth(depth);
+    this.s.decals.push({ obj, lifeMs, maxLifeMs: lifeMs });
   }
 
   spawnFloatingText(x: number, y: number, msg: string, color: string, size = 15) {
@@ -77,21 +96,13 @@ export class FxSystem {
   }
 
   spawnRing(x: number, y: number, maxRadius: number, color: number, durationMs: number) {
-    const gfx = this.s.ringGfxPool.pop()?.setVisible(true) ?? this.s.add.graphics().setDepth(32);
-    this.s.rings.push({ gfx, x, y, maxRadius, color, lifeMs: durationMs, maxLifeMs: durationMs });
+    this.s.rings.push({ x, y, maxRadius, color, lifeMs: durationMs, maxLifeMs: durationMs });
   }
 
   spawnLightningBolt(x1: number, y1: number, x2: number, y2: number, color = 0xfde047) {
-    const gfx = this.s.add.graphics().setDepth(36);
-    gfx.lineStyle(3.5, color, 0.95);
     const midX = (x1 + x2) / 2 + randInt(-16, 16);
     const midY = (y1 + y2) / 2 + randInt(-16, 16);
-    gfx.beginPath();
-    gfx.moveTo(x1, y1);
-    gfx.lineTo(midX, midY);
-    gfx.lineTo(x2, y2);
-    gfx.strokePath();
-    this.s.lightningLines.push({ gfx, lifeMs: 140, maxLifeMs: 140 });
+    this.s.lightningLines.push({ x1, y1, midX, midY, x2, y2, color, lifeMs: 140, maxLifeMs: 140 });
   }
 
   triggerShockwave(
@@ -111,8 +122,7 @@ export class FxSystem {
       this.safeShake(110, 0.0045);
     }
 
-    const scorch = this.s.add.circle(cx, cy, radius * 0.4, color, 0.14).setDepth(3);
-    this.s.decals.push({ obj: scorch, lifeMs: 5500, maxLifeMs: 5500 });
+    this.spawnDecal(cx, cy, radius * 0.4, color, 0.14, 3, 5500);
 
     for (let i = this.s.enemies.length - 1; i >= 0; i--) {
       const e = this.s.enemies[i];
@@ -173,6 +183,9 @@ export class FxSystem {
     if (this.s.reviveToken === 'ready') this.showHintOnce('revive');
   }
 
+  private ringsDrawn = false;
+  private lightningDrawn = false;
+
   updateVisualEffects(dtMs: number, dtSec: number) {
     for (let i = this.s.debris.length - 1; i >= 0; i--) {
       const d = this.s.debris[i];
@@ -190,7 +203,9 @@ export class FxSystem {
       d.obj.rotation += d.rotSpeed * dtSec;
       d.obj.setAlpha(Math.max(0, d.lifeMs / d.maxLifeMs));
       if (d.lifeMs <= 0) {
-        d.obj.destroy();
+        d.obj.setVisible(false);
+        if (d.isRect) this.s.debrisRectPool.push(d.obj as Phaser.GameObjects.Rectangle);
+        else this.s.debrisArcPool.push(d.obj as Phaser.GameObjects.Arc);
         this.s.debris.splice(i, 1);
       }
     }
@@ -200,7 +215,8 @@ export class FxSystem {
       g.lifeMs -= dtMs;
       g.sprite.setAlpha(Math.max(0, (g.lifeMs / g.maxLifeMs) * 0.52));
       if (g.lifeMs <= 0) {
-        g.sprite.destroy();
+        g.sprite.setVisible(false);
+        this.s.ghostPool.push(g.sprite);
         this.s.ghosts.splice(i, 1);
       }
     }
@@ -210,7 +226,8 @@ export class FxSystem {
       d.lifeMs -= dtMs;
       d.obj.setAlpha(Math.max(0, (d.lifeMs / d.maxLifeMs) * 0.28));
       if (d.lifeMs <= 0) {
-        d.obj.destroy();
+        d.obj.setVisible(false);
+        this.s.decalPool.push(d.obj);
         this.s.decals.splice(i, 1);
       }
     }
@@ -227,29 +244,44 @@ export class FxSystem {
       }
     }
 
-    for (let i = this.s.rings.length - 1; i >= 0; i--) {
-      const r = this.s.rings[i];
-      r.lifeMs -= dtMs;
-      const t = 1 - Math.max(0, r.lifeMs / r.maxLifeMs);
-      const curR = Phaser.Math.Linear(14, r.maxRadius, t);
-      r.gfx.clear();
-      r.gfx.lineStyle(4.5 * (1 - t) + 1, r.color, Math.max(0, 0.9 * (1 - t)));
-      r.gfx.strokeCircle(r.x, r.y, curR);
-      if (r.lifeMs <= 0) {
-        r.gfx.clear().setVisible(false);
-        this.s.ringGfxPool.push(r.gfx);
-        this.s.rings.splice(i, 1);
+    // Batched expanding rings: 1 shared Graphics layer instead of N per-ring Graphics objects.
+    if (this.s.rings.length > 0 || this.ringsDrawn) {
+      const rg = this.s.ringsGfx;
+      rg.clear();
+      for (let i = this.s.rings.length - 1; i >= 0; i--) {
+        const r = this.s.rings[i];
+        r.lifeMs -= dtMs;
+        if (r.lifeMs <= 0) {
+          this.s.rings.splice(i, 1);
+          continue;
+        }
+        const t = 1 - Math.max(0, r.lifeMs / r.maxLifeMs);
+        const curR = Phaser.Math.Linear(14, r.maxRadius, t);
+        rg.lineStyle(4.5 * (1 - t) + 1, r.color, Math.max(0, 0.9 * (1 - t)));
+        rg.strokeCircle(r.x, r.y, curR);
       }
+      this.ringsDrawn = this.s.rings.length > 0;
     }
 
-    for (let i = this.s.lightningLines.length - 1; i >= 0; i--) {
-      const l = this.s.lightningLines[i];
-      l.lifeMs -= dtMs;
-      l.gfx.setAlpha(Math.max(0, l.lifeMs / l.maxLifeMs));
-      if (l.lifeMs <= 0) {
-        l.gfx.destroy();
-        this.s.lightningLines.splice(i, 1);
+    // Batched chain-lightning bolts: 1 shared Graphics layer instead of creating/destroying per hit.
+    if (this.s.lightningLines.length > 0 || this.lightningDrawn) {
+      const lg = this.s.lightningGfx;
+      lg.clear();
+      for (let i = this.s.lightningLines.length - 1; i >= 0; i--) {
+        const l = this.s.lightningLines[i];
+        l.lifeMs -= dtMs;
+        if (l.lifeMs <= 0) {
+          this.s.lightningLines.splice(i, 1);
+          continue;
+        }
+        lg.lineStyle(3.5, l.color, Math.max(0, (l.lifeMs / l.maxLifeMs) * 0.95));
+        lg.beginPath();
+        lg.moveTo(l.x1, l.y1);
+        lg.lineTo(l.midX, l.midY);
+        lg.lineTo(l.x2, l.y2);
+        lg.strokePath();
       }
+      this.lightningDrawn = this.s.lightningLines.length > 0;
     }
   }
 }

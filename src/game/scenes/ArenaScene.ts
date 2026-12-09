@@ -2,9 +2,11 @@ import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
 import type { AutoUpgradeToast, DistrictId, HudAlert, HudSnapshot, StartRunConfig } from '../types';
-import { MAPS, SHARED_REWARD_ART, CANETA_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
+import { MAPS, BASE_ALLY_ART, SHARED_REWARD_ART, CANETA_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
-import { registerAllyAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
+import { registerAllyAnimations, registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
+import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../map1Atlas';
+import { enqueueMapArt } from './BootScene';
 import { type WeaponId } from '../../data/weapons';
 import { type PassiveId } from '../../data/passives';
 import { type LawId } from '../../data/laws';
@@ -77,8 +79,11 @@ export class ArenaScene extends Phaser.Scene {
   buildings: CityBuilding[] = [];
   trees: { sprite: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image }[] = [];
   props: DestructibleProp[] = [];
+  lampGlows: Phaser.GameObjects.Image[] = [];
   petals: AmbientPetal[] = [];
   decals: { obj: Phaser.GameObjects.Arc; lifeMs: number; maxLifeMs: number }[] = [];
+  lastCullX = -9999;
+  lastCullY = -9999;
 
   // Player & momentum
   player!: Phaser.GameObjects.Sprite;
@@ -205,9 +210,14 @@ export class ArenaScene extends Phaser.Scene {
   ghosts: AfterimageGhost[] = [];
   floatingTexts: FloatingText[] = [];
   rings: ExpandingRing[] = [];
-  /** Hidden, reusable effect objects: avoids a new canvas/texture (Text) or command buffer (Graphics) per hit. */
+  /** Hidden, reusable effect objects: avoids per-hit GameObject allocation/GC churn. */
   floatingTextPool: Phaser.GameObjects.Text[] = [];
-  ringGfxPool: Phaser.GameObjects.Graphics[] = [];
+  debrisRectPool: Phaser.GameObjects.Rectangle[] = [];
+  debrisArcPool: Phaser.GameObjects.Arc[] = [];
+  decalPool: Phaser.GameObjects.Arc[] = [];
+  ghostPool: Phaser.GameObjects.Image[] = [];
+  ringsGfx!: Phaser.GameObjects.Graphics;
+  lightningGfx!: Phaser.GameObjects.Graphics;
   lightningLines: LightningLine[] = [];
   pendingBoss: PendingBossSpawn | null = null;
   bossArenaLock: BossArenaLock | null = null;
@@ -290,24 +300,30 @@ export class ArenaScene extends Phaser.Scene {
       .setAlpha(0);
 
     this.plazaGfx = this.add.graphics().setDepth(2);
+    const initialPlaza = this.textures.exists(TEXTURE_KEYS.plazaMedallion) ? TEXTURE_KEYS.plazaMedallion : TEXTURE_KEYS.shadowOval;
     this.plazaMedallion = this.add
-      .image(HALF_WORLD, HALF_WORLD, TEXTURE_KEYS.plazaMedallion)
+      .image(HALF_WORLD, HALF_WORLD, initialPlaza)
       .setDepth(2.5)
-      .setScale(0.72);
+      .setScale(0.72)
+      .setVisible(this.textures.exists(TEXTURE_KEYS.plazaMedallion));
     this.world.drawCentralPlaza(0);
 
+    this.lampGlows = [];
     for (let x = BLOCK_SIZE; x < WORLD_SIZE; x += BLOCK_SIZE * 2) {
       for (let y = BLOCK_SIZE; y < WORLD_SIZE; y += BLOCK_SIZE * 2) {
-        this.add
-          .image(x + 68, y + 68, TEXTURE_KEYS.lampGlow)
-          .setDepth(3)
-          .setScale(1.65)
-          .setBlendMode(Phaser.BlendModes.ADD)
-          .setAlpha(0.5);
+        this.lampGlows.push(
+          this.add
+            .image(x + 68, y + 68, TEXTURE_KEYS.lampGlow)
+            .setDepth(3)
+            .setScale(1.65)
+            .setBlendMode(Phaser.BlendModes.ADD)
+            .setAlpha(0.5),
+        );
       }
     }
 
-    this.world.buildCityLayout(this.citySeed);
+    this.ringsGfx = this.add.graphics().setDepth(32);
+    this.lightningGfx = this.add.graphics().setDepth(36);
 
     this.playerShadow = this.add.image(HALF_WORLD, HALF_WORLD + 20, TEXTURE_KEYS.shadowOval).setDepth(5).setScale(0.82);
     this.playerAura = this.add.graphics().setDepth(6);
@@ -560,54 +576,81 @@ export class ArenaScene extends Phaser.Scene {
     this.orbitBladeSprites = [];
     this.debris.forEach((d) => d.obj.destroy());
     this.debris = [];
+    this.debrisRectPool.forEach((r) => r.destroy());
+    this.debrisRectPool = [];
+    this.debrisArcPool.forEach((a) => a.destroy());
+    this.debrisArcPool = [];
     this.ghosts.forEach((g) => g.sprite.destroy());
     this.ghosts = [];
+    this.ghostPool.forEach((g) => g.destroy());
+    this.ghostPool = [];
     this.decals.forEach((d) => d.obj.destroy());
     this.decals = [];
+    this.decalPool.forEach((d) => d.destroy());
+    this.decalPool = [];
     this.floatingTexts.forEach((f) => f.text.destroy());
     this.floatingTexts = [];
     this.floatingTextPool.forEach((t) => t.destroy());
     this.floatingTextPool = [];
-    this.rings.forEach((r) => r.gfx.destroy());
     this.rings = [];
-    this.ringGfxPool.forEach((g) => g.destroy());
-    this.ringGfxPool = [];
-    this.lightningLines.forEach((l) => l.gfx.destroy());
+    this.ringsGfx?.clear();
     this.lightningLines = [];
+    this.lightningGfx?.clear();
     this.pendingBoss?.gfx.destroy();
     this.pendingBoss = null;
     this.bosses.endArenaLock(false);
     this.orbitBladeHitCooldowns.clear();
   }
 
-  /** Loads the map's own art (if any is listed and not loaded yet), then starts the run. */
-  startNewRun(cfg: StartRunConfig) {
-    const map = getMap(cfg.mapId);
-    const cleared = cfg.clearedMaps ?? [];
-    // The map's own art, plus the sheets of unlocked reward allies and the reward weapon's art.
-    const allySheets = allyPool(cleared).flatMap((a) => (a.sheet ? [a.sheet] : []));
-    const wanted: MapArtFile[] = [
-      ...map.art,
-      ...allySheets.map((sh) => ({ key: sh.key, path: sh.path, frame: 256 })),
-      ...(cleared.includes('fire') ? SHARED_REWARD_ART : []),
-      ...(cleared.includes('congress') ? CANETA_ART : []),
-    ];
-    const missing = wanted.filter((f, i) => !this.textures.exists(f.key) && wanted.findIndex((g) => g.key === f.key) === i);
-    const ready = () => {
-      registerSkinAnimations(this, map);
-      registerAllyAnimations(this, allySheets.map((sh) => sh.key));
-      this.beginRun(cfg, map);
-    };
+  private loadQueue: { files: MapArtFile[]; onDone: () => void }[] = [];
+  private loadActive = false;
+
+  /** Serializes on-demand Phaser loader batches so background deferred loads never race with map/skin loads. */
+  queueLoad(files: readonly MapArtFile[], onDone: () => void) {
+    const missing: MapArtFile[] = [];
+    const seen = new Set<string>();
+    for (const f of files) {
+      if (seen.has(f.key) || this.textures.exists(f.key)) continue;
+      seen.add(f.key);
+      missing.push(f);
+    }
     if (missing.length === 0) {
-      ready();
+      onDone();
       return;
     }
-    for (const f of missing) {
-      if (f.frame) this.load.spritesheet(f.key, f.path, { frameWidth: f.frame, frameHeight: f.frame });
-      else this.load.image(f.key, f.path);
+    this.loadQueue.push({ files: missing, onDone });
+    if (!this.loadActive) this.pumpLoadQueue();
+  }
+
+  private pumpLoadQueue() {
+    const next = this.loadQueue.shift();
+    if (!next) {
+      this.loadActive = false;
+      return;
     }
-    this.load.once(Phaser.Loader.Events.COMPLETE, ready);
+    const missing = next.files.filter((f) => !this.textures.exists(f.key));
+    if (missing.length === 0) {
+      next.onDone();
+      this.pumpLoadQueue();
+      return;
+    }
+    this.loadActive = true;
+    enqueueMapArt(this.load, missing);
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      next.onDone();
+      this.pumpLoadQueue();
+    });
     this.load.start();
+  }
+
+  /** Loads ONLY the map's frame-1 art (if not loaded yet), starts the run, then streams deferred late-run art. */
+  startNewRun(cfg: StartRunConfig) {
+    const map = getMap(cfg.mapId);
+    this.queueLoad(map.art, () => {
+      registerLoadedBaseAnimations(this);
+      registerSkinAnimations(this, map);
+      this.beginRun(cfg, map);
+    });
   }
 
   /** Texture Gabriel is drawn with: his base sheet, or the equipped skin's outfit sheet once loaded. */
@@ -649,17 +692,24 @@ export class ArenaScene extends Phaser.Scene {
     if (!key || !def?.sheet) return wear(TEXTURE_KEYS.player);
     if (this.textures.exists(key)) return wear(key);
     wear(TEXTURE_KEYS.player);
-    this.load.spritesheet(key, def.sheet, { frameWidth: 256, frameHeight: 256 });
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+    this.queueLoad([{ key, path: def.sheet, frame: 256 }], () => {
       if (this.textures.exists(key) && this.cosmetic === def.id) wear(key);
     });
-    this.load.start();
   }
 
   /** Map 1 key → this map's texture when it's loaded, else the Map 1 key. */
   skin(key: string): string {
     const k = this.mapDef.skins[key];
     return k && this.textures.exists(k) ? k : key;
+  }
+
+  /** Resolves a texture key (after map skinning) to [textureKey, frameName] supporting Map 1's packed prop atlas. */
+  resolveTexture(key: string): [string, string | undefined] {
+    const k = this.skin(key);
+    if (MAP1_ATLAS_FRAMES.has(k) && this.textures.exists(MAP1_ATLAS_KEY)) {
+      return [MAP1_ATLAS_KEY, k];
+    }
+    return [k, undefined];
   }
 
   /** Tint for a Map 1 texture used as a stand-in for this map's missing art (null = none). */
@@ -678,7 +728,12 @@ export class ArenaScene extends Phaser.Scene {
       else img.setTint(t);
     }
     // Each map has its own central plaza (Map 1's Rio-style mosaic elsewhere looked out of place).
-    this.plazaMedallion?.setTexture(this.skin(TEXTURE_KEYS.plazaMedallion));
+    const plazaKey = this.skin(TEXTURE_KEYS.plazaMedallion);
+    if (this.textures.exists(plazaKey)) {
+      this.plazaMedallion?.setTexture(plazaKey).setVisible(true);
+    } else {
+      this.plazaMedallion?.setVisible(false);
+    }
   }
 
   private beginRun(cfg: StartRunConfig, map: MapDef) {
@@ -842,7 +897,24 @@ export class ArenaScene extends Phaser.Scene {
     soundEngine.setMusicPhase(1);
     soundEngine.startMusic();
     haptics.trigger('tap');
+    this.world.cullStaticWorld(true);
     this.hud.emitHud();
+
+    // Background-load deferred art (bosses, phase 2/3 enemies, allies, unlockable reward art) after frame 1 is live.
+    const allySheets = this.allyPool.flatMap((a) => (a.sheet ? [a.sheet] : []));
+    const deferred: MapArtFile[] = [
+      ...(map.deferredArt ?? []),
+      ...BASE_ALLY_ART,
+      ...allySheets.map((sh) => ({ key: sh.key, path: sh.path, frame: 256 })),
+      ...(this.clearedMaps.includes('fire') ? SHARED_REWARD_ART : []),
+      ...(this.clearedMaps.includes('congress') ? CANETA_ART : []),
+    ];
+    this.queueLoad(deferred, () => {
+      registerLoadedBaseAnimations(this);
+      registerSkinAnimations(this, map);
+      registerAllyAnimations(this, allySheets.map((sh) => sh.key));
+      this.progression.upgradeAllySprites();
+    });
   }
 
   /** Closing a pick/chest resumes play, except while the victory modal holds the world frozen. */
@@ -885,6 +957,8 @@ export class ArenaScene extends Phaser.Scene {
       this.time.paused = freeze;
     }
 
+    if (!this.running || this.paused) return;
+
     for (const p of this.petals) {
       p.swayPhase += dtSec * 2.2;
       p.sprite.x += (p.vx + Math.sin(p.swayPhase) * 14) * dtSec;
@@ -893,8 +967,6 @@ export class ArenaScene extends Phaser.Scene {
       if (p.sprite.y > WORLD_SIZE - 40) p.sprite.y = 40;
       if (p.sprite.x > WORLD_SIZE - 40) p.sprite.x = 40;
     }
-
-    if (!this.running || this.paused) return;
 
     if (this.hitStopMs > 0) {
       this.hitStopMs = Math.max(0, this.hitStopMs - dtMs);
@@ -936,6 +1008,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.running) this.bossSig.update(dtSec);
     if (!this.running) return;
     this.playerSys.updatePlayerMovement(dtSec, dtMs);
+    this.world.cullStaticWorld();
     this.world.updateBuildingOcclusion();
     this.playerSys.updatePlayerAuraAndPointer();
     this.bosses.updateBossTelegraphAndLock(dtMs);

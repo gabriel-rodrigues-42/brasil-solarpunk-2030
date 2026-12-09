@@ -1,4 +1,5 @@
 import type { LocalizedText } from '../i18n/translations';
+import { assetUrl } from '../services/assetUrl';
 
 export type CosmeticId = 'default' | 'ipe_cape' | 'cerrado_visor' | 'solar_aura' | 'mandato_dourado';
 
@@ -50,8 +51,8 @@ export const COSMETICS: CosmeticDef[] = [
     requiredDeeds: 1,
     ringColor: 0xfacc15,
     trailColor: 0xfde047,
-    sheet: '/assets/sprites/skins/gabriel_ipe_cape_sheet.png',
-    preview: '/assets/sprites/skins/gabriel_ipe_cape_preview.png',
+    sheet: assetUrl('/assets/sprites/skins/gabriel_ipe_cape_sheet.webp'),
+    preview: assetUrl('/assets/sprites/skins/gabriel_ipe_cape_preview.webp'),
   },
   {
     id: 'cerrado_visor',
@@ -67,8 +68,8 @@ export const COSMETICS: CosmeticDef[] = [
     requiredDeeds: 3,
     ringColor: 0x38bdf8,
     trailColor: 0x7dd3fc,
-    sheet: '/assets/sprites/skins/gabriel_cerrado_visor_sheet.png',
-    preview: '/assets/sprites/skins/gabriel_cerrado_visor_preview.png',
+    sheet: assetUrl('/assets/sprites/skins/gabriel_cerrado_visor_sheet.webp'),
+    preview: assetUrl('/assets/sprites/skins/gabriel_cerrado_visor_preview.webp'),
   },
   {
     id: 'solar_aura',
@@ -84,8 +85,8 @@ export const COSMETICS: CosmeticDef[] = [
     requiredDeeds: 5,
     ringColor: 0x4ade80,
     trailColor: 0xfacc15,
-    sheet: '/assets/sprites/skins/gabriel_solar_aura_sheet.png',
-    preview: '/assets/sprites/skins/gabriel_solar_aura_preview.png',
+    sheet: assetUrl('/assets/sprites/skins/gabriel_solar_aura_sheet.webp'),
+    preview: assetUrl('/assets/sprites/skins/gabriel_solar_aura_preview.webp'),
   },
   {
     id: 'mandato_dourado',
@@ -100,8 +101,8 @@ export const COSMETICS: CosmeticDef[] = [
     ringColor: 0xfacc15,
     trailColor: 0xfde047,
     playerTint: 0xffe39a,
-    sheet: '/assets/sprites/skins/gabriel_mandato_dourado_sheet.png',
-    preview: '/assets/sprites/skins/gabriel_mandato_dourado_preview.png',
+    sheet: assetUrl('/assets/sprites/skins/gabriel_mandato_dourado_sheet.webp'),
+    preview: assetUrl('/assets/sprites/skins/gabriel_mandato_dourado_preview.webp'),
   },
 ];
 

@@ -4,7 +4,9 @@ import { DISTRICTS, type DistrictDef } from './districts';
 import { CIVIC_PROBLEMS, RIVER_CIVIC_PROBLEMS, FIRE_CIVIC_PROBLEMS, CONGRESS_CIVIC_PROBLEMS, type CivicProblemDef } from './civicProblems';
 import { BOSS_ROSTER, RIVER_BOSS_ROSTER, FIRE_BOSS_ROSTER, CONGRESS_BOSS_ROSTER, type BossStageDef } from './barks';
 import { TEXTURE_KEYS } from '../game/assetManifest';
+import { MAP1_ATLAS_DATA, MAP1_ATLAS_KEY, MAP1_ATLAS_PATH } from '../game/map1Atlas';
 import type { MusicStyle } from '../services/audio';
+import { assetUrl } from '../services/assetUrl';
 
 /**
  * The mandate ladder. A MapDef is everything that makes a map different; the scene and its systems
@@ -15,10 +17,12 @@ export type MapId = 'goiania' | 'river' | 'fire' | 'congress';
 export interface MapArtFile {
   /** Texture key the game uses for this map. */
   key: string;
-  /** Path under /public. */
+  /** Path under /public (versioned via assetUrl). */
   path: string;
   /** Square frame size for 2-frame sheets; omitted for single images. */
   frame?: number;
+  /** Inline JSON Hash atlas data when loading a packed sprite atlas. */
+  atlas?: object;
 }
 
 export interface MapDef {
@@ -40,8 +44,10 @@ export interface MapDef {
   fallbackTint: number | null;
   /** Map 1 texture key → this map's texture key. Used only when the map's texture is loaded. */
   skins: Partial<Record<string, string>>;
-  /** Art files that exist for this map (filled in as art lands); loaded when the map starts. */
+  /** Art files needed on frame 1 of this map; loaded when the map starts. */
   art: MapArtFile[];
+  /** Late-run art (bosses, phase 2/3 enemies) background-loaded right after frame 1 renders. */
+  deferredArt?: MapArtFile[];
   hazard: 'flood' | 'fire' | 'vote' | null;
   /** Where the main meter starts (Map 3's forest starts half standing). */
   startPct: number;
@@ -75,35 +81,68 @@ const FIRE_DISTRICTS = withDistrictNames({
   se: { name: { pt: 'Terra Indígena', en: 'Indigenous Land' }, shortName: { pt: 'T. Indígena', en: 'Indig. Land' } },
 });
 
+const S = '/assets/sprites/';
+const T = '/assets/tiles/';
+
+/** Map 1 frame-1 art: tiles, plaza, opening lobbyist, and the 9-in-1 static buildings/trees/barricade atlas. */
+export const MAP1_CORE_ART: MapArtFile[] = [
+  { key: TEXTURE_KEYS.enemyLobbyist, path: assetUrl(`${S}lobbyist_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.cityBlockDark, path: assetUrl(`${T}tile_city_grey.webp`) },
+  { key: TEXTURE_KEYS.cityBlockSolar, path: assetUrl(`${T}tile_city_solar.webp`) },
+  { key: TEXTURE_KEYS.plazaMedallion, path: assetUrl(`${T}plaza_solar_medallion.webp`) },
+  { key: MAP1_ATLAS_KEY, path: assetUrl(MAP1_ATLAS_PATH), atlas: MAP1_ATLAS_DATA },
+];
+
+/** Map 1 late-run art (mercenaries arrive >45s threat, bots >65s, bosses >=60s, phases 2/3 later, trees on bloom). */
+export const MAP1_DEFERRED_ART: MapArtFile[] = [
+  { key: TEXTURE_KEYS.treeIpeYellow, path: assetUrl(`${S}tree_ipe_yellow.webp`) },
+  { key: TEXTURE_KEYS.treeIpePink, path: assetUrl(`${S}tree_ipe_pink.webp`) },
+  { key: TEXTURE_KEYS.enemyMercenary, path: assetUrl(`${S}mercenary_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.enemyBot, path: assetUrl(`${S}disinfo_bot_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.enemyInfluencer, path: assetUrl(`${S}influencer_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.enemyEnforcer, path: assetUrl(`${S}enforcer_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.enemyBoss, path: assetUrl(`${S}boss_baron_sheet.webp`), frame: 320 },
+];
+
+/** Base 4 allies (player starts with 0 allies and needs 24 ✦ to hire; background-loaded right after frame 1). */
+export const BASE_ALLY_ART: MapArtFile[] = [
+  { key: TEXTURE_KEYS.allyBodyguard, path: assetUrl(`${S}ally_bodyguard_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.allyVolunteer, path: assetUrl(`${S}ally_volunteer_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.allyDrone, path: assetUrl(`${S}ally_drone_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.allyJournalist, path: assetUrl(`${S}ally_journalist_sheet.webp`), frame: 256 },
+];
+
 const F = '/assets/maps/fire/';
-/** Map 3 art (all landed 2026-12-08, Gemini 4 Neon). */
+/** Map 3 frame-1 art (all converted to WebP). */
 const FIRE_ART: MapArtFile[] = [
-  { key: 'fire_tile_burnt', path: `${F}tile_forest_burnt.jpg` },
-  { key: 'fire_tile_alive', path: `${F}tile_forest_alive.jpg` },
-  { key: 'fire_river_mercury', path: `${F}tile_river_mercury.jpg` },
-  { key: 'fire_river_clean', path: `${F}tile_river_clean.jpg` },
-  { key: 'fire_cell', path: `${F}fire_cell_sheet.png`, frame: 256 },
-  { key: 'fire_ash', path: `${F}ash_patch.png` },
-  { key: 'fire_tree_alive', path: `${F}tree_canopy_alive.png` },
-  { key: 'fire_tree_burnt', path: `${F}tree_canopy_burnt.png` },
-  { key: 'fire_camp', path: `${F}camp_garimpo.png` },
-  { key: 'fire_camp_destroyed', path: `${F}camp_destroyed.png` },
-  { key: 'fire_dredge_raft', path: `${F}dredge_raft.png` },
-  { key: 'fire_worker_pen', path: `${F}worker_pen.png` },
-  { key: 'fire_worker_freed', path: `${F}worker_freed.png` },
-  { key: 'fire_plane', path: `${F}plane_smuggler.png` },
-  { key: 'fire_enemy_escavadeira', path: `${F}enemy_escavadeira_sheet.png`, frame: 256 },
-  { key: 'fire_enemy_seguranca', path: `${F}enemy_seguranca_sheet.png`, frame: 256 },
-  { key: 'fire_enemy_drone', path: `${F}enemy_drone_sheet.png`, frame: 256 },
-  { key: 'fire_enemy_certificador', path: `${F}enemy_certificador_sheet.png`, frame: 256 },
-  { key: 'fire_enemy_blindado', path: `${F}enemy_blindado_sheet.png`, frame: 256 },
-  { key: 'fire_boss_atravessador', path: `${F}boss_atravessador_sheet.png`, frame: 320 },
-  { key: 'fire_boss_patrao', path: `${F}boss_patrao_fogo_sheet.png`, frame: 320 },
-  { key: 'fire_boss_barao', path: `${F}boss_barao_mercurio_sheet.png`, frame: 320 },
-  { key: 'fire_water_bolt', path: `${F}proj_water_bolt.png` },
-  { key: 'fire_plaza', path: `${F}plaza_fire.png` },
-  { key: 'fire_obstacle', path: `${F}prop_obstacle_fire.png` },
-  { key: 'fire_water_splash', path: `${F}fx_water_splash.png` },
+  { key: 'fire_tile_burnt', path: assetUrl(`${F}tile_forest_burnt.webp`) },
+  { key: 'fire_tile_alive', path: assetUrl(`${F}tile_forest_alive.webp`) },
+  { key: 'fire_river_mercury', path: assetUrl(`${F}tile_river_mercury.webp`) },
+  { key: 'fire_river_clean', path: assetUrl(`${F}tile_river_clean.webp`) },
+  { key: 'fire_cell', path: assetUrl(`${F}fire_cell_sheet.webp`), frame: 256 },
+  { key: 'fire_ash', path: assetUrl(`${F}ash_patch.webp`) },
+  { key: 'fire_tree_alive', path: assetUrl(`${F}tree_canopy_alive.webp`) },
+  { key: 'fire_tree_burnt', path: assetUrl(`${F}tree_canopy_burnt.webp`) },
+  { key: 'fire_camp', path: assetUrl(`${F}camp_garimpo.webp`) },
+  { key: 'fire_camp_destroyed', path: assetUrl(`${F}camp_destroyed.webp`) },
+  { key: 'fire_dredge_raft', path: assetUrl(`${F}dredge_raft.webp`) },
+  { key: 'fire_worker_pen', path: assetUrl(`${F}worker_pen.webp`) },
+  { key: 'fire_worker_freed', path: assetUrl(`${F}worker_freed.webp`) },
+  { key: 'fire_plane', path: assetUrl(`${F}plane_smuggler.webp`) },
+  { key: 'fire_enemy_escavadeira', path: assetUrl(`${F}enemy_escavadeira_sheet.webp`), frame: 256 },
+  { key: 'fire_enemy_seguranca', path: assetUrl(`${F}enemy_seguranca_sheet.webp`), frame: 256 },
+  { key: 'fire_water_bolt', path: assetUrl(`${F}proj_water_bolt.webp`) },
+  { key: 'fire_plaza', path: assetUrl(`${F}plaza_fire.webp`) },
+  { key: 'fire_obstacle', path: assetUrl(`${F}prop_obstacle_fire.webp`) },
+  { key: 'fire_water_splash', path: assetUrl(`${F}fx_water_splash.webp`) },
+];
+const FIRE_DEFERRED_ART: MapArtFile[] = [
+  { key: 'fire_enemy_drone', path: assetUrl(`${F}enemy_drone_sheet.webp`), frame: 256 },
+  { key: 'fire_enemy_certificador', path: assetUrl(`${F}enemy_certificador_sheet.webp`), frame: 256 },
+  { key: 'fire_enemy_blindado', path: assetUrl(`${F}enemy_blindado_sheet.webp`), frame: 256 },
+  { key: 'fire_boss_atravessador', path: assetUrl(`${F}boss_atravessador_sheet.webp`), frame: 320 },
+  { key: 'fire_boss_patrao', path: assetUrl(`${F}boss_patrao_fogo_sheet.webp`), frame: 320 },
+  { key: 'fire_boss_barao', path: assetUrl(`${F}boss_barao_mercurio_sheet.webp`), frame: 320 },
 ];
 
 const CONGRESS_DISTRICTS = withDistrictNames({
@@ -114,82 +153,85 @@ const CONGRESS_DISTRICTS = withDistrictNames({
 });
 
 const C = '/assets/maps/congress/';
-/** Map 4 art (all landed 2026-12-08, Gemini 4 Neon). */
+/** Map 4 frame-1 art (all converted to WebP). */
 const CONGRESS_ART: MapArtFile[] = [
-  { key: 'congress_tile_grey', path: `${C}tile_esplanada_grey.jpg` },
-  { key: 'congress_tile_solar', path: `${C}tile_esplanada_solar.jpg` },
-  { key: 'congress_zone_neutral', path: `${C}zone_bancada_neutral.png` },
-  { key: 'congress_zone_ours', path: `${C}zone_bancada_ours.png` },
-  { key: 'congress_zone_lobby', path: `${C}zone_bancada_lobby.png` },
-  { key: 'congress_ministerio_grey', path: `${C}building_ministerio_grey.png` },
-  { key: 'congress_ministerio_solar', path: `${C}building_ministerio_solar.png` },
-  { key: 'congress_congresso_grey', path: `${C}building_congresso_grey.png` },
-  { key: 'congress_congresso_solar', path: `${C}building_congresso_solar.png` },
-  { key: 'congress_rodoviaria', path: `${C}building_rodoviaria.png` },
-  { key: 'congress_jabuti', path: `${C}prop_jabuti.png` },
-  { key: 'congress_jabuti_broken', path: `${C}prop_jabuti_broken.png` },
-  { key: 'congress_terminal', path: `${C}prop_budget_terminal.png` },
-  { key: 'congress_terminal_open', path: `${C}prop_budget_terminal_open.png` },
-  { key: 'congress_bus', path: `${C}prop_caravan_bus.png` },
-  { key: 'congress_pool', path: `${C}prop_reflecting_pool.png` },
-  { key: 'congress_enemy_assessor', path: `${C}enemy_assessor_sheet.png`, frame: 256 },
-  { key: 'congress_enemy_lobista', path: `${C}enemy_lobista_mala_sheet.png`, frame: 256 },
-  { key: 'congress_enemy_seguranca', path: `${C}enemy_seguranca_gabinete_sheet.png`, frame: 256 },
-  { key: 'congress_enemy_drone', path: `${C}enemy_drone_fakenews_sheet.png`, frame: 256 },
-  { key: 'congress_enemy_influencer', path: `${C}enemy_influencer_brasilia_sheet.png`, frame: 256 },
-  { key: 'congress_boss_relator', path: `${C}boss_relator_fantasma_sheet.png`, frame: 320 },
-  { key: 'congress_boss_centrao', path: `${C}boss_rei_centrao_sheet.png`, frame: 320 },
-  { key: 'congress_boss_lobby', path: `${C}boss_dono_lobby_sheet.png`, frame: 320 },
-  { key: 'congress_plaza', path: `${C}plaza_congress.png` },
-  { key: 'congress_obstacle', path: `${C}prop_obstacle_congress.png` },
-  { key: 'congress_enemy_drone_shooter', path: `${C}enemy_drone_shooter_sheet.png`, frame: 256 },
+  { key: 'congress_tile_grey', path: assetUrl(`${C}tile_esplanada_grey.webp`) },
+  { key: 'congress_tile_solar', path: assetUrl(`${C}tile_esplanada_solar.webp`) },
+  { key: 'congress_zone_neutral', path: assetUrl(`${C}zone_bancada_neutral.webp`) },
+  { key: 'congress_zone_ours', path: assetUrl(`${C}zone_bancada_ours.webp`) },
+  { key: 'congress_zone_lobby', path: assetUrl(`${C}zone_bancada_lobby.webp`) },
+  { key: 'congress_ministerio_grey', path: assetUrl(`${C}building_ministerio_grey.webp`) },
+  { key: 'congress_ministerio_solar', path: assetUrl(`${C}building_ministerio_solar.webp`) },
+  { key: 'congress_congresso_grey', path: assetUrl(`${C}building_congresso_grey.webp`) },
+  { key: 'congress_congresso_solar', path: assetUrl(`${C}building_congresso_solar.webp`) },
+  { key: 'congress_rodoviaria', path: assetUrl(`${C}building_rodoviaria.webp`) },
+  { key: 'congress_jabuti', path: assetUrl(`${C}prop_jabuti.webp`) },
+  { key: 'congress_jabuti_broken', path: assetUrl(`${C}prop_jabuti_broken.webp`) },
+  { key: 'congress_terminal', path: assetUrl(`${C}prop_budget_terminal.webp`) },
+  { key: 'congress_terminal_open', path: assetUrl(`${C}prop_budget_terminal_open.webp`) },
+  { key: 'congress_bus', path: assetUrl(`${C}prop_caravan_bus.webp`) },
+  { key: 'congress_pool', path: assetUrl(`${C}prop_reflecting_pool.webp`) },
+  { key: 'congress_enemy_assessor', path: assetUrl(`${C}enemy_assessor_sheet.webp`), frame: 256 },
+  { key: 'congress_enemy_lobista', path: assetUrl(`${C}enemy_lobista_mala_sheet.webp`), frame: 256 },
+  { key: 'congress_plaza', path: assetUrl(`${C}plaza_congress.webp`) },
+  { key: 'congress_obstacle', path: assetUrl(`${C}prop_obstacle_congress.webp`) },
+  // Brasília is also in the Cerrado: bloomed buildings sprout yellow & pink ipês.
+  { key: TEXTURE_KEYS.treeIpeYellow, path: assetUrl(`${S}tree_ipe_yellow.webp`) },
+  { key: TEXTURE_KEYS.treeIpePink, path: assetUrl(`${S}tree_ipe_pink.webp`) },
+];
+const CONGRESS_DEFERRED_ART: MapArtFile[] = [
+  { key: 'congress_enemy_seguranca', path: assetUrl(`${C}enemy_seguranca_gabinete_sheet.webp`), frame: 256 },
+  { key: 'congress_enemy_drone', path: assetUrl(`${C}enemy_drone_fakenews_sheet.webp`), frame: 256 },
+  { key: 'congress_enemy_influencer', path: assetUrl(`${C}enemy_influencer_brasilia_sheet.webp`), frame: 256 },
+  { key: 'congress_enemy_drone_shooter', path: assetUrl(`${C}enemy_drone_shooter_sheet.webp`), frame: 256 },
+  { key: 'congress_boss_relator', path: assetUrl(`${C}boss_relator_fantasma_sheet.webp`), frame: 320 },
+  { key: 'congress_boss_centrao', path: assetUrl(`${C}boss_rei_centrao_sheet.webp`), frame: 320 },
+  { key: 'congress_boss_lobby', path: assetUrl(`${C}boss_dono_lobby_sheet.webp`), frame: 320 },
 ];
 
 /** Art any map may use once Map 4 is cleared (the Caneta da Reforma's stamp). */
-export const CANETA_ART: MapArtFile[] = [{ key: 'congress_lei_stamp', path: `${C}proj_lei_stamp.png` }];
+export const CANETA_ART: MapArtFile[] = [{ key: 'congress_lei_stamp', path: assetUrl(`${C}proj_lei_stamp.webp`) }];
 
 /** Map 4's ending comic (shown on the victory card). */
-export const ENDING_PANELS = [1, 2, 3, 4].map((n) => `${C}ending_panel_${n}.jpg`);
+export const ENDING_PANELS = [1, 2, 3, 4].map((n) => assetUrl(`${C}ending_panel_${n}.webp`));
 
 /** Art any map may use once its reward is unlocked (the Avião-Tanque's water curtain). */
 export const SHARED_REWARD_ART: MapArtFile[] = [
-  { key: 'fire_water_curtain', path: `${F}proj_water_curtain.png` },
-  { key: 'fire_water_bomber', path: `${F}weapon_aviao_tanque.png` },
+  { key: 'fire_water_curtain', path: assetUrl(`${F}proj_water_curtain.webp`) },
+  { key: 'fire_water_bomber', path: assetUrl(`${F}weapon_aviao_tanque.webp`) },
 ];
 
 const R = '/assets/maps/river/';
-/** Every file the river art brief asks for, keyed for the game. Only those listed in RIVER_ART_READY load. */
-const RIVER_ART_ALL: MapArtFile[] = [
-  { key: 'river_tile_grey', path: `${R}tile_river_grey.jpg` },
-  { key: 'river_tile_solar', path: `${R}tile_river_solar.jpg` },
-  { key: 'river_flood_water', path: `${R}tile_flood_water.png` },
-  { key: 'river_walkway', path: `${R}prop_stilt_walkway.png` },
-  { key: 'river_palafita_grey', path: `${R}building_palafita_grey.png` },
-  { key: 'river_palafita_solar', path: `${R}building_palafita_solar.png` },
-  { key: 'river_market_grey', path: `${R}building_market_grey.png` },
-  { key: 'river_market_solar', path: `${R}building_market_solar.png` },
-  { key: 'river_waterworks_grey', path: `${R}building_waterworks_grey.png` },
-  { key: 'river_waterworks_solar', path: `${R}building_waterworks_solar.png` },
-  { key: 'river_drain_broken', path: `${R}prop_drain_garden_broken.png` },
-  { key: 'river_drain_fixed', path: `${R}prop_drain_garden.png` },
-  { key: 'river_acai_palm', path: `${R}prop_acai_palm.png` },
-  { key: 'river_landfill', path: `${R}prop_landfill_pile.png` },
-  { key: 'river_enemy_grileiro', path: `${R}enemy_grileiro_sheet.png`, frame: 256 },
-  { key: 'river_enemy_jaguncao', path: `${R}enemy_jaguncao_sheet.png`, frame: 256 },
-  { key: 'river_enemy_dronefake', path: `${R}enemy_dronefake_sheet.png`, frame: 256 },
-  { key: 'river_enemy_coach', path: `${R}enemy_coach_sheet.png`, frame: 256 },
-  { key: 'river_enemy_barqueiro', path: `${R}enemy_barqueiro_sheet.png`, frame: 256 },
-  { key: 'river_boss_aterro', path: `${R}boss_rei_do_aterro_sheet.png`, frame: 320 },
-  { key: 'river_boss_balsa', path: `${R}boss_coronel_da_balsa_sheet.png`, frame: 320 },
-  { key: 'river_boss_sombra', path: `${R}boss_governador_sombra_sheet.png`, frame: 320 },
-  { key: 'river_ally_boto', path: `${R}ally_boto_sheet.png`, frame: 256 },
-  { key: 'river_ally_rede', path: `${R}ally_rede_sheet.png`, frame: 256 },
-  { key: 'river_plaza', path: `${R}plaza_river.png` },
-  { key: 'river_walkway_v', path: `${R}prop_stilt_walkway_v.png` },
-  { key: 'river_obstacle', path: `${R}prop_obstacle_river.png` },
+/** Map 2 frame-1 art (all converted to WebP). */
+const RIVER_ART: MapArtFile[] = [
+  { key: 'river_tile_grey', path: assetUrl(`${R}tile_river_grey.webp`) },
+  { key: 'river_tile_solar', path: assetUrl(`${R}tile_river_solar.webp`) },
+  { key: 'river_flood_water', path: assetUrl(`${R}tile_flood_water.webp`) },
+  { key: 'river_walkway', path: assetUrl(`${R}prop_stilt_walkway.webp`) },
+  { key: 'river_walkway_v', path: assetUrl(`${R}prop_stilt_walkway_v.webp`) },
+  { key: 'river_palafita_grey', path: assetUrl(`${R}building_palafita_grey.webp`) },
+  { key: 'river_palafita_solar', path: assetUrl(`${R}building_palafita_solar.webp`) },
+  { key: 'river_market_grey', path: assetUrl(`${R}building_market_grey.webp`) },
+  { key: 'river_market_solar', path: assetUrl(`${R}building_market_solar.webp`) },
+  { key: 'river_waterworks_grey', path: assetUrl(`${R}building_waterworks_grey.webp`) },
+  { key: 'river_waterworks_solar', path: assetUrl(`${R}building_waterworks_solar.webp`) },
+  { key: 'river_drain_broken', path: assetUrl(`${R}prop_drain_garden_broken.webp`) },
+  { key: 'river_drain_fixed', path: assetUrl(`${R}prop_drain_garden.webp`) },
+  { key: 'river_acai_palm', path: assetUrl(`${R}prop_acai_palm.webp`) },
+  { key: 'river_landfill', path: assetUrl(`${R}prop_landfill_pile.webp`) },
+  { key: 'river_enemy_grileiro', path: assetUrl(`${R}enemy_grileiro_sheet.webp`), frame: 256 },
+  { key: 'river_plaza', path: assetUrl(`${R}plaza_river.webp`) },
+  { key: 'river_obstacle', path: assetUrl(`${R}prop_obstacle_river.webp`) },
 ];
-/** File names (from RIVER_ART_ALL) that have actually landed in public/assets/maps/river. */
-const RIVER_ART_READY: string[] = RIVER_ART_ALL.map((f) => f.path.slice(R.length)); // all landed 2026-12-08 (Gemini 4 Neon)
+const RIVER_DEFERRED_ART: MapArtFile[] = [
+  { key: 'river_enemy_jaguncao', path: assetUrl(`${R}enemy_jaguncao_sheet.webp`), frame: 256 },
+  { key: 'river_enemy_dronefake', path: assetUrl(`${R}enemy_dronefake_sheet.webp`), frame: 256 },
+  { key: 'river_enemy_coach', path: assetUrl(`${R}enemy_coach_sheet.webp`), frame: 256 },
+  { key: 'river_enemy_barqueiro', path: assetUrl(`${R}enemy_barqueiro_sheet.webp`), frame: 256 },
+  { key: 'river_boss_aterro', path: assetUrl(`${R}boss_rei_do_aterro_sheet.webp`), frame: 320 },
+  { key: 'river_boss_balsa', path: assetUrl(`${R}boss_coronel_da_balsa_sheet.webp`), frame: 320 },
+  { key: 'river_boss_sombra', path: assetUrl(`${R}boss_governador_sombra_sheet.webp`), frame: 320 },
+];
 
 export const MAPS: Record<MapId, MapDef> = {
   goiania: {
@@ -205,11 +247,12 @@ export const MAPS: Record<MapId, MapDef> = {
     threatMult: 1,
     fallbackTint: null,
     skins: {},
-    art: [],
+    art: MAP1_CORE_ART,
+    deferredArt: MAP1_DEFERRED_ART,
     hazard: null,
     startPct: 0,
     music: 'baiao',
-    card: '/assets/maps/goiania/map_card_goiania.jpg',
+    card: assetUrl('/assets/maps/goiania/map_card_goiania.webp'),
     victoryLine: {
       pt: 'Derrotamos o Cartel da Burocracia e iluminamos {city} inteira (+3.000 pts)!',
       en: 'We defeated the Bureaucracy Cartel and transformed all of {city} (+3,000 pts)!',
@@ -248,11 +291,12 @@ export const MAPS: Record<MapId, MapDef> = {
       [TEXTURE_KEYS.enemyInfluencer]: 'river_enemy_coach',
       [TEXTURE_KEYS.enemyEnforcer]: 'river_enemy_barqueiro',
     },
-    art: RIVER_ART_ALL.filter((f) => RIVER_ART_READY.includes(f.path.slice(R.length))),
+    art: RIVER_ART,
+    deferredArt: RIVER_DEFERRED_ART,
     hazard: 'flood',
     startPct: 0,
     music: 'carimbo',
-    card: '/assets/maps/river/map_card_river.jpg',
+    card: assetUrl('/assets/maps/river/map_card_river.webp'),
     victoryLine: {
       pt: 'Derrubamos o Governador-Sombra e a água voltou a ser do povo de {city} (+3.000 pts)!',
       en: "We toppled the Shadow Governor and {city}'s water belongs to the people again (+3,000 pts)!",
@@ -299,10 +343,11 @@ export const MAPS: Record<MapId, MapDef> = {
       [TEXTURE_KEYS.enemyEnforcer]: 'fire_enemy_blindado',
     },
     art: FIRE_ART,
+    deferredArt: FIRE_DEFERRED_ART,
     hazard: 'fire',
     startPct: 45,
     music: 'boi',
-    card: '/assets/maps/fire/map_card_fire.jpg',
+    card: assetUrl('/assets/maps/fire/map_card_fire.webp'),
     victoryLine: {
       pt: 'Derrubamos o Barão do Mercúrio: a floresta de {city} está de pé e o rio corre limpo (+3.000 pts)!',
       en: "We brought down the Mercury Baron: {city}'s forest is standing and the river runs clean (+3,000 pts)!",
@@ -350,10 +395,11 @@ export const MAPS: Record<MapId, MapDef> = {
       [TEXTURE_KEYS.enemyEnforcer]: 'congress_enemy_seguranca',
     },
     art: CONGRESS_ART,
+    deferredArt: CONGRESS_DEFERRED_ART,
     hazard: 'vote',
     startPct: 30,
     music: 'marcha',
-    card: '/assets/maps/congress/map_card_congress.jpg',
+    card: assetUrl('/assets/maps/congress/map_card_congress.webp'),
     victoryLine: {
       pt: 'A reforma passou! Derrubamos o Dono do Lobby e o plenário votou com o povo (+3.000 pts)!',
       en: 'The reform passed! We took down the Lobby Boss and the floor voted with the people (+3,000 pts)!',

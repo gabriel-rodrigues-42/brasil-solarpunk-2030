@@ -12,6 +12,12 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Enemy spawning, AI, damage, separation and enemy bullets. */
 export class EnemySystem {
+  private readonly spatialGrid = new Map<number, EnemyEntity[]>();
+  private readonly usedGridKeys: number[] = [];
+  private readonly shooterCandidates: { id: number; d: number }[] = [];
+  private readonly activeShooters = new Set<number>();
+  private aimDrawn = false;
+
   constructor(readonly s: ArenaScene) {}
 
   spawnEnemy(kind: EnemyKind, isElite = false, customPos?: { x: number; y: number }) {
@@ -129,10 +135,12 @@ export class EnemySystem {
   /** Map 3: a stationary mining camp. It's an enemy so every weapon can wear it down; it never moves or touches. */
   spawnCamp(x: number, y: number): number {
     const def = ENEMIES.camp;
-    const textureKey = this.s.textures.exists(def.textureKey) ? def.textureKey : TEXTURE_KEYS.propBarricade;
+    const [campTex, campFrame] = this.s.textures.exists(def.textureKey)
+      ? [def.textureKey, undefined]
+      : this.s.resolveTexture(TEXTURE_KEYS.propBarricade);
     const shadow = this.s.add.image(x, y + 30, TEXTURE_KEYS.shadowOval).setScale(2.2, 1.4).setDepth(5);
-    const baseScale = textureKey === def.textureKey ? 0.78 : 1.4;
-    const sprite = this.s.add.sprite(x, y, textureKey).setScale(baseScale).setOrigin(0.5, 0.62).setDepth(9 + y / 400);
+    const baseScale = campTex === def.textureKey ? 0.78 : 1.4;
+    const sprite = this.s.add.sprite(x, y, campTex, campFrame).setScale(baseScale).setOrigin(0.5, 0.62).setDepth(9 + y / 400);
     const id = this.s.nextId++;
     this.s.enemies.push({
       id,
@@ -395,10 +403,16 @@ export class EnemySystem {
     return best;
   }
 
-  /** Spatial hash grid so EVERY pair of nearby enemies separates cleanly (zero stacking towers!) */
+  /** Spatial hash grid so EVERY pair of nearby enemies separates cleanly (zero stacking towers, zero per-frame allocations!) */
   applyEnemySpatialSeparation() {
     const cellSize = 64;
-    const grid = new Map<number, EnemyEntity[]>();
+    const grid = this.spatialGrid;
+    const used = this.usedGridKeys;
+    for (let k = 0; k < used.length; k++) {
+      const b = grid.get(used[k]);
+      if (b) b.length = 0;
+    }
+    used.length = 0;
 
     for (const e of this.s.enemies) {
       const cx = Math.floor(e.sprite.x / cellSize);
@@ -409,6 +423,7 @@ export class EnemySystem {
         bucket = [];
         grid.set(key, bucket);
       }
+      if (bucket.length === 0) used.push(key);
       bucket.push(e);
     }
 
@@ -418,14 +433,15 @@ export class EnemySystem {
       for (let ox = -1; ox <= 1; ox++) {
         for (let oy = -1; oy <= 1; oy++) {
           const bucket = grid.get(((cx + ox) << 16) ^ (cy + oy));
-          if (!bucket) continue;
+          if (!bucket || bucket.length === 0) continue;
           for (const other of bucket) {
             if (other.id <= e.id) continue;
             const sdx = e.sprite.x - other.sprite.x;
             const sdy = e.sprite.y - other.sprite.y;
-            const sd = Math.hypot(sdx, sdy);
             const minD = e.radius + other.radius;
-            if (sd < minD) {
+            const sdSq = sdx * sdx + sdy * sdy;
+            if (sdSq < minD * minD) {
+              const sd = Math.sqrt(sdSq);
               const nx = sd > 0.01 ? sdx / sd : Math.cos(e.id);
               const ny = sd > 0.01 ? sdy / sd : Math.sin(e.id);
               const push = (minD - sd) * 0.45;
@@ -445,17 +461,28 @@ export class EnemySystem {
   }
 
   updateEnemies(dtMs: number, dtSec: number) {
-    this.s.aimGfx.clear();
-    // Shooter cap: only the nearest on-screen mercenaries get to fire.
+    if (this.aimDrawn) {
+      this.s.aimGfx.clear();
+      this.aimDrawn = false;
+    }
+    // Shooter cap: only the nearest on-screen mercenaries get to fire (reused containers, zero per-frame allocations).
     const view = this.s.cameras.main.worldView;
-    const shooters = new Set<number>(
-      this.s.enemies
-        .filter((e) => !e.isBoss && ENEMIES[e.kind].shoots && view.contains(e.sprite.x, e.sprite.y))
-        .map((e) => ({ id: e.id, d: Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y) }))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, MAX_ACTIVE_SHOOTERS)
-        .map((x) => x.id),
-    );
+    const cands = this.shooterCandidates;
+    cands.length = 0;
+    const px = this.s.player.x;
+    const py = this.s.player.y;
+    for (const e of this.s.enemies) {
+      if (!e.isBoss && ENEMIES[e.kind].shoots && view.contains(e.sprite.x, e.sprite.y)) {
+        const dx = e.sprite.x - px;
+        const dy = e.sprite.y - py;
+        cands.push({ id: e.id, d: dx * dx + dy * dy });
+      }
+    }
+    if (cands.length > MAX_ACTIVE_SHOOTERS) cands.sort((a, b) => a.d - b.d);
+    const shooters = this.activeShooters;
+    shooters.clear();
+    const limit = Math.min(cands.length, MAX_ACTIVE_SHOOTERS);
+    for (let k = 0; k < limit; k++) shooters.add(cands[k].id);
     const bulletDmg = 7 + Math.floor((this.s.threatSec / 60) * 1.1);
 
     for (let i = this.s.enemies.length - 1; i >= 0; i--) {
@@ -598,13 +625,17 @@ export class EnemySystem {
 
       const knockSpeed = Math.hypot(e.vxKnock, e.vyKnock);
 
-      // Accurate building collision footprint so enemies NEVER stand on rooftops!
+      // Accurate building collision footprint so enemies NEVER stand on rooftops! (fast AABB/sq-dist early-out)
+      const minD = 76 + e.radius * 0.55;
+      const minDSq = minD * minD;
       for (const b of this.s.buildings) {
         const bdx = e.sprite.x - b.x;
+        if (bdx >= minD || bdx <= -minD) continue;
         const bdy = e.sprite.y - b.y;
-        const bd = Math.hypot(bdx, bdy);
-        const minD = 76 + e.radius * 0.55;
-        if (bd > 0.1 && bd < minD) {
+        if (bdy >= minD || bdy <= -minD) continue;
+        const bdSq = bdx * bdx + bdy * bdy;
+        if (bdSq > 0.01 && bdSq < minDSq) {
+          const bd = Math.sqrt(bdSq);
           const bnx = bdx / bd;
           const bny = bdy / bd;
           e.sprite.x = b.x + bnx * minD;
@@ -647,6 +678,7 @@ export class EnemySystem {
           const len = Math.min(dist, 340);
           this.s.aimGfx.lineStyle(1.5 + k * 2, 0xef4444, 0.25 + k * 0.55);
           this.s.aimGfx.lineBetween(e.sprite.x, e.sprite.y - 14, e.sprite.x + nx * len, e.sprite.y - 14 + ny * len);
+          this.aimDrawn = true;
         }
         if (e.shootTimer <= 0 && dist < 560) {
           const baseAng = Math.atan2(dy, dx);
