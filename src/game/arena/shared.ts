@@ -150,6 +150,8 @@ export interface EnemyEntity {
   dmgPopTimerMs: number;
   /** Map 4: a Lobista de mala walks to this caucus zone instead of chasing the player. */
   zoneTarget?: { x: number; y: number } | null;
+  /** Onda de Fake News surge enemy: fast, weak, pink-tinted. */
+  isFakeNews?: boolean;
 }
 
 export interface PendingBossSpawn {

@@ -33,14 +33,28 @@ const DRAIN_FIXED_KEY = 'river_drain_fixed';
 
 type Phase = 'dry' | 'warn' | 'up';
 
+interface ShoreEdge {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  /** Outward unit normal pointing from dry land into the flooded cell (for lapping foam motion). */
+  nx: number;
+  ny: number;
+  phase: number;
+}
+
 export class HazardSystem {
   private wet: boolean[] = [];
+  private shoreEdges: ShoreEdge[] = [];
   private phase: Phase = 'dry';
   private nextAtSec = FLOOD_FIRST_SEC;
   private phaseLeftSec = 0;
   /** 0..1 water level (eases in and out). */
   private level = 0;
   private gfx: Phaser.GameObjects.Graphics | null = null;
+  private foamGfx: Phaser.GameObjects.Graphics | null = null;
+  private foamDrawn = false;
   private waterTiles: Phaser.GameObjects.Image[] = [];
   private waterShown = false;
   /** Walkways and fixed drain gardens: map dressing that lives for the run. */
@@ -73,6 +87,9 @@ export class HazardSystem {
       }
     }
     this.gfx = this.s.add.graphics().setDepth(3);
+    this.foamGfx = this.s.add.graphics().setDepth(3.15);
+    this.foamDrawn = false;
+    this.rebuildShoreEdges();
     this.placeWalkways();
     if (this.s.textures.exists(WATER_KEY)) {
       for (let i = 0; i < this.wet.length; i++) {
@@ -96,12 +113,60 @@ export class HazardSystem {
   clear() {
     this.gfx?.destroy();
     this.gfx = null;
+    this.foamGfx?.destroy();
+    this.foamGfx = null;
+    this.foamDrawn = false;
     this.waterTiles.forEach((t) => t.destroy());
     this.waterTiles = [];
     this.waterShown = false;
     this.props.forEach((p) => p.destroy());
     this.props = [];
     this.wet = [];
+    this.shoreEdges = [];
+  }
+
+  /** Precomputes water-to-dry cell boundaries for cheap, view-culled shoreline foam animation. */
+  private rebuildShoreEdges() {
+    this.shoreEdges = [];
+    const isWet = (gx: number, gy: number) =>
+      gx >= 0 && gy >= 0 && gx < GRID && gy < GRID && this.wet[gy * GRID + gx] === true;
+    for (let gy = 0; gy < GRID; gy++) {
+      for (let gx = 0; gx < GRID; gx++) {
+        if (!isWet(gx, gy)) continue;
+        const x0 = gx * CELL;
+        const y0 = gy * CELL;
+        const x1 = x0 + CELL;
+        const y1 = y0 + CELL;
+        const seed = (gx * 17 + gy * 31) * 0.7;
+        if (!isWet(gx, gy - 1)) this.shoreEdges.push({ x1: x0, y1: y0, x2: x1, y2: y0, nx: 0, ny: 1, phase: seed });
+        if (!isWet(gx, gy + 1)) this.shoreEdges.push({ x1: x0, y1: y1, x2: x1, y2: y1, nx: 0, ny: -1, phase: seed + 1.4 });
+        if (!isWet(gx - 1, gy)) this.shoreEdges.push({ x1: x0, y1: y0, x2: x0, y2: y1, nx: 1, ny: 0, phase: seed + 2.8 });
+        if (!isWet(gx + 1, gy)) this.shoreEdges.push({ x1: x1, y1: y0, x2: x1, y2: y1, nx: -1, ny: 0, phase: seed + 4.1 });
+      }
+    }
+  }
+
+  /** Called when a Map 2 flood law passes so active timers reflect the new cadence immediately. */
+  onFloodLawChanged() {
+    if (!this.active) return;
+    const maxUp = FLOOD_UP_SEC * this.s.floodDurationMult;
+    if (this.phase === 'up' && this.phaseLeftSec > maxUp) {
+      this.phaseLeftSec = maxUp;
+    } else if (this.phase === 'dry') {
+      const rem = this.nextAtSec - this.s.timeSurvivedSec;
+      if (rem > FLOOD_WARN_SEC) {
+        this.nextAtSec = this.s.timeSurvivedSec + Math.min(rem * this.s.floodPeriodMult, (FLOOD_PERIOD_SEC * this.s.floodPeriodMult) / this.s.hazardSpeedPactMult);
+      }
+    }
+  }
+
+  /** Dev/test helper: immediately brings the flood tide up for deterministic verification & screenshots. */
+  forceTideUp() {
+    if (!this.active) return;
+    this.phase = 'up';
+    this.phaseLeftSec = FLOOD_UP_SEC * this.s.floodDurationMult;
+    this.level = 1;
+    this.draw();
   }
 
   private cellAt(x: number, y: number) {
@@ -123,7 +188,8 @@ export class HazardSystem {
   speedMult(x: number, y: number, isPlayer: boolean) {
     const trap = this.s.vote.slowMult(x, y, isPlayer) * (isPlayer ? this.s.bossSig.playerSlow : 1);
     if (!this.isFlooded(x, y)) return trap;
-    return trap * (isPlayer ? PLAYER_SLOW : ENEMY_SLOW);
+    const playerSlow = PLAYER_SLOW + (1 - PLAYER_SLOW) * this.s.floodSlowResist;
+    return trap * (isPlayer ? playerSlow : ENEMY_SLOW);
   }
 
   /** A drainage fix at (x, y): dry the surrounding cells for the rest of the run. */
@@ -135,9 +201,10 @@ export class HazardSystem {
     const c = this.cellAt(x, y);
     const gx = c % GRID;
     const gy = Math.floor(c / GRID);
+    const radius = DRAIN_RADIUS_CELLS + this.s.floodDrainRadiusBonus;
     let dried = 0;
-    for (let dy = -DRAIN_RADIUS_CELLS; dy <= DRAIN_RADIUS_CELLS; dy++) {
-      for (let dx = -DRAIN_RADIUS_CELLS; dx <= DRAIN_RADIUS_CELLS; dx++) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
         const nx = gx + dx;
         const ny = gy + dy;
         if (nx < 0 || ny < 0 || nx >= GRID || ny >= GRID) continue;
@@ -154,6 +221,7 @@ export class HazardSystem {
       return false;
     });
     if (dried > 0) {
+      this.rebuildShoreEdges();
       this.s.fx.spawnFloatingText(x, y - 60, this.s.lang === 'pt' ? 'MARÉ CONTIDA AQUI!' : 'FLOOD HELD BACK HERE!', '#7dd3fc', 15);
     }
   }
@@ -190,14 +258,15 @@ export class HazardSystem {
       this.phaseLeftSec -= dtSec;
       if (this.phaseLeftSec <= 0) {
         this.phase = 'up';
-        this.phaseLeftSec = FLOOD_UP_SEC;
+        this.phaseLeftSec = FLOOD_UP_SEC * this.s.floodDurationMult;
         track('flood', { t: Math.round(t), wet: this.wet.filter(Boolean).length });
       }
     } else if (this.phase === 'up') {
       this.phaseLeftSec -= dtSec;
       if (this.phaseLeftSec <= 0) {
         this.phase = 'dry';
-        this.nextAtSec = t + (FLOOD_PERIOD_SEC - FLOOD_UP_SEC) / this.s.hazardSpeedPactMult;
+        const dryGap = Math.max(15, FLOOD_PERIOD_SEC * this.s.floodPeriodMult - FLOOD_UP_SEC * this.s.floodDurationMult);
+        this.nextAtSec = t + dryGap / this.s.hazardSpeedPactMult;
       }
     }
     const target = this.phase === 'up' ? 1 : 0;
@@ -215,15 +284,19 @@ export class HazardSystem {
         for (const w of this.waterTiles) w.setAlpha(0).setVisible(false);
         this.waterShown = false;
       }
+      if (this.foamDrawn && this.foamGfx) {
+        this.foamGfx.clear();
+        this.foamDrawn = false;
+      }
       return;
     }
     this.waterShown = true;
+    const view = this.s.cameras.main.worldView;
+    const minX = view.x - CELL;
+    const maxX = view.right + CELL;
+    const minY = view.y - CELL;
+    const maxY = view.bottom + CELL;
     if (this.waterTiles.length > 0) {
-      const view = this.s.cameras.main.worldView;
-      const minX = view.x - CELL;
-      const maxX = view.right + CELL;
-      const minY = view.y - CELL;
-      const maxY = view.bottom + CELL;
       const shimmer = Math.sin(this.s.timeSurvivedSec * 2.4) * 0.04;
       const alpha = Phaser.Math.Clamp(Math.max(this.level * 0.95 + shimmer, warnPulse), 0, 1);
       for (const w of this.waterTiles) {
@@ -231,6 +304,7 @@ export class HazardSystem {
         if (w.visible !== vis) w.setVisible(vis);
         if (vis) w.setAlpha(alpha);
       }
+      this.drawShorelineFoam(view, alpha);
       return;
     }
     this.gfx.clear();
@@ -246,6 +320,58 @@ export class HazardSystem {
       this.gfx.lineStyle(3, 0x7dd3fc, Math.max(0.5 * this.level, warnPulse * 2));
       const ry = y + CELL * 0.5 + Math.sin(this.s.timeSurvivedSec * 2 + i) * 18;
       this.gfx.lineBetween(x + 16, ry, x + CELL - 16, ry);
+    }
+    this.drawShorelineFoam(view, Math.max(this.level, warnPulse * 1.4));
+  }
+
+  /** Biome polish (Map 2): animated lapping foam along visible wet-to-dry water edges (single Graphics, view-culled). */
+  private drawShorelineFoam(view: Phaser.Geom.Rectangle, intensity: number) {
+    const fg = this.foamGfx;
+    if (!fg || this.shoreEdges.length === 0) return;
+    fg.clear();
+    this.foamDrawn = true;
+    const t = this.s.timeSurvivedSec;
+    const amp = this.s.reduceShake ? 2 : 5;
+    const speed = this.s.reduceShake ? 1.8 : 3.2;
+    const pad = 40;
+    const vx0 = view.x - pad;
+    const vx1 = view.right + pad;
+    const vy0 = view.y - pad;
+    const vy1 = view.bottom + pad;
+    const outerAlpha = Math.min(0.62, intensity * 0.6);
+    const innerAlpha = Math.min(0.88, intensity * 0.85);
+
+    for (let i = 0; i < this.shoreEdges.length; i++) {
+      const e = this.shoreEdges[i];
+      if (
+        (e.x1 < vx0 && e.x2 < vx0) ||
+        (e.x1 > vx1 && e.x2 > vx1) ||
+        (e.y1 < vy0 && e.y2 < vy0) ||
+        (e.y1 > vy1 && e.y2 > vy1)
+      ) {
+        continue;
+      }
+      const wave = Math.sin(t * speed + e.phase) * amp;
+      const ox = e.nx * (6 + wave);
+      const oy = e.ny * (6 + wave);
+      // Soft turquoise surf band
+      fg.lineStyle(7, 0x7dd3fc, outerAlpha);
+      fg.lineBetween(e.x1 + ox, e.y1 + oy, e.x2 + ox, e.y2 + oy);
+      // Crisp white foamy crest broken into 3 scalloped streaks per cell edge
+      fg.lineStyle(3.2, 0xf0f9ff, innerAlpha);
+      const mx1 = e.x1 + (e.x2 - e.x1) * 0.28;
+      const my1 = e.y1 + (e.y2 - e.y1) * 0.28;
+      const mx2 = e.x1 + (e.x2 - e.x1) * 0.42;
+      const my2 = e.y1 + (e.y2 - e.y1) * 0.42;
+      const mx3 = e.x1 + (e.x2 - e.x1) * 0.68;
+      const my3 = e.y1 + (e.y2 - e.y1) * 0.68;
+      const mx4 = e.x1 + (e.x2 - e.x1) * 0.82;
+      const my4 = e.y1 + (e.y2 - e.y1) * 0.82;
+      const ox2 = e.nx * (4 + wave * 1.15);
+      const oy2 = e.ny * (4 + wave * 1.15);
+      fg.lineBetween(e.x1 + (e.x2 - e.x1) * 0.06 + ox2, e.y1 + (e.y2 - e.y1) * 0.06 + oy2, mx1 + ox2, my1 + oy2);
+      fg.lineBetween(mx2 + ox2, my2 + oy2, mx3 + ox2, my3 + oy2);
+      fg.lineBetween(mx4 + ox2, my4 + oy2, e.x1 + (e.x2 - e.x1) * 0.95 + ox2, e.y1 + (e.y2 - e.y1) * 0.95 + oy2);
     }
   }
 }

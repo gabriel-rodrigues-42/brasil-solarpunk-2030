@@ -5,6 +5,7 @@ import { ComicModal } from './ComicModal';
 import type { ChoiceModalPayload } from '../game/types';
 import { WEAPONS, WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { LAWS_BY_ID, type LawId } from '../data/laws';
+import { getMap } from '../data/maps';
 import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import {
@@ -360,11 +361,18 @@ export function ChoiceModal({
                     onClick={() => onPickLaw(lawId)}
                     className="text-left flex-1 cursor-pointer group"
                   >
-                    <div className="flex items-center justify-between mb-2.5">
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
                       <LawEmblem id={lawId} className="w-13 h-13 lg:w-15 lg:h-15" />
-                      <span className="inline-flex items-center gap-1 text-xs font-black px-2.5 py-0.5 rounded-lg bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e]">
-                        <SolarpunkSunIcon className="w-4 h-4" />+{law.effects.solarpunkInstant}%
-                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        <span className="inline-flex items-center gap-1 text-xs font-black px-2.5 py-0.5 rounded-lg bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e]">
+                          <SolarpunkSunIcon className="w-4 h-4" />+{law.effects.solarpunkInstant}%
+                        </span>
+                        {law.mapId && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-md bg-sky-100 text-sky-950 border border-[#0d261e]/60">
+                            🗺️ {lang === 'pt' ? `Mapa ${getMap(law.mapId).order}` : `Map ${getMap(law.mapId).order}`} • {getMap(law.mapId).cityName}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     {completes && (
                       <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -400,7 +408,13 @@ export function ChoiceModal({
                       }}
                       className="inline-flex items-center gap-1 text-xs font-extrabold text-sky-800 hover:underline"
                     >
-                      <span>{tText(UI_STRINGS.readProposal, lang)}</span>
+                      <span>
+                        {law.sourceLabel
+                          ? lang === 'pt'
+                            ? 'Fonte pública ↗'
+                            : 'Public source ↗'
+                          : tText(UI_STRINGS.readProposal, lang)}
+                      </span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                     <button

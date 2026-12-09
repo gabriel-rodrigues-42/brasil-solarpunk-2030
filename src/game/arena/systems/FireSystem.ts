@@ -7,6 +7,7 @@ import { BRIGADISTA } from '../../../data/allies';
 import type { FireDeedEffect } from '../../../data/civicProblems';
 import type { DistrictId } from '../../types';
 import { WORLD_SIZE, HALF_WORLD, type HotspotEntity } from '../shared';
+import { TEXTURE_KEYS } from '../../assetManifest';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /**
@@ -86,6 +87,18 @@ interface Camp {
   guardCdSec: number;
 }
 
+const MAX_EMBERS = 22;
+const REDUCE_SHAKE_EMBERS = 8;
+
+interface WindEmber {
+  x: number;
+  y: number;
+  speed: number;
+  size: number;
+  phase: number;
+  sprite: Phaser.GameObjects.Image;
+}
+
 interface Pool {
   hotspotId: number;
   tile: Phaser.GameObjects.TileSprite;
@@ -106,6 +119,8 @@ export class FireSystem {
   /** Ruins, saplings and other dressing that lives for the run. */
   private props: Phaser.GameObjects.GameObject[] = [];
   private gfx: Phaser.GameObjects.Graphics | null = null;
+  private embers: WindEmber[] = [];
+  private embersScattered = false;
   private tickAcc = 0;
   private flickerMs = 0;
   private flickerFrame = 0;
@@ -133,6 +148,8 @@ export class FireSystem {
   /** Called at run start, after the city layout is built. */
   reset() {
     this.clear();
+    // Map 3 replaces Cerrado ipê petals with wind-blown wildfire embers.
+    for (const p of this.s.petals) p.sprite.setVisible(!this.active);
     if (!this.active) return;
     const n = GRID * GRID;
     this.state = new Uint8Array(n);
@@ -144,6 +161,26 @@ export class FireSystem {
       else this.burnable++;
     }
     this.gfx = this.s.add.graphics().setDepth(66);
+    this.embers = [];
+    this.embersScattered = false;
+    const emberPalette = [0xf97316, 0xfb923c, 0xfde047];
+    for (let k = 0; k < MAX_EMBERS; k++) {
+      const size = k % 3 === 0 ? 1.15 : 0.85;
+      const sprite = this.s.add
+        .image(0, 0, TEXTURE_KEYS.particleSoft)
+        .setDepth(84.5)
+        .setTint(emberPalette[k % emberPalette.length])
+        .setScale(size * 1.45, size * 0.78)
+        .setVisible(false);
+      this.embers.push({
+        x: 0,
+        y: 0,
+        speed: randFloat(58, 125),
+        size,
+        phase: randFloat(0, Math.PI * 2),
+        sprite,
+      });
+    }
     this.wind = WINDS[randInt(0, WINDS.length - 1)];
     this.nextWindAtSec = WIND_PERIOD_SEC;
     this.nextPlaneAtSec = PLANE_FIRST_SEC;
@@ -184,6 +221,9 @@ export class FireSystem {
     this.props = [];
     this.gfx?.destroy();
     this.gfx = null;
+    for (const e of this.embers) e.sprite.destroy();
+    this.embers = [];
+    this.embersScattered = false;
     this.camps = [];
     this.burning.clear();
     this.state = new Uint8Array(0);
@@ -302,11 +342,12 @@ export class FireSystem {
     return this.ignite(this.cellAt(x, y));
   }
 
-  /** Puts out every fire within r (the trees are saved). Returns how many cells were put out. */
+  /** Puts out every fire within r (scaled by Map 3 Brigadas Florestais law). Returns how many cells were put out. */
   extinguishAround(x: number, y: number, r: number, quiet = false) {
     if (!this.active) return 0;
+    const effR = r * this.s.fireExtinguishMult;
     let n = 0;
-    this.forEachCellWithin(x, y, r, (i) => {
+    this.forEachCellWithin(x, y, effR, (i) => {
       if (this.state[i] === BURNING) {
         this.setState(i, FOREST);
         n++;
@@ -388,6 +429,62 @@ export class FireSystem {
     }
 
     this.drawCampBars();
+    this.updateEmbers(dtSec);
+  }
+
+  /** Biome polish (Map 3): light wind-blown embers using pooled glow sprites, reduced under reduce-shake, culled to worldView. */
+  private updateEmbers(dtSec: number) {
+    if (this.embers.length === 0) return;
+    if (this.s.reachedSolarpunk100) {
+      for (const e of this.embers) if (e.sprite.visible) e.sprite.setVisible(false);
+      return;
+    }
+    const view = this.s.cameras.main.worldView;
+    if (view.width < 120 || view.height < 120) return;
+    const pad = 48;
+    const minX = view.x - pad;
+    const maxX = view.right + pad;
+    const minY = view.y - pad;
+    const maxY = view.bottom + pad;
+    const vw = maxX - minX;
+    const vh = maxY - minY;
+    if (!this.embersScattered) {
+      this.embersScattered = true;
+      for (const e of this.embers) {
+        e.x = randFloat(minX, maxX);
+        e.y = randFloat(minY, maxY);
+      }
+    }
+    const count = this.s.reduceShake ? REDUCE_SHAKE_EMBERS : MAX_EMBERS;
+    const speedScale = this.s.reduceShake ? 0.55 : 1;
+    const wx = this.wind.x;
+    const wy = this.wind.y;
+    const rot = Math.atan2(wy * 85 - 22, wx * 85);
+    const t = this.s.timeSurvivedSec;
+
+    for (let i = 0; i < this.embers.length; i++) {
+      const e = this.embers[i];
+      if (i >= count) {
+        if (e.sprite.visible) e.sprite.setVisible(false);
+        continue;
+      }
+      const sway = Math.sin(t * 3.4 + e.phase) * 28;
+      const spd = e.speed * speedScale;
+      e.x += (wx * spd + (wx === 0 ? sway : 0)) * dtSec;
+      e.y += (wy * spd - 22 + (wy === 0 ? sway : 0)) * dtSec;
+
+      // Wrap strictly within the visible camera window using positive modulo so embers always span the full view.
+      e.x = minX + ((((e.x - minX) % vw) + vw) % vw);
+      e.y = minY + ((((e.y - minY) % vh) + vh) % vh);
+
+      const inView = e.x >= view.x && e.x <= view.right && e.y >= view.y && e.y <= view.bottom;
+      if (!inView) {
+        if (e.sprite.visible) e.sprite.setVisible(false);
+        continue;
+      }
+      const glow = 0.65 + 0.32 * Math.sin(t * 7 + e.phase);
+      e.sprite.setPosition(e.x, e.y).setRotation(rot).setAlpha(glow).setVisible(true);
+    }
   }
 
   private tick() {
@@ -412,7 +509,7 @@ export class FireSystem {
         const j = ny * GRID + nx;
         if (this.state[j] !== FOREST) continue;
         const windMult = 1 + 0.85 * (w.x * this.wind.x + w.y * this.wind.y);
-        if (rand() < SPREAD_P * windMult * damp * this.s.hazardSpeedPactMult) toLight.push(j);
+        if (rand() < SPREAD_P * windMult * damp * this.s.hazardSpeedPactMult * this.s.fireSpreadMult) toLight.push(j);
       }
     }
     toAsh.forEach((i) => this.setState(i, ASH));
@@ -429,7 +526,7 @@ export class FireSystem {
       weighted += getDistrictIdForPos(cx, cy, HALF_WORLD) === SACRED_DISTRICT ? 2 : 1;
     }
     const low = this.s.solarpunkPct < LOW_METER_PCT;
-    this.s.solarpunkPct = Math.max(0, this.s.solarpunkPct - weighted * DRAIN_PER_CELL * dtSec * (low ? 0.5 : 1));
+    this.s.solarpunkPct = Math.max(0, this.s.solarpunkPct - weighted * DRAIN_PER_CELL * dtSec * (low ? 0.5 : 1) * this.s.fireDrainMult);
     if (low && !this.warnedLow) {
       this.warnedLow = true;
       this.s.fx.showBanner(this.s.lang === 'pt' ? 'A FLORESTA ESTÁ CAINDO! Apague focos e desmonte os garimpos!' : 'THE FOREST IS FALLING! Put out fires and shut down the camps!', '🌲');
@@ -453,7 +550,7 @@ export class FireSystem {
   private updateCamps(dtSec: number) {
     for (const c of this.camps) {
       if (!c.alive) continue;
-      c.igniteInSec -= dtSec * this.s.hazardSpeedPactMult;
+      c.igniteInSec -= (dtSec * this.s.hazardSpeedPactMult) / this.s.campIgnitePeriodMult;
       if (c.igniteInSec <= 0) {
         c.igniteInSec = randFloat(CAMP_IGNITE_MIN_SEC, CAMP_IGNITE_MAX_SEC);
         this.igniteNear(c.x, c.y, 4);

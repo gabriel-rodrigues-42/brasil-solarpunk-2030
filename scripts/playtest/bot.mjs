@@ -79,6 +79,7 @@ while ((Date.now() - t0) / 1000 < wallSec) {
     const txt = document.body.innerText;
     const pick = (re) => { const b = btns.find((x) => re.test(x.textContent)); if (b) { b.click(); return true; } return false; };
     if (/Aprovar|\\bPass\\b/.test(txt) && pick(/^\\s*(Aprovar|Pass)\\s*$/)) return 'law';
+    if (pick(/Sair da feira|Leave fair/)) return 'relic_close';
     // New players start with auto-upgrade off (v5.9): turn it on from the first choice dialog.
     if (pick(/Auto daqui pra frente|Auto from now on/)) return 'auto';
     if (pick(/Reviver|Revive/)) return 'revive';

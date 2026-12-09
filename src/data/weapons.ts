@@ -261,12 +261,12 @@ export const WEAPONS: WeaponDef[] = [
     baseCooldownMs: 5200,
     unlockedBy: 'fire',
     evolution: {
-      requiredLaw: 'energia_solar',
+      requiredLaw: 'brigadas_florestais',
       pairedPassive: 'colete',
       name: { pt: 'Esquadrilha da Chuva', en: 'Rain Squadron' },
       description: {
-        pt: 'EVOLUÇÃO (Cidade Esponja): Dois aviões cruzam em X e deixam poças de chuva por 4 s que desaceleram inimigos (−40%) e apagam o fogo!',
-        en: 'EVOLUTION (Sponge City): Two water bombers cross in an X and leave 4 s rain puddles that slow enemies (−40%) and put out fires!',
+        pt: 'EVOLUÇÃO (Brigadas Florestais): Dois aviões cruzam em X e deixam poças de chuva por 4 s que desaceleram inimigos (−40%) e apagam o fogo!',
+        en: 'EVOLUTION (Forest Brigades): Two water bombers cross in an X and leave 4 s rain puddles that slow enemies (−40%) and put out fires!',
       },
     },
   },
@@ -288,12 +288,12 @@ export const WEAPONS: WeaponDef[] = [
     baseCooldownMs: 3000,
     unlockedBy: 'congress',
     evolution: {
-      requiredLaw: 'cartorio_digital',
+      requiredLaw: 'transparencia_ativa',
       pairedPassive: 'espirito_mutirao',
       name: { pt: 'Canetada Final', en: 'Final Stamp' },
       description: {
-        pt: 'EVOLUÇÃO (Cartório Digital): Carimba os 2 grupos mais densos, prende por 1,1 s e inimigos derrotados rendem Gratidão extra!',
-        en: 'EVOLUTION (Digital Notary): Stamps the 2 densest spots, roots enemies for 1.1 s, and enemies it defeats drop extra Gratitude!',
+        pt: 'EVOLUÇÃO (Transparência Ativa): Carimba os 2 grupos mais densos, prende por 1,1 s e inimigos derrotados rendem Gratidão extra!',
+        en: 'EVOLUTION (Active Transparency): Stamps the 2 densest spots, roots enemies for 1.1 s, and enemies it defeats drop extra Gratitude!',
       },
     },
   },

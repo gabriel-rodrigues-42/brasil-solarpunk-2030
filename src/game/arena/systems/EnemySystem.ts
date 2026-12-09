@@ -191,7 +191,8 @@ export class EnemySystem {
   damageEnemy(enemy: EnemyEntity, index: number, rawDamage: number) {
     const exposedMult = enemy.exposedSec > 0 ? 1.3 : 1;
     const shieldMult = enemy.shieldedMs > 0 ? 0.6 : 1;
-    const dmg = Math.max(1, Math.round(rawDamage * exposedMult * shieldMult));
+    const campMult = enemy.kind === 'camp' ? this.s.campDamageMult : 1;
+    const dmg = Math.max(1, Math.round(rawDamage * exposedMult * shieldMult * campMult));
     this.s.damageBySource[this.s.dmgSource] = (this.s.damageBySource[this.s.dmgSource] ?? 0) + Math.min(dmg, Math.max(0, enemy.hp));
     enemy.hp -= dmg;
     enemy.flashTimer = 90;
@@ -248,6 +249,9 @@ export class EnemySystem {
       this.s.fx.spawnDebrisBurst(ex, ey, debrisColor, enemy.isBoss ? 24 : enemy.isElite ? 12 : 6, enemy.isBoss ? 270 : 155);
       this.s.fx.spawnRing(ex, ey, enemy.isBoss ? 210 : enemy.isElite ? 90 : 34, debrisColor, 260);
       this.s.pickupSys.spawnPickup(ex, ey, 'xp', def.xpValue * (enemy.isElite ? 3 : 1));
+      if (this.s.enemyGratDropChance > 0 && rand() < this.s.enemyGratDropChance) {
+        this.s.pickupSys.spawnPickup(ex + 10, ey - 8, 'gratitude', 3);
+      }
 
       if (enemy.isElite) {
         // Elite drops a juicy +10 Gratitude chest!
@@ -486,6 +490,7 @@ export class EnemySystem {
     const limit = Math.min(cands.length, MAX_ACTIVE_SHOOTERS);
     for (let k = 0; k < limit; k++) shooters.add(cands[k].id);
     const bulletDmg = 7 + Math.floor((this.s.threatSec / 60) * 1.1);
+    const activeEscort = this.s.eventSys.getEscortTarget();
 
     for (let i = this.s.enemies.length - 1; i >= 0; i--) {
       const e = this.s.enemies[i];
@@ -543,9 +548,27 @@ export class EnemySystem {
       if (e.kind === 'camp') continue; // structures don't move, shoot or touch
 
       // Map 4: a Lobista de mala heads for its caucus zone (and waits there) instead of chasing you.
+      // Escolta do Baú: nearby non-boss enemies target the supply cart instead of the player.
       const zt = e.zoneTarget;
-      const dx = (zt ? zt.x : this.s.player.x) - e.sprite.x;
-      const dy = (zt ? zt.y : this.s.player.y) - e.sprite.y;
+      let targetX = zt ? zt.x : px;
+      let targetY = zt ? zt.y : py;
+      let targetingCart = false;
+      if (activeEscort && !zt && !e.isBoss) {
+        const cdx = activeEscort.x - e.sprite.x;
+        const cdy = activeEscort.y - e.sprite.y;
+        const dCartSq = cdx * cdx + cdy * cdy;
+        if (dCartSq < 360 * 360) {
+          const pdx = px - e.sprite.x;
+          const pdy = py - e.sprite.y;
+          if (dCartSq < (pdx * pdx + pdy * pdy) * 1.5625) {
+            targetX = activeEscort.x;
+            targetY = activeEscort.y;
+            targetingCart = true;
+          }
+        }
+      }
+      const dx = targetX - e.sprite.x;
+      const dy = targetY - e.sprite.y;
       const dist = Math.max(1, Math.hypot(dx, dy));
       let nx = zt && dist < 40 ? 0 : dx / dist;
       let ny = zt && dist < 40 ? 0 : dy / dist;
@@ -661,7 +684,18 @@ export class EnemySystem {
       e.vyKnock *= Math.pow(0.05, dtSec);
       e.sprite.rotation = knockSpeed > 70 ? Phaser.Math.Clamp(e.vxKnock * 0.0014, -0.35, 0.35) : 0;
 
-      if (dist < e.radius + 17) {
+      if (targetingCart && activeEscort) {
+        const cdx = activeEscort.x - e.sprite.x;
+        const cdy = activeEscort.y - e.sprite.y;
+        const touchR = e.radius + activeEscort.radius;
+        if (cdx * cdx + cdy * cdy < touchR * touchR && e.damage > 0) {
+          this.s.eventSys.damageCart(e.damage, e.id);
+        }
+      }
+      const touchPlayerR = e.radius + 17;
+      const pdxNow = px - e.sprite.x;
+      const pdyNow = py - e.sprite.y;
+      if (pdxNow * pdxNow + pdyNow * pdyNow < touchPlayerR * touchPlayerR) {
         if (!zt && this.s.dashTimerMs > 0 && this.s.dashElapsedMs <= OLE_MELEE_WINDOW_MS && e.damage > 0) {
           this.s.playerSys.triggerOle();
         } else {

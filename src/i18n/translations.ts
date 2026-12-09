@@ -127,8 +127,8 @@ export const UI_STRINGS = {
     en: 'OPEN CONGRESS — PASS A LAW',
   },
   passLawSub: {
-    pt: 'Cada lei transforma o Brasil em tempo real e é inspirada em propostas públicas de gabriel-rodrigues.com.',
-    en: 'Each law transforms Brazil in real time and is inspired by open public proposals on gabriel-rodrigues.com.',
+    pt: 'Cada lei transforma o Brasil em tempo real e liga a propostas abertas ou referências públicas reais.',
+    en: 'Each law transforms Brazil in real time and links to open proposals or real public policy references.',
   },
   readProposal: {
     pt: 'Ler proposta real ↗',

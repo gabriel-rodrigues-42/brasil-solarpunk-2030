@@ -68,7 +68,7 @@ export class PickupSystem {
         if (p.kind === 'chest') {
           this.s.progression.openMandateChest(p.sprite.x, p.sprite.y);
         } else if (p.kind === 'xp') {
-          this.s.xp += Math.round(p.value * this.s.xpMult);
+          this.s.xp += Math.round(p.value * this.s.xpMult * this.s.eventSys.xpMult);
           soundEngine.playXpPickup();
           if (this.s.xp >= this.s.xpToNext) {
             this.s.xp -= this.s.xpToNext;
