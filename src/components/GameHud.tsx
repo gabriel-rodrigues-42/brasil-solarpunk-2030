@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { KeyCap, isTypingTarget } from './KeyCap';
 import { UiScale } from './UiScale';
-import { Pause, Shield, Heart, Zap, Check, Map as MapIcon, X } from 'lucide-react';
+import { Pause, Shield, Heart, Zap, Check, Map as MapIcon, X, Skull } from 'lucide-react';
 import { useHudSnapshot } from '../game/hudStore';
 import type { DistrictId, HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { formatTime, formatScore } from '../services/shareCard';
-import { GratitudeCrestIcon, HudActionComicIcon, MeterIcon, WeaponEmblem, type HudActionIconKind } from './GameIcons';
+import { GratitudeCrestIcon, HudActionComicIcon, MeterIcon, PassiveEmblem, WeaponEmblem, type HudActionIconKind } from './GameIcons';
 import { assetUrl } from '../services/assetUrl';
 
 interface GameHudProps {
@@ -155,6 +155,69 @@ function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, 
 
 const XP_CIRC = 2 * Math.PI * 29;
 
+function formatCombo(mult: number): string {
+  return mult === 2 ? '×2.0' : `×${mult}`;
+}
+
+/** Off-screen boss pointer: red comic arrow + upright skull clamped inside the HUD-free safe area. */
+function BossEdgeArrow({ angle, lang }: { angle: number; lang: Lang }) {
+  const [vp, setVp] = useState(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 430,
+    h: typeof window !== 'undefined' ? window.innerHeight : 932,
+  }));
+
+  useEffect(() => {
+    const onResize = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const isDesktop = vp.w >= 768;
+  const padL = 36;
+  const padR = 36;
+  const padTop = isDesktop ? 190 : 178;
+  const padBottom = isDesktop ? 185 : 174;
+  const cx = vp.w / 2;
+  const cy = vp.h / 2;
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  let t = Infinity;
+  if (ux > 1e-4) t = Math.min(t, (vp.w - padR - cx) / ux);
+  else if (ux < -1e-4) t = Math.min(t, (padL - cx) / ux);
+  if (uy > 1e-4) t = Math.min(t, (vp.h - padBottom - cy) / uy);
+  else if (uy < -1e-4) t = Math.min(t, (padTop - cy) / uy);
+  const x = Math.max(padL, Math.min(vp.w - padR, cx + ux * t));
+  const y = Math.max(padTop, Math.min(vp.h - padBottom, cy + uy * t));
+  const deg = (angle * 180) / Math.PI;
+
+  return (
+    <div
+      aria-label={lang === 'pt' ? 'Chefe fora da tela' : 'Boss off-screen'}
+      className="pointer-events-none fixed z-10 -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-100 ease-linear"
+      style={{ left: `${x}px`, top: `${y}px` }}
+    >
+      <div className="relative w-11 h-11 flex items-center justify-center">
+        {/* Rotated red comic arrowhead pointing straight at the boss */}
+        <div className="absolute inset-0 flex items-center justify-center" style={{ transform: `rotate(${deg}deg)` }}>
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 22 22"
+            className="translate-x-[22px] drop-shadow-[0_2px_0_#0d261e]"
+            aria-hidden="true"
+          >
+            <polygon points="20,11 4,2 7,11 4,20" fill="#ef4444" stroke="#0d261e" strokeWidth="2.6" strokeLinejoin="round" />
+          </svg>
+        </div>
+        {/* Upright crimson skull medallion */}
+        <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-b from-red-500 to-rose-700 border-[2.5px] border-[#0d261e] shadow-[0_3px_0_#0d261e,0_0_12px_rgba(239,68,68,0.8)] flex items-center justify-center animate-pulse">
+          <Skull className="w-5 h-5 text-white stroke-[2.5]" aria-hidden="true" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function GameHud(props: GameHudProps) {
   const hud = useHudSnapshot();
   return hud ? <GameHudView hud={hud} {...props} /> : null;
@@ -195,6 +258,12 @@ function GameHudView({
   }, []);
 
   const hpPct = Math.max(0, Math.min(100, (hud.hp / Math.max(1, hud.maxHp)) * 100));
+  const hpFillClass =
+    hpPct > 40
+      ? 'bg-gradient-to-r from-emerald-600 via-emerald-400 to-lime-300'
+      : hpPct > 20
+        ? 'bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-300'
+        : 'bg-gradient-to-r from-red-600 via-rose-500 to-red-400';
   const xpPct = Math.max(0, Math.min(100, (hud.xp / Math.max(1, hud.xpToNext)) * 100));
   const solarPct = Math.max(0, Math.min(100, hud.solarpunkPct));
 
@@ -218,6 +287,7 @@ function GameHudView({
 
   return (
     <div className="fixed inset-0 app-viewport w-full z-20 pointer-events-none overflow-hidden">
+      {hud.bossEdge && <BossEdgeArrow angle={hud.bossEdge.angle} lang={lang} />}
       <UiScale className="flex flex-col justify-between px-2.5 sm:px-5 lg:px-7">
       {/* TOP BAR — Responsive Mobile + Larger Desktop-Scale Comic HUD Plaques */}
       <div className="safe-top flex flex-col gap-2 max-w-6xl w-full mx-auto">
@@ -409,17 +479,39 @@ function GameHudView({
               <span className="whitespace-nowrap">
                 {hud.hp}/{hud.maxHp}
               </span>
-              <span className="ml-auto inline-flex items-center gap-1 text-amber-200 whitespace-nowrap" title={lang === 'pt' ? 'Gratidão' : 'Gratitude'}>
-                <GratitudeCrestIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                {hud.gratitude}
-              </span>
+              <div className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap">
+                {hud.comboMult > 1 && (
+                  <span
+                    key={hud.comboSeq}
+                    className={`inline-flex items-center gap-0.5 rounded-full border-2 border-[#0d261e] px-1.5 py-[1px] text-[10px] sm:text-xs font-black leading-tight tabular-nums shadow-[0_2px_0_#0d261e] [text-shadow:none] ${
+                      hud.comboMult >= 2
+                        ? 'bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-300 text-[#0d261e]'
+                        : hud.comboMult >= 1.5
+                          ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-[#0d261e]'
+                          : 'bg-amber-200 text-[#0d261e]'
+                    } ${hud.comboDir === 'up' ? 'animate-combo-pop' : hud.comboDir === 'down' ? 'animate-combo-shake' : ''}`}
+                    title={
+                      lang === 'pt'
+                        ? `Combo ${formatCombo(hud.comboMult)} em Gratidão e Pontos`
+                        : `${formatCombo(hud.comboMult)} Gratitude & Score combo`
+                    }
+                  >
+                    <span aria-hidden>🔥</span>
+                    {formatCombo(hud.comboMult)}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 text-amber-200" title={lang === 'pt' ? 'Gratidão' : 'Gratitude'}>
+                  <GratitudeCrestIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                  {hud.gratitude}
+                </span>
+              </div>
             </div>
             <div
               className={`relative w-full h-4 sm:h-5 bg-[#0d261e] rounded-full overflow-hidden shadow-[0_2px_0_#0d261e] ${
                 shielded ? 'border-[2px] border-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]' : 'border-[1.5px] border-[#0d261e]'
               }`}
             >
-              <MeterFill pct={hpPct} fillClass="bg-gradient-to-r from-rose-500 via-emerald-400 to-lime-300" durationClass="duration-150" />
+              <MeterFill pct={hpPct} fillClass={hpFillClass} durationClass="duration-150" />
               {shielded && (
                 <span className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 rounded-full bg-[#0d261e]/92 border border-emerald-300 px-1.5 py-[1px] text-[8px] lg:text-[10px] font-black text-emerald-200 leading-none [text-shadow:none]">
                   <Shield className="w-2 h-2 lg:w-2.5 lg:h-2.5 fill-emerald-300/40" />
@@ -473,6 +565,11 @@ function GameHudView({
             {hud.autoUpgradeToast.weaponId ? (
               <WeaponEmblem
                 id={hud.autoUpgradeToast.weaponId}
+                className="w-8 h-8 rounded-xl border-2 shadow-none p-0.5"
+              />
+            ) : hud.autoUpgradeToast.passiveId ? (
+              <PassiveEmblem
+                id={hud.autoUpgradeToast.passiveId}
                 className="w-8 h-8 rounded-xl border-2 shadow-none p-0.5"
               />
             ) : (
@@ -587,6 +684,8 @@ function GameHudView({
               <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_2px_0_#0d261e] pl-0.5 pr-2.5 py-0.5">
                 {hud.autoUpgradeToast.weaponId ? (
                   <WeaponEmblem id={hud.autoUpgradeToast.weaponId} className="w-6 h-6 rounded-full border-2 shadow-none p-0.5" />
+                ) : hud.autoUpgradeToast.passiveId ? (
+                  <PassiveEmblem id={hud.autoUpgradeToast.passiveId} className="w-6 h-6 rounded-full border-2 shadow-none p-0.5" />
                 ) : (
                   <span className="w-6 h-6 rounded-full border-2 border-[#0d261e] bg-white grid place-items-center text-sm" aria-hidden>
                     {hud.autoUpgradeToast.icon}

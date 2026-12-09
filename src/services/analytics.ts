@@ -65,7 +65,14 @@ export function initAnalytics() {
       // Blocked by an ad-blocker or offline: play on without analytics.
     });
 
-  gameBus.on('cmd:start', (cfg) => track('run_start', { lang: cfg.lang, city: cfg.citySlug, map: getMap(cfg.mapId).order }));
+  gameBus.on('cmd:start', (cfg) =>
+    track('run_start', {
+      lang: cfg.lang,
+      city: cfg.citySlug,
+      map: getMap(cfg.mapId).order,
+      kit: cfg.startingWeapon ?? 'solar_pulse',
+    }),
+  );
   gameBus.on('run:gameover', (s) =>
     track('death', {
       t: Math.round(s.timeSurvivedSec),

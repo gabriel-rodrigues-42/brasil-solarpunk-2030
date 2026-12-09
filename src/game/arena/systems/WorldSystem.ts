@@ -217,7 +217,7 @@ export class WorldSystem {
       this.s.fx.spawnRing(px, py, 56, 0xfacc15, 250);
       this.s.pickupSys.spawnPickup(px - 10, py, 'xp', 16);
       this.s.pickupSys.spawnPickup(px + 10, py, 'gratitude', 3);
-      this.s.score += 65;
+      this.s.addScore(65);
       this.s.fx.spawnFloatingText(px, py - 20, '+3 ✦', '#fde047', 16);
     }
   }

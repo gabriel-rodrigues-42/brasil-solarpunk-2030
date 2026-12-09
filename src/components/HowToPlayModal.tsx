@@ -124,6 +124,11 @@ export function HowToPlayModal({ lang, onClose }: HowToPlayModalProps) {
                 ? 'Use o Dash para atravessar e destruir barricadas de lobistas (dão XP + Gratidão extra!) e acompanhe os pontos dourados no mini-radar.'
                 : 'Dash straight through lobbyist barricades to shatter them for bonus XP & Gratitude, and track golden pings on the mini-radar.'}
             </p>
+            <p className="text-sm text-amber-900 font-bold mt-1 leading-snug">
+              {lang === 'pt'
+                ? '🔥 OLÉ! & Combo: atravesse tiros ou ataques corpo a corpo no Dash para dar OLÉ! (recarga mais rápida, +2 ✦ e rajada de fogo). Cada OLÉ!, boa ação ou bancada sobe seu multiplicador até ×2.0 em Gratidão e pontos — levar dano desce só 1 degrau.'
+                : '🔥 OLÉ! & Combo: dash through shots or melee hits for an OLÉ! (faster dash recharge, +2 ✦ and a fire-rate burst). Every OLÉ!, good deed or caucus raises your Gratitude & Score combo up to ×2.0 — taking damage drops only 1 step.'}
+            </p>
           </div>
         </div>
 

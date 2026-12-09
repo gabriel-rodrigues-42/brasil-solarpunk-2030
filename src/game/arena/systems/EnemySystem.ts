@@ -7,7 +7,7 @@ import { rand, randFloat, randInt } from '../../../services/seed';
 import { GABRIEL_BARKS_BOSS } from '../../../data/barks';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
-import { WORLD_SIZE, AIM_TELEGRAPH_MS, MAX_ACTIVE_SHOOTERS, LUNGE_WINDUP_MS, BOSS_MIN_AT_SEC, SCORE_KILL_MULT, SCORE_BOSS, HORDE_INTERVAL_SEC, MAX_OPEN_HOTSPOTS, HOTSPOT_EMPTY_GAP_SEC, EnemyEntity } from '../shared';
+import { WORLD_SIZE, AIM_TELEGRAPH_MS, MAX_ACTIVE_SHOOTERS, LUNGE_WINDUP_MS, OLE_MELEE_WINDOW_MS, BOSS_MIN_AT_SEC, SCORE_KILL_MULT, SCORE_BOSS, HORDE_INTERVAL_SEC, MAX_OPEN_HOTSPOTS, HOTSPOT_EMPTY_GAP_SEC, EnemyEntity } from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Enemy spawning, AI, damage, separation and enemy bullets. */
@@ -233,7 +233,7 @@ export class EnemySystem {
       }
 
       this.s.enemiesDefeated++;
-      this.s.score += enemy.isBoss ? SCORE_BOSS : Math.round(def.scoreValue * SCORE_KILL_MULT * (enemy.isElite ? 4 : 1));
+      this.s.addScore(enemy.isBoss ? SCORE_BOSS : Math.round(def.scoreValue * SCORE_KILL_MULT * (enemy.isElite ? 4 : 1)));
       soundEngine.playEnemyDefeat();
 
       const debrisColor =
@@ -660,8 +660,12 @@ export class EnemySystem {
       e.sprite.rotation = knockSpeed > 70 ? Phaser.Math.Clamp(e.vxKnock * 0.0014, -0.35, 0.35) : 0;
 
       if (dist < e.radius + 17) {
-        const label = e.bossDef?.name ?? (this.s.mapDef.enemyNames as Record<string, { pt: string; en: string }> | undefined)?.[e.kind] ?? ENEMIES[e.kind].name;
-        this.s.playerSys.damagePlayer(e.damage, label.pt, label.en);
+        if (!zt && this.s.dashTimerMs > 0 && this.s.dashElapsedMs <= OLE_MELEE_WINDOW_MS && e.damage > 0) {
+          this.s.playerSys.triggerOle();
+        } else {
+          const label = e.bossDef?.name ?? (this.s.mapDef.enemyNames as Record<string, { pt: string; en: string }> | undefined)?.[e.kind] ?? ENEMIES[e.kind].name;
+          this.s.playerSys.damagePlayer(e.damage, label.pt, label.en);
+        }
       }
 
       // Shooting & 3 Telegraphed Boss Attack Patterns!

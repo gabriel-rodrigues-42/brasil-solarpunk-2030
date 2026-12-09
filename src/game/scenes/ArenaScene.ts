@@ -7,7 +7,7 @@ import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
 import { registerAllyAnimations, registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
 import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../map1Atlas';
 import { enqueueMapArt } from './BootScene';
-import { type WeaponId } from '../../data/weapons';
+import { WEAPONS_BY_ID, type WeaponId } from '../../data/weapons';
 import { type PassiveId } from '../../data/passives';
 import { type LawId } from '../../data/laws';
 import { type CosmeticId } from '../../data/cosmetics';
@@ -16,7 +16,7 @@ import { soundEngine } from '../../services/audio';
 import { haptics } from '../../services/haptics';
 import { track } from '../../services/analytics';
 import type { Lang } from '../../i18n/translations';
-import { WORLD_SIZE, BLOCK_SIZE, HALF_WORLD, BASE_DASH_COOLDOWN_MS, HintId, HORDE_INTERVAL_SEC, HOTSPOT_GAP_BASE_SEC, TARGET_WORLD_HEIGHT, MIN_WORLD_WIDTH, EnemyEntity, PendingBossSpawn, BossArenaLock, DamageSource, ProjectileEntity, PickupEntity, HotspotEntity, AllyEntity, CityBuilding, DestructibleProp, DebrisChunk, AfterimageGhost, FloatingText, ExpandingRing, LightningLine, AmbientPetal, hotspotLabelText } from '../arena/shared';
+import { WORLD_SIZE, BLOCK_SIZE, HALF_WORLD, BASE_DASH_COOLDOWN_MS, COMBO_STEPS, HintId, HORDE_INTERVAL_SEC, HOTSPOT_GAP_BASE_SEC, TARGET_WORLD_HEIGHT, MIN_WORLD_WIDTH, EnemyEntity, PendingBossSpawn, BossArenaLock, DamageSource, ProjectileEntity, PickupEntity, HotspotEntity, AllyEntity, CityBuilding, DestructibleProp, DebrisChunk, AfterimageGhost, FloatingText, ExpandingRing, LightningLine, AmbientPetal, hotspotLabelText } from '../arena/shared';
 import { WorldSystem } from '../arena/systems/WorldSystem';
 import { ProgressionSystem } from '../arena/systems/ProgressionSystem';
 import { FxSystem } from '../arena/systems/FxSystem';
@@ -131,12 +131,21 @@ export class ArenaScene extends Phaser.Scene {
   enemiesDefeated = 0;
   problemsFixed = 0;
 
-  // Dash, hit-stop & footsteps
+  // Dash, OLÉ! perfect dodge, combo, hit-stop & footsteps
   hitStopMs = 0;
   dashTimerMs = 0;
+  dashElapsedMs = 0;
   dashCooldownLeftMs = 0;
   dashCooldownMaxMs = BASE_DASH_COOLDOWN_MS;
   dashGhostTimerMs = 0;
+  oleBurstMs = 0;
+  slowMoMs = 0;
+  slowMoScale = 1;
+  oleFlashRect!: Phaser.GameObjects.Rectangle;
+  oleFlashMs = 0;
+  comboStep = 0;
+  comboSeq = 0;
+  comboDir: 'up' | 'down' | null = null;
   footstepDustTimerMs = 0;
   dashDirX = 1;
   dashDirY = 0;
@@ -354,6 +363,14 @@ export class ArenaScene extends Phaser.Scene {
       .rectangle(HALF_WORLD, HALF_WORLD, WORLD_SIZE + 400, WORLD_SIZE + 400, 0x0b1622, 0.2)
       .setDepth(86);
 
+    // Light screen-space golden flash for OLÉ! perfect dodges (v6.2)
+    this.oleFlashRect = this.add
+      .rectangle(0, 0, this.scale.width, this.scale.height, 0xfef08a, 1)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(92)
+      .setAlpha(0);
+
     // World-space joystick drawn via getWorldPoint so it stays crisp at any DPR/zoom
     this.joyGfx = this.add.graphics().setDepth(95);
 
@@ -389,6 +406,41 @@ export class ArenaScene extends Phaser.Scene {
     const byWidth = this.scale.width / MIN_WORLD_WIDTH;
     const zoom = Phaser.Math.Clamp(Math.min(byHeight, byWidth), 0.65, 2.2);
     this.cameras.main.setZoom(zoom);
+    this.oleFlashRect?.setSize(this.scale.width, this.scale.height);
+  }
+
+  /** Active civic & OLÉ! combo multiplier (×1.0 to ×2.0). */
+  get comboMult(): number {
+    return COMBO_STEPS[this.comboStep];
+  }
+
+  /** Step combo up by 1 (capped at ×2.0) and bump seq so the HUD flame chip pops. */
+  stepComboUp() {
+    if (this.comboStep < COMBO_STEPS.length - 1) this.comboStep++;
+    this.comboSeq++;
+    this.comboDir = 'up';
+  }
+
+  /** Taking damage drops combo by 1 step (not a full reset) and triggers the HUD shake. */
+  stepComboDown() {
+    if (this.comboStep > 0) {
+      this.comboStep--;
+      this.comboSeq++;
+      this.comboDir = 'down';
+    }
+  }
+
+  addScore(base: number): number {
+    const pts = base * this.comboMult;
+    this.score += pts;
+    return pts;
+  }
+
+  addGratitude(base: number): number {
+    const amt = Math.max(1, Math.round(base * this.comboMult));
+    this.gratitude += amt;
+    this.gratitudeEarned += amt;
+    return amt;
   }
 
   shutdown() {
@@ -838,7 +890,8 @@ export class ArenaScene extends Phaser.Scene {
     this.gratitudeMult = 1;
     this.allyDamageMult = 1;
 
-    this.weaponLevels = { solar_pulse: 1 };
+    const starter: WeaponId = cfg.startingWeapon && cfg.startingWeapon in WEAPONS_BY_ID ? cfg.startingWeapon : 'solar_pulse';
+    this.weaponLevels = { [starter]: 1 };
     this.trailSegs = [];
     this.trailTickMs = 0;
     this.trailGfx?.clear();
@@ -857,9 +910,20 @@ export class ArenaScene extends Phaser.Scene {
       aviao_tanque: 2500,
       caneta_reforma: 1800,
     };
+    this.weaponCooldowns[starter] = Math.min(this.weaponCooldowns[starter], 220);
+    if (starter === 'dumont_blades') this.progression.syncOrbitBlades();
 
     this.dashTimerMs = 0;
+    this.dashElapsedMs = 0;
     this.dashCooldownLeftMs = 0;
+    this.oleBurstMs = 0;
+    this.slowMoMs = 0;
+    this.slowMoScale = 1;
+    this.oleFlashMs = 0;
+    this.oleFlashRect?.setAlpha(0);
+    this.comboStep = 0;
+    this.comboSeq = 0;
+    this.comboDir = null;
     this.mutiraoCooldownLeftMs = 0;
     this.enemySpawnTimerMs = 450;
     this.nextHordeAtSec = HORDE_INTERVAL_SEC;
@@ -945,8 +1009,7 @@ export class ArenaScene extends Phaser.Scene {
   private pauseSynced = false;
 
   update(_time: number, delta: number) {
-    const dtMs = Math.min(delta, 50);
-    const dtSec = dtMs / 1000;
+    const rawDtMs = Math.min(delta, 50);
 
     // Pause really pauses: tweens (planes, stamps, confetti) and scene timers freeze with the game.
     const freeze = this.paused && this.running;
@@ -959,6 +1022,21 @@ export class ArenaScene extends Phaser.Scene {
 
     if (!this.running || this.paused) return;
 
+    // Brief OLÉ! slow-mo flash (~120 ms at 0.4×) and light golden screen flash.
+    let timeScale = 1;
+    if (this.slowMoMs > 0) {
+      this.slowMoMs = Math.max(0, this.slowMoMs - rawDtMs);
+      timeScale = this.slowMoScale;
+    }
+    if (this.oleFlashMs > 0) {
+      this.oleFlashMs = Math.max(0, this.oleFlashMs - rawDtMs);
+      const peak = this.reduceShake ? 0.14 : 0.24;
+      this.oleFlashRect?.setAlpha((this.oleFlashMs / 150) * peak);
+    }
+
+    const dtMs = rawDtMs * timeScale;
+    const dtSec = dtMs / 1000;
+
     for (const p of this.petals) {
       p.swayPhase += dtSec * 2.2;
       p.sprite.x += (p.vx + Math.sin(p.swayPhase) * 14) * dtSec;
@@ -969,13 +1047,14 @@ export class ArenaScene extends Phaser.Scene {
     }
 
     if (this.hitStopMs > 0) {
-      this.hitStopMs = Math.max(0, this.hitStopMs - dtMs);
+      this.hitStopMs = Math.max(0, this.hitStopMs - rawDtMs);
       return;
     }
 
+    if (this.oleBurstMs > 0) this.oleBurstMs = Math.max(0, this.oleBurstMs - rawDtMs);
     this.timeSurvivedSec += dtSec;
     this.mandate.advanceThreat(dtSec);
-    this.score += dtSec * 4;
+    this.score += dtSec * 4 * this.comboMult;
 
     if (this.shieldSec > 0) this.shieldSec = Math.max(0, this.shieldSec - dtSec);
     if (this.invulnMs > 0) this.invulnMs = Math.max(0, this.invulnMs - dtMs);

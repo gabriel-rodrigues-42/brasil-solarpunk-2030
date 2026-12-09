@@ -62,6 +62,22 @@ export class HudSystem {
       });
     }
 
+    let bossEdge: { angle: number } | null = null;
+    if (activeBoss) {
+      const view = this.s.cameras.main.worldView;
+      const bx = activeBoss.sprite.x;
+      const by = activeBoss.sprite.y;
+      const margin = 16;
+      const onScreen =
+        bx >= view.x + margin &&
+        bx <= view.right - margin &&
+        by >= view.y + margin &&
+        by <= view.bottom - margin;
+      if (!onScreen) {
+        bossEdge = { angle: Math.atan2(by - view.centerY, bx - view.centerX) };
+      }
+    }
+
     const snapshot: HudSnapshot = {
       meter: { label: this.s.mapDef.progressLabel, icon: this.s.mapDef.hazard === 'fire' ? 'forest' : this.s.mapDef.hazard === 'vote' ? 'votes' : 'sun' },
       hp: Math.ceil(this.s.hp),
@@ -136,6 +152,10 @@ export class HudSystem {
         : null,
       autoUpgrade: this.s.autoUpgrade,
       autoUpgradeToast: this.s.autoUpgradeToast,
+      comboMult: this.s.comboMult,
+      comboSeq: this.s.comboSeq,
+      comboDir: this.s.comboDir,
+      bossEdge,
     };
 
     gameBus.emit('hud:update', snapshot);

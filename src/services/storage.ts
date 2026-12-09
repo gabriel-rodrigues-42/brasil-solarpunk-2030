@@ -1,4 +1,5 @@
 import { MAPS, isMapUnlocked, type MapId } from '../data/maps';
+import { resolveStarterWeapon, type StarterWeaponId } from '../data/rewards';
 import type { Lang } from '../i18n/translations';
 import type { CosmeticId } from '../data/cosmetics';
 import type { LawId } from '../data/laws';
@@ -50,6 +51,8 @@ export interface PlayerProfile {
   clearedMaps: MapId[];
   /** Map the Play button starts. */
   selectedMap: MapId;
+  /** Starting weapon chosen on the Title Screen (v6.2). */
+  selectedStarter: StarterWeaponId;
 }
 
 const DEFAULT_META_LEVELS: Record<MetaUpgradeId, number> = {
@@ -83,6 +86,7 @@ const DEFAULT_PROFILE: PlayerProfile = {
   totalProblemsFixed: 0,
   clearedMaps: [],
   selectedMap: 'goiania',
+  selectedStarter: 'solar_pulse',
 };
 
 export function getTodayKey(): string {
@@ -94,11 +98,13 @@ function freshProfile(): PlayerProfile {
   return { ...DEFAULT_PROFILE, metaLevels: { ...DEFAULT_META_LEVELS } };
 }
 
-export function loadProfile(): PlayerProfile {
+export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile {
   try {
     const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('brasil_solarpunk_profile_v1');
     if (!raw) return freshProfile();
     const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
+    const clearedMaps = Array.isArray(parsed.clearedMaps) ? parsed.clearedMaps.filter((m) => m in MAPS) : [];
+    const effectiveCleared = extraCleared.length ? [...new Set([...clearedMaps, ...extraCleared])] : clearedMaps;
     return {
       ...DEFAULT_PROFILE,
       ...parsed,
@@ -118,8 +124,9 @@ export function loadProfile(): PlayerProfile {
       openedProposalAt: parsed.openedProposalAt ?? {},
       realGoodDeeds: Array.isArray(parsed.realGoodDeeds) ? parsed.realGoodDeeds : [],
       readProposalIds: Array.isArray(parsed.readProposalIds) ? parsed.readProposalIds : [],
-      clearedMaps: Array.isArray(parsed.clearedMaps) ? parsed.clearedMaps.filter((m) => m in MAPS) : [],
-      selectedMap: parsed.selectedMap && parsed.selectedMap in MAPS && isMapUnlocked(parsed.selectedMap, parsed.clearedMaps ?? []) ? parsed.selectedMap : 'goiania',
+      clearedMaps,
+      selectedMap: parsed.selectedMap && parsed.selectedMap in MAPS && isMapUnlocked(parsed.selectedMap, effectiveCleared) ? parsed.selectedMap : 'goiania',
+      selectedStarter: resolveStarterWeapon(parsed.selectedStarter, effectiveCleared),
     };
   } catch {
     return freshProfile();

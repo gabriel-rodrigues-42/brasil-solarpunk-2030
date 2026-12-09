@@ -72,7 +72,7 @@ export class MandateSystem {
     if (allowFinalUnlock && this.s.solarpunkPct >= 100 && !this.s.reachedSolarpunk100) {
       this.s.reachedSolarpunk100 = true;
       this.s.buildings.forEach((b) => this.s.world.transformBuilding(b));
-      this.s.score += 3000;
+      this.s.addScore(3000);
       soundEngine.playLawPassed();
       haptics.trigger('law');
       this.s.cameras.main.flash(420, 250, 235, 130);
@@ -209,9 +209,10 @@ export class MandateSystem {
     dp.fixed++;
     if (!dp.completed && dp.fixed >= dDef.targetFixes) {
       dp.completed = true;
+      this.s.stepComboUp();
       track('district_done', { district: dId, t: Math.round(this.s.timeSurvivedSec), n: this.completedDistrictCount(), map: this.s.mapDef.order });
       this.s.world.transformDistrictBuildings(dId);
-      this.s.score += SCORE_DISTRICT;
+      this.s.addScore(SCORE_DISTRICT);
       this.s.playerSys.triggerPose('victory', 950);
       this.addSolarpunkProgress(8, hx, hy, 560, false);
       const doneCount = this.completedDistrictCount();
@@ -268,7 +269,7 @@ export class MandateSystem {
       this.s.overtimeSteps = step;
       const bonus = OVERTIME_BANK_PER_STEP * step;
       this.s.overtimeBank += bonus;
-      this.s.score += bonus;
+      this.s.addScore(bonus);
       this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 180, 0xfacc15, 420);
       soundEngine.playGratitudeBurst();
       this.s.fx.showBanner(this.s.lang === 'pt' ? `PRORROGAÇÃO: +${bonus} no banco!` : `OVERTIME: +${bonus} banked!`, '⏱️');
@@ -348,6 +349,7 @@ export class MandateSystem {
         this.s.hotspots.splice(i, 1);
 
         this.s.problemsFixed++;
+        this.s.stepComboUp();
         if (def.drainsFlood) this.s.hazard.drainAround(hx, hy, true);
         if (def.fireEffect) this.s.fire.onDeedDone(def.fireEffect, h);
         if (def.voteEffect) this.s.vote.onDeedDone(def.voteEffect, h);
@@ -364,7 +366,7 @@ export class MandateSystem {
           this.s.pickupSys.spawnPickup(hx + Math.cos(ang) * 32, hy + Math.sin(ang) * 32, 'gratitude', val);
         }
 
-        this.s.score += SCORE_FIX;
+        this.s.addScore(SCORE_FIX);
         this.s.lastFixAtSec = this.s.timeSurvivedSec;
         // Doing good protects you: +16 HP micro-heal + 1.5s Public Trust Shield on every Civic Fix!
         this.s.hp = Math.min(this.s.maxHp, this.s.hp + 16);
@@ -375,10 +377,11 @@ export class MandateSystem {
 
         this.s.fx.spawnRing(hx, hy, 185, 0xfacc15, 480);
         this.s.fx.spawnDebrisBurst(hx, hy, 0xfde047, 10, 175);
+        const shownGrat = Math.round(totalGratitude * this.s.comboMult);
         this.s.fx.spawnFloatingText(
           hx,
           hy - 26,
-          this.s.lang === 'pt' ? `+${totalGratitude} ✦ GRATIDÃO!` : `+${totalGratitude} ✦ GRATITUDE!`,
+          this.s.lang === 'pt' ? `+${shownGrat} ✦ GRATIDÃO!` : `+${shownGrat} ✦ GRATITUDE!`,
           '#fde047',
           19,
         );

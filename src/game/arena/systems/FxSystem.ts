@@ -91,7 +91,7 @@ export class FxSystem {
             strokeThickness: 4,
           })
           .setOrigin(0.5)
-          .setDepth(75);
+          .setDepth(85);
     this.s.floatingTexts.push({ text, vy: -52, lifeMs: 740, maxLifeMs: 740 });
   }
 

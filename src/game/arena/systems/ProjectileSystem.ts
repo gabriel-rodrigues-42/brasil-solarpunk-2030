@@ -65,13 +65,8 @@ export class ProjectileSystem {
 
         if (Math.hypot(this.s.player.x - p.sprite.x, this.s.player.y - p.sprite.y) <= 18 + p.radius) {
           if (this.s.dashTimerMs > 0) {
-            // Dash i-frames: the bullet passes through, and we say so loudly so players learn it.
-            if (!this.s.dashDodgeShown) {
-              this.s.dashDodgeShown = true;
-              this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 46, 0xe0f2fe, 220);
-              this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 40, this.s.lang === 'pt' ? 'DESVIOU!' : 'DODGED!', '#e0f2fe', 15);
-              soundEngine.playRicochet();
-            }
+            // Dash i-frames: OLÉ! perfect dodge (max once per dash).
+            this.s.playerSys.triggerOle();
             continue;
           }
           const shooter = this.s.mapDef.enemyNames?.mercenary;

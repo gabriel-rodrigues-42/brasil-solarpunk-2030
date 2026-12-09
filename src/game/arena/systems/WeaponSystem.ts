@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../../assetManifest';
 import { WEAPONS_BY_ID } from '../../../data/weapons';
 import { soundEngine } from '../../../services/audio';
+import { OLE_BURST_MULT } from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 
@@ -12,7 +13,7 @@ export class WeaponSystem {
   constructor(readonly s: ArenaScene) {}
 
   updateWeapons(dtMs: number, dtSec: number) {
-    const rate = this.s.fireRateMult;
+    const rate = this.s.fireRateMult * (this.s.oleBurstMs > 0 ? OLE_BURST_MULT : 1);
     this.s.dmgSource = 'ciclovia_solar';
     this.updateCicloviaSolar(dtMs, rate);
     this.s.dmgSource = 'seed_bomb';

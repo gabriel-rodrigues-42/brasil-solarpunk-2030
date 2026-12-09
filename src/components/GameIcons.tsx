@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
+import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { LawId } from '../data/laws';
 import type { CosmeticId } from '../data/cosmetics';
@@ -199,6 +201,68 @@ export function LawEmblem({ id, className = 'w-11 h-11' }: { id: LawId; classNam
         draggable={false}
         className="w-full h-full object-contain select-none"
       />
+    </div>
+  );
+}
+
+const PASSIVE_TRAY: Record<PassiveId, string> = {
+  cafezinho: 'bg-amber-200',
+  bandeira: 'bg-emerald-200',
+  ima_feira: 'bg-rose-200',
+  espirito_mutirao: 'bg-yellow-200',
+  havaianas: 'bg-sky-200',
+  colete: 'bg-orange-200',
+};
+
+/** Hand-drawn comic passive emblem (96×96 WebP) with graceful emoji fallback if the image fails. */
+export function PassiveEmblem({
+  id,
+  className = 'w-12 h-12',
+  bare = false,
+}: {
+  id: PassiveId;
+  className?: string;
+  /** Render only the raw icon (for inline hints) without the comic tray border. */
+  bare?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const def = PASSIVES_BY_ID[id];
+  if (bare) {
+    return failed ? (
+      <span aria-hidden="true" className={className}>
+        {def.icon}
+      </span>
+    ) : (
+      <img
+        src={def.iconSrc}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        decoding="async"
+        onError={() => setFailed(true)}
+        className={`object-contain select-none ${className}`}
+      />
+    );
+  }
+  return (
+    <div
+      className={`shrink-0 rounded-2xl ${PASSIVE_TRAY[id]} border-[2.5px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] p-1 flex items-center justify-center ${className}`}
+    >
+      {failed ? (
+        <span aria-hidden="true" className="text-2xl leading-none select-none">
+          {def.icon}
+        </span>
+      ) : (
+        <img
+          src={def.iconSrc}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="w-full h-full object-contain select-none"
+        />
+      )}
     </div>
   );
 }

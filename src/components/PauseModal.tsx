@@ -10,7 +10,7 @@ import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import type { ReactNode } from 'react';
 import { LAWS, LAWS_BY_ID } from '../data/laws';
 import { ALLIES, BRIGADISTA, RIVER_ALLIES } from '../data/allies';
-import { HeroPortraitBadge, LawEmblem, WeaponChip } from './GameIcons';
+import { HeroPortraitBadge, LawEmblem, PassiveEmblem, WeaponChip } from './GameIcons';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import { formatTime } from '../services/shareCard';
 
@@ -197,7 +197,7 @@ function PauseModalView({
                     key={id}
                     className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] bg-orange-100 px-2 py-1 text-xs font-extrabold text-[#0d261e]"
                   >
-                    <span aria-hidden>{PASSIVES_BY_ID[id].icon}</span>
+                    <PassiveEmblem id={id} className="w-6 h-6 rounded-lg border-[1.5px] shadow-none p-0.5" />
                     {tText(PASSIVES_BY_ID[id].name, lang)}
                     <span className="text-emerald-800 font-black">
                       {tText(UI_STRINGS.level, lang)}
