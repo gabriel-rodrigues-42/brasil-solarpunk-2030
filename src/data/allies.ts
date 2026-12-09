@@ -1,4 +1,5 @@
 import type { LocalizedText } from '../i18n/translations';
+import { assetUrl } from '../services/assetUrl';
 
 export type AllyTypeId = 'bodyguard' | 'solar_volunteer' | 'audit_drone' | 'journalist' | 'boto' | 'rede' | 'brigadista';
 
@@ -102,7 +103,7 @@ export const RIVER_ALLIES: AllyDef[] = [
     damage: 26,
     orbitRadius: 80,
     blocksBullets: false,
-    sheet: { key: 'river_ally_boto', path: '/assets/maps/river/ally_boto_sheet.png' },
+    sheet: { key: 'river_ally_boto', path: assetUrl('/assets/maps/river/ally_boto_sheet.webp') },
   },
   {
     id: 'rede',
@@ -114,7 +115,7 @@ export const RIVER_ALLIES: AllyDef[] = [
     damage: 22,
     orbitRadius: 58,
     blocksBullets: true,
-    sheet: { key: 'river_ally_rede', path: '/assets/maps/river/ally_rede_sheet.png' },
+    sheet: { key: 'river_ally_rede', path: assetUrl('/assets/maps/river/ally_rede_sheet.webp') },
   },
 ];
 
@@ -129,7 +130,7 @@ export const BRIGADISTA: AllyDef = {
   damage: 22,
   orbitRadius: 76,
   blocksBullets: false,
-  sheet: { key: 'fire_ally_brigadista', path: '/assets/maps/fire/ally_brigadista_sheet.png' },
+  sheet: { key: 'fire_ally_brigadista', path: assetUrl('/assets/maps/fire/ally_brigadista_sheet.webp') },
 };
 
 /** Hiring rotation for a run: the base four, plus map-clear unlocks. */

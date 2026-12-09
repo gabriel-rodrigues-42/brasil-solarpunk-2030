@@ -51,8 +51,7 @@ export class MandateSystem {
     this.s.world.updateAtmosphere(this.s.solarpunkPct);
     if (!quiet) {
       this.s.world.transformBuildingsNear(cx, cy, bloomRadius);
-      const decal = this.s.add.circle(cx, cy, 40, 0x34d399, 0.22).setDepth(3);
-      this.s.decals.push({ obj: decal, lifeMs: 12000, maxLifeMs: 12000 });
+      this.s.fx.spawnDecal(cx, cy, 40, 0x34d399, 0.22, 3, 12000);
     }
 
     // If player hits 90% before 6:30, trigger Final Boss early and advance index to 3 so Endless never duplicates it!

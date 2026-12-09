@@ -59,6 +59,7 @@ export class BossSignatureSystem {
   private bossId = -1;
   private tether: { leftMs: number; warnMs: number } | null = null;
   private burnAcc = 0;
+  private gfxDirty = false;
 
   constructor(readonly s: ArenaScene) {}
 
@@ -248,6 +249,14 @@ export class BossSignatureSystem {
 
   private draw(boss: EnemyEntity | undefined) {
     const g = this.gfx!;
+    if (this.hazards.length === 0 && !(this.tether && boss)) {
+      if (this.gfxDirty) {
+        g.clear();
+        this.gfxDirty = false;
+      }
+      return;
+    }
+    this.gfxDirty = true;
     g.clear();
     const t = this.s.timeSurvivedSec;
     for (const h of this.hazards) {

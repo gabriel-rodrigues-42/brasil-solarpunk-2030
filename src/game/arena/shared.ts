@@ -241,6 +241,7 @@ export interface DestructibleProp {
 
 export interface DebrisChunk {
   obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Arc;
+  isRect: boolean;
   vx: number;
   vy: number;
   vz: number;
@@ -264,7 +265,6 @@ export interface FloatingText {
 }
 
 export interface ExpandingRing {
-  gfx: Phaser.GameObjects.Graphics;
   x: number;
   y: number;
   maxRadius: number;
@@ -274,7 +274,13 @@ export interface ExpandingRing {
 }
 
 export interface LightningLine {
-  gfx: Phaser.GameObjects.Graphics;
+  x1: number;
+  y1: number;
+  midX: number;
+  midY: number;
+  x2: number;
+  y2: number;
+  color: number;
   lifeMs: number;
   maxLifeMs: number;
 }

@@ -148,14 +148,25 @@ export class PlayerSystem {
       if (this.s.dashGhostTimerMs <= 0) {
         this.s.dashGhostTimerMs = 45;
         const cos = this.cosmeticDef;
-        const ghost = this.s.add
-          .image(this.s.player.x, this.s.player.y, this.s.playerTexture, 6)
-          .setOrigin(0.5, 0.78)
-          .setScale(this.s.player.scaleX, this.s.player.scaleY)
-          .setFlipX(this.s.player.flipX)
-          .setTint(cos.trailColor)
-          .setAlpha(0.52)
-          .setDepth(this.s.player.depth - 0.1);
+        const pooled = this.s.ghostPool.pop();
+        const ghost = pooled
+          ? pooled
+              .setTexture(this.s.playerTexture, 6)
+              .setPosition(this.s.player.x, this.s.player.y)
+              .setScale(this.s.player.scaleX, this.s.player.scaleY)
+              .setFlipX(this.s.player.flipX)
+              .setTint(cos.trailColor)
+              .setAlpha(0.52)
+              .setDepth(this.s.player.depth - 0.1)
+              .setVisible(true)
+          : this.s.add
+              .image(this.s.player.x, this.s.player.y, this.s.playerTexture, 6)
+              .setOrigin(0.5, 0.78)
+              .setScale(this.s.player.scaleX, this.s.player.scaleY)
+              .setFlipX(this.s.player.flipX)
+              .setTint(cos.trailColor)
+              .setAlpha(0.52)
+              .setDepth(this.s.player.depth - 0.1);
         this.s.ghosts.push({ sprite: ghost, lifeMs: 210, maxLifeMs: 210 });
       }
     } else {
@@ -256,10 +267,15 @@ export class PlayerSystem {
         // Skins leave a glowing trail of their colour; the default jacket kicks up dust.
         const skinned = this.s.cosmetic !== 'default';
         const cos = this.cosmeticDef;
-        const puff = this.s.add
-          .circle(this.s.player.x + randInt(-6, 6), this.s.player.y + 14, skinned ? 6.5 : 4.5, skinned ? cos.trailColor : 0xd1fae5, skinned ? 0.75 : 0.38)
-          .setDepth(4);
-        this.s.decals.push({ obj: puff, lifeMs: skinned ? 520 : 280, maxLifeMs: skinned ? 520 : 280 });
+        this.s.fx.spawnDecal(
+          this.s.player.x + randInt(-6, 6),
+          this.s.player.y + 14,
+          skinned ? 6.5 : 4.5,
+          skinned ? cos.trailColor : 0xd1fae5,
+          skinned ? 0.75 : 0.38,
+          4,
+          skinned ? 520 : 280,
+        );
       }
     }
 

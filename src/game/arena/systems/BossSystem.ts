@@ -39,12 +39,21 @@ export class BossSystem {
     const shadow = this.s.add.image(x, y + 38, TEXTURE_KEYS.shadowOval).setScale(1.85).setDepth(5);
     const ownSheet =
       bossDef.sheetKey && this.s.anims.exists(skinAnimKey(bossDef.sheetKey, 'enemy_boss_walk')) ? bossDef.sheetKey : null;
+    const hasBaseBoss = this.s.textures.exists(def.textureKey) && this.s.anims.exists('enemy_boss_walk');
+    const texKey = ownSheet ?? (hasBaseBoss ? def.textureKey : this.s.skin(TEXTURE_KEYS.enemyLobbyist));
+    const animKey = ownSheet
+      ? skinAnimKey(ownSheet, 'enemy_boss_walk')
+      : hasBaseBoss
+        ? 'enemy_boss_walk'
+        : this.s.anims.exists(skinAnimKey(texKey, 'enemy_lobbyist_run'))
+          ? skinAnimKey(texKey, 'enemy_lobbyist_run')
+          : 'enemy_lobbyist_run';
     const sprite = this.s.add
-      .sprite(x, y, ownSheet ?? def.textureKey, 0)
+      .sprite(x, y, texKey, 0)
       .setScale(baseScale)
       .setOrigin(0.5, 0.78)
       .setDepth(10 + y / 400);
-    sprite.play(ownSheet ? skinAnimKey(ownSheet, 'enemy_boss_walk') : 'enemy_boss_walk');
+    if (this.s.anims.exists(animKey)) sprite.play(animKey);
     if (!ownSheet && bossDef.tint !== undefined) sprite.setTint(bossDef.tint);
 
     const maxHp = Math.round(bossDef.baseHp * (1 + (this.s.endlessMode ? this.s.timeSurvivedSec / 240 : 0)));

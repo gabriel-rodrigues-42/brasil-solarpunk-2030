@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { LAWS, type LawId } from '../data/laws';
 import { COSMETICS, REAL_GOOD_DEEDS_IDEAS, type CosmeticDef, type CosmeticId } from '../data/cosmetics';
+import { assetUrl } from '../services/assetUrl';
 import { META_UPGRADES, getMetaUpgradeCost, type MetaUpgradeId } from '../data/metaUpgrades';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { getTodayKey, type PlayerProfile } from '../services/storage';
@@ -535,7 +536,7 @@ export function CivicHubModal({
 /** Big preview of Gabriel in the outfit (falls back to a tinted base sprite until the art lands). */
 function SkinPreview({ cos, dim }: { cos: CosmeticDef; dim: boolean }) {
   const [failed, setFailed] = useState(false);
-  const src = !failed && cos.preview ? cos.preview : '/assets/sprites/gabriel.png';
+  const src = !failed && cos.preview ? cos.preview : assetUrl('/assets/sprites/gabriel.webp');
   const ring = `#${cos.ringColor.toString(16).padStart(6, '0')}`;
   return (
     <div

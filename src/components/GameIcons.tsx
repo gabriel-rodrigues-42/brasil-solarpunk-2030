@@ -2,6 +2,7 @@ import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { LawId } from '../data/laws';
 import type { CosmeticId } from '../data/cosmetics';
+import { assetUrl } from '../services/assetUrl';
 
 interface IconProps {
   className?: string;
@@ -10,10 +11,10 @@ interface IconProps {
 export type HeroPortraitMood = 'determined' | 'resolute' | 'victory' | 'coach';
 
 const PORTRAIT_SRC: Record<HeroPortraitMood, string> = {
-  determined: '/assets/portraits/gabriel_determined.png',
-  resolute: '/assets/portraits/gabriel_resolute.png',
-  victory: '/assets/portraits/gabriel_victory.png',
-  coach: '/assets/portraits/gabriel_coach.png',
+  determined: assetUrl('/assets/portraits/gabriel_determined.webp'),
+  resolute: assetUrl('/assets/portraits/gabriel_resolute.webp'),
+  victory: assetUrl('/assets/portraits/gabriel_victory.webp'),
+  coach: assetUrl('/assets/portraits/gabriel_coach.webp'),
 };
 
 const PORTRAIT_BG: Record<HeroPortraitMood, string> = {
@@ -52,14 +53,15 @@ export function HeroPortraitBadge({
   );
 }
 
-/** Custom hand-illustrated Comic-Solarpunk PNG icons */
+/** Custom hand-illustrated Comic-Solarpunk WebP icons */
 export function GratitudeCrestIcon({ className = 'w-5 h-5' }: IconProps) {
   return (
     <img
-      src="/assets/icons/icon_gratitude.png"
+      src={assetUrl('/assets/icons/icon_gratitude.webp')}
       alt=""
       aria-hidden="true"
       draggable={false}
+      decoding="async"
       className={`object-contain select-none inline-block ${className}`}
     />
   );
@@ -68,10 +70,10 @@ export function GratitudeCrestIcon({ className = 'w-5 h-5' }: IconProps) {
 /** The run's main meter icon: the Solarpunk sun, or Map 3's "Floresta em pé" badge. */
 export function MeterIcon({ icon, className = 'w-5 h-5' }: { icon: 'sun' | 'forest' | 'votes'; className?: string }) {
   if (icon === 'votes') {
-    return <img src="/assets/maps/congress/icon_votos.png" alt="" aria-hidden="true" draggable={false} className={`object-contain select-none ${className}`} />;
+    return <img src={assetUrl('/assets/maps/congress/icon_votos.webp')} alt="" aria-hidden="true" draggable={false} decoding="async" className={`object-contain select-none ${className}`} />;
   }
   if (icon === 'forest') {
-    return <img src="/assets/maps/fire/icon_floresta_em_pe.png" alt="" aria-hidden="true" draggable={false} className={`object-contain select-none ${className}`} />;
+    return <img src={assetUrl('/assets/maps/fire/icon_floresta_em_pe.webp')} alt="" aria-hidden="true" draggable={false} decoding="async" className={`object-contain select-none ${className}`} />;
   }
   return <SolarpunkSunIcon className={className} />;
 }
@@ -79,10 +81,11 @@ export function MeterIcon({ icon, className = 'w-5 h-5' }: { icon: 'sun' | 'fore
 export function SolarpunkSunIcon({ className = 'w-5 h-5' }: IconProps) {
   return (
     <img
-      src="/assets/icons/hud_mutirao.png"
+      src={assetUrl('/assets/icons/hud_mutirao.webp')}
       alt=""
       aria-hidden="true"
       draggable={false}
+      decoding="async"
       className={`object-contain select-none inline-block ${className}`}
     />
   );
@@ -91,10 +94,10 @@ export function SolarpunkSunIcon({ className = 'w-5 h-5' }: IconProps) {
 export type HudActionIconKind = 'heal' | 'allies' | 'law' | 'mutirao';
 
 const HUD_ICON_SRC: Record<HudActionIconKind, string> = {
-  heal: '/assets/icons/hud_heal.png',
-  allies: '/assets/icons/hud_allies.png',
-  law: '/assets/icons/hud_law.png',
-  mutirao: '/assets/icons/hud_mutirao.png',
+  heal: assetUrl('/assets/icons/hud_heal.webp'),
+  allies: assetUrl('/assets/icons/hud_allies.webp'),
+  law: assetUrl('/assets/icons/hud_law.webp'),
+  mutirao: assetUrl('/assets/icons/hud_mutirao.webp'),
 };
 
 export function HudActionComicIcon({
@@ -116,15 +119,15 @@ export function HudActionComicIcon({
 }
 
 const WEAPON_ICON_META: Record<WeaponId, { src: string; tray: string }> = {
-  solar_pulse: { src: '/assets/icons/weapon_solar_pulse.png', tray: 'bg-amber-200' },
-  transparency_beam: { src: '/assets/icons/weapon_transparency_beam.png', tray: 'bg-sky-200' },
-  dumont_blades: { src: '/assets/icons/weapon_dumont_blades.png', tray: 'bg-emerald-200' },
-  civic_nova: { src: '/assets/icons/weapon_civic_nova.png', tray: 'bg-lime-200' },
-  photovoltaic_cannon: { src: '/assets/icons/weapon_photovoltaic_cannon.png', tray: 'bg-orange-200' },
-  ciclovia_solar: { src: '/assets/icons/weapon_ciclovia_solar.png', tray: 'bg-yellow-200' },
-  seed_bomb: { src: '/assets/icons/weapon_seed_bomb.png', tray: 'bg-lime-200' },
-  aviao_tanque: { src: '/assets/icons/weapon_aviao_tanque.png', tray: 'bg-sky-200' },
-  caneta_reforma: { src: '/assets/icons/weapon_caneta_reforma.png', tray: 'bg-emerald-200' },
+  solar_pulse: { src: assetUrl('/assets/icons/weapon_solar_pulse.webp'), tray: 'bg-amber-200' },
+  transparency_beam: { src: assetUrl('/assets/icons/weapon_transparency_beam.webp'), tray: 'bg-sky-200' },
+  dumont_blades: { src: assetUrl('/assets/icons/weapon_dumont_blades.webp'), tray: 'bg-emerald-200' },
+  civic_nova: { src: assetUrl('/assets/icons/weapon_civic_nova.webp'), tray: 'bg-lime-200' },
+  photovoltaic_cannon: { src: assetUrl('/assets/icons/weapon_photovoltaic_cannon.webp'), tray: 'bg-orange-200' },
+  ciclovia_solar: { src: assetUrl('/assets/icons/weapon_ciclovia_solar.webp'), tray: 'bg-yellow-200' },
+  seed_bomb: { src: assetUrl('/assets/icons/weapon_seed_bomb.webp'), tray: 'bg-lime-200' },
+  aviao_tanque: { src: assetUrl('/assets/icons/weapon_aviao_tanque.webp'), tray: 'bg-sky-200' },
+  caneta_reforma: { src: assetUrl('/assets/icons/weapon_caneta_reforma.webp'), tray: 'bg-emerald-200' },
 };
 
 export function WeaponEmblem({ id, className = 'w-12 h-12' }: { id: WeaponId; className?: string }) {
@@ -173,14 +176,14 @@ export function WeaponChip({
 }
 
 const LAW_ICON_META: Record<LawId, { src: string; tray: string }> = {
-  cartorio_digital: { src: '/assets/icons/law_digital_gov.png', tray: 'bg-emerald-200' },
-  sistema_brasil: { src: '/assets/icons/law_civic_shield.png', tray: 'bg-sky-200' },
-  desafio_dumont: { src: '/assets/icons/law_metro_mobility.png', tray: 'bg-amber-200' },
-  transparencia_radical: { src: '/assets/icons/law_open_budget.png', tray: 'bg-yellow-200' },
-  energia_solar: { src: '/assets/icons/law_sponge_city.png', tray: 'bg-amber-100' },
-  reindustrializacao_verde: { src: '/assets/icons/law_green_industry.png', tray: 'bg-teal-200' },
-  educacao_aberta: { src: '/assets/icons/law_housing.png', tray: 'bg-indigo-200' },
-  cerrado_vivo: { src: '/assets/icons/law_green_street.png', tray: 'bg-lime-200' },
+  cartorio_digital: { src: assetUrl('/assets/icons/law_digital_gov.webp'), tray: 'bg-emerald-200' },
+  sistema_brasil: { src: assetUrl('/assets/icons/law_civic_shield.webp'), tray: 'bg-sky-200' },
+  desafio_dumont: { src: assetUrl('/assets/icons/law_metro_mobility.webp'), tray: 'bg-amber-200' },
+  transparencia_radical: { src: assetUrl('/assets/icons/law_open_budget.webp'), tray: 'bg-yellow-200' },
+  energia_solar: { src: assetUrl('/assets/icons/law_sponge_city.webp'), tray: 'bg-amber-100' },
+  reindustrializacao_verde: { src: assetUrl('/assets/icons/law_green_industry.webp'), tray: 'bg-teal-200' },
+  educacao_aberta: { src: assetUrl('/assets/icons/law_housing.webp'), tray: 'bg-indigo-200' },
+  cerrado_vivo: { src: assetUrl('/assets/icons/law_green_street.webp'), tray: 'bg-lime-200' },
 };
 
 export function LawEmblem({ id, className = 'w-11 h-11' }: { id: LawId; className?: string }) {

@@ -1,13 +1,14 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
 import { ArenaScene } from './scenes/ArenaScene';
+import type { MapId } from '../data/maps';
 
 export function getRenderDpr(): number {
   if (typeof window === 'undefined') return 1;
   return Math.min(window.devicePixelRatio || 1, 2);
 }
 
-export function createSolarpunkGame(parent: HTMLElement): Phaser.Game {
+export function createSolarpunkGame(parent: HTMLElement, initialMapId: MapId = 'goiania'): Phaser.Game {
   const dpr = getRenderDpr();
   const w = Math.max(320, Math.round(parent.clientWidth * dpr));
   const h = Math.max(320, Math.round(parent.clientHeight * dpr));
@@ -32,6 +33,11 @@ export function createSolarpunkGame(parent: HTMLElement): Phaser.Game {
       },
     },
     scene: [BootScene, ArenaScene],
+    callbacks: {
+      preBoot: (g) => {
+        g.registry.set('initialMapId', initialMapId);
+      },
+    },
   };
 
   const game = new Phaser.Game(config);

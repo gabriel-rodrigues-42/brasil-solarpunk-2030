@@ -8,6 +8,7 @@ import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
 import { MAPS, MAP_LADDER, isMapUnlocked, type MapId } from '../data/maps';
 import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
+import { assetUrl } from '../services/assetUrl';
 
 interface TitleScreenProps {
   lang: Lang;
@@ -24,6 +25,7 @@ interface TitleScreenProps {
   onOpenHistory: () => void;
   onSelectMap: (id: MapId) => void;
   onToggleFreeMandate: () => void;
+  onHeroLoad?: () => void;
 }
 
 const FLOATING_PETALS = [
@@ -85,6 +87,7 @@ export function TitleScreen({
   onOpenHistory,
   onSelectMap,
   onToggleFreeMandate,
+  onHeroLoad,
 }: TitleScreenProps) {
   const onEnter = useCallback(
     (e: KeyboardEvent) => {
@@ -254,12 +257,17 @@ export function TitleScreen({
     <div className="fixed inset-0 app-viewport z-30 overflow-hidden bg-[#102c22]">
       {/* MOBILE PORTRAIT COMIC GAME COVER (< md) */}
       <div className="md:hidden relative w-full h-full flex flex-col">
-        <img
-          src="/assets/hero-keyart.jpg"
-          fetchPriority="high"
-          alt="Brasil Solarpunk 2030"
-          className="animate-hero-breathe absolute inset-0 w-full h-full object-cover object-[50%_20%]"
-        />
+        <picture>
+          <source srcSet={assetUrl('/assets/hero-keyart.webp')} type="image/webp" />
+          <img
+            src="/assets/hero-keyart.jpg"
+            fetchPriority="high"
+            decoding="async"
+            onLoad={onHeroLoad}
+            alt="Brasil Solarpunk 2030"
+            className="animate-hero-breathe absolute inset-0 w-full h-full object-cover object-[50%_20%]"
+          />
+        </picture>
         <AnimatedPetalsLayer />
 
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[28%] bg-gradient-to-b from-[#0b231b]/75 via-[#0b231b]/30 to-transparent z-[5]" />
@@ -415,12 +423,17 @@ export function TitleScreen({
       <div className="hidden md:flex w-full h-full bg-[#fbf4e2]">
         {/* Left Hero Art Panel (~47%) */}
         <div className="w-[46%] lg:w-[47%] relative overflow-hidden border-r-[4px] border-[#0d261e] shrink-0">
-          <img
-            src="/assets/hero-keyart.jpg"
-          fetchPriority="high"
-            alt="Brasil Solarpunk 2030"
-            className="animate-hero-breathe w-full h-full object-cover object-top"
-          />
+          <picture>
+            <source srcSet={assetUrl('/assets/hero-keyart.webp')} type="image/webp" />
+            <img
+              src="/assets/hero-keyart.jpg"
+              fetchPriority="high"
+              decoding="async"
+              onLoad={onHeroLoad}
+              alt="Brasil Solarpunk 2030"
+              className="animate-hero-breathe w-full h-full object-cover object-top"
+            />
+          </picture>
           <AnimatedPetalsLayer />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#081c16]/85 to-transparent z-[5]" />
           <div className="absolute bottom-5 left-5 right-5 z-10 flex items-center justify-between gap-2">
