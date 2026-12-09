@@ -11,6 +11,7 @@ import {
   GratitudeCrestIcon,
   HeroPortraitBadge,
   LawEmblem,
+  PassiveEmblem,
   SolarpunkSunIcon,
   WeaponEmblem,
 } from './GameIcons';
@@ -159,7 +160,11 @@ export function ChoiceModal({
                     {def.evolution && !opt.willEvolve && (
                       <p className="mt-1.5 text-[11px] font-bold text-amber-800 leading-snug">
                         ★ {lang === 'pt' ? 'Evolui no Nv. 5 com' : 'Evolves at Lv 5 with'}{' '}
-                        {PASSIVES_BY_ID[def.evolution.pairedPassive].icon}{' '}
+                        <PassiveEmblem
+                          id={def.evolution.pairedPassive}
+                          bare
+                          className="w-4 h-4 inline-block align-text-bottom mr-0.5"
+                        />
                         {tText(PASSIVES_BY_ID[def.evolution.pairedPassive].name, lang)}{' '}
                         {lang === 'pt' ? 'ou a lei' : 'or the law'} {tText(LAWS_BY_ID[def.evolution.requiredLaw].title, lang)}
                       </p>
@@ -186,13 +191,7 @@ export function ChoiceModal({
                 >
                   <KeyCap className="absolute top-1.5 left-1.5">{String((choice.weaponOptions?.length ?? 0) + idx + 1)}</KeyCap>
                   <div className="flex md:w-full items-center justify-between gap-2 shrink-0">
-                    <span
-                      className="w-14 h-14 lg:w-16 lg:h-16 rounded-2xl border-[3px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] grid place-items-center text-3xl lg:text-4xl"
-                      style={{ backgroundColor: `${def.color}33` }}
-                      aria-hidden
-                    >
-                      {def.icon}
-                    </span>
+                    <PassiveEmblem id={opt.passiveId} className="w-14 h-14 lg:w-16 lg:h-16" />
                     <span
                       className={`hidden md:inline-block text-xs font-black px-2.5 py-1 rounded-lg border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e] ${badgeCls}`}
                     >

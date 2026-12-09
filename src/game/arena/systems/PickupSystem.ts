@@ -78,9 +78,8 @@ export class PickupSystem {
             this.s.progression.openWeaponLevelUpModal();
           }
         } else {
-          this.s.gratitude += p.value;
-          this.s.gratitudeEarned += p.value;
-          this.s.score += p.value * 5;
+          const gained = this.s.addGratitude(p.value);
+          this.s.score += gained * 5;
           soundEngine.playXpPickup();
           haptics.trigger('tap');
         }

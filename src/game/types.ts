@@ -55,8 +55,9 @@ export interface DistrictHudState {
 }
 
 export interface AutoUpgradeToast {
-  /** Weapon emblem to show, or null for a passive (then `icon` is used). */
+  /** Weapon emblem to show, or null for a passive (then `passiveId` / `icon` is used). */
   weaponId: WeaponId | null;
+  passiveId?: PassiveId | null;
   icon?: string;
   label: LocalizedText;
 }
@@ -119,6 +120,12 @@ export interface HudSnapshot {
   overtime: { secLeft: number; bank: number } | null;
   autoUpgrade: boolean;
   autoUpgradeToast: AutoUpgradeToast | null;
+  /** Civic & OLÉ! combo multiplier (1, 1.25, 1.5, 1.75, 2) + animation trigger. */
+  comboMult: number;
+  comboSeq: number;
+  comboDir: 'up' | 'down' | null;
+  /** Direction (radians from viewport center) to an active off-screen boss; null when no boss or boss is on-screen. */
+  bossEdge: { angle: number } | null;
 }
 
 export interface WeaponChoiceOption {
@@ -191,4 +198,6 @@ export interface StartRunConfig {
   metaLevels: Record<MetaUpgradeId, number>;
   /** Mandato Livre: no victory screen; the run keeps escalating until you fall. */
   freeMandate?: boolean;
+  /** Starting weapon chosen on the Title Screen (default: solar_pulse). */
+  startingWeapon?: WeaponId;
 }

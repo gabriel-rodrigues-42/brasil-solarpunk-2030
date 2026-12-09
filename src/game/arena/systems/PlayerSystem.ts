@@ -4,7 +4,7 @@ import { COSMETICS, COSMETICS_BY_ID } from '../../../data/cosmetics';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
 import { track } from '../../../services/analytics';
-import { WORLD_SIZE, DASH_DURATION_MS, HOTSPOT_HIT_PAUSE_MS, POSE_RUN_OVERRIDE_SPEED, HeldPose } from '../shared';
+import { WORLD_SIZE, DASH_DURATION_MS, HOTSPOT_HIT_PAUSE_MS, POSE_RUN_OVERRIDE_SPEED, OLE_DASH_REFUND, OLE_GRATITUDE, OLE_BURST_MS, OLE_SLOWMO_MS, OLE_SLOWMO_SCALE, HeldPose } from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Player movement, dash, poses, damage and revive. */
@@ -16,6 +16,7 @@ export class PlayerSystem {
     if (this.s.dashCooldownLeftMs > 0 || this.s.dashTimerMs > 0) return;
 
     this.s.dashTimerMs = DASH_DURATION_MS;
+    this.s.dashElapsedMs = 0;
     this.s.dashDodgeShown = false;
     this.s.dashCooldownLeftMs = this.s.dashCooldownMaxMs;
     this.s.dashGhostTimerMs = 0;
@@ -38,8 +39,34 @@ export class PlayerSystem {
     }
   }
 
+  private burnComboLockUntil = 0;
+
+  /** OLÉ! perfect dodge (v6.2): bullet graze or melee contact within 0.2 s of dash start. Max once per dash. */
+  triggerOle() {
+    if (this.s.dashDodgeShown) return;
+    this.s.dashDodgeShown = true;
+    this.s.dashCooldownLeftMs = Math.max(0, this.s.dashCooldownLeftMs - this.s.dashCooldownMaxMs * OLE_DASH_REFUND);
+    this.s.oleBurstMs = Math.max(this.s.oleBurstMs, OLE_BURST_MS);
+    this.s.slowMoMs = Math.max(this.s.slowMoMs, OLE_SLOWMO_MS);
+    this.s.slowMoScale = OLE_SLOWMO_SCALE;
+    this.s.oleFlashMs = 150;
+    this.s.oleFlashRect?.setAlpha(this.s.reduceShake ? 0.14 : 0.24);
+    this.s.stepComboUp();
+    const gained = this.s.addGratitude(OLE_GRATITUDE);
+    this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 64, 0xfde047, 260);
+    this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 38, 0xe0f2fe, 190);
+    this.s.fx.spawnDebrisBurst(this.s.player.x, this.s.player.y, 0xfde047, 8, 165);
+    this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 46, 'OLÉ!', '#fde047', 23);
+    this.s.fx.spawnFloatingText(this.s.player.x + 28, this.s.player.y - 22, `+${gained} ✦`, '#fef08a', 14);
+    soundEngine.playRicochet();
+    soundEngine.playGratitudeBurst();
+    haptics.trigger('crit');
+    this.s.hud.emitHud();
+  }
+
   damagePlayer(amount: number, sourcePt: string, sourceEn: string) {
     if (this.s.invulnMs > 0 || this.s.shieldSec > 0) return;
+    this.s.stepComboDown();
     amount = Math.max(1, amount - this.s.armor);
     this.s.hp = Math.max(0, this.s.hp - amount);
     this.s.lastDamageSourcePt = sourcePt;
@@ -61,11 +88,18 @@ export class PlayerSystem {
     }
 
     this.checkDeath();
+    if (this.s.running) this.s.hud.emitHud();
   }
 
   /** Map 3 fire: a steady burn (no hit-stop, shake or invulnerability window). */
   burnPlayer(amount: number, sourcePt: string, sourceEn: string) {
     if (this.s.shieldSec > 0) return;
+    // A burn is many small ticks: it costs one combo step per 2 s of standing in it, not one per tick.
+    const now = this.s.time.now;
+    if (now >= this.burnComboLockUntil) {
+      this.s.stepComboDown();
+      this.burnComboLockUntil = now + 2000;
+    }
     this.s.hp = Math.max(0, this.s.hp - amount);
     this.s.lastDamageSourcePt = sourcePt;
     this.s.lastDamageSourceEn = sourceEn;
@@ -140,6 +174,7 @@ export class PlayerSystem {
     const maxSpeed = 225 * this.s.moveSpeedMult;
 
     if (this.s.dashTimerMs > 0) {
+      this.s.dashElapsedMs += dtMs;
       this.s.dashTimerMs = Math.max(0, this.s.dashTimerMs - dtMs);
       this.s.playerVx = this.s.dashDirX * maxSpeed * 2.75;
       this.s.playerVy = this.s.dashDirY * maxSpeed * 2.75;
@@ -302,7 +337,8 @@ export class PlayerSystem {
     // The aura geometry is drawn around (0,0) and only rebuilt when the cosmetic or shield
     // state changes; every other frame it just follows the player.
     const shielded = this.s.shieldSec > 0;
-    const auraKey = `${this.s.cosmetic}|${shielded}`;
+    const oleBurst = this.s.oleBurstMs > 0;
+    const auraKey = `${this.s.cosmetic}|${shielded}|${oleBurst}`;
     if (auraKey !== this.s.auraDrawnKey) {
       this.s.auraDrawnKey = auraKey;
       this.s.playerAura.clear();
@@ -318,6 +354,12 @@ export class PlayerSystem {
         this.s.playerAura.strokeEllipse(0, 14, 74, 30);
         this.s.playerAura.lineStyle(2, cos.trailColor, 0.7);
         this.s.playerAura.strokeEllipse(0, 14, 56, 22);
+      }
+      if (oleBurst) {
+        this.s.playerAura.lineStyle(3.5, 0xfde047, 0.92);
+        this.s.playerAura.fillStyle(0xfacc15, 0.14);
+        this.s.playerAura.fillCircle(0, 4, 34);
+        this.s.playerAura.strokeCircle(0, 4, 34);
       }
       if (shielded) {
         this.s.playerAura.lineStyle(4, 0x4ade80, 0.9);

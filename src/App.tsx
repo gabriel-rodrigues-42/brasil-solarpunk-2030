@@ -3,7 +3,7 @@ import { KeyCap, isTypingTarget } from './components/KeyCap';
 import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
 import { Trophy, ArrowRight } from 'lucide-react';
-import { MAP_REWARDS, type RewardChip } from './data/rewards';
+import { MAP_REWARDS, resolveStarterWeapon, type RewardChip, type StarterWeaponId } from './data/rewards';
 import { useUiScale, type UiSize } from './services/uiScale';
 import { gameBus } from './game/eventBus';
 import type {
@@ -45,9 +45,19 @@ export function App() {
 
   const { city, challenge } = useMemo(() => parseChallengeFromUrl(), []);
   const citySeed = useMemo(() => getDailyCitySeed(), []);
+  // Dev/bot only: `?cleared=goiania,river` previews unlocks on TitleScreen and applies ladder rewards in runs.
+  const devClearedMaps = useMemo<MapId[] | null>(() => {
+    if (!import.meta.env.DEV) return null;
+    const raw = new URLSearchParams(location.search).get('cleared');
+    if (raw === null) return null;
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s): s is MapId => s.length > 0 && getMap(s).id === s);
+  }, []);
 
   const [profile, setProfile] = useState<PlayerProfile>(() => {
-    const p = loadProfile();
+    const p = loadProfile(devClearedMaps ?? []);
     soundEngine.setMuted(p.muted);
     haptics.setEnabled(p.hapticsEnabled);
     return p;
@@ -222,6 +232,9 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [screen, choice, victorySummary, civicHubOpen, howToPlayOpen]);
 
+  const effectiveClearedMaps = devClearedMaps ?? profile.clearedMaps;
+  const effectiveStarter = resolveStarterWeapon(profile.selectedStarter, effectiveClearedMaps);
+
   const startRun = () => {
     soundEngine.unlock();
     soundEngine.playUiClick();
@@ -238,8 +251,7 @@ export function App() {
     const isMap1 = map.id === 'goiania';
     const startConfig: StartRunConfig = {
       mapId: map.id,
-      // Dev/bot only: `?cleared=goiania,river` plays as if those maps were cleared (ladder rewards).
-      clearedMaps: (import.meta.env.DEV && (new URLSearchParams(location.search).get('cleared')?.split(',') as MapId[] | undefined)) || profile.clearedMaps,
+      clearedMaps: effectiveClearedMaps,
       cosmetic: profile.equippedCosmetic,
       lang: profile.lang,
       // Map 1 hosts the "city of the day"; later maps have their own city.
@@ -249,7 +261,8 @@ export function App() {
       reduceShake: profile.reduceShake,
       autoUpgrade: profile.autoUpgrade,
       metaLevels: profile.metaLevels,
-      freeMandate: profile.freeMandate && profile.clearedMaps.includes('congress'),
+      freeMandate: profile.freeMandate && effectiveClearedMaps.includes('congress'),
+      startingWeapon: effectiveStarter,
     };
     if (sceneReadyRef.current) {
       gameBus.emit('cmd:start', startConfig);
@@ -439,6 +452,13 @@ export function App() {
           onSelectMap={(id: MapId) => {
             haptics.trigger('tap');
             updateProfile((prev) => ({ ...prev, selectedMap: id }));
+          }}
+          clearedMaps={effectiveClearedMaps}
+          selectedStarter={effectiveStarter}
+          onSelectStarter={(id: StarterWeaponId) => {
+            soundEngine.playUiClick();
+            haptics.trigger('tap');
+            updateProfile((prev) => ({ ...prev, selectedStarter: id }));
           }}
           onOpenHistory={() => {
             haptics.trigger('tap');

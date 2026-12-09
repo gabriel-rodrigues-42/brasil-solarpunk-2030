@@ -1,13 +1,15 @@
 import { useCallback, useState } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { formatScore } from '../services/shareCard';
-import { Play, Trophy, Swords, Sparkles, MapPin, History, Settings, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Play, Trophy, Swords, Sparkles, MapPin, History, Settings, ChevronLeft, ChevronRight, X, Lock } from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
 import { MAPS, MAP_LADDER, isMapUnlocked, type MapId } from '../data/maps';
-import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
+import { STARTER_WEAPONS, isStarterWeaponUnlocked, type StarterWeaponId } from '../data/rewards';
+import { WEAPONS_BY_ID } from '../data/weapons';
+import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon, WeaponEmblem } from './GameIcons';
 import { assetUrl } from '../services/assetUrl';
 
 interface TitleScreenProps {
@@ -24,6 +26,9 @@ interface TitleScreenProps {
   onOpenHowToPlay: () => void;
   onOpenHistory: () => void;
   onSelectMap: (id: MapId) => void;
+  clearedMaps: readonly MapId[];
+  selectedStarter: StarterWeaponId;
+  onSelectStarter: (id: StarterWeaponId) => void;
   onToggleFreeMandate: () => void;
   onHeroLoad?: () => void;
 }
@@ -86,6 +91,9 @@ export function TitleScreen({
   onOpenHowToPlay,
   onOpenHistory,
   onSelectMap,
+  clearedMaps,
+  selectedStarter,
+  onSelectStarter,
   onToggleFreeMandate,
   onHeroLoad,
 }: TitleScreenProps) {
@@ -104,8 +112,9 @@ export function TitleScreen({
   const missionCity = selectedMapDef.id === 'goiania' ? city.name : selectedMapDef.cityName;
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lockedPreviewId, setLockedPreviewId] = useState<StarterWeaponId | null>(null);
   // Mandato Livre (endless), unlocked by clearing Map 4.
-  const freeMandateToggle = profile.clearedMaps.includes('congress') ? (
+  const freeMandateToggle = clearedMaps.includes('congress') ? (
     <button
       type="button"
       onClick={onToggleFreeMandate}
@@ -120,13 +129,99 @@ export function TitleScreen({
     </button>
   ) : null;
   // Phone map picker: cycle through the unlocked maps of the mandate ladder.
-  const openMaps = MAP_LADDER.filter((id) => isMapUnlocked(id, profile.clearedMaps));
+  const openMaps = MAP_LADDER.filter((id) => isMapUnlocked(id, clearedMaps));
   const cycleMap = (dir: 1 | -1) => {
     const i = Math.max(0, openMaps.indexOf(selectedMapDef.id));
     onSelectMap(openMaps[(i + dir + openMaps.length) % openMaps.length]);
   };
 
   const totalMetaLevels = Object.values(profile.metaLevels).reduce((a, b) => a + b, 0);
+
+  // Starting weapon picker (v6.2): compact, finger-friendly, sits right above Play on mobile & desktop.
+  const firstLockedStarter = STARTER_WEAPONS.find((k) => !isStarterWeaponUnlocked(k.id, clearedMaps)) ?? null;
+  const activeLockedDef =
+    (lockedPreviewId && !isStarterWeaponUnlocked(lockedPreviewId, clearedMaps)
+      ? STARTER_WEAPONS.find((k) => k.id === lockedPreviewId)
+      : null) ?? firstLockedStarter;
+  const lockedReqMap = activeLockedDef?.unlockedBy ? MAPS[activeLockedDef.unlockedBy] : null;
+  const starterPicker = (
+    <div className="rounded-2xl border-[2.5px] border-[#0d261e] bg-[#fffaf0]/95 shadow-[0_3px_0_#0d261e] px-2.5 py-2 space-y-1.5">
+      <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider leading-none">
+        <span className="text-emerald-900/80">{lang === 'pt' ? 'Arma inicial' : 'Starting weapon'}</span>
+        <span className="text-[#0d261e] truncate">{tText(WEAPONS_BY_ID[selectedStarter].name, lang)}</span>
+      </div>
+      <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={lang === 'pt' ? 'Arma inicial' : 'Starting weapon'}>
+        {STARTER_WEAPONS.map((kit) => {
+          const unlocked = isStarterWeaponUnlocked(kit.id, clearedMaps);
+          const selected = selectedStarter === kit.id;
+          const reqMap = kit.unlockedBy ? MAPS[kit.unlockedBy] : null;
+          const unlockLabel = reqMap
+            ? lang === 'pt'
+              ? `Vença ${reqMap.mandate.pt} para liberar`
+              : `Clear ${reqMap.mandate.en} to unlock`
+            : '';
+          const fullName = tText(WEAPONS_BY_ID[kit.id].name, lang);
+          return (
+            <button
+              key={kit.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-disabled={!unlocked}
+              title={unlocked ? fullName : `${fullName} — ${unlockLabel}`}
+              onMouseEnter={() => {
+                if (!unlocked) setLockedPreviewId(kit.id);
+              }}
+              onClick={() => {
+                if (unlocked) {
+                  setLockedPreviewId(null);
+                  onSelectStarter(kit.id);
+                } else {
+                  setLockedPreviewId(kit.id);
+                }
+              }}
+              className={`relative rounded-xl border-2 px-1 py-1.5 min-h-[52px] flex flex-col items-center justify-center gap-0.5 transition ${
+                selected
+                  ? 'border-[#0d261e] bg-[#fde047] text-[#0d261e] shadow-[0_2px_0_#0d261e] ring-2 ring-[#0d261e]/25 cursor-pointer'
+                  : unlocked
+                    ? 'border-[#0d261e] bg-[#fffdf7] text-[#0d261e] hover:bg-[#fef3c7] shadow-[0_2px_0_#0d261e] active:translate-y-0.5 cursor-pointer'
+                    : 'border-[#0d261e]/45 bg-[#e8dfc8] text-[#4b6158] cursor-not-allowed'
+              }`}
+            >
+              <div className="relative">
+                <WeaponEmblem
+                  id={kit.id}
+                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg border-[1.5px] shadow-none p-0.5 ${unlocked ? '' : 'grayscale opacity-55'}`}
+                />
+                {!unlocked && (
+                  <span
+                    aria-hidden
+                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0d261e] text-[#fde047] grid place-items-center"
+                  >
+                    <Lock className="w-2.5 h-2.5" />
+                  </span>
+                )}
+              </div>
+              <span className={`text-[9px] sm:text-[10px] font-black leading-none truncate max-w-full ${unlocked ? '' : 'opacity-70'}`}>
+                {tText(kit.shortName, lang)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {activeLockedDef && lockedReqMap && (
+        <div className="flex items-center justify-center gap-1 text-[10px] sm:text-[11px] font-extrabold text-[#365246] leading-tight text-center">
+          <Lock className="w-3 h-3 shrink-0 text-amber-700" />
+          <span className="truncate">
+            {tText(WEAPONS_BY_ID[activeLockedDef.id].name, lang)}:{' '}
+            {lang === 'pt'
+              ? `Vença ${lockedReqMap.mandate.pt} para liberar`
+              : `Clear ${lockedReqMap.mandate.en} to unlock`}
+          </span>
+        </div>
+      )}
+    </div>
+  );
 
   // One map chip with arrows instead of four cards (only once Map 1 is cleared). Phones and desktop.
   const mapChip = (
@@ -147,7 +242,7 @@ export function TitleScreen({
         >
           <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a] leading-none">
             {lang === 'pt' ? 'Mapa' : 'Map'} {selectedMapDef.order}
-            {profile.clearedMaps.includes(selectedMapDef.id) ? ' ★' : ''} • {openMaps.indexOf(selectedMapDef.id) + 1}/{openMaps.length}
+            {clearedMaps.includes(selectedMapDef.id) ? ' ★' : ''} • {openMaps.indexOf(selectedMapDef.id) + 1}/{openMaps.length}
           </div>
           <div className="font-display text-base leading-tight text-white truncate">{selectedMapDef.mandate[lang]}</div>
         </div>
@@ -207,6 +302,8 @@ export function TitleScreen({
       )}
 
       {mapChip}
+
+      {starterPicker}
 
       {freeMandateToggle}
 
@@ -387,6 +484,8 @@ export function TitleScreen({
 
           {mapChip}
 
+          {starterPicker}
+
           {freeMandateToggle}
 
           <button
@@ -460,27 +559,27 @@ export function TitleScreen({
         >
           <div className="comic-azulejo-strip shrink-0" />
 
-          <div className="flex-1 w-full max-w-2xl mx-auto px-7 lg:px-12 py-6 lg:py-8 flex flex-col justify-between gap-5">
+          <div className="flex-1 w-full max-w-2xl mx-auto px-7 lg:px-12 py-4 lg:py-5 flex flex-col justify-between gap-3">
             {utilityBar}
 
-            <div className="my-auto space-y-4 lg:space-y-5">
+            <div className="my-auto space-y-3 lg:space-y-3.5">
               {/* Heroic Title Lockup */}
               <div className="animate-logo-pop flex flex-col items-center text-center">
-                <div className="comic-ribbon-outline rounded-xl px-3.5 py-1 text-xs lg:text-sm font-black tracking-widest uppercase">
+                <div className="comic-ribbon-outline rounded-xl px-3.5 py-0.5 text-xs lg:text-sm font-black tracking-widest uppercase">
                   <span>{tText(UI_STRINGS.subtitle, lang)}</span>
                 </div>
                 {/* White comic lettering with a green ink border; only 2030 gets a yellow paint splash */}
-                <h1 className="game-logo-light mt-3 text-5xl lg:text-[56px] xl:text-6xl leading-[0.98]">
+                <h1 className="game-logo-light mt-2 text-5xl lg:text-[52px] xl:text-6xl leading-[0.98]">
                   <span className="block">{tText(UI_STRINGS.titleMain, lang)}</span>
                   <span className="logo-splash mt-1">2030</span>
                 </h1>
-                <p className="mt-3.5 max-w-md text-sm lg:text-base font-bold text-[#1d4537] leading-relaxed">
+                <p className="mt-2.5 max-w-md text-sm lg:text-base font-bold text-[#1d4537] leading-snug">
                   {tText(UI_STRINGS.tagline, lang)}
                 </p>
               </div>
 
               {/* Editorial Daily Mission & 4-Districts Comic Dossier Card */}
-              <div className="comic-stat-box rounded-2xl p-4 lg:p-5 bg-[#fffdf7] space-y-3.5">
+              <div className="comic-stat-box rounded-2xl p-3.5 lg:p-4 bg-[#fffdf7] space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-200 border-2 border-[#0d261e] px-2.5 py-0.5 text-xs font-black text-[#0d261e]">

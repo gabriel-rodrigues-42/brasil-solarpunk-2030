@@ -1,5 +1,6 @@
 import type { LocalizedText } from '../i18n/translations';
 import type { MapId } from './maps';
+import type { WeaponId } from './weapons';
 import { MAX_PASSIVE_SLOTS } from './passives';
 
 /**
@@ -28,6 +29,37 @@ export const allyCapFor = (cleared: readonly string[]) => 2 + 2 * ALLY_MAPS.filt
 export const passiveSlotsFor = (cleared: readonly string[]) => MAX_PASSIVE_SLOTS + (cleared.includes('river') ? 1 : 0);
 export const damageBonusFor = (cleared: readonly string[]) => (cleared.includes('fire') ? 1.1 : 1);
 export const startsWithRevive = (cleared: readonly string[]) => cleared.includes('goiania');
+
+/** Chooseable starting weapons (v6.2): Solar Pulse is always open; clearing Maps 1–3 unlocks the other three. */
+export type StarterWeaponId = 'solar_pulse' | 'transparency_beam' | 'dumont_blades' | 'ciclovia_solar';
+
+export interface StarterWeaponDef {
+  id: StarterWeaponId;
+  shortName: LocalizedText;
+  /** Map whose clear unlocks starting with this weapon; null = always available. */
+  unlockedBy: MapId | null;
+}
+
+export const STARTER_WEAPONS: readonly StarterWeaponDef[] = [
+  { id: 'solar_pulse', shortName: { pt: 'Pulso Solar', en: 'Solar Pulse' }, unlockedBy: null },
+  { id: 'transparency_beam', shortName: { pt: 'Transparência', en: 'Transp. Beam' }, unlockedBy: 'goiania' },
+  { id: 'dumont_blades', shortName: { pt: 'Drones Dumont', en: 'Dumont Drones' }, unlockedBy: 'river' },
+  { id: 'ciclovia_solar', shortName: { pt: 'Ciclovia Solar', en: 'Solar Bike' }, unlockedBy: 'fire' },
+];
+
+export const isStarterWeaponId = (id: unknown): id is StarterWeaponId =>
+  typeof id === 'string' && STARTER_WEAPONS.some((s) => s.id === id);
+
+export function isStarterWeaponUnlocked(id: StarterWeaponId, cleared: readonly string[]): boolean {
+  const def = STARTER_WEAPONS.find((s) => s.id === id);
+  return Boolean(def && (def.unlockedBy === null || cleared.includes(def.unlockedBy)));
+}
+
+export function resolveStarterWeapon(id: unknown, cleared: readonly string[]): StarterWeaponId {
+  return isStarterWeaponId(id) && isStarterWeaponUnlocked(id, cleared) ? id : 'solar_pulse';
+}
+
+export const STARTER_WEAPON_IDS: readonly WeaponId[] = STARTER_WEAPONS.map((s) => s.id);
 
 export const MAP_REWARDS: Record<MapId, MapReward> = {
   goiania: {

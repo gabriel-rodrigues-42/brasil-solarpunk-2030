@@ -242,7 +242,8 @@ export class VoteSystem {
 
   private captureZone(z: Zone) {
     this.setZoneState(z, 'ours');
-    this.s.score += 150;
+    this.s.stepComboUp();
+    this.s.addScore(150);
     soundEngine.playGratitudeBurst();
     this.s.fx.spawnFloatingText(z.x, z.y - ZONE_R, this.s.lang === 'pt' ? 'BANCADA CONQUISTADA!' : 'CAUCUS WON!', '#86efac', 17);
     track('zone_won', { district: z.districtId, t: Math.round(this.s.timeSurvivedSec), held: this.heldCount });
@@ -373,7 +374,7 @@ export class VoteSystem {
   /** A Lobista de mala went down: the cash spills out as gratitude. */
   onEnemyKilled(e: EnemyEntity) {
     if (!this.flippers.delete(e.id)) return;
-    this.s.score += 120;
+    this.s.addScore(120);
     for (let k = 0; k < 2; k++) this.s.pickupSys.spawnPickup(e.sprite.x + (k ? 18 : -18), e.sprite.y + 12, 'gratitude', 4);
   }
 

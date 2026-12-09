@@ -444,6 +444,16 @@ Full audit, methodology, and ranked next-backlog proposal: **[PERF_AUDIT_2026-12
 
 ---
 
+## v6.2 Backlog A (`v6.2-backlog-a`, 2026-12-09)
+
+Implements backlog items **1, 3, and 7** from [PERF_AUDIT_2026-12-09.md](PERF_AUDIT_2026-12-09.md) with zero other balance changes:
+
+- **Item 1 — Choose your starting weapon:** Compact, finger-friendly starting weapon picker on the title screen (phone & desktop) above Play. `Pulso Solar` is always open; clearing Map 1 (`goiania`) unlocks `Raio de Transparência`, Map 2 (`river`) unlocks `Drones Dumont`, and Map 3 (`fire`) unlocks `Ciclovia Solar`. Locked kits appear greyed with `"Vença <mapa> para liberar" / "Clear <map> to unlock"`. Saved in `storage.ts` (`selectedStarter`, safe default `solar_pulse`), tracked as `kit` on `run_start` analytics, and `Pulso Solar` stays in the level-up pool (preserving Map 3 water-bolt extinguishing whenever picked).
+- **Item 3 — OLÉ! perfect dodge + combo multiplier:** Dashing through an enemy shot or avoiding a melee enemy contact within 0.2 s of dash start triggers **"OLÉ!"** (both PT/EN, max once per dash): refunds 40% of dash cooldown, awards `+2 ✦` (combo-scaled), grants a 1.5 s `+30%` fire-rate burst on all weapons, and plays a ~120 ms slow-mo beat (0.4×) with a light golden screen flash. Civic fixes, liberated districts, captured caucus zones, and OLÉ! step the combo multiplier up (`×1.0 → ×1.25 → ×1.5 → ×1.75 → ×2.0` cap), multiplying gratitude and score gains; taking damage drops it 1 step (not a full reset). Displayed as a flame chip next to Gratitude in the HUD (hidden at `×1.0`) with pop/shake feedback and explained once in How to Play.
+- **Item 7 — Polish:** Replaced all 6 passive emojis (`☕ 🚩 🧲 🤝 🩴 🦺`) across `ChoiceModal`, `PauseModal`, and HUD auto-upgrade toasts with 6 hand-drawn `96×96` RGBA WebP comic emblems (`public/assets/icons/passive_*.webp`) with automatic emoji fallback on image error; HP bar stays a clean emerald gradient above 40% HP and shifts to amber then red below 40%; off-screen active bosses display a safe-area-clamped red comic arrow with a skull icon pointing toward them (hidden once on-screen).
+
+---
+
 ## Not now
 
 - Accounts, cloud saves, cookies. They would break the "no login, no cookies" promise.

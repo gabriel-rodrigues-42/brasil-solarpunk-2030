@@ -496,7 +496,7 @@ export class FireSystem {
     }
     this.extinguishAround(x, y, 260, true);
     this.freeWorkers(x, y);
-    this.s.score += 400;
+    this.s.addScore(400);
     this.s.fx.spawnRing(x, y, 260, 0x86efac, 520);
     this.s.fx.safeShake(240, 0.01);
     soundEngine.playLawPassed();

@@ -312,11 +312,10 @@ export class ProgressionSystem {
 
     if (candidates.length + passiveCandidates.length === 0) {
       this.s.hp = Math.min(this.s.maxHp, this.s.hp + 25);
-      this.s.gratitude += 12;
-      this.s.gratitudeEarned += 12;
+      const bonusGrat = this.s.addGratitude(12);
       this.s.resumeUnlessHeld();
       this.s.activeChoiceKind = null;
-      this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 32, '+25 HP  +12 ✦', '#fde047', 16);
+      this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 32, `+25 HP  +${bonusGrat} ✦`, '#fde047', 16);
       return;
     }
 
@@ -378,7 +377,7 @@ export class ProgressionSystem {
     if (eff.allyDamageMult) this.s.allyDamageMult *= eff.allyDamageMult;
 
     this.s.mandate.addSolarpunkProgress(eff.solarpunkInstant, this.s.player.x, this.s.player.y, 650, false);
-    this.s.score += SCORE_LAW;
+    this.s.addScore(SCORE_LAW);
     this.s.shieldSec = Math.max(this.s.shieldSec, 2.2);
     this.s.playerSys.triggerPose('majorCast', 450);
     soundEngine.playLawPassed();
@@ -404,9 +403,8 @@ export class ProgressionSystem {
       const passiveCandidates = this.getPassiveCandidates();
       if (candidates.length + passiveCandidates.length === 0) {
         this.s.hp = Math.min(this.s.maxHp, this.s.hp + 25);
-        this.s.gratitude += 12;
-        this.s.gratitudeEarned += 12;
-        this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 32, '+25 HP  +12 ✦', '#fde047', 16);
+        const bonusGrat = this.s.addGratitude(12);
+        this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 32, `+25 HP  +${bonusGrat} ✦`, '#fde047', 16);
         this.s.hud.emitHud();
         return;
       }
@@ -454,7 +452,7 @@ export class ProgressionSystem {
           pt: bestPassive.opt.isNew ? `NOVO ITEM: ${pdef.name.pt}!` : `${pdef.name.pt} → Nv. ${lv}`,
           en: bestPassive.opt.isNew ? `NEW ITEM: ${pdef.name.en}!` : `${pdef.name.en} → Lv. ${lv}`,
         };
-        this.s.autoUpgradeToast = { weaponId: null, icon: pdef.icon, label };
+        this.s.autoUpgradeToast = { weaponId: null, passiveId: pdef.id, icon: pdef.icon, label };
         this.s.autoUpgradeToastMs = 2800;
         this.applyPassiveChoice(pdef.id);
         this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 42, `${pdef.icon} ${label[this.s.lang]}`, '#fde047', 15);

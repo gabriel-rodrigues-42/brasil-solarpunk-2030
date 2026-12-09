@@ -16,6 +16,16 @@ export const HALF_WORLD = WORLD_SIZE / 2;
 export const MAX_ALLIES = 6;
 export const BASE_DASH_COOLDOWN_MS = 2600;
 export const DASH_DURATION_MS = 240;
+/** OLÉ! perfect dodge (v6.2): melee avoid window, cooldown refund, gratitude, fire-rate burst & slow-mo flash. */
+export const OLE_MELEE_WINDOW_MS = 200;
+export const OLE_DASH_REFUND = 0.4;
+export const OLE_GRATITUDE = 2;
+export const OLE_BURST_MS = 1500;
+export const OLE_BURST_MULT = 1.3;
+export const OLE_SLOWMO_MS = 120;
+export const OLE_SLOWMO_SCALE = 0.4;
+/** Civic & OLÉ! combo multiplier steps (capped at ×2.0); multiplies gratitude and score gains. */
+export const COMBO_STEPS = [1, 1.25, 1.5, 1.75, 2] as const;
 export const MUTIRAO_COST = 100;
 export const MUTIRAO_COOLDOWN_MS = 35000;
 /** Boss chest ("Baú do Mandato"): level-ups granted per chest. */
