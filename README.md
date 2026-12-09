@@ -60,7 +60,8 @@ src/
                            threat, overtime), Boss, Enemy, Weapon, Projectile, Pickup, Player, Hud,
                            Hazard (Map 2 flood tide), Fire (Map 3 wildfire, camps, planes, forest meter)
   components/              React UI: TitleScreen, GameHud, ChoiceModal (level-up/laws), CivicHubModal,
-                           PauseModal, GameOverModal, HowToPlayModal, plus shared ComicModal,
+                           PauseModal, GameOverModal, HowToPlayModal, the title's LoadoutSheet and
+                           DailyChallengeModal, plus shared ComicModal, ComicSheet,
                            SettingsQuickButtons and GameIcons
   data/                    Game content as plain data: maps (the mandate ladder), weapons, laws, enemies,
                            barks (boss rosters), districts, civicProblems, allies, cosmetics,
