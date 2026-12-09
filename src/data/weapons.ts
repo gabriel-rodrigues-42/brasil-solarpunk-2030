@@ -50,8 +50,8 @@ export const WEAPONS: WeaponDef[] = [
       en: 'Fires crisp golden solar bolts at the nearest enemy.',
     },
     upgradeDesc: {
-      pt: '+22% dano, mais cadência e projéteis extras nos níveis 2 e 4.',
-      en: '+22% damage, faster fire rate & extra bolts at Lv.2 and Lv.4.',
+      pt: '+16% dano, mais cadência e projéteis extras nos níveis 2 e 4.',
+      en: '+16% damage, faster fire rate & extra bolts at Lv.2 and Lv.4.',
     },
     maxLevel: 5,
     baseDamage: 18, // v5.9: was 26 (45–65% of all damage in the audit)
