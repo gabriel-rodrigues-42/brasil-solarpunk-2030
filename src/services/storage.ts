@@ -1,9 +1,11 @@
 import { MAPS, isMapUnlocked, type MapId } from '../data/maps';
-import { resolveStarterWeapon, type StarterWeaponId } from '../data/rewards';
+import { isStarterWeaponId, resolveStarterWeapon, type StarterWeaponId } from '../data/rewards';
 import type { Lang } from '../i18n/translations';
 import type { CosmeticId } from '../data/cosmetics';
 import type { LawId } from '../data/laws';
 import type { MetaUpgradeId } from '../data/metaUpgrades';
+import { MEDALS_BY_ID, isMedalId, type MedalId } from '../data/medals';
+import { sanitizePacts, type PactId } from '../data/pacts';
 
 import type { UiSize } from './uiScale';
 
@@ -57,6 +59,14 @@ export interface PlayerProfile {
   selectedMap: MapId;
   /** Starting weapon chosen on the Title Screen (v6.2). */
   selectedStarter: StarterWeaponId;
+  /** Achievement medals earned (id -> YYYY-MM-DD date string, v6.4). */
+  earnedMedals: Partial<Record<MedalId, string>>;
+  /** Starting weapons the player has cleared a map with (for Kit Master medal, v6.4). */
+  wonStarterWeapons: StarterWeaponId[];
+  /** Hard-mode pacts remembered per map (v6.4). */
+  selectedPactsByMap: Partial<Record<MapId, PactId[]>>;
+  /** Best hard-mode crowns earned per map (1..3 = ★..★★★, v6.4). */
+  mapCrowns: Partial<Record<MapId, number>>;
 }
 
 const DEFAULT_META_LEVELS: Record<MetaUpgradeId, number> = {
@@ -64,6 +74,10 @@ const DEFAULT_META_LEVELS: Record<MetaUpgradeId, number> = {
   community_magnet: 0,
   civic_seed: 0,
   express_bike: 0,
+  free_reroll: 0,
+  extra_card: 0,
+  starting_ally: 0,
+  cheaper_laws: 0,
 };
 
 const DEFAULT_PROFILE: PlayerProfile = {
@@ -93,6 +107,10 @@ const DEFAULT_PROFILE: PlayerProfile = {
   clearedMaps: [],
   selectedMap: 'goiania',
   selectedStarter: 'solar_pulse',
+  earnedMedals: {},
+  wonStarterWeapons: [],
+  selectedPactsByMap: {},
+  mapCrowns: {},
 };
 
 export function getTodayKey(): string {
@@ -101,7 +119,47 @@ export function getTodayKey(): string {
 }
 
 function freshProfile(): PlayerProfile {
-  return { ...DEFAULT_PROFILE, metaLevels: { ...DEFAULT_META_LEVELS } };
+  return {
+    ...DEFAULT_PROFILE,
+    metaLevels: { ...DEFAULT_META_LEVELS },
+    earnedMedals: {},
+    wonStarterWeapons: [],
+    selectedPactsByMap: {},
+    mapCrowns: {},
+  };
+}
+
+function sanitizeEarnedMedals(raw: unknown): Partial<Record<MedalId, string>> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Partial<Record<MedalId, string>> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (isMedalId(k) && typeof v === 'string' && v.length > 0) out[k] = v;
+  }
+  return out;
+}
+
+function sanitizePactsByMap(raw: unknown): Partial<Record<MapId, PactId[]>> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Partial<Record<MapId, PactId[]>> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (k in MAPS) {
+      const clean = sanitizePacts(v);
+      if (clean.length > 0) out[k as MapId] = clean;
+    }
+  }
+  return out;
+}
+
+function sanitizeMapCrowns(raw: unknown): Partial<Record<MapId, number>> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Partial<Record<MapId, number>> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (k in MAPS && typeof v === 'number' && Number.isFinite(v)) {
+      const c = Math.max(0, Math.min(3, Math.floor(v)));
+      if (c > 0) out[k as MapId] = c;
+    }
+  }
+  return out;
 }
 
 export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile {
@@ -111,6 +169,19 @@ export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile 
     const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
     const clearedMaps = Array.isArray(parsed.clearedMaps) ? parsed.clearedMaps.filter((m) => m in MAPS) : [];
     const effectiveCleared = extraCleared.length ? [...new Set([...clearedMaps, ...extraCleared])] : clearedMaps;
+    const wonStarterWeapons = Array.isArray(parsed.wonStarterWeapons)
+      ? [...new Set(parsed.wonStarterWeapons.filter(isStarterWeaponId))]
+      : [];
+    // v6.4: maps cleared before medals existed get their "clear" medal (and its bonus) once.
+    const earnedMedals = sanitizeEarnedMedals(parsed.earnedMedals);
+    let backfillBonus = 0;
+    for (const m of clearedMaps) {
+      const id = `clear_${m}`;
+      if (isMedalId(id) && !earnedMedals[id]) {
+        earnedMedals[id] = getTodayKey();
+        backfillBonus += MEDALS_BY_ID[id].gratitudeBonus;
+      }
+    }
     return {
       ...DEFAULT_PROFILE,
       ...parsed,
@@ -129,7 +200,7 @@ export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile 
       uiSize: parsed.uiSize ?? 'auto',
       runsStarted: typeof parsed.runsStarted === 'number' ? parsed.runsStarted : (parsed.bestScore ?? 0) > 0 ? 3 : 0,
       autoUpgrade: parsed.autoUpgrade ?? false,
-      metaGratitude: typeof parsed.metaGratitude === 'number' ? parsed.metaGratitude : 0,
+      metaGratitude: (typeof parsed.metaGratitude === 'number' ? parsed.metaGratitude : 0) + backfillBonus,
       metaLevels: {
         ...DEFAULT_META_LEVELS,
         ...(parsed.metaLevels ?? {}),
@@ -141,6 +212,10 @@ export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile 
       clearedMaps,
       selectedMap: parsed.selectedMap && parsed.selectedMap in MAPS && isMapUnlocked(parsed.selectedMap, effectiveCleared) ? parsed.selectedMap : 'goiania',
       selectedStarter: resolveStarterWeapon(parsed.selectedStarter, effectiveCleared),
+      earnedMedals,
+      wonStarterWeapons,
+      selectedPactsByMap: sanitizePactsByMap(parsed.selectedPactsByMap),
+      mapCrowns: sanitizeMapCrowns(parsed.mapCrowns),
     };
   } catch {
     return freshProfile();

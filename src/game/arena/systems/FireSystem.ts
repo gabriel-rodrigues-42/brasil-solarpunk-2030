@@ -412,7 +412,7 @@ export class FireSystem {
         const j = ny * GRID + nx;
         if (this.state[j] !== FOREST) continue;
         const windMult = 1 + 0.85 * (w.x * this.wind.x + w.y * this.wind.y);
-        if (rand() < SPREAD_P * windMult * damp) toLight.push(j);
+        if (rand() < SPREAD_P * windMult * damp * this.s.hazardSpeedPactMult) toLight.push(j);
       }
     }
     toAsh.forEach((i) => this.setState(i, ASH));
@@ -453,7 +453,7 @@ export class FireSystem {
   private updateCamps(dtSec: number) {
     for (const c of this.camps) {
       if (!c.alive) continue;
-      c.igniteInSec -= dtSec;
+      c.igniteInSec -= dtSec * this.s.hazardSpeedPactMult;
       if (c.igniteInSec <= 0) {
         c.igniteInSec = randFloat(CAMP_IGNITE_MIN_SEC, CAMP_IGNITE_MAX_SEC);
         this.igniteNear(c.x, c.y, 4);

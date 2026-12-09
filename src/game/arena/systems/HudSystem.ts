@@ -40,6 +40,10 @@ export class HudSystem {
       causeOfDeathEn: this.s.lastDamageSourceEn,
       citySlug: this.s.citySlug,
       cityName: this.s.cityName,
+      activePacts: [...this.s.activePacts],
+      startingWeapon: this.s.startingWeapon,
+      reviveUsed: this.s.reviveUsed,
+      freeMandate: this.s.freeMandate,
     };
   }
 
@@ -156,6 +160,7 @@ export class HudSystem {
       comboSeq: this.s.comboSeq,
       comboDir: this.s.comboDir,
       bossEdge,
+      activePacts: [...this.s.activePacts],
     };
 
     gameBus.emit('hud:update', snapshot);

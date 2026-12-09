@@ -35,6 +35,8 @@ import { BossSignatureSystem } from '../arena/systems/BossSignatureSystem';
 import { COSMETICS_BY_ID, skinTextureKey } from '../../data/cosmetics';
 import { allyCapFor, damageBonusFor, passiveSlotsFor, startsWithRevive } from '../../data/rewards';
 import { MAX_PASSIVE_SLOTS } from '../../data/passives';
+import type { MedalId } from '../../data/medals';
+import { pactRewardMult, sanitizePacts, type PactId } from '../../data/pacts';
 
 export class ArenaScene extends Phaser.Scene {
   // Systems (src/game/arena/systems): behaviour lives there, run state lives here.
@@ -116,6 +118,18 @@ export class ArenaScene extends Phaser.Scene {
   freeMandate = false;
   /** Revive token earned by deeds (2nd district liberated). */
   reviveToken: 'locked' | 'ready' | 'used' = 'locked';
+  /** True if the free auto-revive was consumed during this run. */
+  reviveUsed = false;
+  /** Starting weapon chosen for this run. */
+  startingWeapon: WeaponId = 'solar_pulse';
+  /** Active hard-mode pacts for this run (v6.4). */
+  activePacts: PactId[] = [];
+  /** Medals already earned (persisted + earned this run) to avoid duplicate emits. */
+  earnedMedals = new Set<MedalId>();
+  /** Tier-2 meta perk state for this run. */
+  freeRerollsLeft = 0;
+  levelUpCardCount = 3;
+  lawCostMult = 1;
   lastDamageSourcePt = 'Lobistas & Mercenários';
   lastDamageSourceEn = 'Lobbyists & Mercenaries';
   score = 0;
@@ -418,11 +432,44 @@ export class ArenaScene extends Phaser.Scene {
     return COMBO_STEPS[this.comboStep];
   }
 
+  hasPact(id: PactId): boolean {
+    return this.activePacts.includes(id);
+  }
+
+  /** Additive score & gratitude multiplier from active hard-mode pacts (1.0 / 1.25 / 1.5 / 1.75). */
+  get pactRewardMult(): number {
+    return pactRewardMult(this.activePacts);
+  }
+
+  get enemySpeedPactMult(): number {
+    return this.hasPact('fast_enemies') ? 1.25 : 1;
+  }
+
+  get bossHpPactMult(): number {
+    return this.hasPact('tough_bosses') ? 1.5 : 1;
+  }
+
+  get noRevivePact(): boolean {
+    return this.hasPact('no_revive_hazards');
+  }
+
+  get hazardSpeedPactMult(): number {
+    return this.hasPact('no_revive_hazards') ? 1.25 : 1;
+  }
+
+  /** Emits a medal unlock once per medal across the player's profile. */
+  checkMedal(id: MedalId) {
+    if (this.earnedMedals.has(id)) return;
+    this.earnedMedals.add(id);
+    gameBus.emit('medal:earned', { id, mapOrder: this.mapDef.order });
+  }
+
   /** Step combo up by 1 (capped at ×2.0) and bump seq so the HUD flame chip pops. */
   stepComboUp() {
     if (this.comboStep < COMBO_STEPS.length - 1) this.comboStep++;
     this.comboSeq++;
     this.comboDir = 'up';
+    if (this.comboMult >= 2) this.checkMedal('combo_max');
   }
 
   /** Taking damage drops combo by 1 step (not a full reset) and triggers the HUD shake. */
@@ -435,13 +482,13 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   addScore(base: number): number {
-    const pts = base * this.comboMult;
+    const pts = base * this.comboMult * this.pactRewardMult;
     this.score += pts;
     return pts;
   }
 
   addGratitude(base: number): number {
-    const amt = Math.max(1, Math.round(base * this.comboMult));
+    const amt = Math.max(1, Math.round(base * this.comboMult * this.pactRewardMult));
     this.gratitude += amt;
     this.gratitudeEarned += amt;
     return amt;
@@ -800,6 +847,8 @@ export class ArenaScene extends Phaser.Scene {
     soundEngine.setMusicStyle(map.music);
     this.clearedMaps = [...(cfg.clearedMaps ?? [])];
     this.allyPool = allyPool(this.clearedMaps);
+    this.activePacts = sanitizePacts(cfg.activePacts);
+    this.earnedMedals = new Set(cfg.earnedMedals ?? []);
     this.applyGroundSkin();
     reseedRandom();
     soundEngine.unlock();
@@ -824,11 +873,19 @@ export class ArenaScene extends Phaser.Scene {
     this.world.buildCityLayout(this.citySeed);
     this.hazard.reset(this.citySeed);
 
-    // Apply permanent Projetos de Bairro meta perks
+    // Apply permanent Projetos de Bairro meta perks (Tier 1 & Tier 2)
     const clinicLv = cfg.metaLevels.solar_clinic ?? 0;
     const magnetLv = cfg.metaLevels.community_magnet ?? 0;
     const seedLv = cfg.metaLevels.civic_seed ?? 0;
     const bikeLv = cfg.metaLevels.express_bike ?? 0;
+    const freeRerollLv = cfg.metaLevels.free_reroll ?? 0;
+    const extraCardLv = cfg.metaLevels.extra_card ?? 0;
+    const startingAllyLv = cfg.metaLevels.starting_ally ?? 0;
+    const cheaperLawsLv = cfg.metaLevels.cheaper_laws ?? 0;
+
+    this.freeRerollsLeft = freeRerollLv;
+    this.levelUpCardCount = 3 + (extraCardLv > 0 ? 1 : 0);
+    this.lawCostMult = Math.max(0.5, 1 - cheaperLawsLv * 0.15);
 
     this.player.setPosition(HALF_WORLD, HALF_WORLD);
     this.player.setAlpha(1).setScale(this.playerBaseScale).setFlipX(false);
@@ -862,7 +919,8 @@ export class ArenaScene extends Phaser.Scene {
     this.hintText = null;
     this.hintTimerMs = 0;
     this.fx.loadHintsSeen();
-    this.reviveToken = startsWithRevive(this.clearedMaps) ? 'ready' : 'locked';
+    this.reviveUsed = false;
+    this.reviveToken = this.noRevivePact ? 'locked' : startsWithRevive(this.clearedMaps) ? 'ready' : 'locked';
     this.maxAllies = allyCapFor(this.clearedMaps);
     this.maxPassiveSlots = passiveSlotsFor(this.clearedMaps);
     this.lastDamageSourcePt = 'Lobistas & Mercenários';
@@ -897,6 +955,7 @@ export class ArenaScene extends Phaser.Scene {
     this.allyDamageMult = 1;
 
     const starter: WeaponId = cfg.startingWeapon && cfg.startingWeapon in WEAPONS_BY_ID ? cfg.startingWeapon : 'solar_pulse';
+    this.startingWeapon = starter;
     this.weaponLevels = { [starter]: 1 };
     this.trailSegs = [];
     this.trailTickMs = 0;
@@ -949,6 +1008,11 @@ export class ArenaScene extends Phaser.Scene {
     this.alerts = [];
     this.newsLog = [];
     this.activeFix = null;
+
+    // Tier-2 meta perk: start the run with 1 ally (respecting ally cap from rewards.ts).
+    if (startingAllyLv > 0 && this.allies.length < this.maxAllies && this.allyPool.length > 0) {
+      this.progression.spawnAlly(this.allyPool[0], HALF_WORLD + 42, HALF_WORLD, true);
+    }
 
     // Map 3: the fire grid and one mining camp per district (after the layout, before the first deeds).
     this.fire.reset();
@@ -1063,8 +1127,9 @@ export class ArenaScene extends Phaser.Scene {
 
     if (this.oleBurstMs > 0) this.oleBurstMs = Math.max(0, this.oleBurstMs - rawDtMs);
     this.timeSurvivedSec += dtSec;
+    if (this.freeMandate && this.timeSurvivedSec >= 300) this.checkMedal('free_mandate_5m');
     this.mandate.advanceThreat(dtSec);
-    this.score += dtSec * 4 * this.comboMult;
+    this.score += dtSec * 4 * this.comboMult * this.pactRewardMult;
 
     if (this.shieldSec > 0) this.shieldSec = Math.max(0, this.shieldSec - dtSec);
     if (this.invulnMs > 0) this.invulnMs = Math.max(0, this.invulnMs - dtMs);

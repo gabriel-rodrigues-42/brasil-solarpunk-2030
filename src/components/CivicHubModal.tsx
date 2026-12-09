@@ -10,11 +10,14 @@ import {
   Plus,
   Building2,
   Lock,
+  Award,
 } from 'lucide-react';
 import { LAWS, type LawId } from '../data/laws';
 import { COSMETICS, REAL_GOOD_DEEDS_IDEAS, type CosmeticDef, type CosmeticId } from '../data/cosmetics';
+import type { MapId } from '../data/maps';
 import { assetUrl } from '../services/assetUrl';
-import { META_UPGRADES, getMetaUpgradeCost, type MetaUpgradeId } from '../data/metaUpgrades';
+import { META_UPGRADES, getMetaUpgradeCost, isMetaUpgradeUnlocked, type MetaUpgradeDef, type MetaUpgradeId } from '../data/metaUpgrades';
+import { MEDALS } from '../data/medals';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { getTodayKey, type PlayerProfile } from '../services/storage';
 import { CosmeticEmblem, GratitudeCrestIcon, HeroPortraitBadge, LawEmblem } from './GameIcons';
@@ -24,6 +27,7 @@ import { UiScale } from './UiScale';
 interface CivicHubModalProps {
   lang: Lang;
   profile: PlayerProfile;
+  clearedMaps: readonly MapId[];
   onClose: () => void;
   onOpenProposalLink: (lawId: LawId) => void;
   onMarkProposalRead: (lawId: LawId) => void;
@@ -32,9 +36,19 @@ interface CivicHubModalProps {
   onBuyMetaUpgrade: (id: MetaUpgradeId) => void;
 }
 
+function formatMedalDate(dateStr: string, lang: Lang): string {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return d.toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'en-US');
+  }
+  return dateStr;
+}
+
 export function CivicHubModal({
   lang,
   profile,
+  clearedMaps,
   onClose,
   onOpenProposalLink,
   onMarkProposalRead,
@@ -42,7 +56,7 @@ export function CivicHubModal({
   onEquipCosmetic,
   onBuyMetaUpgrade,
 }: CivicHubModalProps) {
-  const [tab, setTab] = useState<'proposals' | 'projects' | 'deeds' | 'cosmetics'>('proposals');
+  const [tab, setTab] = useState<'proposals' | 'projects' | 'medals' | 'deeds' | 'cosmetics'>('proposals');
   const [expandedLawId, setExpandedLawId] = useState<LawId | null>(null);
   const [customDeed, setCustomDeed] = useState('');
   const [toast, setToast] = useState<string | null>(null);
@@ -55,6 +69,11 @@ export function CivicHubModal({
 
   const deedsCount = profile.realGoodDeeds.length;
   const readCount = profile.readProposalIds.length;
+  const earnedMedalsCount = MEDALS.filter((m) => Boolean(profile.earnedMedals[m.id])).length;
+  const earnedMedalsBonus = MEDALS.reduce((sum, m) => sum + (profile.earnedMedals[m.id] ? m.gratitudeBonus : 0), 0);
+  const tier1Upgrades = META_UPGRADES.filter((u) => u.tier === 1);
+  const tier2Upgrades = META_UPGRADES.filter((u) => u.tier === 2);
+  const tier2Unlocked = clearedMaps.includes('goiania');
   const todayKey = getTodayKey();
   const loggedCategoriesToday = profile.deedCategoriesByDate[todayKey] ?? [];
   const dailyDeedCapReached = loggedCategoriesToday.length >= 2;
@@ -121,13 +140,14 @@ export function CivicHubModal({
           </div>
         </div>
 
-        {/* 4 Tactile Comic Tabs */}
+        {/* 5 Tactile Comic Tabs */}
         <div className="max-w-2xl mx-auto px-3.5 pb-2.5">
-          <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-[#e3d2a8] p-1 border-2 border-[#0d261e]">
+          <div className="grid grid-cols-5 gap-1 rounded-2xl bg-[#e3d2a8] p-1 border-2 border-[#0d261e]">
             {(
               [
                 ['proposals', lang === 'pt' ? 'Propostas' : 'Policies', `${readCount}/${LAWS.length}`],
                 ['projects', lang === 'pt' ? 'Bairro' : 'Upgrades', null],
+                ['medals', lang === 'pt' ? 'Conquistas' : 'Medals', `${earnedMedalsCount}/${MEDALS.length}`],
                 ['deeds', lang === 'pt' ? 'Ações' : 'Deeds', null],
                 ['cosmetics', lang === 'pt' ? 'Visuais' : 'Skins', null],
               ] as const
@@ -135,15 +155,16 @@ export function CivicHubModal({
               <button
                 key={id}
                 type="button"
+                data-hub-tab={id}
                 onClick={() => setTab(id)}
-                className={`rounded-xl py-1.5 px-1 text-[13px] sm:text-sm font-display leading-tight transition cursor-pointer flex flex-col items-center justify-center min-w-0 ${
+                className={`rounded-xl py-1.5 px-0.5 text-[11px] sm:text-[13px] font-display leading-tight transition cursor-pointer flex flex-col items-center justify-center min-w-0 ${
                   tab === id
                     ? 'bg-[#facc15] text-[#0d261e] border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e]'
                     : 'text-[#214538] hover:text-[#0d261e]'
                 }`}
               >
                 <span className="truncate max-w-full">{label}</span>
-                {sub && <span className="text-[11px] font-black opacity-80 leading-none">{sub}</span>}
+                {sub && <span className="text-[10px] font-black opacity-80 leading-none">{sub}</span>}
               </button>
             ))}
           </div>
@@ -287,9 +308,9 @@ export function CivicHubModal({
             </div>
           )}
 
-          {/* TAB 2: PROJETOS DE BAIRRO */}
+          {/* TAB 2: PROJETOS DE BAIRRO (Tier 1 & Tier 2) */}
           {tab === 'projects' && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div className="comic-stat-box rounded-2xl p-3 flex items-center justify-between gap-3 bg-[#fef3c7]">
                 <div>
                   <div className="font-display text-base text-[#0d261e] flex items-center gap-1.5">
@@ -310,52 +331,183 @@ export function CivicHubModal({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {META_UPGRADES.map((up) => {
-                  const lv = profile.metaLevels[up.id] ?? 0;
-                  const maxed = lv >= up.maxLevel;
-                  const cost = getMetaUpgradeCost(up, lv);
-                  const canBuy = !maxed && profile.metaGratitude >= cost;
+              {/* Tier 1 */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-emerald-900">
+                    {lang === 'pt' ? 'Nível 1 — Base do Bairro' : 'Tier 1 — Neighborhood Basics'}
+                  </h3>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {tier1Upgrades.map((up) => (
+                    <MetaUpgradeCard
+                      key={up.id}
+                      up={up}
+                      lang={lang}
+                      lv={profile.metaLevels[up.id] ?? 0}
+                      metaGratitude={profile.metaGratitude}
+                      unlocked
+                      onBuy={onBuyMetaUpgrade}
+                    />
+                  ))}
+                </div>
+              </div>
 
+              {/* Tier 2 — Visible always, locked until Map 1 (goiania) is cleared */}
+              <div className="space-y-2.5 pt-2 border-t-2 border-dashed border-[#0d261e]/20">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-amber-900 inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                    <span>{lang === 'pt' ? 'Nível 2 — Projetos Avançados' : 'Tier 2 — Advanced Projects'}</span>
+                  </h3>
+                  {!tier2Unlocked && (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#e3d2a8] border border-[#0d261e]/40 px-2 py-0.5 text-[11px] font-black text-[#3b5248]">
+                      <Lock className="w-3 h-3" />
+                      {lang === 'pt' ? 'Bloqueado' : 'Locked'}
+                    </span>
+                  )}
+                </div>
+
+                {!tier2Unlocked && (
+                  <div className="rounded-2xl border-2 border-dashed border-[#0d261e]/55 bg-[#efe4c8] px-3 py-2 flex items-center gap-2 text-xs sm:text-sm font-black text-[#1d3e31]">
+                    <Lock className="w-4 h-4 text-amber-800 shrink-0" />
+                    <span>
+                      {lang === 'pt'
+                        ? 'Vença a Prefeitura (Mapa 1) para liberar'
+                        : 'Clear City Hall (Map 1) to unlock'}
+                    </span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {tier2Upgrades.map((up) => (
+                    <MetaUpgradeCard
+                      key={up.id}
+                      up={up}
+                      lang={lang}
+                      lv={profile.metaLevels[up.id] ?? 0}
+                      metaGratitude={profile.metaGratitude}
+                      unlocked={isMetaUpgradeUnlocked(up, clearedMaps)}
+                      onBuy={onBuyMetaUpgrade}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: MURAL DE CONQUISTAS (Medals) */}
+          {tab === 'medals' && (
+            <div className="space-y-3">
+              <div className="comic-stat-box rounded-2xl p-3 bg-[#fef3c7] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-display text-base text-[#0d261e] flex items-center gap-1.5">
+                    <Award className="w-4 h-4 text-amber-700" />
+                    <span>{lang === 'pt' ? 'Mural de Conquistas' : 'Medal Wall'}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="rounded-lg bg-emerald-200 border-2 border-[#0d261e] px-2 py-0.5 text-xs font-black text-[#0d261e] tabular-nums">
+                      {earnedMedalsCount}/{MEDALS.length}
+                    </span>
+                    <span className="rounded-lg bg-white border-2 border-[#0d261e] px-2 py-0.5 text-xs font-black text-amber-800 inline-flex items-center gap-0.5 tabular-nums">
+                      <GratitudeCrestIcon className="w-3.5 h-3.5" />+{earnedMedalsBonus}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs sm:text-[13px] font-bold text-[#274e3f] leading-snug">
+                  {lang === 'pt'
+                    ? 'Cada medalha conquistada dá um bônus único de Gratidão para o seu fundo de Projetos de Bairro!'
+                    : 'Every earned medal grants a one-off Gratitude bonus to your Neighborhood Projects fund!'}
+                </p>
+                <div className="h-2.5 w-full rounded-full bg-[#0d261e]/15 border border-[#0d261e] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-lime-400 to-amber-400 transition-all duration-300"
+                    style={{ width: `${Math.round((earnedMedalsCount / MEDALS.length) * 100)}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {MEDALS.map((m) => {
+                  const dateEarned = profile.earnedMedals[m.id];
+                  const earned = Boolean(dateEarned);
                   return (
                     <div
-                      key={up.id}
-                      className="comic-stat-box rounded-2xl p-3.5 flex flex-col justify-between gap-3 bg-[#fffdf7]"
+                      key={m.id}
+                      data-medal-card={m.id}
+                      data-earned={earned ? 'true' : 'false'}
+                      className={`rounded-2xl border-[2.5px] p-3 flex flex-col justify-between gap-2 transition ${
+                        earned
+                          ? 'border-[#0d261e] bg-gradient-to-b from-[#fffef7] to-[#fef3c7] shadow-[0_3px_0_#0d261e]'
+                          : 'border-[#0d261e]/45 bg-[#e7dac0]/90 opacity-85'
+                      }`}
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <h3 className="font-display text-base text-[#0d261e]">{tText(up.name, lang)}</h3>
-                          <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-emerald-200 border-2 border-[#0d261e] text-[#0d261e] tabular-nums">
-                            {lv}/{up.maxLevel}
-                          </span>
+                      <div className="flex flex-col items-center text-center gap-1.5">
+                        {/* Vector/CSS Ribbon Medal Badge */}
+                        <div className="relative my-0.5">
+                          <div
+                            className={`w-14 h-14 rounded-full border-[3px] grid place-items-center shadow-[0_3px_0_#0d261e] ${
+                              earned
+                                ? `border-[#0d261e] bg-gradient-to-br ${m.accent}`
+                                : 'border-[#0d261e]/45 bg-[#d5c6a5] grayscale'
+                            }`}
+                          >
+                            <div
+                              className={`w-10 h-10 rounded-full border-2 grid place-items-center text-2xl leading-none ${
+                                earned
+                                  ? 'border-white/75 bg-white/30'
+                                  : 'border-[#0d261e]/20 bg-white/25 opacity-60'
+                              }`}
+                              aria-hidden
+                            >
+                              {m.icon}
+                            </div>
+                          </div>
+                          {!earned && (
+                            <span
+                              aria-hidden
+                              className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#0d261e] text-[#fde047] grid place-items-center border border-[#fffaf0]"
+                            >
+                              <Lock className="w-3 h-3" />
+                            </span>
+                          )}
                         </div>
-                        <p className="text-sm font-semibold text-[#234d3e] leading-snug">
-                          {tText(up.description, lang)}
+
+                        <h4
+                          className={`font-display text-sm leading-tight ${
+                            earned ? 'text-[#0d261e]' : 'text-[#394f46]'
+                          }`}
+                        >
+                          {tText(m.name, lang)}
+                        </h4>
+                        <p
+                          className={`text-[11px] font-bold leading-snug ${
+                            earned ? 'text-[#234d3e]' : 'text-[#4e635b]'
+                          }`}
+                        >
+                          {tText(m.condition, lang)}
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={!canBuy}
-                        onClick={() => onBuyMetaUpgrade(up.id)}
-                        className={`w-full rounded-xl py-2 text-sm font-display inline-flex items-center justify-center gap-1.5 ${
-                          maxed
-                            ? 'bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] cursor-default'
-                            : canBuy
-                              ? 'comic-btn-gold cursor-pointer'
-                              : 'bg-[#e3d2a8] text-[#5c6d65] border-2 border-[#0d261e]/35 cursor-not-allowed'
-                        }`}
-                      >
-                        {maxed ? (
-                          <span>{lang === 'pt' ? 'Nível Máximo ✓' : 'Max Level ✓'}</span>
-                        ) : (
-                          <>
-                            <span>{lang === 'pt' ? 'Melhorar' : 'Upgrade'}</span>
-                            <GratitudeCrestIcon className="w-3.5 h-3.5" />
-                            <span>{cost}</span>
-                          </>
-                        )}
-                      </button>
+                      <div className="pt-1.5 border-t border-dashed border-[#0d261e]/20 flex items-center justify-between gap-1 text-[10px] font-black">
+                        <span
+                          className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 border tabular-nums ${
+                            earned
+                              ? 'bg-emerald-200 border-[#0d261e] text-[#0d261e]'
+                              : 'bg-[#dfd2b4] border-[#0d261e]/30 text-[#52655d]'
+                          }`}
+                        >
+                          <GratitudeCrestIcon className="w-3 h-3" />+{m.gratitudeBonus}
+                          {earned && ' ✓'}
+                        </span>
+                        <span className={`tabular-nums truncate ${earned ? 'text-emerald-900' : 'text-[#5b6f67]'}`}>
+                          {earned && dateEarned
+                            ? formatMedalDate(dateEarned, lang)
+                            : lang === 'pt'
+                              ? 'Bloqueada'
+                              : 'Locked'}
+                        </span>
+                      </div>
                     </div>
                   );
                 })}
@@ -460,7 +612,7 @@ export function CivicHubModal({
           {tab === 'cosmetics' && (
             <div className="grid grid-cols-2 gap-2.5">
               {COSMETICS.map((cos) => {
-                const mapLocked = Boolean(cos.requiresMap && !profile.clearedMaps.includes(cos.requiresMap as never));
+                const mapLocked = Boolean(cos.requiresMap && !clearedMaps.includes(cos.requiresMap as MapId));
                 const unlocked = deedsCount >= cos.requiredDeeds && !mapLocked;
                 const equipped = profile.equippedCosmetic === cos.id;
                 return (
@@ -529,6 +681,98 @@ export function CivicHubModal({
         </div>
       </div>
       </UiScale>
+    </div>
+  );
+}
+
+/** Single permanent upgrade card (used by both Tier 1 and Tier 2 in Projetos de Bairro). */
+function MetaUpgradeCard({
+  up,
+  lang,
+  lv,
+  metaGratitude,
+  unlocked,
+  onBuy,
+}: {
+  up: MetaUpgradeDef;
+  lang: Lang;
+  lv: number;
+  metaGratitude: number;
+  unlocked: boolean;
+  onBuy: (id: MetaUpgradeId) => void;
+}) {
+  const maxed = lv >= up.maxLevel;
+  const cost = getMetaUpgradeCost(up, lv);
+  const canBuy = unlocked && !maxed && metaGratitude >= cost;
+
+  return (
+    <div
+      data-meta-upgrade={up.id}
+      data-tier={up.tier}
+      data-unlocked={unlocked ? 'true' : 'false'}
+      className={`rounded-2xl border-[2.5px] p-3.5 flex flex-col justify-between gap-3 transition ${
+        unlocked
+          ? up.tier === 2
+            ? 'border-[#0d261e] bg-gradient-to-b from-[#fffef8] to-[#fef9e2] shadow-[0_3px_0_#0d261e]'
+            : 'comic-stat-box bg-[#fffdf7]'
+          : 'border-[#0d261e]/40 bg-[#e7dac0]/85 opacity-80'
+      }`}
+    >
+      <div>
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <h4 className={`font-display text-base leading-tight ${unlocked ? 'text-[#0d261e]' : 'text-[#42584f]'}`}>
+            {tText(up.name, lang)}
+          </h4>
+          {unlocked ? (
+            <span
+              className={`text-xs font-black px-2 py-0.5 rounded-lg border-2 border-[#0d261e] text-[#0d261e] tabular-nums shrink-0 ${
+                up.tier === 2 ? 'bg-[#fde047]' : 'bg-emerald-200'
+              }`}
+            >
+              {lv}/{up.maxLevel}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-0.5 text-xs font-black px-2 py-0.5 rounded-lg bg-[#d8c8a2] border border-[#0d261e]/35 text-[#4c5f57] shrink-0">
+              <Lock className="w-3 h-3" />
+            </span>
+          )}
+        </div>
+        <p className={`text-sm font-semibold leading-snug ${unlocked ? 'text-[#234d3e]' : 'text-[#4e625a]'}`}>
+          {tText(up.description, lang)}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        disabled={!canBuy}
+        onClick={() => onBuy(up.id)}
+        className={`w-full rounded-xl py-2 text-sm font-display inline-flex items-center justify-center gap-1.5 ${
+          !unlocked
+            ? 'bg-[#d8c8a2] text-[#4c5f57] border-2 border-[#0d261e]/35 cursor-not-allowed'
+            : maxed
+              ? 'bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] cursor-default'
+              : canBuy
+                ? 'comic-btn-gold cursor-pointer'
+                : 'bg-[#e3d2a8] text-[#5c6d65] border-2 border-[#0d261e]/35 cursor-not-allowed'
+        }`}
+      >
+        {!unlocked ? (
+          <>
+            <Lock className="w-3.5 h-3.5" />
+            <span>{lang === 'pt' ? 'Bloqueado' : 'Locked'}</span>
+            <GratitudeCrestIcon className="w-3.5 h-3.5 opacity-60" />
+            <span className="opacity-75">{cost}</span>
+          </>
+        ) : maxed ? (
+          <span>{lang === 'pt' ? 'Nível Máximo ✓' : 'Max Level ✓'}</span>
+        ) : (
+          <>
+            <span>{lang === 'pt' ? 'Melhorar' : 'Upgrade'}</span>
+            <GratitudeCrestIcon className="w-3.5 h-3.5" />
+            <span>{cost}</span>
+          </>
+        )}
+      </button>
     </div>
   );
 }

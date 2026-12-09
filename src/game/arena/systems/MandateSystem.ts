@@ -216,7 +216,7 @@ export class MandateSystem {
       this.s.playerSys.triggerPose('victory', 950);
       this.addSolarpunkProgress(8, hx, hy, 560, false);
       const doneCount = this.completedDistrictCount();
-      if (doneCount >= 2 && this.s.reviveToken === 'locked') {
+      if (doneCount >= 2 && this.s.reviveToken === 'locked' && !this.s.noRevivePact) {
         this.s.reviveToken = 'ready';
         this.s.time.delayedCall(2600, () => {
           if (!this.s.running) return;
@@ -349,6 +349,7 @@ export class MandateSystem {
         this.s.hotspots.splice(i, 1);
 
         this.s.problemsFixed++;
+        if (this.s.problemsFixed >= 20) this.s.checkMedal('fixes_20');
         this.s.stepComboUp();
         if (def.drainsFlood) this.s.hazard.drainAround(hx, hy, true);
         if (def.fireEffect) this.s.fire.onDeedDone(def.fireEffect, h);
@@ -377,7 +378,7 @@ export class MandateSystem {
 
         this.s.fx.spawnRing(hx, hy, 185, 0xfacc15, 480);
         this.s.fx.spawnDebrisBurst(hx, hy, 0xfde047, 10, 175);
-        const shownGrat = Math.round(totalGratitude * this.s.comboMult);
+        const shownGrat = Math.round(totalGratitude * this.s.comboMult * this.s.pactRewardMult);
         this.s.fx.spawnFloatingText(
           hx,
           hy - 26,

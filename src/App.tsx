@@ -3,7 +3,7 @@ import { KeyCap, isTypingTarget } from './components/KeyCap';
 import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
 import { Trophy, ArrowRight } from 'lucide-react';
-import { MAP_REWARDS, resolveStarterWeapon, type RewardChip, type StarterWeaponId } from './data/rewards';
+import { MAP_REWARDS, STARTER_WEAPONS, isStarterWeaponId, resolveStarterWeapon, type RewardChip, type StarterWeaponId } from './data/rewards';
 import { useUiScale, type UiSize } from './services/uiScale';
 import { gameBus } from './game/eventBus';
 import type {
@@ -14,6 +14,7 @@ import type {
 import { getTodayKey, loadProfile, saveProfile, type PlayerProfile } from './services/storage';
 import { soundEngine } from './services/audio';
 import { haptics } from './services/haptics';
+import { track } from './services/analytics';
 import { TitleScreen } from './components/TitleScreen';
 import { getMap, ENDING_PANELS, type MapId } from './data/maps';
 import { recordRun, syncPending } from './services/runHistory';
@@ -21,7 +22,9 @@ import { HeroPortraitBadge } from './components/GameIcons';
 import { LAWS_BY_ID, type LawId } from './data/laws';
 import type { WeaponId } from './data/weapons';
 import type { CosmeticId } from './data/cosmetics';
-import { META_UPGRADES, getMetaUpgradeCost, type MetaUpgradeId } from './data/metaUpgrades';
+import { META_UPGRADES, getMetaUpgradeCost, isMetaUpgradeUnlocked, type MetaUpgradeId } from './data/metaUpgrades';
+import { MEDALS_BY_ID, type MedalDef, type MedalId } from './data/medals';
+import { crownsText, pactBonusPct, type PactId } from './data/pacts';
 import { getDailyCitySeed, parseChallengeFromUrl } from './data/dailyCities';
 
 const GameHud = lazy(() => import('./components/GameHud').then((m) => ({ default: m.GameHud })));
@@ -110,18 +113,96 @@ export function App() {
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
 
+  // Medal toast queue (compact in-run banner in GameHud) + atomic refs so medals never double-award.
+  const [medalToast, setMedalToast] = useState<MedalDef | null>(null);
+  const medalToastQueueRef = useRef<MedalDef[]>([]);
+  const medalToastTimerRef = useRef<number | null>(null);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  const earnedMedalsRef = useRef<Set<MedalId>>(new Set(Object.keys(profile.earnedMedals) as MedalId[]));
+
+  const pumpMedalToast = useCallback(() => {
+    if (medalToastTimerRef.current !== null) return;
+    const next = medalToastQueueRef.current.shift() ?? null;
+    setMedalToast(next);
+    if (!next) return;
+    medalToastTimerRef.current = window.setTimeout(() => {
+      medalToastTimerRef.current = null;
+      pumpMedalToast();
+    }, 3800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (medalToastTimerRef.current !== null) window.clearTimeout(medalToastTimerRef.current);
+    };
+  }, []);
+
   // Upload any runs saved while offline.
   useEffect(() => {
     void syncPending();
   }, []);
 
-  const updateProfile = (updater: (prev: PlayerProfile) => PlayerProfile) => {
+  const updateProfile = useCallback((updater: (prev: PlayerProfile) => PlayerProfile) => {
     setProfile((prev) => {
       const next = updater(prev);
+      profileRef.current = next;
       saveProfile(next);
       return next;
     });
-  };
+  }, []);
+
+  const grantMedal = useCallback(
+    (id: MedalId, mapOrder: number) => {
+      if (earnedMedalsRef.current.has(id)) return;
+      earnedMedalsRef.current.add(id);
+      const def = MEDALS_BY_ID[id];
+      const today = getTodayKey();
+      updateProfile((prev) => {
+        if (prev.earnedMedals[id]) return prev;
+        return {
+          ...prev,
+          earnedMedals: { ...prev.earnedMedals, [id]: today },
+          metaGratitude: prev.metaGratitude + def.gratitudeBonus,
+        };
+      });
+      track('medal_earned', { id, map: mapOrder, bonus: def.gratitudeBonus });
+      medalToastQueueRef.current.push(def);
+      pumpMedalToast();
+    },
+    [pumpMedalToast, updateProfile],
+  );
+
+  const evaluateClearAndEndMedals = useCallback(
+    (runSummary: RunSummary, isClear: boolean) => {
+      const mapOrder = getMap(runSummary.mapId).order;
+      if (isClear) {
+        grantMedal(`clear_${runSummary.mapId}` as MedalId, mapOrder);
+        if (!runSummary.reviveUsed) grantMedal('no_revive_clear', mapOrder);
+        if (runSummary.activePacts.length >= 3) grantMedal('pacts_3_clear', mapOrder);
+        const starter = runSummary.startingWeapon;
+        if (isStarterWeaponId(starter)) {
+          const prevWon = profileRef.current.wonStarterWeapons;
+          const nextWon = prevWon.includes(starter) ? prevWon : [...prevWon, starter];
+          if (nextWon !== prevWon) {
+            updateProfile((prev) =>
+              prev.wonStarterWeapons.includes(starter)
+                ? prev
+                : { ...prev, wonStarterWeapons: [...prev.wonStarterWeapons, starter] },
+            );
+          }
+          if (STARTER_WEAPONS.every((w) => nextWon.includes(w.id))) {
+            grantMedal('win_all_kits', mapOrder);
+          }
+        }
+      }
+      if (runSummary.freeMandate && runSummary.timeSurvivedSec >= 300) grantMedal('free_mandate_5m', mapOrder);
+      if (runSummary.lawsPassed.length >= 4) grantMedal('laws_4', mapOrder);
+      if (runSummary.problemsFixed >= 20) grantMedal('fixes_20', mapOrder);
+      if (runSummary.arsenal.filter((a) => a.evolved).length >= 3) grantMedal('evolve_3', mapOrder);
+    },
+    [grantMedal, updateProfile],
+  );
 
   const resolveTargetMapId = useCallback((selected: MapId): MapId => {
     const devMap = import.meta.env.DEV ? new URLSearchParams(location.search).get('map') : null;
@@ -177,22 +258,29 @@ export function App() {
         }
       }),
       gameBus.on('modal:choice', (payload) => setChoice(payload)),
+      gameBus.on('medal:earned', ({ id, mapOrder }) => grantMedal(id, mapOrder)),
       gameBus.on('modal:victory', (vic) => {
         setVictorySummary(vic);
-        // Clearing a map unlocks the next one and makes it the default Play target.
+        // Clearing a map unlocks the next one, saves hard-mode crowns (best), and awards clear medals.
+        const earnedCrowns = vic.activePacts.length;
         updateProfile((prev) => {
           const first = !prev.clearedMaps.includes(vic.mapId);
           const reward = MAP_REWARDS[vic.mapId];
           setVictoryRewards(first ? reward.chips : []);
           const clearedMaps = first ? [...prev.clearedMaps, vic.mapId] : prev.clearedMaps;
           const next = getMap(vic.mapId).nextMap;
+          const prevCrowns = prev.mapCrowns[vic.mapId] ?? 0;
+          const mapCrowns =
+            earnedCrowns > prevCrowns ? { ...prev.mapCrowns, [vic.mapId]: earnedCrowns } : prev.mapCrowns;
           return {
             ...prev,
             clearedMaps,
             selectedMap: next ?? prev.selectedMap,
             metaGratitude: prev.metaGratitude + (first ? reward.gratitude : 0),
+            mapCrowns,
           };
         });
+        evaluateClearAndEndMedals(vic, true);
       }),
       gameBus.on('run:gameover', (runSummary) => {
         setChoice(null);
@@ -205,17 +293,26 @@ export function App() {
           window.setTimeout(() => setAutoStart((n) => n + 1), 0);
         }
         recordRun(runSummary, runSummary.mapId);
-        updateProfile((prev) => ({
-          ...prev,
-          bestScore: Math.max(prev.bestScore, runSummary.score),
-          bestSolarpunkPct: Math.max(prev.bestSolarpunkPct, Math.round(runSummary.solarpunkPct)),
-          totalProblemsFixed: prev.totalProblemsFixed + runSummary.problemsFixed,
-          metaGratitude: prev.metaGratitude + runSummary.metaGratitudeAwarded,
-        }));
+        const clearedThisRun = runSummary.isVictoryEnd || runSummary.reachedSolarpunk100;
+        const earnedCrowns = clearedThisRun ? runSummary.activePacts.length : 0;
+        updateProfile((prev) => {
+          const prevCrowns = prev.mapCrowns[runSummary.mapId] ?? 0;
+          const mapCrowns =
+            earnedCrowns > prevCrowns ? { ...prev.mapCrowns, [runSummary.mapId]: earnedCrowns } : prev.mapCrowns;
+          return {
+            ...prev,
+            bestScore: Math.max(prev.bestScore, runSummary.score),
+            bestSolarpunkPct: Math.max(prev.bestSolarpunkPct, Math.round(runSummary.solarpunkPct)),
+            totalProblemsFixed: prev.totalProblemsFixed + runSummary.problemsFixed,
+            metaGratitude: prev.metaGratitude + runSummary.metaGratitudeAwarded,
+            mapCrowns,
+          };
+        });
+        evaluateClearAndEndMedals(runSummary, clearedThisRun);
       }),
     ];
     return () => unsubs.forEach((u) => u());
-  }, []);
+  }, [evaluateClearAndEndMedals, grantMedal, updateProfile]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -248,23 +345,29 @@ export function App() {
     setSummary(null);
     setPaused(false);
     setScreen('playing');
+    const curProfile = profileRef.current;
     // Dev/bot only: `?map=<id>` plays any map regardless of unlocks.
-    const map = getMap(resolveTargetMapId(profile.selectedMap));
+    const map = getMap(resolveTargetMapId(curProfile.selectedMap));
     const isMap1 = map.id === 'goiania';
+    const activePacts = effectiveClearedMaps.includes(map.id)
+      ? curProfile.selectedPactsByMap[map.id] ?? []
+      : [];
     const startConfig: StartRunConfig = {
       mapId: map.id,
       clearedMaps: effectiveClearedMaps,
-      cosmetic: profile.equippedCosmetic,
-      lang: profile.lang,
+      cosmetic: curProfile.equippedCosmetic,
+      lang: curProfile.lang,
       // Map 1 hosts the "city of the day"; later maps have their own city.
       citySlug: isMap1 ? city.slug : map.id,
       cityName: isMap1 ? city.name : map.cityName,
       citySeed: isMap1 ? citySeed : citySeed + map.order * 7919,
-      reduceShake: profile.reduceShake,
-      autoUpgrade: profile.autoUpgrade,
-      metaLevels: profile.metaLevels,
-      freeMandate: profile.freeMandate && effectiveClearedMaps.includes('congress'),
+      reduceShake: curProfile.reduceShake,
+      autoUpgrade: curProfile.autoUpgrade,
+      metaLevels: curProfile.metaLevels,
+      freeMandate: curProfile.freeMandate && effectiveClearedMaps.includes('congress'),
       startingWeapon: effectiveStarter,
+      activePacts,
+      earnedMedals: [...earnedMedalsRef.current],
     };
     if (sceneReadyRef.current) {
       gameBus.emit('cmd:start', startConfig);
@@ -416,6 +519,7 @@ export function App() {
   const handleBuyMetaUpgrade = (id: MetaUpgradeId) => {
     const def = META_UPGRADES.find((u) => u.id === id);
     if (!def) return;
+    if (!isMetaUpgradeUnlocked(def, effectiveClearedMaps)) return;
     const curLv = profile.metaLevels[id] ?? 0;
     if (curLv >= def.maxLevel) return;
     const cost = getMetaUpgradeCost(def, curLv);
@@ -431,6 +535,20 @@ export function App() {
         [id]: curLv + 1,
       },
     }));
+  };
+
+  const handleTogglePact = (mapId: MapId, pactId: PactId) => {
+    if (!effectiveClearedMaps.includes(mapId)) return;
+    soundEngine.playUiClick();
+    haptics.trigger('tap');
+    updateProfile((prev) => {
+      const cur = prev.selectedPactsByMap[mapId] ?? [];
+      const next = cur.includes(pactId) ? cur.filter((p) => p !== pactId) : [...cur, pactId];
+      const selectedPactsByMap = { ...prev.selectedPactsByMap };
+      if (next.length > 0) selectedPactsByMap[mapId] = next;
+      else delete selectedPactsByMap[mapId];
+      return { ...prev, selectedPactsByMap };
+    });
   };
 
   const handleEquipCosmetic = (id: CosmeticId) => {
@@ -476,6 +594,7 @@ export function App() {
             haptics.trigger('tap');
             updateProfile((prev) => ({ ...prev, selectedStarter: id }));
           }}
+          onTogglePact={handleTogglePact}
           onOpenHistory={() => {
             haptics.trigger('tap');
             setHistoryOpen(true);
@@ -510,6 +629,7 @@ export function App() {
           onToggleAutoUpgrade={toggleAutoUpgrade}
           compactNotifs={profile.compactNotifs}
           showSkillLabels={profile.runsStarted <= 3}
+          medalToast={medalToast}
         />
       )}
 
@@ -561,6 +681,16 @@ export function App() {
                 <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">
                   {getMap(victorySummary.mapId).victoryLine[profile.lang].replace('{city}', victorySummary.cityName)}
                 </div>
+                {victorySummary.activePacts.length > 0 && (
+                  <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-xl bg-rose-950 border-2 border-[#0d261e] px-2.5 py-0.5 text-xs font-black text-[#fde047]">
+                    <span>{crownsText(victorySummary.activePacts.length)}</span>
+                    <span>
+                      {profile.lang === 'pt'
+                        ? `Mandato Difícil (+${pactBonusPct(victorySummary.activePacts)}%)`
+                        : `Hard Mandate (+${pactBonusPct(victorySummary.activePacts)}%)`}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
             {victorySummary.mapId === 'congress' && (
@@ -748,6 +878,7 @@ export function App() {
         <CivicHubModal
           lang={profile.lang}
           profile={profile}
+          clearedMaps={effectiveClearedMaps}
           onClose={() => setCivicHubOpen(false)}
           onOpenProposalLink={handleOpenProposalLink}
           onMarkProposalRead={handleMarkProposalRead}

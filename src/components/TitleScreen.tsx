@@ -9,6 +9,7 @@ import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
 import { MAPS, MAP_LADDER, isMapUnlocked, type MapId } from '../data/maps';
 import { STARTER_WEAPONS, isStarterWeaponUnlocked, type StarterWeaponId } from '../data/rewards';
+import { PACTS, crownsText, pactBonusPct, type PactId } from '../data/pacts';
 import { WEAPONS_BY_ID } from '../data/weapons';
 import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon, WeaponEmblem } from './GameIcons';
 import { assetUrl } from '../services/assetUrl';
@@ -32,6 +33,7 @@ interface TitleScreenProps {
   clearedMaps: readonly MapId[];
   selectedStarter: StarterWeaponId;
   onSelectStarter: (id: StarterWeaponId) => void;
+  onTogglePact: (mapId: MapId, pactId: PactId) => void;
   onToggleFreeMandate: () => void;
   onHeroLoad?: () => void;
 }
@@ -99,6 +101,7 @@ export function TitleScreen({
   clearedMaps,
   selectedStarter,
   onSelectStarter,
+  onTogglePact,
   onToggleFreeMandate,
   onHeroLoad,
 }: TitleScreenProps) {
@@ -229,39 +232,121 @@ export function TitleScreen({
     </div>
   );
 
-  // One map chip with arrows instead of four cards (only once Map 1 is cleared). Phones and desktop.
+  // One map chip with arrows (once Map 1 is cleared) + Hard-Mode pacts & crowns on cleared map cards.
+  const isSelectedMapCleared = clearedMaps.includes(selectedMapDef.id);
+  const selectedMapCrowns = profile.mapCrowns[selectedMapDef.id] ?? 0;
+  const selectedMapPacts = isSelectedMapCleared ? profile.selectedPactsByMap[selectedMapDef.id] ?? [] : [];
+  const selectedBonusPct = pactBonusPct(selectedMapPacts);
+
   const mapChip = (
     <>
-    {openMaps.length > 1 && (
-      <div className="flex items-stretch gap-1.5">
-        <button
-          type="button"
-          onClick={() => cycleMap(-1)}
-          aria-label={lang === 'pt' ? 'Mapa anterior' : 'Previous map'}
-          className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
-        <div
-          style={{ backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.9), rgba(13,38,30,0.35)), url(${selectedMapDef.card})` }}
-          className="flex-1 min-w-0 rounded-xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-3 py-1.5"
-        >
-          <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a] leading-none">
-            {lang === 'pt' ? 'Mapa' : 'Map'} {selectedMapDef.order}
-            {clearedMaps.includes(selectedMapDef.id) ? ' ★' : ''} • {openMaps.indexOf(selectedMapDef.id) + 1}/{openMaps.length}
+      {(openMaps.length > 1 || isSelectedMapCleared) && (
+        <div className="space-y-1.5">
+          <div className="flex items-stretch gap-1.5">
+            {openMaps.length > 1 && (
+              <button
+                type="button"
+                onClick={() => cycleMap(-1)}
+                aria-label={lang === 'pt' ? 'Mapa anterior' : 'Previous map'}
+                className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+            <div
+              data-map-card={selectedMapDef.id}
+              data-crowns={selectedMapCrowns}
+              style={{ backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.92), rgba(13,38,30,0.38)), url(${selectedMapDef.card})` }}
+              className="flex-1 min-w-0 rounded-xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-3 py-1.5 flex items-center justify-between gap-2"
+            >
+              <div className="min-w-0">
+                <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a] leading-none">
+                  {lang === 'pt' ? 'Mapa' : 'Map'} {selectedMapDef.order}
+                  {isSelectedMapCleared && selectedMapCrowns === 0 ? ' ✓' : ''}
+                  {openMaps.length > 1 ? ` • ${openMaps.indexOf(selectedMapDef.id) + 1}/${openMaps.length}` : ''}
+                </div>
+                <div className="font-display text-base leading-tight text-white truncate">{selectedMapDef.mandate[lang]}</div>
+              </div>
+              {selectedMapCrowns > 0 && (
+                <span
+                  data-map-crowns={selectedMapCrowns}
+                  title={
+                    lang === 'pt'
+                      ? `Mandato Difícil concluído com ${selectedMapCrowns}/3 pactos`
+                      : `Hard Mandate cleared with ${selectedMapCrowns}/3 pacts`
+                  }
+                  className="shrink-0 rounded-lg bg-[#0d261e]/90 border-2 border-[#fde047] px-2 py-0.5 text-sm font-black tracking-wider text-[#fde047] leading-none shadow-[0_2px_0_#0d261e]"
+                >
+                  {crownsText(selectedMapCrowns)}
+                </span>
+              )}
+            </div>
+            {openMaps.length > 1 && (
+              <button
+                type="button"
+                onClick={() => cycleMap(1)}
+                aria-label={lang === 'pt' ? 'Próximo mapa' : 'Next map'}
+                className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
           </div>
-          <div className="font-display text-base leading-tight text-white truncate">{selectedMapDef.mandate[lang]}</div>
+
+          {/* Compact Hard-Mode Pacts toggle panel — shown once this map is cleared */}
+          {isSelectedMapCleared && (
+            <div
+              data-pact-panel={selectedMapDef.id}
+              className="rounded-xl border-[2.5px] border-[#0d261e] bg-[#fffaf0]/95 shadow-[0_2.5px_0_#0d261e] px-2 py-1.5 space-y-1"
+            >
+              <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider leading-none">
+                <span className="inline-flex items-center gap-1 text-rose-800">
+                  <span aria-hidden>⚔️</span>
+                  <span>{lang === 'pt' ? 'Mandato Difícil' : 'Hard Mandate'}</span>
+                </span>
+                <span
+                  className={`rounded-md px-1.5 py-[2px] text-[10px] font-black tabular-nums ${
+                    selectedBonusPct > 0
+                      ? 'bg-rose-700 text-[#fde047] border border-[#0d261e]'
+                      : 'text-[#3a5449]'
+                  }`}
+                >
+                  {selectedBonusPct > 0
+                    ? `${crownsText(selectedMapPacts.length)} +${selectedBonusPct}% ${lang === 'pt' ? 'pts & ✦' : 'score & ✦'}`
+                    : lang === 'pt'
+                      ? '0/3 pactos'
+                      : '0/3 pacts'}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {PACTS.map((pact) => {
+                  const active = selectedMapPacts.includes(pact.id);
+                  return (
+                    <button
+                      key={pact.id}
+                      type="button"
+                      data-pact-toggle={pact.id}
+                      aria-pressed={active}
+                      title={tText(pact.description, lang)}
+                      onClick={() => onTogglePact(selectedMapDef.id, pact.id)}
+                      className={`rounded-lg border-2 px-1 py-1 text-[10px] font-black leading-tight flex items-center justify-center gap-1 transition cursor-pointer ${
+                        active
+                          ? 'border-[#0d261e] bg-rose-600 text-white shadow-[0_2px_0_#0d261e]'
+                          : 'border-[#0d261e]/45 bg-[#f4ebd4] text-[#1e3d31] hover:bg-[#fef3c7]'
+                      }`}
+                    >
+                      <span aria-hidden className="text-xs leading-none shrink-0">
+                        {pact.icon}
+                      </span>
+                      <span className="truncate">{tText(pact.shortLabel, lang)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={() => cycleMap(1)}
-          aria-label={lang === 'pt' ? 'Próximo mapa' : 'Next map'}
-          className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
-        >
-          <ChevronRight className="w-5 h-5" />
-        </button>
-      </div>
-    )}
+      )}
     </>
   );
 
@@ -330,7 +415,7 @@ export function TitleScreen({
   );
 
   const actionDock = (
-    <div className="animate-dock-up space-y-2.5 lg:space-y-3 w-full">
+    <div className="animate-dock-up space-y-2 lg:space-y-2.5 w-full">
       {/* Friend Challenge Comic Stamp (?desafio=...) */}
       {challenge && (
         <div className="comic-panel rounded-2xl px-3.5 py-2 text-center">
@@ -356,40 +441,40 @@ export function TitleScreen({
       <button
         type="button"
         onClick={onPlay}
-        className="w-full comic-btn-gold btn-shine animate-cta-pulse rounded-2xl py-3.5 lg:py-4 px-6 font-display text-2xl lg:text-3xl tracking-wide inline-flex items-center justify-center gap-2.5 cursor-pointer"
+        className="w-full comic-btn-gold btn-shine animate-cta-pulse rounded-2xl py-3 lg:py-3.5 px-6 font-display text-2xl lg:text-3xl tracking-wide inline-flex items-center justify-center gap-2.5 cursor-pointer"
       >
         <Play className="w-6 h-6 lg:w-7 lg:h-7 fill-[#0d261e]" />
         <span>{tText(UI_STRINGS.play, lang)}</span>
         <KeyCap className="ml-1">Enter</KeyCap>
       </button>
 
-      {/* Secondary Tactile Sunlit Cream Comic Buttons */}
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* Secondary Tactile Sunlit Cream Comic Buttons — single 3-column row so everything stays above the 900px fold */}
+      <div className="grid grid-cols-3 gap-2">
         <button
           type="button"
           onClick={onOpenCivicHub}
-          className="comic-btn-cream rounded-2xl py-2.5 lg:py-3 px-2 lg:px-4 font-display text-[13px] sm:text-sm lg:text-base inline-flex items-center justify-center gap-1.5 lg:gap-2 cursor-pointer"
+          className="comic-btn-cream rounded-2xl py-2 lg:py-2.5 px-2 font-display text-[12px] lg:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
         >
-          <HudActionComicIcon kind="law" className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 shrink-0" />
-          <span className="whitespace-nowrap">{tText(UI_STRINGS.civicHub, lang)}</span>
+          <HudActionComicIcon kind="law" className="w-5 h-5 lg:w-6 lg:h-6 shrink-0" />
+          <span className="truncate">{tText(UI_STRINGS.civicHub, lang)}</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenHowToPlay}
-          className="comic-btn-cream rounded-2xl py-2.5 lg:py-3 px-2 lg:px-4 font-display text-[13px] sm:text-sm lg:text-base inline-flex items-center justify-center gap-1.5 lg:gap-2 cursor-pointer"
+          className="comic-btn-cream rounded-2xl py-2 lg:py-2.5 px-2 font-display text-[12px] lg:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
         >
-          <SolarpunkSunIcon className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 shrink-0" />
-          <span className="whitespace-nowrap">{tText(UI_STRINGS.howToPlay, lang)}</span>
+          <SolarpunkSunIcon className="w-5 h-5 lg:w-6 lg:h-6 shrink-0" />
+          <span className="truncate">{tText(UI_STRINGS.howToPlay, lang)}</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenHistory}
-          className="col-span-2 comic-btn-cream rounded-2xl py-2 lg:py-2.5 px-2 lg:px-4 font-display text-[13px] sm:text-sm lg:text-base inline-flex items-center justify-center gap-1.5 lg:gap-2 cursor-pointer"
+          className="comic-btn-cream rounded-2xl py-2 lg:py-2.5 px-2 font-display text-[12px] lg:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer min-w-0"
         >
-          <History className="w-5 h-5 sm:w-6 sm:h-6 shrink-0 text-[#0d261e]" />
-          <span className="whitespace-nowrap">{lang === 'pt' ? 'Meu histórico' : 'My history'}</span>
+          <History className="w-5 h-5 lg:w-6 lg:h-6 shrink-0 text-[#0d261e]" />
+          <span className="truncate">{lang === 'pt' ? 'Histórico' : 'History'}</span>
         </button>
       </div>
     </div>
@@ -627,7 +712,7 @@ export function TitleScreen({
                   <span className="block">{tText(UI_STRINGS.titleMain, lang)}</span>
                   <span className="logo-splash mt-1">2030</span>
                 </h1>
-                <p className="mt-2.5 max-w-md text-sm lg:text-base font-bold text-[#1d4537] leading-snug">
+                <p className="mt-2.5 max-w-md text-sm lg:text-base font-bold text-[#1d4537] leading-snug [@media(max-height:820px)]:hidden">
                   {tText(UI_STRINGS.tagline, lang)}
                 </p>
               </div>

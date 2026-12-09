@@ -5,6 +5,8 @@ import { Pause, Shield, Heart, Zap, Check, Map as MapIcon, X, Skull } from 'luci
 import { useHudSnapshot } from '../game/hudStore';
 import type { DistrictId, HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
+import type { MedalDef } from '../data/medals';
+import { PACTS_BY_ID, pactBonusPct } from '../data/pacts';
 import { formatTime, formatScore } from '../services/shareCard';
 import { GratitudeCrestIcon, HudActionComicIcon, MeterIcon, PassiveEmblem, WeaponEmblem, type HudActionIconKind } from './GameIcons';
 import { assetUrl } from '../services/assetUrl';
@@ -22,6 +24,8 @@ interface GameHudProps {
   compactNotifs?: boolean;
   /** Name labels under the skill slots (a player's first 3 runs). */
   showSkillLabels?: boolean;
+  /** Compact in-run medal earned toast (top-left, never covers hero). */
+  medalToast?: MedalDef | null;
 }
 
 const QUADRANT_ORDER: DistrictId[] = ['nw', 'ne', 'sw', 'se'];
@@ -234,6 +238,7 @@ function GameHudView({
   onTriggerMutirao,
   compactNotifs = false,
   showSkillLabels = false,
+  medalToast = null,
 }: GameHudProps & { hud: HudSnapshot }) {
   const [mapOpen, setMapOpen] = useState(false);
   const [dismissedHint, setDismissedHint] = useState<string | null>(null);
@@ -543,6 +548,23 @@ function GameHudView({
               <span className="whitespace-nowrap text-emerald-200" title={currentDistrict ? tText(currentDistrict.name, lang) : hud.cityName}>
                 F{hud.phase}•{completedDistricts}/4
               </span>
+              {hud.activePacts.length > 0 && (
+                <span
+                  className="inline-flex items-center gap-0.5 rounded-full bg-rose-950/90 border border-rose-400 px-1.5 py-[1px] text-[10px] font-black text-[#fde047] leading-none [text-shadow:none] shrink-0"
+                  title={
+                    (lang === 'pt' ? 'Mandato Difícil: ' : 'Hard Mandate: ') +
+                    hud.activePacts.map((p) => tText(PACTS_BY_ID[p].name, lang)).join(' • ') +
+                    ` (+${pactBonusPct(hud.activePacts)}%)`
+                  }
+                >
+                  {hud.activePacts.map((p) => (
+                    <span key={p} aria-hidden>
+                      {PACTS_BY_ID[p].icon}
+                    </span>
+                  ))}
+                  <span className="text-[9px] text-rose-200">+{pactBonusPct(hud.activePacts)}%</span>
+                </span>
+              )}
               <span className="whitespace-nowrap text-amber-200 ml-auto">{formatScore(hud.score, lang)}</span>
             </div>
           </div>
@@ -662,6 +684,33 @@ function GameHudView({
         {hud.bannerText && !hud.boss && !compactNotifs && (
           <div className="mx-auto comic-ribbon-gold rounded-2xl font-display text-sm sm:text-base lg:text-lg px-4 lg:px-6 py-1 text-center">
             {hud.bannerText}
+          </div>
+        )}
+
+        {/* Compact in-run Medal Earned Toast (top-left compact-pill style, never covers hero) */}
+        {medalToast && (
+          <div className="flex flex-col items-start max-w-3xl w-full mx-auto">
+            <div
+              role="status"
+              data-medal-toast={medalToast.id}
+              className="animate-modal-pop inline-flex items-center gap-1.5 max-w-[90%] rounded-full border-2 border-[#0d261e] bg-gradient-to-r from-[#fef08a] via-[#fde047] to-[#facc15] shadow-[0_2px_0_#0d261e] pl-0.5 pr-2.5 py-0.5"
+            >
+              <span
+                className="w-6 h-6 rounded-full bg-[#0d261e] border border-[#fde047] grid place-items-center text-sm leading-none shrink-0"
+                aria-hidden
+              >
+                {medalToast.icon}
+              </span>
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-950 shrink-0">
+                {lang === 'pt' ? 'Conquista!' : 'Medal!'}
+              </span>
+              <span className="font-display text-xs sm:text-sm text-[#0d261e] truncate">
+                {tText(medalToast.name, lang)}
+              </span>
+              <span className="rounded-full bg-[#0d261e] px-1.5 py-[1px] text-[10px] font-black text-[#fde047] shrink-0 tabular-nums">
+                +{medalToast.gratitudeBonus} ✦
+              </span>
+            </div>
           </div>
         )}
 

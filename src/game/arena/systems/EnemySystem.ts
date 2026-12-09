@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../../assetManifest';
 
 import { ENEMIES, type EnemyKind } from '../../../data/enemies';
+import type { MedalId } from '../../../data/medals';
 import { rand, randFloat, randInt } from '../../../services/seed';
 import { GABRIEL_BARKS_BOSS } from '../../../data/barks';
 import { soundEngine } from '../../../services/audio';
@@ -105,7 +106,7 @@ export class EnemySystem {
       baseScale,
       hp: maxHp,
       maxHp,
-      speed: def.baseSpeed * speedScale * slowMult * (isElite ? 1.08 : 1),
+      speed: def.baseSpeed * speedScale * slowMult * (isElite ? 1.08 : 1) * this.s.enemySpeedPactMult,
       damage: Math.round(def.contactDamage * (this.s.threatSec < 45 ? 0.72 : 1) * (1 + minutes * 0.14) * (isElite ? 1.35 : 1)),
       radius: (def.radius + 4) * (isElite ? 1.25 : 1),
       shootTimer: def.shootCooldownMs ? randInt(900, def.shootCooldownMs) : 99999,
@@ -272,6 +273,7 @@ export class EnemySystem {
         this.s.mandate.advancePhase();
 
         const isFinal = Boolean(enemy.bossDef?.isFinalBoss);
+        if (isFinal) this.s.checkMedal(`boss_${this.s.mapDef.id}` as MedalId);
         this.s.playerSys.triggerPose('victory', 750);
         const bark = Phaser.Utils.Array.GetRandom(GABRIEL_BARKS_BOSS);
         this.s.fx.showVignette(bark[this.s.lang]);
