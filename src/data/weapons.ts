@@ -50,8 +50,8 @@ export const WEAPONS: WeaponDef[] = [
       en: 'Fires crisp golden solar bolts at the nearest enemy.',
     },
     upgradeDesc: {
-      pt: '+22% dano, mais cadência e projéteis extras nos níveis 2 e 4.',
-      en: '+22% damage, faster fire rate & extra bolts at Lv.2 and Lv.4.',
+      pt: '+16% dano, mais cadência e projéteis extras nos níveis 2 e 4.',
+      en: '+16% damage, faster fire rate & extra bolts at Lv.2 and Lv.4.',
     },
     maxLevel: 5,
     baseDamage: 18, // v5.9: was 26 (45–65% of all damage in the audit)
@@ -260,6 +260,15 @@ export const WEAPONS: WeaponDef[] = [
     baseDamage: 60,
     baseCooldownMs: 5200,
     unlockedBy: 'fire',
+    evolution: {
+      requiredLaw: 'energia_solar',
+      pairedPassive: 'colete',
+      name: { pt: 'Esquadrilha da Chuva', en: 'Rain Squadron' },
+      description: {
+        pt: 'EVOLUÇÃO (Cidade Esponja): Dois aviões cruzam em X e deixam poças de chuva por 4 s que desaceleram inimigos (−40%) e apagam o fogo!',
+        en: 'EVOLUTION (Sponge City): Two water bombers cross in an X and leave 4 s rain puddles that slow enemies (−40%) and put out fires!',
+      },
+    },
   },
   {
     id: 'caneta_reforma',
@@ -278,6 +287,15 @@ export const WEAPONS: WeaponDef[] = [
     baseDamage: 48,
     baseCooldownMs: 3000,
     unlockedBy: 'congress',
+    evolution: {
+      requiredLaw: 'cartorio_digital',
+      pairedPassive: 'espirito_mutirao',
+      name: { pt: 'Canetada Final', en: 'Final Stamp' },
+      description: {
+        pt: 'EVOLUÇÃO (Cartório Digital): Carimba os 2 grupos mais densos, prende por 1,1 s e inimigos derrotados rendem Gratidão extra!',
+        en: 'EVOLUTION (Digital Notary): Stamps the 2 densest spots, roots enemies for 1.1 s, and enemies it defeats drop extra Gratitude!',
+      },
+    },
   },
 ];
 

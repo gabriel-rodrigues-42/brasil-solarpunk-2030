@@ -139,6 +139,8 @@ export interface PassiveChoiceOption {
   passiveId: PassiveId;
   nextLevel: number;
   isNew: boolean;
+  /** Owned Lv.5 weapons that will immediately evolve if this passive is picked. */
+  completesEvolutions?: WeaponId[];
 }
 
 export interface ChoiceModalPayload {
@@ -146,6 +148,8 @@ export interface ChoiceModalPayload {
   weaponOptions?: WeaponChoiceOption[];
   passiveOptions?: PassiveChoiceOption[];
   lawOptions?: LawId[];
+  /** Owned Lv.5 weapons that will immediately evolve if the corresponding law is passed. */
+  lawCompletesEvolutions?: Partial<Record<LawId, WeaponId[]>>;
   rerollCost: number;
   canReroll: boolean;
   gratitude: number;

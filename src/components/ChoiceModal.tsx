@@ -122,7 +122,9 @@ export function ChoiceModal({
                   onClick={() => onPickWeapon(opt.weaponId)}
                   style={{ animationDelay: `${idx * 70}ms` }}
                   className={`relative animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer ${
-                    opt.willEvolve ? 'comic-card-evolve' : 'comic-card hover:bg-[#fffef9]'
+                    opt.willEvolve
+                      ? 'comic-card-evolve animate-gold-glow ring-2 ring-amber-400'
+                      : 'comic-card hover:bg-[#fffef9]'
                   }`}
                 >
                   <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>
@@ -157,6 +159,12 @@ export function ChoiceModal({
                           ? tText(def.description, lang)
                           : tText(def.upgradeDesc, lang)}
                     </p>
+                    {opt.willEvolve && (
+                      <div className="mt-2 inline-flex items-center gap-1 rounded-lg bg-[#0d261e] text-[#fde047] border-2 border-[#0d261e] px-2 py-0.5 text-[11px] font-black leading-tight shadow-[1px_2px_0_rgba(13,38,30,0.4)]">
+                        <span>★</span>
+                        <span>{lang === 'pt' ? 'Completa evolução!' : 'Completes an evolution!'}</span>
+                      </div>
+                    )}
                     {def.evolution && !opt.willEvolve && (
                       <p className="mt-1.5 text-[11px] font-bold text-amber-800 leading-snug">
                         ★ {lang === 'pt' ? 'Evolui no Nv. 5 com' : 'Evolves at Lv 5 with'}{' '}
@@ -175,19 +183,37 @@ export function ChoiceModal({
             })}
             {choice.passiveOptions?.map((opt, idx) => {
               const def = PASSIVES_BY_ID[opt.passiveId];
-              const badgeCls = opt.isNew ? 'bg-[#fde68a] text-[#0d261e]' : 'bg-[#fed7aa] text-[#7c2d12]';
-              const badgeLabel = opt.isNew
+              const completes = (opt.completesEvolutions?.length ?? 0) > 0;
+              const badgeCls = completes
+                ? 'bg-[#0d261e] text-[#fde047]'
+                : opt.isNew
+                  ? 'bg-[#fde68a] text-[#0d261e]'
+                  : 'bg-[#fed7aa] text-[#7c2d12]';
+              const badgeLabel = completes
                 ? lang === 'pt'
-                  ? 'NOVO ITEM'
-                  : 'NEW ITEM'
-                : `${tText(UI_STRINGS.level, lang)} ${opt.nextLevel}`;
+                  ? '★ EVOLUÇÃO'
+                  : '★ EVOLVE'
+                : opt.isNew
+                  ? lang === 'pt'
+                    ? 'NOVO ITEM'
+                    : 'NEW ITEM'
+                  : `${tText(UI_STRINGS.level, lang)} ${opt.nextLevel}`;
+              const completedNames = (opt.completesEvolutions ?? [])
+                .map((wId) => WEAPONS_BY_ID[wId]?.evolution?.name)
+                .filter((n): n is NonNullable<typeof n> => Boolean(n))
+                .map((n) => tText(n, lang))
+                .join(', ');
               return (
                 <button
                   key={opt.passiveId}
                   type="button"
                   onClick={() => onPickPassive(opt.passiveId)}
                   style={{ animationDelay: `${((choice.weaponOptions?.length ?? 0) + idx) * 70}ms` }}
-                  className="relative animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer comic-card hover:bg-[#fffef9]"
+                  className={`relative animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer ${
+                    completes
+                      ? 'comic-card-evolve animate-gold-glow ring-2 ring-amber-400'
+                      : 'comic-card hover:bg-[#fffef9]'
+                  }`}
                 >
                   <KeyCap className="absolute top-1.5 left-1.5">{String((choice.weaponOptions?.length ?? 0) + idx + 1)}</KeyCap>
                   <div className="flex md:w-full items-center justify-between gap-2 shrink-0">
@@ -213,7 +239,18 @@ export function ChoiceModal({
                     <p className="text-xs sm:text-sm font-semibold text-[#234d3e] leading-relaxed">
                       {tText(def.description, lang)}
                     </p>
-                    <p className="mt-1.5 text-[11px] font-bold text-amber-800 leading-snug">
+                    {completes && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#0d261e] text-[#fde047] border-2 border-[#0d261e] px-2 py-0.5 text-[11px] font-black leading-tight shadow-[1px_2px_0_rgba(13,38,30,0.4)]">
+                          <span>★</span>
+                          <span>{lang === 'pt' ? 'Completa evolução!' : 'Completes an evolution!'}</span>
+                        </span>
+                        {completedNames && (
+                          <span className="text-[11px] font-black text-[#0d261e]">→ {completedNames}</span>
+                        )}
+                      </div>
+                    )}
+                    <p className="mt-1.5 text-[11px] font-bold text-amber-900 leading-snug">
                       ★ {lang === 'pt' ? 'Evolui:' : 'Evolves:'}{' '}
                       {WEAPONS.filter((w) => w.evolution?.pairedPassive === opt.passiveId)
                         .map((w) => tText(w.name, lang))
@@ -230,11 +267,22 @@ export function ChoiceModal({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
             {choice.lawOptions.map((lawId, idx) => {
               const law = LAWS_BY_ID[lawId];
+              const completesList = choice.lawCompletesEvolutions?.[lawId] ?? [];
+              const completes = completesList.length > 0;
+              const completedNames = completesList
+                .map((wId) => WEAPONS_BY_ID[wId]?.evolution?.name)
+                .filter((n): n is NonNullable<typeof n> => Boolean(n))
+                .map((n) => tText(n, lang))
+                .join(', ');
               return (
                 <div
                   key={lawId}
                   style={{ animationDelay: `${idx * 70}ms` }}
-                  className="relative animate-card-pop comic-card flex flex-col justify-between rounded-2xl p-4 lg:p-5"
+                  className={`relative animate-card-pop flex flex-col justify-between rounded-2xl p-4 lg:p-5 ${
+                    completes
+                      ? 'comic-card-evolve animate-gold-glow ring-2 ring-amber-400'
+                      : 'comic-card'
+                  }`}
                 >
                   <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>
                   <button
@@ -248,6 +296,17 @@ export function ChoiceModal({
                         <SolarpunkSunIcon className="w-4 h-4" />+{law.effects.solarpunkInstant}%
                       </span>
                     </div>
+                    {completes && (
+                      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#0d261e] text-[#fde047] border-2 border-[#0d261e] px-2 py-0.5 text-[11px] font-black leading-tight shadow-[1px_2px_0_rgba(13,38,30,0.4)]">
+                          <span>★</span>
+                          <span>{lang === 'pt' ? 'Completa evolução!' : 'Completes an evolution!'}</span>
+                        </span>
+                        {completedNames && (
+                          <span className="text-[11px] font-black text-[#0d261e]">→ {completedNames}</span>
+                        )}
+                      </div>
+                    )}
                     <h3 className="font-display text-base lg:text-xl text-[#0d261e] group-hover:text-emerald-800 mb-1.5 leading-snug">
                       {tText(law.title, lang)}
                     </h3>

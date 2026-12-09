@@ -20,6 +20,10 @@ export interface RealDeedEntry {
 export interface PlayerProfile {
   lang: Lang;
   muted: boolean;
+  /** Music volume 0–100 (default 100 = existing level). */
+  musicVolume: number;
+  /** Sound effects volume 0–100 (default 100 = existing level). */
+  sfxVolume: number;
   hapticsEnabled: boolean;
   reduceShake: boolean;
   /** Alerts as icon pills and story lines as a 📜 log (default: on for phones). */
@@ -65,6 +69,8 @@ const DEFAULT_META_LEVELS: Record<MetaUpgradeId, number> = {
 const DEFAULT_PROFILE: PlayerProfile = {
   lang: 'pt',
   muted: false,
+  musicVolume: 100,
+  sfxVolume: 100,
   hapticsEnabled: true,
   reduceShake: false,
   compactNotifs: true,
@@ -108,6 +114,14 @@ export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile 
     return {
       ...DEFAULT_PROFILE,
       ...parsed,
+      musicVolume:
+        typeof parsed.musicVolume === 'number' && Number.isFinite(parsed.musicVolume)
+          ? Math.max(0, Math.min(100, Math.round(parsed.musicVolume)))
+          : 100,
+      sfxVolume:
+        typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)
+          ? Math.max(0, Math.min(100, Math.round(parsed.sfxVolume)))
+          : 100,
       hapticsEnabled: parsed.hapticsEnabled ?? true,
       reduceShake: parsed.reduceShake ?? false,
       // Compact notifications are the default everywhere now (v5.7), unless the player chose otherwise.

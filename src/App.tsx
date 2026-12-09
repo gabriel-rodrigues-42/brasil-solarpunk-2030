@@ -58,6 +58,8 @@ export function App() {
 
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     const p = loadProfile(devClearedMaps ?? []);
+    soundEngine.setMusicVolume(p.musicVolume);
+    soundEngine.setSfxVolume(p.sfxVolume);
     soundEngine.setMuted(p.muted);
     haptics.setEnabled(p.hapticsEnabled);
     return p;
@@ -294,6 +296,18 @@ export function App() {
     updateProfile((p) => ({ ...p, muted: nextMuted }));
   };
 
+  const handleSetMusicVolume = (val: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(val)));
+    soundEngine.setMusicVolume(clamped);
+    updateProfile((p) => ({ ...p, musicVolume: clamped }));
+  };
+
+  const handleSetSfxVolume = (val: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(val)));
+    soundEngine.setSfxVolume(clamped);
+    updateProfile((p) => ({ ...p, sfxVolume: clamped }));
+  };
+
   const toggleHaptics = () => {
     const nextEnabled = !profile.hapticsEnabled;
     haptics.setEnabled(nextEnabled);
@@ -437,6 +451,8 @@ export function App() {
           challenge={challenge}
           onToggleLang={toggleLang}
           onToggleMute={toggleMute}
+          onChangeMusicVolume={handleSetMusicVolume}
+          onChangeSfxVolume={handleSetSfxVolume}
           onToggleHaptics={toggleHaptics}
           onToggleAutoUpgrade={toggleAutoUpgrade}
           onToggleFreeMandate={toggleFreeMandate}
@@ -673,6 +689,8 @@ export function App() {
         <PauseModal
           lang={profile.lang}
           muted={profile.muted}
+          musicVolume={profile.musicVolume}
+          sfxVolume={profile.sfxVolume}
           hapticsEnabled={profile.hapticsEnabled}
           reduceShake={profile.reduceShake}
           compactNotifs={profile.compactNotifs}
@@ -688,6 +706,8 @@ export function App() {
             setScreen('title');
           }}
           onToggleMute={toggleMute}
+          onChangeMusicVolume={handleSetMusicVolume}
+          onChangeSfxVolume={handleSetSfxVolume}
           onToggleHaptics={toggleHaptics}
           onToggleReduceShake={toggleReduceShake}
           onToggleAutoUpgrade={toggleAutoUpgrade}

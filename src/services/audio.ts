@@ -1,8 +1,10 @@
 /**
  * Studio-grade Warm Brazilian Solarpunk Audio Engine.
  * - Phone-speaker audible: every impact layers a 600–2,000 Hz crisp wood/click transient above the sub-thump.
- * - Strict voice cap (max 20 concurrent voices) + per-cue cooldowns to prevent compressor pumping & CPU spikes.
- * - Subtle brushed Brazilian baião/ganzá shaker pulse & gentle warm breeze + birdsong (zero harsh bleeps!).
+ * - Sample-accurate Web Audio lookahead scheduler (100 ms lookahead, 25 ms tick) so grooves never drift or stutter.
+ * - Dynamic boss percussion layer (surdo + caixa) that fades in over ~1 s while a boss or arena lock is active and out over ~2 s after.
+ * - Separate Music and Effects volume buses (0–100%) behind a master mute gate.
+ * - Strict voice caps + per-cue cooldowns to prevent compressor pumping & CPU spikes.
  * - Hard ?mute=1 / ?silent=1 lock never creates an AudioContext.
  */
 
@@ -14,16 +16,45 @@ const BOI_HZ = [293.66, 329.63, 349.23, 392.0, 440.0, 466.16, 523.25, 587.33];
 /** Map 4 (Brasília): a bright marching-band fanfare in C major. */
 const MARCHA_HZ = [261.63, 329.63, 392.0, 523.25, 392.0, 440.0, 493.88, 523.25];
 export type MusicStyle = 'baiao' | 'carimbo' | 'boi' | 'marcha';
-const MAX_CONCURRENT_VOICES = 20;
+
+const STEP_DUR_SEC: Record<MusicStyle, number> = {
+  baiao: 0.139,
+  carimbo: 0.126,
+  boi: 0.148,
+  marcha: 0.132,
+};
+
+const LOOKAHEAD_SEC = 0.1;
+const SCHEDULER_TICK_MS = 25;
+const BOSS_FADE_IN_SEC = 1.0;
+const BOSS_FADE_OUT_SEC = 2.0;
+const MAX_CONCURRENT_SFX_VOICES = 20;
+const MAX_CONCURRENT_MUSIC_VOICES = 18;
+const MAX_SCHEDULED_LOG = 800;
+
+export interface ScheduledStepRecord {
+  step: number;
+  time: number;
+  ctxNow: number;
+  style: MusicStyle;
+  boss: boolean;
+}
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
+  private musicRunGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
   private ambientGain: GainNode | null = null;
+  private bossLayerGain: GainNode | null = null;
   private pinkNoiseBuffer: AudioBuffer | null = null;
   private muted = false;
   private forceSilent = false;
-  private activeVoices = 0;
+  private musicVolumePct = 100;
+  private sfxVolumePct = 100;
+  private activeSfxVoices = 0;
+  private activeMusicVoices = 0;
 
   // Per-cue cooldowns
   private lastShotAt = 0;
@@ -34,18 +65,23 @@ class SoundEngine {
   private lastXpAt = 0;
   private xpStreakIdx = 0;
 
-  // Ambient breeze + subtle Brazilian brushed percussion groove
+  // Ambient breeze + Web Audio lookahead percussion groove + dynamic boss layer
   private ambientRunning = false;
   private breezeSource: AudioBufferSourceNode | null = null;
   private breezeFilter: BiquadFilterNode | null = null;
   private lfoOsc: OscillatorNode | null = null;
-  private grooveTimerId: number | null = null;
+  private schedulerTimerId: number | null = null;
+  private nextNoteTime = 0;
   private grooveStep = 0;
   private birdTimerId: number | null = null;
   private solarpunkPct = 0;
   /** Run phase (1–3): each boss kill stacks another groove layer. */
   private musicPhase = 1;
   private musicStyle: MusicStyle = 'baiao';
+  private bossActive = false;
+
+  // Dev/verification instrumentation (ring-capped)
+  private scheduledLog: ScheduledStepRecord[] = [];
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -58,6 +94,33 @@ class SoundEngine {
 
   isForceSilent(): boolean {
     return this.forceSilent;
+  }
+
+  private volumeToGain(pct: number): number {
+    const clamped = Math.max(0, Math.min(100, pct));
+    return clamped <= 0 ? 0.0001 : clamped / 100;
+  }
+
+  getMusicVolume(): number {
+    return this.musicVolumePct;
+  }
+
+  getSfxVolume(): number {
+    return this.sfxVolumePct;
+  }
+
+  setMusicVolume(pct: number) {
+    this.musicVolumePct = Math.max(0, Math.min(100, Math.round(pct)));
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setTargetAtTime(this.volumeToGain(this.musicVolumePct), this.ctx.currentTime, 0.025);
+    }
+  }
+
+  setSfxVolume(pct: number) {
+    this.sfxVolumePct = Math.max(0, Math.min(100, Math.round(pct)));
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setTargetAtTime(this.volumeToGain(this.sfxVolumePct), this.ctx.currentTime, 0.025);
+    }
   }
 
   setMuted(muted: boolean) {
@@ -78,7 +141,7 @@ class SoundEngine {
     return this.muted || this.forceSilent;
   }
 
-  /** Per-map groove: Map 1 baião, Map 2 carimbó. Takes effect on the next startMusic(). */
+  /** Per-map groove: Map 1 baião, Map 2 carimbó, Map 3 boi, Map 4 marcha. Takes effect on the next startMusic(). */
   setMusicStyle(style: MusicStyle) {
     this.musicStyle = style;
   }
@@ -86,6 +149,30 @@ class SoundEngine {
   /** Phase 2 adds an agogô bell call; phase 3 adds a driving surdo + caixa backbeat. */
   setMusicPhase(phase: number) {
     this.musicPhase = Math.max(1, Math.min(3, Math.round(phase)));
+  }
+
+  /**
+   * Dynamic boss intensity layer: fades heavier surdo/caixa percussion in over ~1 s while a boss
+   * (or arena lock) is active, and fades out over ~2 s once defeated.
+   */
+  setBossActive(active: boolean, immediate = false) {
+    if (active === this.bossActive && !immediate) return;
+    this.bossActive = active;
+    if (!this.ctx || !this.bossLayerGain) return;
+    const now = this.ctx.currentTime;
+    const param = this.bossLayerGain.gain;
+    param.cancelScheduledValues(now);
+    if (immediate || !this.ambientRunning) {
+      param.setValueAtTime(active && this.ambientRunning ? 1.0 : 0.0001, now);
+      return;
+    }
+    const cur = Math.max(0.0001, Math.min(1.0, param.value));
+    param.setValueAtTime(cur, now);
+    if (active) {
+      param.linearRampToValueAtTime(1.0, now + BOSS_FADE_IN_SEC);
+    } else {
+      param.linearRampToValueAtTime(0.0001, now + BOSS_FADE_OUT_SEC);
+    }
   }
 
   setSolarpunkPct(pct: number) {
@@ -96,11 +183,19 @@ class SoundEngine {
     }
   }
 
-  private tryReserveVoice(durationSec: number): boolean {
-    if (this.activeVoices >= MAX_CONCURRENT_VOICES) return false;
-    this.activeVoices++;
+  private tryReserveVoice(durationSec: number, isMusic = false): boolean {
+    if (isMusic) {
+      if (this.activeMusicVoices >= MAX_CONCURRENT_MUSIC_VOICES) return false;
+      this.activeMusicVoices++;
+      window.setTimeout(() => {
+        this.activeMusicVoices = Math.max(0, this.activeMusicVoices - 1);
+      }, Math.ceil((durationSec + 0.04) * 1000));
+      return true;
+    }
+    if (this.activeSfxVoices >= MAX_CONCURRENT_SFX_VOICES) return false;
+    this.activeSfxVoices++;
     window.setTimeout(() => {
-      this.activeVoices = Math.max(0, this.activeVoices - 1);
+      this.activeSfxVoices = Math.max(0, this.activeSfxVoices - 1);
     }, Math.ceil((durationSec + 0.04) * 1000));
     return true;
   }
@@ -135,9 +230,26 @@ class SoundEngine {
       warmth.connect(this.ctx.destination);
       this.masterGain = preMaster;
 
+      // Separate Music and Effects buses
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = this.volumeToGain(this.musicVolumePct);
+      this.musicGain.connect(this.masterGain);
+
+      this.musicRunGain = this.ctx.createGain();
+      this.musicRunGain.gain.value = 0.0001;
+      this.musicRunGain.connect(this.musicGain);
+
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.volumeToGain(this.sfxVolumePct);
+      this.sfxGain.connect(this.masterGain);
+
       this.ambientGain = this.ctx.createGain();
       this.ambientGain.gain.value = 0.0001;
-      this.ambientGain.connect(this.masterGain);
+      this.ambientGain.connect(this.musicGain);
+
+      this.bossLayerGain = this.ctx.createGain();
+      this.bossLayerGain.gain.value = 0.0001;
+      this.bossLayerGain.connect(this.musicRunGain);
 
       const sr = this.ctx.sampleRate;
       const len = Math.floor(sr * 2.5);
@@ -163,11 +275,11 @@ class SoundEngine {
     }
   }
 
-  /** Starts warm breeze + gentle brushed Brazilian baião/ganzá groove + birdsong */
+  /** Starts warm breeze + sample-accurate lookahead Brazilian percussion groove + birdsong */
   startMusic() {
     if (this.muted || this.forceSilent || this.ambientRunning) return;
     this.unlock();
-    if (!this.ctx || !this.ambientGain || !this.pinkNoiseBuffer) return;
+    if (!this.ctx || !this.ambientGain || !this.musicRunGain || !this.bossLayerGain || !this.pinkNoiseBuffer) return;
 
     this.ambientRunning = true;
     this.grooveStep = 0;
@@ -198,37 +310,55 @@ class SoundEngine {
     this.ambientGain.gain.cancelScheduledValues(now);
     this.ambientGain.gain.setTargetAtTime(0.18, now, 0.8);
 
+    this.musicRunGain.gain.cancelScheduledValues(now);
+    this.musicRunGain.gain.setTargetAtTime(1.0, now, 0.04);
+
+    // Restore boss percussion layer if resuming mid-boss encounter
+    this.bossLayerGain.gain.cancelScheduledValues(now);
+    if (this.bossActive) {
+      const cur = Math.max(0.0001, Math.min(1.0, this.bossLayerGain.gain.value));
+      this.bossLayerGain.gain.setValueAtTime(cur, now);
+      this.bossLayerGain.gain.linearRampToValueAtTime(1.0, now + BOSS_FADE_IN_SEC);
+    } else {
+      this.bossLayerGain.gain.setValueAtTime(0.0001, now);
+    }
+
     this.breezeSource = src;
     this.breezeFilter = filter;
     this.lfoOsc = lfo;
 
-    // Gentle brushed Brazilian baião shaker + warm acoustic surdo pulse (108 BPM = 138ms 16th)
-    this.grooveTimerId = window.setInterval(() => {
-      if (!this.ambientRunning || this.muted || this.forceSilent || !this.ctx || this.ctx.state !== 'running') {
-        return;
-      }
-      if (this.musicStyle === 'carimbo') this.playCarimboStep(this.grooveStep);
-      else if (this.musicStyle === 'boi') this.playBoiStep(this.grooveStep);
-      else if (this.musicStyle === 'marcha') this.playMarchaStep(this.grooveStep);
-      else this.playBrazilianGrooveStep(this.grooveStep);
-      this.grooveStep = (this.grooveStep + 1) % 16;
-    }, this.musicStyle === 'carimbo' ? 126 : this.musicStyle === 'boi' ? 148 : this.musicStyle === 'marcha' ? 132 : 139);
+    // Lookahead scheduler: schedule notes ~100 ms ahead against AudioContext.currentTime, ticking every 25 ms.
+    this.nextNoteTime = now + 0.04;
+    this.schedulerTick();
+    this.schedulerTimerId = window.setInterval(() => this.schedulerTick(), SCHEDULER_TICK_MS);
 
     this.scheduleNextBirdChirp();
   }
 
   stopMusic() {
     this.ambientRunning = false;
-    if (this.grooveTimerId !== null) {
-      window.clearInterval(this.grooveTimerId);
-      this.grooveTimerId = null;
+    if (this.schedulerTimerId !== null) {
+      window.clearInterval(this.schedulerTimerId);
+      this.schedulerTimerId = null;
     }
     if (this.birdTimerId !== null) {
       window.clearTimeout(this.birdTimerId);
       this.birdTimerId = null;
     }
-    if (this.ctx && this.ambientGain) {
-      this.ambientGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15);
+    if (this.ctx) {
+      const now = this.ctx.currentTime;
+      if (this.ambientGain) {
+        this.ambientGain.gain.cancelScheduledValues(now);
+        this.ambientGain.gain.setTargetAtTime(0.0001, now, 0.15);
+      }
+      if (this.musicRunGain) {
+        this.musicRunGain.gain.cancelScheduledValues(now);
+        this.musicRunGain.gain.setTargetAtTime(0.0001, now, 0.04);
+      }
+      if (this.bossLayerGain) {
+        this.bossLayerGain.gain.cancelScheduledValues(now);
+        this.bossLayerGain.gain.setTargetAtTime(0.0001, now, 0.04);
+      }
     }
     try {
       // Stop after the gain fade (an instant stop clicked).
@@ -243,31 +373,95 @@ class SoundEngine {
     this.lfoOsc = null;
   }
 
-  private playBrazilianGrooveStep(step: number) {
+  private schedulerTick() {
+    if (!this.ambientRunning || this.muted || this.forceSilent || !this.ctx || this.ctx.state !== 'running') {
+      return;
+    }
+    const now = this.ctx.currentTime;
+    // If a tab was suspended/backgrounded for >0.5 s, jump cleanly forward instead of firing a burst.
+    if (this.nextNoteTime < now - 0.5) {
+      this.nextNoteTime = now + 0.04;
+    }
+    const stepDur = STEP_DUR_SEC[this.musicStyle];
+    while (this.nextNoteTime < now + LOOKAHEAD_SEC) {
+      const when = this.nextNoteTime;
+      const step = this.grooveStep;
+      if (this.scheduledLog.length >= MAX_SCHEDULED_LOG) this.scheduledLog.shift();
+      this.scheduledLog.push({
+        step,
+        time: when,
+        ctxNow: now,
+        style: this.musicStyle,
+        boss: this.bossActive,
+      });
+      this.scheduleGrooveStep(step, when);
+      this.nextNoteTime += stepDur;
+      this.grooveStep = (this.grooveStep + 1) % 16;
+    }
+  }
+
+  private scheduleGrooveStep(step: number, when: number) {
+    if (this.musicStyle === 'carimbo') this.playCarimboStep(step, when);
+    else if (this.musicStyle === 'boi') this.playBoiStep(step, when);
+    else if (this.musicStyle === 'marcha') this.playMarchaStep(step, when);
+    else this.playBrazilianGrooveStep(step, when);
+
+    // Schedule boss percussion layer while active or still fading out
+    if (this.bossLayerGain && (this.bossActive || this.bossLayerGain.gain.value > 0.002)) {
+      this.playBossLayerStep(step, when);
+    }
+  }
+
+  /** Heavier surdo + caixa percussion layer routed through bossLayerGain (fades in 1 s, out 2 s). */
+  private playBossLayerStep(step: number, when: number) {
+    const dest = this.bossLayerGain;
+    if (!dest) return;
+    // Heavy surdo marcação (beats 1 & 3 + syncopated pickup on 14)
+    if (step === 0) {
+      this.playSubThump(118, 46, 0.22, 0.085, 0, when, dest, true);
+    } else if (step === 8) {
+      this.playSubThump(136, 54, 0.2, 0.075, 0, when, dest, true);
+    } else if (step === 14) {
+      this.playSubThump(128, 52, 0.14, 0.052, 0, when, dest, true);
+    }
+    // Driving caixa (snare) backbeat & ghost strokes
+    if (step === 4 || step === 12) {
+      this.playFilteredNoise(0.085, 2600, 1500, 'bandpass', 0.072, 1.5, 0, when, dest, true);
+      this.playPluck(920, 0.032, 0.028, 0, when, dest, true);
+    } else if (step === 2 || step === 6 || step === 10 || step === 14) {
+      this.playFilteredNoise(0.04, 3200, 1900, 'bandpass', 0.028, 1.8, 0, when, dest, true);
+    } else if (step === 7 || step === 15) {
+      this.playFilteredNoise(0.05, 2900, 1700, 'bandpass', 0.038, 1.6, 0, when, dest, true);
+    }
+  }
+
+  private playBrazilianGrooveStep(step: number, when: number) {
+    const dest = this.musicRunGain;
+    if (!dest) return;
     const solar = this.solarpunkPct / 100;
     // Classic baião syncopation (0, 3, 6, 8, 11, 14) on soft brushed shaker & warm hand-drum
     if (step === 0 || step === 6 || step === 8 || step === 14) {
       // Soft hand-drum / zabumba tap audible on phones (~195Hz warm body)
-      this.playSubThump(210, 92, 0.11, 0.042 + solar * 0.02);
+      this.playSubThump(210, 92, 0.11, 0.042 + solar * 0.02, 0, when, dest, true);
     }
     if (step % 2 === 1) {
       // Delicate ganzá / brushed shaker
       const accent = step === 3 || step === 11 ? 0.045 : 0.022;
-      this.playFilteredNoise(0.04, 4200, 2600, 'bandpass', accent, 2.4);
+      this.playFilteredNoise(0.04, 4200, 2600, 'bandpass', accent, 2.4, 0, when, dest, true);
     }
     if (this.musicPhase >= 2 && (step === 2 || step === 5 || step === 10)) {
       // Agogô: two-tone metallic bell call
       const hi = step === 5 ? 1320 : 990;
-      this.playPluck(hi, 0.16, 0.022);
+      this.playPluck(hi, 0.16, 0.022, 0, when, dest, true);
     }
     if (this.musicPhase >= 3) {
-      if (step % 4 === 0) this.playSubThump(120, 52, 0.18, 0.05); // surdo marcação
-      if (step === 4 || step === 12) this.playFilteredNoise(0.07, 2400, 1600, 'bandpass', 0.05, 1.6); // caixa
+      if (step % 4 === 0) this.playSubThump(120, 52, 0.18, 0.05, 0, when, dest, true); // surdo marcação
+      if (step === 4 || step === 12) this.playFilteredNoise(0.07, 2400, 1600, 'bandpass', 0.05, 1.6, 0, when, dest, true); // caixa
     }
     // Gentle warm marimba accent every 2 bars once Solarpunk >= 25%
     if (solar >= 0.25 && (step === 0 || step === 10)) {
       const note = PENTATONIC_HZ[(Math.floor(this.solarpunkPct / 12) + step) % PENTATONIC_HZ.length] * 0.5;
-      this.playPluck(note, 0.42, 0.025 + solar * 0.018);
+      this.playPluck(note, 0.42, 0.025 + solar * 0.018, 0, when, dest, true);
     }
   }
 
@@ -275,51 +469,57 @@ class SoundEngine {
    * Carimbó (Pará): curimbó hand-drum on the "1" and the push before the "3", maracas on every
    * 8th, a folky banjo riff; phase 2 adds a reco-reco scrape, phase 3 a low drum on every beat.
    */
-  private playCarimboStep(step: number) {
+  private playCarimboStep(step: number, when: number) {
+    const dest = this.musicRunGain;
+    if (!dest) return;
     const solar = this.solarpunkPct / 100;
     if (step === 0 || step === 7 || step === 8 || step === 11) {
-      this.playSubThump(step === 0 || step === 8 ? 170 : 230, 80, 0.12, 0.048 + solar * 0.02);
+      this.playSubThump(step === 0 || step === 8 ? 170 : 230, 80, 0.12, 0.048 + solar * 0.02, 0, when, dest, true);
     }
     if (step % 2 === 0) {
       const accent = step % 4 === 2 ? 0.04 : 0.024;
-      this.playFilteredNoise(0.035, 5200, 3400, 'bandpass', accent, 2.8);
+      this.playFilteredNoise(0.035, 5200, 3400, 'bandpass', accent, 2.8, 0, when, dest, true);
     }
     if (step === 2 || step === 6 || step === 10 || step === 13) {
       const note = CARIMBO_HZ[(step + this.musicPhase * 2 + Math.floor(this.solarpunkPct / 20)) % CARIMBO_HZ.length];
-      this.playPluck(note, 0.14, 0.02 + solar * 0.012);
+      this.playPluck(note, 0.14, 0.02 + solar * 0.012, 0, when, dest, true);
     }
     if (this.musicPhase >= 2 && (step === 4 || step === 12)) {
-      this.playFilteredNoise(0.09, 3000, 1800, 'bandpass', 0.032, 3.2);
+      this.playFilteredNoise(0.09, 3000, 1800, 'bandpass', 0.032, 3.2, 0, when, dest, true);
     }
-    if (this.musicPhase >= 3 && step % 4 === 0) this.playSubThump(110, 50, 0.16, 0.045);
+    if (this.musicPhase >= 3 && step % 4 === 0) this.playSubThump(110, 50, 0.16, 0.045, 0, when, dest, true);
+  }
+
+  /** Map 4: a 2/4 march — bass drum on the beat, snare on the off-beat, a fanfare that climbs with the vote. */
+  private playMarchaStep(step: number, when: number) {
+    const dest = this.musicRunGain;
+    if (!dest) return;
+    const votes = this.solarpunkPct / 100;
+    if (step % 4 === 0) this.playSubThump(step % 8 === 0 ? 110 : 125, 50, 0.18, 0.05 + votes * 0.015, 0, when, dest, true);
+    if (step % 4 === 2) this.playFilteredNoise(0.06, 3200, 1800, 'bandpass', 0.04, 1.6, 0, when, dest, true);
+    if (step % 2 === 0) {
+      const note = MARCHA_HZ[(step / 2 + this.musicPhase + Math.floor(this.solarpunkPct / 25)) % MARCHA_HZ.length];
+      this.playPluck(votes > 0.6 ? note * 2 : note, 0.22, 0.018 + votes * 0.012, 0, when, dest, true);
+    }
+    if (this.musicPhase >= 2 && step % 8 === 6) this.playFilteredNoise(0.04, 6000, 4200, 'bandpass', 0.022, 2.4, 0, when, dest, true);
   }
 
   /**
    * Toada de boi-bumbá: a big marcação drum on every beat, palminhas (claps) on the off-beats and a
    * low toada melody; phase 2 adds rattles, phase 3 doubles the drum. It brightens as the forest recovers.
    */
-  /** Map 4: a 2/4 march — bass drum on the beat, snare on the off-beat, a fanfare that climbs with the vote. */
-  private playMarchaStep(step: number) {
-    const votes = this.solarpunkPct / 100;
-    if (step % 4 === 0) this.playSubThump(step % 8 === 0 ? 110 : 125, 50, 0.18, 0.05 + votes * 0.015);
-    if (step % 4 === 2) this.playFilteredNoise(0.06, 3200, 1800, 'bandpass', 0.04, 1.6);
-    if (step % 2 === 0) {
-      const note = MARCHA_HZ[(step / 2 + this.musicPhase + Math.floor(this.solarpunkPct / 25)) % MARCHA_HZ.length];
-      this.playPluck(votes > 0.6 ? note * 2 : note, 0.22, 0.018 + votes * 0.012);
-    }
-    if (this.musicPhase >= 2 && step % 8 === 6) this.playFilteredNoise(0.04, 6000, 4200, 'bandpass', 0.022, 2.4);
-  }
-
-  private playBoiStep(step: number) {
+  private playBoiStep(step: number, when: number) {
+    const dest = this.musicRunGain;
+    if (!dest) return;
     const forest = this.solarpunkPct / 100;
-    if (step % 4 === 0) this.playSubThump(step === 0 ? 120 : 140, 55, 0.2, 0.05 + forest * 0.015);
-    if (step % 4 === 2) this.playFilteredNoise(0.05, 2600, 1500, 'bandpass', 0.034, 2);
+    if (step % 4 === 0) this.playSubThump(step === 0 ? 120 : 140, 55, 0.2, 0.05 + forest * 0.015, 0, when, dest, true);
+    if (step % 4 === 2) this.playFilteredNoise(0.05, 2600, 1500, 'bandpass', 0.034, 2, 0, when, dest, true);
     if (step === 3 || step === 7 || step === 11 || step === 14) {
       const note = BOI_HZ[(step + this.musicPhase + Math.floor(this.solarpunkPct / 25)) % BOI_HZ.length];
-      this.playPluck(forest > 0.6 ? note * 1.5 : note, 0.3, 0.02 + forest * 0.012);
+      this.playPluck(forest > 0.6 ? note * 1.5 : note, 0.3, 0.02 + forest * 0.012, 0, when, dest, true);
     }
-    if (this.musicPhase >= 2 && step % 2 === 1) this.playFilteredNoise(0.03, 5600, 3800, 'bandpass', 0.02, 2.6);
-    if (this.musicPhase >= 3 && step % 4 === 2) this.playSubThump(100, 46, 0.16, 0.04);
+    if (this.musicPhase >= 2 && step % 2 === 1) this.playFilteredNoise(0.03, 5600, 3800, 'bandpass', 0.02, 2.6, 0, when, dest, true);
+    if (this.musicPhase >= 3 && step % 4 === 2) this.playSubThump(100, 46, 0.16, 0.04, 0, when, dest, true);
   }
 
   private scheduleNextBirdChirp() {
@@ -335,8 +535,8 @@ class SoundEngine {
   }
 
   private playSoftBirdChirp() {
-    if (!this.ctx || !this.masterGain || this.ctx.state !== 'running') return;
-    if (!this.tryReserveVoice(0.3)) return;
+    if (!this.ctx || !this.musicRunGain || this.ctx.state !== 'running') return;
+    if (!this.tryReserveVoice(0.3, true)) return;
     const now = this.ctx.currentTime;
     const base = 1850 + Math.random() * 750;
     const vol = 0.018 + (this.solarpunkPct / 100) * 0.02;
@@ -355,19 +555,29 @@ class SoundEngine {
       g.gain.exponentialRampToValueAtTime(0.0001, start + 0.095);
 
       osc.connect(g);
-      g.connect(this.masterGain);
+      g.connect(this.musicRunGain);
       osc.start(start);
       osc.stop(start + 0.1);
     }
   }
 
-  private playPluck(freq: number, duration: number, volume: number, delay = 0) {
+  private playPluck(
+    freq: number,
+    duration: number,
+    volume: number,
+    delay = 0,
+    when?: number,
+    dest?: AudioNode | null,
+    isMusic = false,
+  ) {
     if (this.muted || this.forceSilent) return;
-    this.unlock();
-    if (!this.ctx || !this.masterGain) return;
-    if (!this.tryReserveVoice(duration + delay)) return;
+    if (!isMusic) this.unlock();
+    const target = dest ?? this.sfxGain;
+    if (!this.ctx || !target) return;
+    const now = when !== undefined ? Math.max(this.ctx.currentTime, when) : this.ctx.currentTime + delay;
+    const ahead = Math.max(0, now - this.ctx.currentTime);
+    if (!this.tryReserveVoice(duration + ahead, isMusic)) return;
 
-    const now = this.ctx.currentTime + delay;
     const osc1 = this.ctx.createOscillator();
     osc1.type = 'sine';
     osc1.frequency.setValueAtTime(freq, now);
@@ -388,8 +598,8 @@ class SoundEngine {
 
     osc1.connect(g1);
     osc2.connect(g2);
-    g1.connect(this.masterGain);
-    g2.connect(this.masterGain);
+    g1.connect(target);
+    g2.connect(target);
 
     osc1.start(now);
     osc2.start(now);
@@ -405,13 +615,18 @@ class SoundEngine {
     volume: number,
     q = 1.1,
     delay = 0,
+    when?: number,
+    dest?: AudioNode | null,
+    isMusic = false,
   ) {
     if (this.muted || this.forceSilent) return;
-    this.unlock();
-    if (!this.ctx || !this.masterGain || !this.pinkNoiseBuffer) return;
-    if (!this.tryReserveVoice(duration + delay)) return;
+    if (!isMusic) this.unlock();
+    const target = dest ?? this.sfxGain;
+    if (!this.ctx || !target || !this.pinkNoiseBuffer) return;
+    const now = when !== undefined ? Math.max(this.ctx.currentTime, when) : this.ctx.currentTime + delay;
+    const ahead = Math.max(0, now - this.ctx.currentTime);
+    if (!this.tryReserveVoice(duration + ahead, isMusic)) return;
 
-    const now = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
     src.buffer = this.pinkNoiseBuffer;
 
@@ -428,18 +643,29 @@ class SoundEngine {
 
     src.connect(filter);
     filter.connect(g);
-    g.connect(this.masterGain);
+    g.connect(target);
     src.start(now, Math.random() * 1.2);
     src.stop(now + duration + 0.02);
   }
 
-  private playSubThump(startHz: number, endHz: number, duration: number, volume: number, delay = 0) {
+  private playSubThump(
+    startHz: number,
+    endHz: number,
+    duration: number,
+    volume: number,
+    delay = 0,
+    when?: number,
+    dest?: AudioNode | null,
+    isMusic = false,
+  ) {
     if (this.muted || this.forceSilent) return;
-    this.unlock();
-    if (!this.ctx || !this.masterGain) return;
-    if (!this.tryReserveVoice(duration + delay)) return;
+    if (!isMusic) this.unlock();
+    const target = dest ?? this.sfxGain;
+    if (!this.ctx || !target) return;
+    const now = when !== undefined ? Math.max(this.ctx.currentTime, when) : this.ctx.currentTime + delay;
+    const ahead = Math.max(0, now - this.ctx.currentTime);
+    if (!this.tryReserveVoice(duration + ahead, isMusic)) return;
 
-    const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(startHz, now);
@@ -451,7 +677,7 @@ class SoundEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(g);
-    g.connect(this.masterGain);
+    g.connect(target);
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
@@ -596,6 +822,39 @@ class SoundEngine {
     this.playSubThump(130, 50, 0.42, 0.22, 0.4);
     this.playMidTransient(320, 0.11, 0.4);
   }
+
+  /** Read-only scheduler & bus telemetry for automated silent verification. */
+  getDebugStats() {
+    return {
+      ctxState: this.ctx?.state ?? 'none',
+      currentTime: this.ctx?.currentTime ?? 0,
+      ambientRunning: this.ambientRunning,
+      musicStyle: this.musicStyle,
+      stepDurationSec: STEP_DUR_SEC[this.musicStyle],
+      lookaheadSec: LOOKAHEAD_SEC,
+      schedulerTickMs: SCHEDULER_TICK_MS,
+      bossActive: this.bossActive,
+      bossLayerGain: this.bossLayerGain?.gain.value ?? 0,
+      musicRunGain: this.musicRunGain?.gain.value ?? 0,
+      musicGain: this.musicGain?.gain.value ?? 0,
+      sfxGain: this.sfxGain?.gain.value ?? 0,
+      masterGain: this.masterGain?.gain.value ?? 0,
+      musicVolumePct: this.musicVolumePct,
+      sfxVolumePct: this.sfxVolumePct,
+      muted: this.muted,
+      forceSilent: this.forceSilent,
+      scheduledCount: this.scheduledLog.length,
+      scheduledSteps: [...this.scheduledLog],
+    };
+  }
+
+  resetDebugLog() {
+    this.scheduledLog = [];
+  }
 }
 
 export const soundEngine = new SoundEngine();
+
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  Object.assign(window, { __soundEngine: soundEngine });
+}

@@ -49,8 +49,8 @@ export const LAWS: LawDef[] = [
       en: 'Digital Notary Office',
     },
     shortEffect: {
-      pt: '+30% velocidade ao resolver Problemas Cívicos e lobistas ficam 14% mais lentos.',
-      en: '+30% faster Civic Fixes & slows lobbyists by 14%.',
+      pt: '+30% velocidade ao resolver Problemas Cívicos e lobistas ficam 14% mais lentos. Evolui Caneta da Reforma Nv.5!',
+      en: '+30% faster Civic Fixes & slows lobbyists by 14%. Evolves Reform Pen Lv.5!',
     },
     realProposalSummary: {
       pt: 'Elimina burocracia física e taxas abusivas na transferência de imóveis e registros com protocolo digital auditável.',
@@ -173,8 +173,8 @@ export const LAWS: LawDef[] = [
       en: 'Sponge City & Clean Energy',
     },
     shortEffect: {
-      pt: '+30 Vida Máxima e regenera 1.4 HP por segundo automaticamente. Evolui Canhão Fotovoltaico Nv.5!',
-      en: '+30 Max HP and automatically regenerates 1.4 HP per second. Evolves Photovoltaic Mortar Lv.5!',
+      pt: '+30 Vida Máxima e regenera 1.4 HP por segundo automaticamente. Evolui Canhão Fotovoltaico e Avião-Tanque Nv.5!',
+      en: '+30 Max HP and automatically regenerates 1.4 HP per second. Evolves Photovoltaic Mortar & Water Bomber Lv.5!',
     },
     realProposalSummary: {
       pt: 'Infraestrutura urbana que absorve chuvas fortes, evita enchentes, resfria bairros e integra energia solar comunitária.',

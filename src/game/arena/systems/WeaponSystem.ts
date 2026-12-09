@@ -431,61 +431,134 @@ export class WeaponSystem {
       return;
     }
     const def = WEAPONS_BY_ID.caneta_reforma;
+    const evolved = this.s.evolvedWeapons.has('caneta_reforma');
     this.s.weaponCooldowns.caneta_reforma = def.baseCooldownMs * Math.pow(0.9, lv - 1);
     const R = (95 + lv * 10) * this.s.areaMult;
-    // Densest spot among the nearest dozen.
-    let best = near[0];
-    let bestCount = -1;
-    for (const c of near.slice(0, 12)) {
-      let n = 0;
-      for (const o of near) if (Math.hypot(o.sprite.x - c.sprite.x, o.sprite.y - c.sprite.y) <= R) n++;
-      if (n > bestCount) {
-        bestCount = n;
-        best = c;
+    const rootMs = evolved ? 1100 : 550;
+
+    // Pick the densest cluster among the nearest enemies; evolved ("Canetada Final") stamps the 2 densest spots.
+    const findDensest = (exclude?: { x: number; y: number }, minDist = 0) => {
+      let best: (typeof near)[number] | null = null;
+      let bestCount = -1;
+      let checked = 0;
+      for (const c of near) {
+        if (exclude && Math.hypot(c.sprite.x - exclude.x, c.sprite.y - exclude.y) < minDist) continue;
+        if (++checked > 12) break;
+        let n = 0;
+        for (const o of near) if (Math.hypot(o.sprite.x - c.sprite.x, o.sprite.y - c.sprite.y) <= R) n++;
+        if (n > bestCount) {
+          bestCount = n;
+          best = c;
+        }
       }
+      return best;
+    };
+
+    const best1 = findDensest();
+    if (!best1) return;
+    const spots: { x: number; y: number }[] = [{ x: best1.sprite.x, y: best1.sprite.y }];
+    if (evolved && near.length > 1) {
+      const best2 =
+        findDensest(spots[0], R * 0.9) ??
+        near
+          .filter((e) => e !== best1)
+          .sort(
+            (a, b) =>
+              Math.hypot(b.sprite.x - spots[0].x, b.sprite.y - spots[0].y) -
+              Math.hypot(a.sprite.x - spots[0].x, a.sprite.y - spots[0].y),
+          )[0];
+      if (best2) spots.push({ x: best2.sprite.x, y: best2.sprite.y });
     }
-    const cx = best.sprite.x;
-    const cy = best.sprite.y;
+
     const dmg = def.baseDamage * (1 + (lv - 1) * 0.25) * this.s.damageMult;
-    if (this.s.textures.exists('congress_lei_stamp')) {
-      const stamp = this.s.add.image(cx, cy, 'congress_lei_stamp').setDisplaySize(R * 2.4, R * 2.4).setDepth(31).setAlpha(0);
-      const target = stamp.scale;
-      stamp.setScale(target * 1.6);
-      this.s.tweens.add({ targets: stamp, scale: target, alpha: 0.95, duration: 140, ease: 'Quad.easeIn' });
-      this.s.tweens.add({ targets: stamp, alpha: 0, delay: 360, duration: 380, onComplete: () => stamp.destroy() });
-    } else {
-      this.s.fx.spawnRing(cx, cy, R, 0x34d399, 360);
-    }
-    this.s.fx.safeShake(70, 0.003);
+    this.s.fx.safeShake(evolved ? 95 : 70, evolved ? 0.004 : 0.003);
     const prevSource = this.s.dmgSource;
     this.s.dmgSource = 'caneta_reforma';
-    for (let i = this.s.enemies.length - 1; i >= 0; i--) {
-      const e = this.s.enemies[i];
-      if (Math.hypot(e.sprite.x - cx, e.sprite.y - cy) <= R + e.radius) {
-        e.rootedMs = Math.max(e.rootedMs, 550);
-        this.s.enemySys.damageEnemy(e, i, dmg);
+
+    for (const spot of spots) {
+      const { x: cx, y: cy } = spot;
+      if (this.s.textures.exists('congress_lei_stamp')) {
+        const stamp = this.s.add.image(cx, cy, 'congress_lei_stamp').setDisplaySize(R * 2.4, R * 2.4).setDepth(31).setAlpha(0);
+        if (evolved) stamp.setTint(0xfef08a);
+        const target = stamp.scale;
+        stamp.setScale(target * 1.6);
+        this.s.tweens.add({ targets: stamp, scale: target, alpha: 0.95, duration: 140, ease: 'Quad.easeIn' });
+        this.s.tweens.add({ targets: stamp, alpha: 0, delay: 360, duration: 380, onComplete: () => stamp.destroy() });
+        if (evolved) this.s.fx.spawnRing(cx, cy, R * 1.05, 0xfacc15, 420);
+      } else {
+        this.s.fx.spawnRing(cx, cy, R, evolved ? 0xfacc15 : 0x34d399, 360);
+      }
+
+      let bonusGrat = 0;
+      for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+        const e = this.s.enemies[i];
+        if (Math.hypot(e.sprite.x - cx, e.sprite.y - cy) <= R + e.radius) {
+          const wasAlive = e.hp > 0;
+          const isCamp = e.kind === 'camp';
+          e.rootedMs = Math.max(e.rootedMs, rootMs);
+          this.s.enemySys.damageEnemy(e, i, dmg);
+          if (evolved && !isCamp && wasAlive && e.hp <= 0) {
+            bonusGrat += this.s.addGratitude(2);
+          }
+        }
+      }
+      if (bonusGrat > 0) {
+        this.s.fx.spawnFloatingText(cx, cy - 42, `+${bonusGrat} ✦`, '#fde047', 16);
       }
     }
     this.s.dmgSource = prevSource;
   }
 
-  updateAviaoTanque(dtMs: number, rate: number) {
-    const lv = this.s.weaponLevels.aviao_tanque ?? 0;
-    if (lv === 0) return;
-    this.s.weaponCooldowns.aviao_tanque -= dtMs * rate;
-    if (this.s.weaponCooldowns.aviao_tanque > 0) return;
-    const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 620);
-    if (!target) {
-      this.s.weaponCooldowns.aviao_tanque = 400;
+  /** Speed multiplier for enemies standing in Esquadrilha da Chuva rain puddles (−40% speed). */
+  rainSlowMult(x: number, y: number): number {
+    const puddles = this.s.rainPuddles;
+    for (let i = 0; i < puddles.length; i++) {
+      const p = puddles[i];
+      const dx = x - p.x;
+      const dy = y - p.y;
+      if (dx * dx + dy * dy <= p.radius * p.radius) return 0.6;
+    }
+    return 1;
+  }
+
+  /** Updates & draws active Esquadrilha da Chuva rain puddles (4 s duration, extinguishes fires periodically). */
+  private updateRainPuddles(dtMs: number) {
+    const puddles = this.s.rainPuddles;
+    const g = this.s.rainPuddleGfx;
+    if (!puddles.length) {
       return;
     }
-    const def = WEAPONS_BY_ID.aviao_tanque;
-    this.s.weaponCooldowns.aviao_tanque = def.baseCooldownMs * Math.pow(0.9, lv - 1);
-    const dmg = def.baseDamage * (1 + (lv - 1) * 0.25) * this.s.damageMult;
-    const halfWidth = (58 + lv * 8) * this.s.areaMult;
-    const tx = target.sprite.x;
-    const ty = target.sprite.y;
-    const ang = Math.atan2(ty - this.s.player.y, tx - this.s.player.x);
+    g.clear();
+    const t = this.s.timeSurvivedSec;
+    for (let i = puddles.length - 1; i >= 0; i--) {
+      const p = puddles[i];
+      p.lifeMs -= dtMs;
+      if (p.lifeMs <= 0) {
+        puddles.splice(i, 1);
+        continue;
+      }
+      if (this.s.fire.active) {
+        p.extAccMs += dtMs;
+        if (p.extAccMs >= 400) {
+          p.extAccMs = 0;
+          this.s.fire.extinguishAround(p.x, p.y, p.radius + 16, true);
+        }
+      }
+      const fade = Math.min(1, p.lifeMs / 700);
+      const pulse = 0.92 + Math.sin(t * 5 + i) * 0.08;
+      const rx = p.radius * 2 * pulse;
+      const ry = p.radius * 1.55 * pulse;
+      g.fillStyle(0x0284c7, 0.24 * fade);
+      g.fillEllipse(p.x, p.y, rx, ry);
+      g.fillStyle(0x38bdf8, 0.22 * fade);
+      g.fillEllipse(p.x, p.y, rx * 0.68, ry * 0.68);
+      g.lineStyle(2.5, 0xbae6fd, 0.55 * fade);
+      g.strokeEllipse(p.x, p.y, rx * 0.86, ry * 0.86);
+    }
+    if (!puddles.length) g.clear();
+  }
+
+  private launchBomberStrafe(tx: number, ty: number, ang: number, dmg: number, halfWidth: number, evolved: boolean) {
     const L = 760;
     const x1 = tx - Math.cos(ang) * L;
     const y1 = ty - Math.sin(ang) * L;
@@ -494,13 +567,14 @@ export class WeaponSystem {
     const right = Math.cos(ang) >= 0;
     const hasArt = this.s.textures.exists('fire_water_bomber');
     const plane = hasArt
-      ? this.s.add.image(x1, y1, 'fire_water_bomber').setScale(1.05).setDepth(88).setFlipX(right).setRotation(right ? ang : ang - Math.PI)
+      ? this.s.add.image(x1, y1, 'fire_water_bomber').setScale(evolved ? 1.12 : 1.05).setDepth(88).setFlipX(right).setRotation(right ? ang : ang - Math.PI)
       : this.s.add.image(x1, y1, '__WHITE').setDisplaySize(70, 30).setTint(0xef4444).setDepth(88).setRotation(ang);
     const hit = new Set<number>();
     let dropAcc = 0;
+    let puddleAcc = 0;
     let lastX = x1;
     let lastY = y1;
-    soundEngine.playShot();
+    const puddleR = Math.round(halfWidth * 0.78);
     this.s.tweens.add({
       targets: plane,
       x: x2,
@@ -511,7 +585,9 @@ export class WeaponSystem {
         if (!this.s.running || this.s.paused) return;
         const px = plane.x;
         const py = plane.y;
-        dropAcc += Math.hypot(px - lastX, py - lastY);
+        const stepDist = Math.hypot(px - lastX, py - lastY);
+        dropAcc += stepDist;
+        puddleAcc += stepDist;
         lastX = px;
         lastY = py;
         if (dropAcc >= 80) {
@@ -529,6 +605,35 @@ export class WeaponSystem {
           }
           this.s.fire.extinguishAround(px, py, halfWidth + 30, true);
         }
+        if (evolved && puddleAcc >= 135) {
+          puddleAcc = 0;
+          if (this.s.rainPuddles.length >= 48) this.s.rainPuddles.shift();
+          this.s.rainPuddles.push({
+            x: px,
+            y: py,
+            radius: puddleR,
+            lifeMs: 4000,
+            maxLifeMs: 4000,
+            extAccMs: 0,
+          });
+          this.s.fire.extinguishAround(px, py, puddleR + 16, true);
+          if (this.s.textures.exists('fire_water_splash')) {
+            const splash = this.s.add
+              .image(px, py, 'fire_water_splash')
+              .setDisplaySize(puddleR * 1.4, puddleR * 1.4)
+              .setDepth(29)
+              .setAlpha(0.8);
+            const targetScale = splash.scale * 1.3;
+            this.s.tweens.add({
+              targets: splash,
+              scale: targetScale,
+              alpha: 0,
+              duration: 340,
+              ease: 'Sine.easeOut',
+              onComplete: () => splash.destroy(),
+            });
+          }
+        }
         const prevSource = this.s.dmgSource;
         this.s.dmgSource = 'aviao_tanque';
         for (let i = this.s.enemies.length - 1; i >= 0; i--) {
@@ -545,5 +650,34 @@ export class WeaponSystem {
       },
       onComplete: () => plane.destroy(),
     });
+  }
+
+  updateAviaoTanque(dtMs: number, rate: number) {
+    this.updateRainPuddles(dtMs);
+    const lv = this.s.weaponLevels.aviao_tanque ?? 0;
+    if (lv === 0) return;
+    this.s.weaponCooldowns.aviao_tanque -= dtMs * rate;
+    if (this.s.weaponCooldowns.aviao_tanque > 0) return;
+    const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 620);
+    if (!target) {
+      this.s.weaponCooldowns.aviao_tanque = 400;
+      return;
+    }
+    const def = WEAPONS_BY_ID.aviao_tanque;
+    const evolved = this.s.evolvedWeapons.has('aviao_tanque');
+    this.s.weaponCooldowns.aviao_tanque = def.baseCooldownMs * Math.pow(0.9, lv - 1);
+    const dmg = def.baseDamage * (1 + (lv - 1) * 0.25) * this.s.damageMult;
+    const halfWidth = (58 + lv * 8) * this.s.areaMult;
+    const tx = target.sprite.x;
+    const ty = target.sprite.y;
+    const ang = Math.atan2(ty - this.s.player.y, tx - this.s.player.x);
+    soundEngine.playShot();
+    if (evolved) {
+      // Esquadrilha da Chuva: two water bombers cross in an X through the target, leaving 4 s rain puddles.
+      this.launchBomberStrafe(tx, ty, ang - Math.PI / 4, dmg, halfWidth, true);
+      this.launchBomberStrafe(tx, ty, ang + Math.PI / 4, dmg, halfWidth, true);
+    } else {
+      this.launchBomberStrafe(tx, ty, ang, dmg, halfWidth, false);
+    }
   }
 }

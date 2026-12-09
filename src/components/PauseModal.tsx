@@ -5,13 +5,14 @@ import { FeedbackPanel } from './FeedbackPanel';
 import { useHudSnapshot } from '../game/hudStore';
 import type { HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
-import type { WeaponId } from '../data/weapons';
+import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import type { ReactNode } from 'react';
 import { LAWS, LAWS_BY_ID } from '../data/laws';
 import { ALLIES, BRIGADISTA, RIVER_ALLIES } from '../data/allies';
-import { HeroPortraitBadge, LawEmblem, PassiveEmblem, WeaponChip } from './GameIcons';
+import { HeroPortraitBadge, LawEmblem, PassiveEmblem, WeaponEmblem } from './GameIcons';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
+import { VolumeSliders } from './VolumeSliders';
 import { formatTime } from '../services/shareCard';
 
 function ToggleRow({
@@ -53,6 +54,8 @@ function ToggleRow({
 interface PauseModalProps {
   lang: Lang;
   muted: boolean;
+  musicVolume: number;
+  sfxVolume: number;
   hapticsEnabled: boolean;
   reduceShake: boolean;
   compactNotifs: boolean;
@@ -61,6 +64,8 @@ interface PauseModalProps {
   onRestart: () => void;
   onQuitToTitle: () => void;
   onToggleMute: () => void;
+  onChangeMusicVolume: (val: number) => void;
+  onChangeSfxVolume: (val: number) => void;
   onToggleHaptics: () => void;
   onToggleReduceShake: () => void;
   onToggleCompactNotifs: () => void;
@@ -80,6 +85,8 @@ function PauseModalView({
   hud,
   lang,
   muted,
+  musicVolume,
+  sfxVolume,
   hapticsEnabled,
   reduceShake,
   compactNotifs,
@@ -88,6 +95,8 @@ function PauseModalView({
   onRestart,
   onQuitToTitle,
   onToggleMute,
+  onChangeMusicVolume,
+  onChangeSfxVolume,
   onToggleHaptics,
   onToggleReduceShake,
   onToggleCompactNotifs,
@@ -165,22 +174,87 @@ function PauseModalView({
         {/* Loadout Blueprint Card */}
         <div className="comic-stat-box rounded-2xl p-3 space-y-2.5 bg-[#fffdf7]">
           <div>
-            <div className="text-[10px] font-black uppercase tracking-wider text-sky-800 mb-1.5">
+            <div className="text-[11px] font-black uppercase tracking-wider text-sky-800 mb-1.5">
               {tText(UI_STRINGS.activeWeapons, lang)}
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-col gap-1.5">
               {activeWeapons.map(([id, lv]) => {
+                const def = WEAPONS_BY_ID[id];
+                const evo = def.evolution;
                 const evolved = hud.evolvedWeapons.includes(id);
+                const maxMet = lv >= def.maxLevel;
+                const passiveMet = evo ? (hud.passives[evo.pairedPassive] ?? 0) > 0 : false;
+                const lawMet = evo ? hud.lawsPassed.includes(evo.requiredLaw) : false;
+                const passiveDef = evo ? PASSIVES_BY_ID[evo.pairedPassive] : null;
+                const lawDef = evo ? LAWS_BY_ID[evo.requiredLaw] : null;
+                const shortLawTitle = lawDef ? tText(lawDef.title, lang).split(' (')[0] : '';
                 return (
-                  <WeaponChip
+                  <div
                     key={id}
-                    id={id}
-                    level={lv}
-                    evolved={evolved}
-                    lang={lang}
-                    className={`px-2 py-1 ${evolved ? 'bg-amber-200' : 'bg-[#f4ebd4]'}`}
-                    emblemClassName="w-6 h-6 rounded-lg border-[1.5px] shadow-none p-0.5"
-                  />
+                    className={`rounded-xl border-2 border-[#0d261e] px-2.5 py-1.5 ${
+                      evolved ? 'bg-amber-200/95' : 'bg-[#f4ebd4]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <WeaponEmblem id={id} className="w-6 h-6 rounded-lg border-[1.5px] shadow-none p-0.5 shrink-0" />
+                        <span className="text-xs font-extrabold text-[#0d261e] truncate">
+                          {tText(evolved && evo ? evo.name : def.name, lang)}
+                        </span>
+                      </div>
+                      <span
+                        className={`shrink-0 text-[11px] font-black px-1.5 py-0.5 rounded-md border border-[#0d261e]/40 ${
+                          evolved
+                            ? 'bg-[#0d261e] text-[#fde047]'
+                            : maxMet
+                              ? 'bg-emerald-200 text-emerald-950'
+                              : 'bg-white/80 text-emerald-900'
+                        }`}
+                      >
+                        {evolved
+                          ? lang === 'pt'
+                            ? '★ EVOLUÍDA'
+                            : '★ EVOLVED'
+                          : `${tText(UI_STRINGS.level, lang)} ${lv}/${def.maxLevel}`}
+                      </span>
+                    </div>
+                    {evo && passiveDef && lawDef && (
+                      <div className="mt-1 pt-1 border-t border-[#0d261e]/15 space-y-0.5">
+                        {!evolved && (
+                          <div className="text-[11px] font-black text-amber-900 leading-tight truncate">
+                            ★ {tText(evo.name, lang)}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-extrabold leading-snug">
+                          <span className={maxMet ? 'text-emerald-800' : 'text-[#526960]'}>
+                            {lang === 'pt' ? `Nv ${def.maxLevel}` : `Lv ${def.maxLevel}`}{' '}
+                            <span aria-hidden>{maxMet ? '✓' : '✗'}</span>
+                          </span>
+                          <span className="text-[#0d261e]/40" aria-hidden>·</span>
+                          <span
+                            title={tText(passiveDef.name, lang)}
+                            className={`inline-flex items-center gap-0.5 ${passiveMet ? 'text-emerald-800' : 'text-[#526960]'}`}
+                          >
+                            <PassiveEmblem
+                              id={evo.pairedPassive}
+                              bare
+                              className="w-4 h-4 inline-block shrink-0"
+                            />
+                            <span aria-hidden>{passiveMet ? '✓' : '✗'}</span>
+                          </span>
+                          <span className="text-[#0d261e]/40" aria-hidden>·</span>
+                          <span
+                            title={tText(lawDef.title, lang)}
+                            className={`inline-flex items-center gap-0.5 min-w-0 ${lawMet ? 'text-emerald-800' : 'text-[#526960]'}`}
+                          >
+                            <span aria-hidden>📜</span>
+                            <span className="truncate max-w-[170px] sm:max-w-[200px]">{shortLawTitle}</span>
+                            <span aria-hidden>{lawMet ? '✓' : '✗'}</span>
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -254,8 +328,16 @@ function PauseModalView({
           )}
         </div>
 
-        {/* Auto-Upgrade Toggle + Reduce Screen Shake Toggle */}
+        {/* Audio Volume Sliders + Gameplay Toggles */}
         <div className="space-y-2">
+          <VolumeSliders
+            lang={lang}
+            musicVolume={musicVolume}
+            sfxVolume={sfxVolume}
+            muted={muted}
+            onChangeMusicVolume={onChangeMusicVolume}
+            onChangeSfxVolume={onChangeSfxVolume}
+          />
           <ToggleRow
             icon={<Sparkles className="w-4 h-4 text-amber-600" />}
             label={lang === 'pt' ? 'Auto-Upgrade de Armas' : 'Auto-Level Weapons'}
