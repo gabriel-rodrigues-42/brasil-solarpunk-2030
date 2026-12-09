@@ -29,10 +29,11 @@ export class ProgressionSystem {
   }
 
   getLawCost(): number {
-    return Math.round(30 * Math.pow(1.38, this.s.passedLaws.length));
+    return Math.max(1, Math.round(30 * Math.pow(1.38, this.s.passedLaws.length) * this.s.lawCostMult));
   }
 
-  getRerollCost(): number {
+  getRerollCost(kind?: 'weapon' | 'law'): number {
+    if ((kind ?? this.s.activeChoiceKind) === 'weapon' && this.s.freeRerollsLeft > 0) return 0;
     return 20 + this.s.rerollCount * 10;
   }
 
@@ -148,6 +149,7 @@ export class ProgressionSystem {
         soundEngine.playLawPassed();
         haptics.trigger('law');
         this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 200, 0xfacc15, 480);
+        if (this.s.evolvedWeapons.size >= 3) this.s.checkMedal('evolve_3');
       }
     }
   }
@@ -182,8 +184,8 @@ export class ProgressionSystem {
     this.spawnAlly(pool[this.s.allies.length % pool.length], this.s.player.x, this.s.player.y);
   }
 
-  /** Adds an ally to the squad (hired, or freed from a Map 3 camp). */
-  spawnAlly(def: AllyDef, x: number, y: number) {
+  /** Adds an ally to the squad (hired, or freed from a Map 3 camp, or Tier-2 starting ally). */
+  spawnAlly(def: AllyDef, x: number, y: number, silent = false) {
     if (this.s.allies.length >= this.s.maxAllies) return;
     const texMap: Record<AllyDef['id'], string> = {
       bodyguard: TEXTURE_KEYS.allyBodyguard,
@@ -222,12 +224,15 @@ export class ProgressionSystem {
     if ((ownSheet && !useOwn) || !hasBase) sprite.setTint(def.color);
     const angle = (this.s.allies.length / Math.max(1, this.s.allies.length + 1)) * Math.PI * 2;
     this.s.allies.push({ def, sprite, shadow, baseScale, angle, fireTimer: 260 });
+    if (this.s.allies.length >= this.s.maxAllies) this.s.checkMedal('max_allies');
 
-    soundEngine.playHireAlly();
-    haptics.trigger('gratitude');
-    this.s.fx.spawnRing(x, y, 92, def.color, 360);
-    this.s.fx.spawnFloatingText(x, y - 36, `+ ${def.name[this.s.lang]}!`, '#fef08a', 16);
-    this.s.hud.emitHud();
+    if (!silent) {
+      soundEngine.playHireAlly();
+      haptics.trigger('gratitude');
+      this.s.fx.spawnRing(x, y, 92, def.color, 360);
+      this.s.fx.spawnFloatingText(x, y - 36, `+ ${def.name[this.s.lang]}!`, '#fef08a', 16);
+      this.s.hud.emitHud();
+    }
   }
 
   /** Upgrades any allies spawned before deferred ally sheets finished loading. */
@@ -314,7 +319,7 @@ export class ProgressionSystem {
   }
 
   emitChoiceModal(kind: 'weapon' | 'law') {
-    const rerollCost = this.getRerollCost();
+    const rerollCost = this.getRerollCost(kind);
     if (kind === 'law') {
       const remaining = LAWS.filter((l) => !this.s.passedLaws.includes(l.id));
       const options = Phaser.Utils.Array.Shuffle([...remaining])
@@ -330,6 +335,7 @@ export class ProgressionSystem {
         lawOptions: options,
         lawCompletesEvolutions,
         rerollCost,
+        isFreeReroll: false,
         canReroll: remaining.length > 3 && this.s.gratitude >= this.getLawCost() + rerollCost,
         gratitude: this.s.gratitude,
       };
@@ -349,23 +355,34 @@ export class ProgressionSystem {
       return;
     }
 
+    const cardCount = this.s.levelUpCardCount;
+    const isFreeReroll = rerollCost === 0;
     const picked = Phaser.Utils.Array.Shuffle([
       ...candidates.map((c) => ({ weapon: c })),
       ...passiveCandidates.map((c) => ({ passive: c })),
-    ]).slice(0, 3);
+    ]).slice(0, cardCount);
     gameBus.emit('modal:choice', {
       kind: 'weapon',
       weaponOptions: picked.flatMap((p) => ('weapon' in p ? [p.weapon] : [])),
       passiveOptions: picked.flatMap((p) => ('passive' in p ? [p.passive] : [])),
       rerollCost,
-      canReroll: candidates.length + passiveCandidates.length > 3 && this.s.gratitude >= rerollCost,
+      isFreeReroll,
+      canReroll: candidates.length + passiveCandidates.length > cardCount && (isFreeReroll || this.s.gratitude >= rerollCost),
       gratitude: this.s.gratitude,
     });
   }
 
   tryRerollChoice() {
     if (!this.s.activeChoiceKind) return;
-    const cost = this.getRerollCost();
+    if (this.s.activeChoiceKind === 'weapon' && this.s.freeRerollsLeft > 0) {
+      this.s.freeRerollsLeft--;
+      soundEngine.playUiClick();
+      haptics.trigger('tap');
+      this.emitChoiceModal('weapon');
+      this.s.hud.emitHud();
+      return;
+    }
+    const cost = this.getRerollCost(this.s.activeChoiceKind);
     const minRequired = this.s.activeChoiceKind === 'law' ? this.getLawCost() + cost : cost;
     if (this.s.gratitude < minRequired) return;
 
@@ -388,6 +405,7 @@ export class ProgressionSystem {
 
     const law = LAWS_BY_ID[lawId];
     this.s.passedLaws.push(lawId);
+    if (this.s.passedLaws.length >= 4) this.s.checkMedal('laws_4');
     const eff = law.effects;
 
     if (eff.fixSpeedMult) this.s.fixSpeedMult *= eff.fixSpeedMult;

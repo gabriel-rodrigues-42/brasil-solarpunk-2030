@@ -8,6 +8,7 @@ import type { LawId } from '../data/laws';
 import type { WeaponId } from '../data/weapons';
 import type { PassiveId } from '../data/passives';
 import type { CosmeticId } from '../data/cosmetics';
+import type { MedalId } from '../data/medals';
 import type { Lang } from '../i18n/translations';
 
 type EventMap = {
@@ -17,6 +18,7 @@ type EventMap = {
   'modal:victory': RunSummary;
   'run:gameover': RunSummary;
   'scene:ready': void;
+  'medal:earned': { id: MedalId; mapOrder: number };
 
   // React -> Phaser
   'cmd:start': StartRunConfig;

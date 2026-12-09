@@ -40,6 +40,9 @@ export function ChoiceModal({
   onOpenProposalLink,
 }: ChoiceModalProps) {
   const isLaw = choice.kind === 'law';
+  const totalLevelChoices = !isLaw ? (choice.weaponOptions?.length ?? 0) + (choice.passiveOptions?.length ?? 0) : 0;
+  const isFour = !isLaw && totalLevelChoices >= 4;
+  const isFreeReroll = Boolean(choice.isFreeReroll || choice.rerollCost === 0);
 
   // Keyboard: 1..n picks the n-th card (weapons, then items; or laws), R rerolls.
   const picks: (() => void)[] = isLaw
@@ -72,24 +75,35 @@ export function ChoiceModal({
 
   return (
     <ComicModal
-      overlayClassName="p-3 sm:p-6"
-      panelClassName="max-w-4xl flex flex-col"
+      overlayClassName={isFour ? 'p-2 sm:p-5' : 'p-3 sm:p-6'}
+      panelClassName={isFour ? 'max-w-5xl flex flex-col' : 'max-w-4xl flex flex-col'}
     >
       {/* Illustrated Gabriel Portrait + Comic Speech Header */}
-      <div className="shrink-0 px-4 sm:px-6 pt-4 pb-3.5 border-b-[2.5px] border-[#0d261e]/15 bg-[#fffdf7]/70">
-        <div className="flex items-center gap-3.5">
-          <HeroPortraitBadge mood="determined" className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24" />
+      <div
+        className={`shrink-0 border-b-[2.5px] border-[#0d261e]/15 bg-[#fffdf7]/70 ${
+          isFour ? 'px-3 sm:px-6 pt-2.5 sm:pt-4 pb-2 sm:pb-3.5' : 'px-4 sm:px-6 pt-4 pb-3.5'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 sm:gap-3.5">
+          <HeroPortraitBadge
+            mood="determined"
+            className={isFour ? 'w-12 h-12 sm:w-20 sm:h-20 lg:w-24 lg:h-24' : 'w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24'}
+          />
           <div className="flex-1 min-w-0">
             <div
               className={`${
                 isLaw ? 'comic-ribbon-emerald' : 'comic-ribbon-gold'
-              } rounded-xl px-3.5 py-0.5 text-xs sm:text-sm lg:text-base font-display tracking-wider uppercase`}
+              } rounded-xl px-3 sm:px-3.5 py-0.5 text-xs sm:text-sm lg:text-base font-display tracking-wider uppercase`}
             >
               <span>
                 {isLaw ? tText(UI_STRINGS.passLawTitle, lang) : tText(UI_STRINGS.levelUpTitle, lang)}
               </span>
             </div>
-            <div className="comic-speech rounded-2xl px-3.5 py-2 mt-2 text-xs sm:text-sm lg:text-base font-bold leading-snug">
+            <div
+              className={`comic-speech rounded-2xl px-3 sm:px-3.5 py-1.5 sm:py-2 mt-1.5 sm:mt-2 font-bold leading-snug ${
+                isFour ? 'text-[11px] sm:text-sm lg:text-base' : 'text-xs sm:text-sm lg:text-base'
+              }`}
+            >
               {isLaw ? tText(UI_STRINGS.passLawSub, lang) : tText(UI_STRINGS.levelUpSub, lang)}
             </div>
           </div>
@@ -97,9 +111,15 @@ export function ChoiceModal({
       </div>
 
       {/* Wide Uncramped Upgrade / Law Cards — ZERO text truncation on titles! */}
-      <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 lg:p-6">
+      <div className={`flex-1 overflow-y-auto ${isFour ? 'p-2.5 sm:p-4 lg:p-5' : 'p-3.5 sm:p-5 lg:p-6'}`}>
         {!isLaw && choice.weaponOptions && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
+          <div
+            className={
+              isFour
+                ? 'grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3'
+                : 'grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4'
+            }
+          >
             {choice.weaponOptions.map((opt, idx) => {
               const def = WEAPONS_BY_ID[opt.weaponId];
               const title = tText(opt.willEvolve && def.evolution ? def.evolution.name : def.name, lang);
@@ -121,7 +141,11 @@ export function ChoiceModal({
                   type="button"
                   onClick={() => onPickWeapon(opt.weaponId)}
                   style={{ animationDelay: `${idx * 70}ms` }}
-                  className={`relative animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer ${
+                  className={`relative animate-card-pop group text-left rounded-2xl cursor-pointer ${
+                    isFour
+                      ? 'flex flex-col items-start gap-1.5 sm:gap-2.5 p-2.5 sm:p-3.5 lg:p-4'
+                      : 'flex md:flex-col items-start gap-3.5 p-3.5 lg:p-5'
+                  } ${
                     opt.willEvolve
                       ? 'comic-card-evolve animate-gold-glow ring-2 ring-amber-400'
                       : 'comic-card hover:bg-[#fffef9]'
@@ -129,30 +153,51 @@ export function ChoiceModal({
                 >
                   <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>
                   {/* Top Icon + Status Badge row so title ALWAYS gets 100% full card width! */}
-                  <div className="flex md:w-full items-center justify-between gap-2 shrink-0">
-                    <WeaponEmblem id={opt.weaponId} className="w-14 h-14 lg:w-16 lg:h-16" />
+                  <div
+                    className={`flex items-center justify-between gap-1.5 shrink-0 ${
+                      isFour ? 'w-full' : 'md:w-full gap-2'
+                    }`}
+                  >
+                    <WeaponEmblem
+                      id={opt.weaponId}
+                      className={isFour ? 'w-11 h-11 sm:w-14 sm:h-14' : 'w-14 h-14 lg:w-16 lg:h-16'}
+                    />
                     <span
-                      className={`hidden md:inline-block text-xs font-black px-2.5 py-1 rounded-lg border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e] ${badgeCls}`}
+                      className={`${
+                        isFour ? 'inline-block text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5' : 'hidden md:inline-block text-xs px-2.5 py-1'
+                      } font-black rounded-lg border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e] leading-tight ${badgeCls}`}
                     >
                       {badgeLabel}
                     </span>
                   </div>
 
                   <div className="flex-1 min-w-0 w-full">
-                    <div className="flex md:hidden items-start justify-between gap-2 mb-1">
-                      <h3 className="font-display text-base text-[#0d261e] leading-tight">{title}</h3>
-                      <span
-                        className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-lg border-2 border-[#0d261e] ${badgeCls}`}
-                      >
-                        {badgeLabel}
-                      </span>
-                    </div>
+                    {!isFour && (
+                      <div className="flex md:hidden items-start justify-between gap-2 mb-1">
+                        <h3 className="font-display text-base text-[#0d261e] leading-tight">{title}</h3>
+                        <span
+                          className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-lg border-2 border-[#0d261e] ${badgeCls}`}
+                        >
+                          {badgeLabel}
+                        </span>
+                      </div>
+                    )}
 
-                    <h3 className="hidden md:block font-display text-lg lg:text-xl text-[#0d261e] leading-snug mb-1.5">
+                    <h3
+                      className={
+                        isFour
+                          ? 'font-display text-sm sm:text-base lg:text-lg text-[#0d261e] leading-tight mb-1'
+                          : 'hidden md:block font-display text-lg lg:text-xl text-[#0d261e] leading-snug mb-1.5'
+                      }
+                    >
                       {title}
                     </h3>
 
-                    <p className="text-xs sm:text-sm font-semibold text-[#234d3e] leading-relaxed">
+                    <p
+                      className={`font-semibold text-[#234d3e] ${
+                        isFour ? 'text-[11px] sm:text-xs leading-snug' : 'text-xs sm:text-sm leading-relaxed'
+                      }`}
+                    >
                       {opt.willEvolve && def.evolution
                         ? tText(def.evolution.description, lang)
                         : opt.isNew
@@ -160,18 +205,18 @@ export function ChoiceModal({
                           : tText(def.upgradeDesc, lang)}
                     </p>
                     {opt.willEvolve && (
-                      <div className="mt-2 inline-flex items-center gap-1 rounded-lg bg-[#0d261e] text-[#fde047] border-2 border-[#0d261e] px-2 py-0.5 text-[11px] font-black leading-tight shadow-[1px_2px_0_rgba(13,38,30,0.4)]">
+                      <div className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-[#0d261e] text-[#fde047] border-2 border-[#0d261e] px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-black leading-tight shadow-[1px_2px_0_rgba(13,38,30,0.4)]">
                         <span>★</span>
                         <span>{lang === 'pt' ? 'Completa evolução!' : 'Completes an evolution!'}</span>
                       </div>
                     )}
                     {def.evolution && !opt.willEvolve && (
-                      <p className="mt-1.5 text-[11px] font-bold text-amber-800 leading-snug">
+                      <p className={`mt-1.5 font-bold text-amber-800 leading-snug ${isFour ? 'text-[10px] sm:text-[11px]' : 'text-[11px]'}`}>
                         ★ {lang === 'pt' ? 'Evolui no Nv. 5 com' : 'Evolves at Lv 5 with'}{' '}
                         <PassiveEmblem
                           id={def.evolution.pairedPassive}
                           bare
-                          className="w-4 h-4 inline-block align-text-bottom mr-0.5"
+                          className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline-block align-text-bottom mr-0.5"
                         />
                         {tText(PASSIVES_BY_ID[def.evolution.pairedPassive].name, lang)}{' '}
                         {lang === 'pt' ? 'ou a lei' : 'or the law'} {tText(LAWS_BY_ID[def.evolution.requiredLaw].title, lang)}
@@ -209,48 +254,73 @@ export function ChoiceModal({
                   type="button"
                   onClick={() => onPickPassive(opt.passiveId)}
                   style={{ animationDelay: `${((choice.weaponOptions?.length ?? 0) + idx) * 70}ms` }}
-                  className={`relative animate-card-pop group flex md:flex-col items-start text-left gap-3.5 rounded-2xl p-3.5 lg:p-5 cursor-pointer ${
+                  className={`relative animate-card-pop group text-left rounded-2xl cursor-pointer ${
+                    isFour
+                      ? 'flex flex-col items-start gap-1.5 sm:gap-2.5 p-2.5 sm:p-3.5 lg:p-4'
+                      : 'flex md:flex-col items-start gap-3.5 p-3.5 lg:p-5'
+                  } ${
                     completes
                       ? 'comic-card-evolve animate-gold-glow ring-2 ring-amber-400'
                       : 'comic-card hover:bg-[#fffef9]'
                   }`}
                 >
                   <KeyCap className="absolute top-1.5 left-1.5">{String((choice.weaponOptions?.length ?? 0) + idx + 1)}</KeyCap>
-                  <div className="flex md:w-full items-center justify-between gap-2 shrink-0">
-                    <PassiveEmblem id={opt.passiveId} className="w-14 h-14 lg:w-16 lg:h-16" />
+                  <div
+                    className={`flex items-center justify-between gap-1.5 shrink-0 ${
+                      isFour ? 'w-full' : 'md:w-full gap-2'
+                    }`}
+                  >
+                    <PassiveEmblem
+                      id={opt.passiveId}
+                      className={isFour ? 'w-11 h-11 sm:w-14 sm:h-14' : 'w-14 h-14 lg:w-16 lg:h-16'}
+                    />
                     <span
-                      className={`hidden md:inline-block text-xs font-black px-2.5 py-1 rounded-lg border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e] ${badgeCls}`}
+                      className={`${
+                        isFour ? 'inline-block text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5' : 'hidden md:inline-block text-xs px-2.5 py-1'
+                      } font-black rounded-lg border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e] leading-tight ${badgeCls}`}
                     >
                       {badgeLabel}
                     </span>
                   </div>
                   <div className="flex-1 min-w-0 w-full">
-                    <div className="flex md:hidden items-start justify-between gap-2 mb-1">
-                      <h3 className="font-display text-base text-[#0d261e] leading-tight">{tText(def.name, lang)}</h3>
-                      <span
-                        className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-lg border-2 border-[#0d261e] ${badgeCls}`}
-                      >
-                        {badgeLabel}
-                      </span>
-                    </div>
-                    <h3 className="hidden md:block font-display text-lg lg:text-xl text-[#0d261e] leading-snug mb-1.5">
+                    {!isFour && (
+                      <div className="flex md:hidden items-start justify-between gap-2 mb-1">
+                        <h3 className="font-display text-base text-[#0d261e] leading-tight">{tText(def.name, lang)}</h3>
+                        <span
+                          className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-lg border-2 border-[#0d261e] ${badgeCls}`}
+                        >
+                          {badgeLabel}
+                        </span>
+                      </div>
+                    )}
+                    <h3
+                      className={
+                        isFour
+                          ? 'font-display text-sm sm:text-base lg:text-lg text-[#0d261e] leading-tight mb-1'
+                          : 'hidden md:block font-display text-lg lg:text-xl text-[#0d261e] leading-snug mb-1.5'
+                      }
+                    >
                       {tText(def.name, lang)}
                     </h3>
-                    <p className="text-xs sm:text-sm font-semibold text-[#234d3e] leading-relaxed">
+                    <p
+                      className={`font-semibold text-[#234d3e] ${
+                        isFour ? 'text-[11px] sm:text-xs leading-snug' : 'text-xs sm:text-sm leading-relaxed'
+                      }`}
+                    >
                       {tText(def.description, lang)}
                     </p>
                     {completes && (
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#0d261e] text-[#fde047] border-2 border-[#0d261e] px-2 py-0.5 text-[11px] font-black leading-tight shadow-[1px_2px_0_rgba(13,38,30,0.4)]">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#0d261e] text-[#fde047] border-2 border-[#0d261e] px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-black leading-tight shadow-[1px_2px_0_rgba(13,38,30,0.4)]">
                           <span>★</span>
                           <span>{lang === 'pt' ? 'Completa evolução!' : 'Completes an evolution!'}</span>
                         </span>
                         {completedNames && (
-                          <span className="text-[11px] font-black text-[#0d261e]">→ {completedNames}</span>
+                          <span className="text-[10px] sm:text-[11px] font-black text-[#0d261e]">→ {completedNames}</span>
                         )}
                       </div>
                     )}
-                    <p className="mt-1.5 text-[11px] font-bold text-amber-900 leading-snug">
+                    <p className={`mt-1.5 font-bold text-amber-900 leading-snug ${isFour ? 'text-[10px] sm:text-[11px]' : 'text-[11px]'}`}>
                       ★ {lang === 'pt' ? 'Evolui:' : 'Evolves:'}{' '}
                       {WEAPONS.filter((w) => w.evolution?.pairedPassive === opt.passiveId)
                         .map((w) => tText(w.name, lang))
@@ -365,10 +435,16 @@ choice.canReroll ? 'comic-btn-cream cursor-pointer' : 'comic-btn-disabled'
           <RefreshCw className="w-4 h-4" />
           <span>{lang === 'pt' ? 'Sortear novamente' : 'Reroll'}</span>
           <KeyCap>R</KeyCap>
-          <span className="inline-flex items-center gap-0.5 font-black text-amber-800">
-            <GratitudeCrestIcon className="w-4 h-4" />
-            {choice.rerollCost}
-          </span>
+          {isFreeReroll ? (
+            <span className="inline-flex items-center rounded-md bg-emerald-200 border border-[#0d261e] px-1.5 py-0.5 text-[11px] font-black text-emerald-950 leading-none">
+              {lang === 'pt' ? 'Grátis' : 'Free'}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-0.5 font-black text-amber-800">
+              <GratitudeCrestIcon className="w-4 h-4" />
+              {choice.rerollCost}
+            </span>
+          )}
         </button>
         {!isLaw && onAutoFromNow && (
           <button

@@ -103,7 +103,7 @@ export class VoteSystem {
     this.s.solarpunkPct = START_BASE + START_PER_MAP * earlier;
     this.s.world.updateAtmosphere(this.s.solarpunkPct);
     this.gfx = this.s.add.graphics().setDepth(6);
-    this.nextFlipperAtSec = FLIPPER_FIRST_SEC;
+    this.nextFlipperAtSec = FLIPPER_FIRST_SEC / this.s.hazardSpeedPactMult;
     if (this.s.textures.exists(LOBISTA_KEY) && !this.s.anims.exists(LOBISTA_ANIM)) {
       this.s.anims.create({ key: LOBISTA_ANIM, frames: [{ key: LOBISTA_KEY, frame: 0 }], frameRate: 1, repeat: -1 });
     }
@@ -232,7 +232,7 @@ export class VoteSystem {
 
       // The lobby's flip: a lobbyist alone in a zone that isn't theirs.
       if (z.state !== 'lobby' && lobbyIn > 0 && !playerIn) {
-        z.flip += (dtSec / FLIP_SEC) * Math.min(2, lobbyIn);
+        z.flip += ((dtSec * this.s.hazardSpeedPactMult) / FLIP_SEC) * Math.min(2, lobbyIn);
         if (z.flip >= 1) this.flipZone(z);
       } else if (z.state !== 'lobby') {
         z.flip = Math.max(0, z.flip - dtSec * 0.4);
@@ -342,7 +342,7 @@ export class VoteSystem {
     const t = this.s.timeSurvivedSec;
     if (t < this.nextFlipperAtSec || this.s.reachedSolarpunk100) return;
     const phase = this.s.mandate.currentPhase();
-    this.nextFlipperAtSec = t + FLIPPER_GAP_SEC[phase - 1];
+    this.nextFlipperAtSec = t + FLIPPER_GAP_SEC[phase - 1] / this.s.hazardSpeedPactMult;
     for (let k = 0; k < FLIPPER_WAVE[phase - 1]; k++) {
       if (this.flippers.size >= MAX_FLIPPERS + 2 * (phase - 1)) return;
       const target = this.pickTarget(this.s.player.x + randInt(-600, 600), this.s.player.y + randInt(-600, 600));

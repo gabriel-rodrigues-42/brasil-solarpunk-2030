@@ -56,7 +56,7 @@ export class BossSystem {
     if (this.s.anims.exists(animKey)) sprite.play(animKey);
     if (!ownSheet && bossDef.tint !== undefined) sprite.setTint(bossDef.tint);
 
-    const maxHp = Math.round(bossDef.baseHp * (1 + (this.s.endlessMode ? this.s.timeSurvivedSec / 240 : 0)));
+    const maxHp = Math.round(bossDef.baseHp * (1 + (this.s.endlessMode ? this.s.timeSurvivedSec / 240 : 0)) * this.s.bossHpPactMult);
 
     this.s.enemies.push({
       id: this.s.nextId++,
@@ -66,7 +66,7 @@ export class BossSystem {
       baseScale,
       hp: maxHp,
       maxHp,
-      speed: def.baseSpeed * 1.15,
+      speed: def.baseSpeed * 1.15 * this.s.enemySpeedPactMult,
       damage: 22 + bossDef.stage * 4,
       radius: def.radius + 4,
       shootTimer: 1600,

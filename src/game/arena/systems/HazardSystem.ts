@@ -56,7 +56,7 @@ export class HazardSystem {
   reset(seed: number) {
     this.clear();
     this.phase = 'dry';
-    this.nextAtSec = FLOOD_FIRST_SEC;
+    this.nextAtSec = FLOOD_FIRST_SEC / this.s.hazardSpeedPactMult;
     this.level = 0;
     if (!this.active) return;
 
@@ -197,11 +197,11 @@ export class HazardSystem {
       this.phaseLeftSec -= dtSec;
       if (this.phaseLeftSec <= 0) {
         this.phase = 'dry';
-        this.nextAtSec = t + FLOOD_PERIOD_SEC - FLOOD_UP_SEC;
+        this.nextAtSec = t + (FLOOD_PERIOD_SEC - FLOOD_UP_SEC) / this.s.hazardSpeedPactMult;
       }
     }
     const target = this.phase === 'up' ? 1 : 0;
-    const step = dtSec / FLOOD_RISE_SEC;
+    const step = (dtSec * this.s.hazardSpeedPactMult) / FLOOD_RISE_SEC;
     this.level = target > this.level ? Math.min(target, this.level + step) : Math.max(target, this.level - step);
     this.draw();
   }

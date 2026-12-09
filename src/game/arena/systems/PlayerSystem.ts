@@ -52,6 +52,7 @@ export class PlayerSystem {
     this.s.oleFlashMs = 150;
     this.s.oleFlashRect?.setAlpha(this.s.reduceShake ? 0.14 : 0.24);
     this.s.stepComboUp();
+    this.s.checkMedal('first_ole');
     const gained = this.s.addGratitude(OLE_GRATITUDE);
     this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 64, 0xfde047, 260);
     this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 38, 0xe0f2fe, 190);
@@ -109,7 +110,7 @@ export class PlayerSystem {
 
   private checkDeath() {
     if (this.s.hp <= 0) {
-      if (this.s.reviveToken === 'ready') {
+      if (this.s.reviveToken === 'ready' && !this.s.noRevivePact) {
         this.revivedByThePeople();
       } else {
         if (this.s.endlessMode) track('overtime_end', { survived: false, bank: this.s.overtimeBank });
@@ -122,6 +123,7 @@ export class PlayerSystem {
   /** Auto-revive paid for by deeds: the liberated districts carry Gabriel back up. */
   revivedByThePeople() {
     this.s.reviveToken = 'used';
+    this.s.reviveUsed = true;
     track('revive', { t: Math.round(this.s.timeSurvivedSec), cause: this.s.lastDamageSourceEn });
     this.s.hp = Math.round(this.s.maxHp * 0.75);
     this.s.shieldSec = 3.5;

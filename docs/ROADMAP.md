@@ -470,6 +470,30 @@ Implements backlog items **2 and 10** from [PERF_AUDIT_2026-12-09.md](PERF_AUDIT
 
 ---
 
+## v6.4 Backlog C (`v6.4-backlog-c`, 2026-12-09)
+
+Implements backlog items **6 and 8** from [PERF_AUDIT_2026-12-09.md](PERF_AUDIT_2026-12-09.md) with zero other gameplay/balance changes:
+
+- **Item 6a — Tier-2 permanent upgrades (`src/data/metaUpgrades.ts`, `CivicHubModal`, `App.tsx`, `ArenaScene`, `ProgressionSystem`, `ChoiceModal`):**
+  - Added a second tier in the Civic Hub *Bairro / Upgrades* tab, always visible and locked with `"Vença a Prefeitura (Mapa 1) para liberar"` / `"Clear City Hall (Map 1) to unlock"` until Map 1 (`goiania`) is cleared.
+  - 4 Tier-2 upgrades priced 120–350 ✦ using `baseCost`/`costStep`:
+    1. **Sorteio Extra / Free Reroll** (`free_reroll`, max Lv 2, 120 / 250 ✦): +1 free level-up reroll per run per level (displays `"Grátis"` / `"Free"` on the reroll button while unused; does not spend Gratitude or escalate paid reroll cost).
+    2. **Escolha Ampliada / Extra Card Choice** (`extra_card`, max Lv 1, 250 ✦): level-up dialogs offer 4 cards instead of 3, using a compact 2×2 grid on phones (`430×932`) and a 4-column grid on desktop with no overflow.
+    3. **Apoio de Largada / Starting Ally** (`starting_ally`, max Lv 1, 300 ✦): begin each run with 1 ally already orbiting Gabriel (respects the ally cap from `rewards.ts`).
+    4. **Apoio Legislativo / Legislative Support** (`cheaper_laws`, max Lv 2, 150 / 350 ✦): −15% Gratitude cost to pass Laws per level.
+- **Item 6b — Medals ("Mural de Conquistas", `src/data/medals.ts`, `CivicHubModal`, `GameHud`, `App.tsx`, `ArenaScene`):**
+  - Added 18 bilingual achievement medals covering in-run feats (first OLÉ!, ×2.0 combo, 4 laws in one run, fill all ally slots, 20 civic fixes, evolve 3 weapons, defeat each map's final boss, survive 5 min in Mandato Livre) and clear milestones (clear each of the 4 maps, clear without using the revive, win with all 4 starting weapons, clear any map with ★★★ pacts).
+  - Each medal awards a one-off meta Gratitude bonus (25–150 ✦) strictly once when earned, persists `(id → date)` in `storage.ts` (safe defaults for old profiles), fires analytics `medal_earned`, displays a compact golden pill toast in the top-left HUD area (never covering the hero), and lives in the new **Conquistas / Medals** ("Mural de Conquistas") tab in `CivicHubModal` (earned in colour with date, locked greyed with condition).
+- **Item 8 — Hard-mode pacts + crowns (`src/data/pacts.ts`, `TitleScreen`, `GameHud`, `PauseModal`, `ArenaScene` & map systems):**
+  - Cleared maps unlock a compact **Mandato Difícil / Hard Mandate** toggle panel on their Title Screen map card with 3 combinable pacts (remembered per map; off by default so playtest bots stay unaffected):
+    1. **Lobby Acelerado** (`fast_enemies`): Enemies +25% move speed.
+    2. **Chefes Blindados** (`tough_bosses`): Bosses +50% max HP.
+    3. **Sem Reviver & Risco +25%** (`no_revive_hazards`): disables the free revive and speeds up Map 2 flood tide, Map 3 wildfire spread/camp ignitions, and Map 4 caucus flips/flipper waves by +25%.
+  - Each active pact adds +25% to score and Gratitude earned in the run (additive: 1→+25%, 2→+50%, 3→+75%); active pacts appear as small icons in the HUD unit frame and Pause screen.
+  - Clearing a map with 1/2/3 pacts saves the best ★/★★/★★★ crown badge per map on its map card.
+
+---
+
 ## Not now
 
 - Accounts, cloud saves, cookies. They would break the "no login, no cookies" promise.

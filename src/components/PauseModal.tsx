@@ -9,6 +9,7 @@ import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import type { ReactNode } from 'react';
 import { LAWS, LAWS_BY_ID } from '../data/laws';
+import { PACTS_BY_ID, crownsText, pactBonusPct } from '../data/pacts';
 import { ALLIES, BRIGADISTA, RIVER_ALLIES } from '../data/allies';
 import { HeroPortraitBadge, LawEmblem, PassiveEmblem, WeaponEmblem } from './GameIcons';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
@@ -156,6 +157,35 @@ function PauseModalView({
             <div className="font-display text-lg text-rose-600 tabular-nums">{hud.enemiesDefeated}</div>
           </div>
         </div>
+
+        {/* Active Hard-Mode Pacts ("Mandato Difícil") */}
+        {hud.activePacts.length > 0 && (
+          <div className="rounded-2xl border-2 border-[#0d261e] bg-rose-100 px-3 py-2 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs font-black text-rose-950">
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden>⚔️</span>
+                {lang === 'pt' ? 'Mandato Difícil' : 'Hard Mandate'} {crownsText(hud.activePacts.length)}
+              </span>
+              <span className="rounded-md bg-rose-800 text-[#fde047] px-1.5 py-0.5 text-[10px] tabular-nums">
+                +{pactBonusPct(hud.activePacts)}% {lang === 'pt' ? 'pts & ✦' : 'score & ✦'}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {hud.activePacts.map((p) => {
+                const def = PACTS_BY_ID[p];
+                return (
+                  <span
+                    key={p}
+                    className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#0d261e] px-2 py-0.5 text-[11px] font-extrabold text-[#0d261e]"
+                  >
+                    <span aria-hidden>{def.icon}</span>
+                    <span>{tText(def.shortLabel, lang)}</span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Revive token: earned by liberating 2 districts (or ready from the start after clearing Map 1) */}
         {hud.reviveToken !== 'locked' && (

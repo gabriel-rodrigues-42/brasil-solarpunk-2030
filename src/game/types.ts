@@ -6,6 +6,8 @@ import type { PassiveId } from '../data/passives';
 import type { CosmeticId } from '../data/cosmetics';
 import type { AllyTypeId } from '../data/allies';
 import type { MetaUpgradeId } from '../data/metaUpgrades';
+import type { MedalId } from '../data/medals';
+import type { PactId } from '../data/pacts';
 import type { Lang } from '../i18n/translations';
 
 export interface HudAlert {
@@ -126,6 +128,8 @@ export interface HudSnapshot {
   comboDir: 'up' | 'down' | null;
   /** Direction (radians from viewport center) to an active off-screen boss; null when no boss or boss is on-screen. */
   bossEdge: { angle: number } | null;
+  /** Active hard-mode pacts for this run (v6.4). */
+  activePacts: PactId[];
 }
 
 export interface WeaponChoiceOption {
@@ -151,6 +155,8 @@ export interface ChoiceModalPayload {
   /** Owned Lv.5 weapons that will immediately evolve if the corresponding law is passed. */
   lawCompletesEvolutions?: Partial<Record<LawId, WeaponId[]>>;
   rerollCost: number;
+  /** True when the Tier-2 Free Reroll perk covers this level-up reroll (cost = 0). */
+  isFreeReroll?: boolean;
   canReroll: boolean;
   gratitude: number;
 }
@@ -177,6 +183,14 @@ export interface RunSummary {
   allyDamagePct: number;
   /** Prorrogação: points banked in overtime (0 if not played). */
   overtimeBank: number;
+  /** Active hard-mode pacts in this run (v6.4). */
+  activePacts: PactId[];
+  /** Starting weapon used in this run (v6.4). */
+  startingWeapon: WeaponId;
+  /** Whether the auto-revive was consumed during this run (v6.4). */
+  reviveUsed: boolean;
+  /** Whether Mandato Livre (endless) was active for this run (v6.4). */
+  freeMandate: boolean;
 }
 
 export interface ArsenalEntry {
@@ -204,4 +218,8 @@ export interface StartRunConfig {
   freeMandate?: boolean;
   /** Starting weapon chosen on the Title Screen (default: solar_pulse). */
   startingWeapon?: WeaponId;
+  /** Hard-mode pacts enabled for this run (only valid on cleared maps, v6.4). */
+  activePacts?: PactId[];
+  /** Medal IDs already earned before this run so in-run detection won't re-toast them. */
+  earnedMedals?: MedalId[];
 }
