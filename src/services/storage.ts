@@ -4,7 +4,7 @@ import type { Lang } from '../i18n/translations';
 import type { CosmeticId } from '../data/cosmetics';
 import type { LawId } from '../data/laws';
 import type { MetaUpgradeId } from '../data/metaUpgrades';
-import { isMedalId, type MedalId } from '../data/medals';
+import { MEDALS_BY_ID, isMedalId, type MedalId } from '../data/medals';
 import { sanitizePacts, type PactId } from '../data/pacts';
 
 import type { UiSize } from './uiScale';
@@ -172,6 +172,16 @@ export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile 
     const wonStarterWeapons = Array.isArray(parsed.wonStarterWeapons)
       ? [...new Set(parsed.wonStarterWeapons.filter(isStarterWeaponId))]
       : [];
+    // v6.4: maps cleared before medals existed get their "clear" medal (and its bonus) once.
+    const earnedMedals = sanitizeEarnedMedals(parsed.earnedMedals);
+    let backfillBonus = 0;
+    for (const m of clearedMaps) {
+      const id = `clear_${m}`;
+      if (isMedalId(id) && !earnedMedals[id]) {
+        earnedMedals[id] = getTodayKey();
+        backfillBonus += MEDALS_BY_ID[id].gratitudeBonus;
+      }
+    }
     return {
       ...DEFAULT_PROFILE,
       ...parsed,
@@ -190,7 +200,7 @@ export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile 
       uiSize: parsed.uiSize ?? 'auto',
       runsStarted: typeof parsed.runsStarted === 'number' ? parsed.runsStarted : (parsed.bestScore ?? 0) > 0 ? 3 : 0,
       autoUpgrade: parsed.autoUpgrade ?? false,
-      metaGratitude: typeof parsed.metaGratitude === 'number' ? parsed.metaGratitude : 0,
+      metaGratitude: (typeof parsed.metaGratitude === 'number' ? parsed.metaGratitude : 0) + backfillBonus,
       metaLevels: {
         ...DEFAULT_META_LEVELS,
         ...(parsed.metaLevels ?? {}),
@@ -202,7 +212,7 @@ export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile 
       clearedMaps,
       selectedMap: parsed.selectedMap && parsed.selectedMap in MAPS && isMapUnlocked(parsed.selectedMap, effectiveCleared) ? parsed.selectedMap : 'goiania',
       selectedStarter: resolveStarterWeapon(parsed.selectedStarter, effectiveCleared),
-      earnedMedals: sanitizeEarnedMedals(parsed.earnedMedals),
+      earnedMedals,
       wonStarterWeapons,
       selectedPactsByMap: sanitizePactsByMap(parsed.selectedPactsByMap),
       mapCrowns: sanitizeMapCrowns(parsed.mapCrowns),

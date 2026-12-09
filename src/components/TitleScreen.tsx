@@ -712,7 +712,7 @@ export function TitleScreen({
                   <span className="block">{tText(UI_STRINGS.titleMain, lang)}</span>
                   <span className="logo-splash mt-1">2030</span>
                 </h1>
-                <p className="mt-2.5 max-w-md text-sm lg:text-base font-bold text-[#1d4537] leading-snug">
+                <p className="mt-2.5 max-w-md text-sm lg:text-base font-bold text-[#1d4537] leading-snug [@media(max-height:820px)]:hidden">
                   {tText(UI_STRINGS.tagline, lang)}
                 </p>
               </div>
