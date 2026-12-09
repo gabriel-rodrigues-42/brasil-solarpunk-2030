@@ -105,6 +105,13 @@ function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, 
   }, [tip]);
   return (
     <div className="relative flex flex-col items-center">
+    {/* Badges live on the wrapper, not the button: the comic-btn styles clip their overflow. */}
+    <KeyCap className="absolute -top-2 -left-1.5 z-20 pointer-events-none">{String(hotkey)}</KeyCap>
+    {corner && (
+      <span className="absolute -top-2 -right-1.5 z-20 pointer-events-none rounded-full border border-[#fde047]/60 bg-[#0d261e] px-1.5 py-[1px] text-[9px] lg:text-[10px] font-black text-[#fde047] leading-none tabular-nums">
+        {corner}
+      </span>
+    )}
     {tip && hint && (
       <span className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-20 w-max max-w-[160px] rounded-lg border-2 border-[#0d261e] bg-[#fffaf0] px-2 py-1 text-[11px] font-black text-[#0d261e] text-center leading-tight shadow-[0_2px_0_#0d261e] animate-modal-pop">
         {label}: {hint}
@@ -126,12 +133,6 @@ function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, 
           className="absolute inset-x-0 bottom-0 rounded-b-[10px] bg-amber-300/45 pointer-events-none"
           style={{ height: `${fill * 100}%` }}
         />
-      )}
-      <KeyCap className="absolute -top-2 -left-1.5 z-10">{String(hotkey)}</KeyCap>
-      {corner && (
-        <span className="absolute -top-2 -right-1.5 z-10 rounded-full bg-[#0d261e] px-1.5 py-[1px] text-[9px] lg:text-[10px] font-black text-[#fde047] leading-none tabular-nums">
-          {corner}
-        </span>
       )}
       <HudActionComicIcon kind={kind} className="relative w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 -mt-2" />
       <span

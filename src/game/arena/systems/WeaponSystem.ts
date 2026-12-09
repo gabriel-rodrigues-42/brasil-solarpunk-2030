@@ -33,7 +33,8 @@ export class WeaponSystem {
           const evolved = this.s.evolvedWeapons.has('solar_pulse');
           this.s.weaponCooldowns.solar_pulse = def.baseCooldownMs * Math.pow(0.91, solarLv - 1) * (evolved ? 0.85 : 1);
           const count = 1 + (solarLv >= 2 ? 1 : 0) + (solarLv >= 4 ? 1 : 0) + this.s.extraProjectiles;
-          const baseAngle = Math.atan2(target.sprite.y - this.s.player.y, target.sprite.x - this.s.player.x);
+          const hand = this.handPoint(target.sprite.x);
+          const baseAngle = Math.atan2(target.sprite.y - hand.y, target.sprite.x - hand.x);
           const dmg = def.baseDamage * (1 + (solarLv - 1) * 0.16) * this.s.damageMult * (evolved ? 1.15 : 1); // v5.9: was +22%/lv, ×1.25 evolved
           this.s.playerCastPoseMs = 190;
           if (Math.hypot(this.s.playerVx, this.s.playerVy) < 24) {
@@ -41,8 +42,8 @@ export class WeaponSystem {
           }
           soundEngine.playShot();
           this.s.fx.spawnRing(
-            this.s.player.x + Math.cos(baseAngle) * 20,
-            this.s.player.y + Math.sin(baseAngle) * 20,
+            hand.x + Math.cos(baseAngle) * 6,
+            hand.y + Math.sin(baseAngle) * 6,
             18,
             0xfde047,
             110,
@@ -52,8 +53,8 @@ export class WeaponSystem {
             const spread = (i - (count - 1) / 2) * 0.13;
             this.firePlayerProjectile(
               TEXTURE_KEYS.projSolar,
-              this.s.player.x,
-              this.s.player.y - 6,
+              hand.x,
+              hand.y,
               baseAngle + spread,
               570,
               dmg,
@@ -81,7 +82,8 @@ export class WeaponSystem {
           const evolved = this.s.evolvedWeapons.has('transparency_beam');
           this.s.weaponCooldowns.transparency_beam = def.baseCooldownMs * Math.pow(0.91, beamLv - 1);
           const count = 1 + (beamLv >= 4 ? 1 : 0) + this.s.extraProjectiles;
-          const baseAngle = Math.atan2(target.sprite.y - this.s.player.y, target.sprite.x - this.s.player.x);
+          const hand = this.handPoint(target.sprite.x);
+          const baseAngle = Math.atan2(target.sprite.y - hand.y, target.sprite.x - hand.x);
           const dmg = def.baseDamage * (1 + (beamLv - 1) * 0.3) * this.s.damageMult * (evolved ? 1.25 : 1);
           soundEngine.playShot();
 
@@ -89,8 +91,8 @@ export class WeaponSystem {
             const spread = (i - (count - 1) / 2) * 0.17;
             this.firePlayerProjectile(
               TEXTURE_KEYS.projBeam,
-              this.s.player.x,
-              this.s.player.y - 6,
+              hand.x,
+              hand.y,
               baseAngle + spread,
               740,
               dmg,
@@ -174,7 +176,8 @@ export class WeaponSystem {
           this.s.weaponCooldowns.photovoltaic_cannon = def.baseCooldownMs * Math.pow(0.92, mortarLv - 1);
           const mortarEvolved = this.s.evolvedWeapons.has('photovoltaic_cannon');
           const count = 1 + (mortarLv >= 3 ? 1 : 0) + (mortarEvolved ? 1 : 0) + this.s.extraProjectiles;
-          const baseAngle = Math.atan2(target.sprite.y - this.s.player.y, target.sprite.x - this.s.player.x);
+          const hand = this.handPoint(target.sprite.x);
+          const baseAngle = Math.atan2(target.sprite.y - hand.y, target.sprite.x - hand.x);
           const dmg = def.baseDamage * (1 + (mortarLv - 1) * 0.3) * this.s.damageMult;
           const blastR = (88 + mortarLv * 14) * this.s.areaMult * (mortarEvolved ? 1.2 : 1);
           soundEngine.playShot();
@@ -183,8 +186,8 @@ export class WeaponSystem {
             const spread = (i - (count - 1) / 2) * 0.24;
             this.firePlayerProjectile(
               TEXTURE_KEYS.projMortar,
-              this.s.player.x,
-              this.s.player.y - 6,
+              hand.x,
+              hand.y,
               baseAngle + spread,
               400,
               dmg,
@@ -402,6 +405,19 @@ export class WeaponSystem {
    * under the curtain takes damage, and every fire it crosses goes out.
    */
   /** Caneta da Reforma (Map 4 reward): stamps "LEI" on the densest nearby group — area damage + a short stun. */
+  /**
+   * Where aimed shots leave the hero: his casting fist, at chest height on the side facing the target.
+   * Offsets come from the cast frame of gabriel_sheet (fist ~44 px ahead, ~106 px above the 0.78 origin
+   * on a 256 px frame), scaled with the sprite. The anchor itself sits at hip height.
+   */
+  handPoint(tx: number): { x: number; y: number } {
+    const p = this.s.player;
+    const k = this.s.playerBaseScale / 0.41; // base scale, so dash squash doesn't move the hand
+    const dx = tx - p.x;
+    const side = Math.abs(dx) < 8 ? (p.flipX ? -1 : 1) : Math.sign(dx);
+    return { x: p.x + side * 18 * k, y: p.y - 43 * k };
+  }
+
   updateCanetaReforma(dtMs: number, rate: number) {
     const lv = this.s.weaponLevels.caneta_reforma ?? 0;
     if (lv === 0) return;
