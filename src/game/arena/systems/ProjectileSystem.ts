@@ -18,6 +18,8 @@ export class ProjectileSystem {
   updateProjectiles(dtMs: number, dtSec: number) {
     for (let i = this.s.projectiles.length - 1; i >= 0; i--) {
       const p = this.s.projectiles[i];
+      // A revive or Mutirão can strip enemy bullets mid-loop, shrinking the array under us.
+      if (!p) continue;
       this.s.dmgSource = p.source;
       p.lifeMs -= dtMs;
       p.sprite.x += p.vx * dtSec;
@@ -71,8 +73,12 @@ export class ProjectileSystem {
           }
           const shooter = this.s.mapDef.enemyNames?.mercenary;
           this.s.playerSys.damagePlayer(p.damage, shooter ? `Tiro: ${shooter.pt}` : 'Tiro de Mercenário', shooter ? `Shot: ${shooter.en}` : 'Mercenary Fire');
-          p.sprite.destroy();
-          this.s.projectiles.splice(i, 1);
+          // A lethal hit can trigger the revive, which already removed this bullet: remove it by identity.
+          const idx = this.s.projectiles.indexOf(p);
+          if (idx >= 0) {
+            p.sprite.destroy();
+            this.s.projectiles.splice(idx, 1);
+          }
         }
         continue;
       }
