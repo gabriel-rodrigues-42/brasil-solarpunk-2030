@@ -316,13 +316,14 @@ export function App() {
       gameBus.on('modal:relic', (payload) => setRelicModal(payload)),
       gameBus.on('medal:earned', ({ id, mapOrder }) => grantMedal(id, mapOrder)),
       gameBus.on('modal:victory', (vic) => {
+        const firstClear = !profileRef.current.clearedMaps.includes(vic.mapId);
+        const reward = MAP_REWARDS[vic.mapId];
+        setVictoryRewards(firstClear ? reward.chips : []);
         setVictorySummary(vic);
         // Clearing a map unlocks the next one, saves hard-mode crowns (best), and awards clear medals.
         const earnedCrowns = vic.activePacts.length;
         updateProfile((prev) => {
           const first = !prev.clearedMaps.includes(vic.mapId);
-          const reward = MAP_REWARDS[vic.mapId];
-          setVictoryRewards(first ? reward.chips : []);
           const clearedMaps = first ? [...prev.clearedMaps, vic.mapId] : prev.clearedMaps;
           const next = getMap(vic.mapId).nextMap;
           const prevCrowns = prev.mapCrowns[vic.mapId] ?? 0;
@@ -537,6 +538,10 @@ export function App() {
     haptics.trigger('tap');
     const nextMuted = !profile.muted;
     soundEngine.setMuted(nextMuted);
+    if (!nextMuted && screen === 'playing' && !paused && !victorySummary) {
+      soundEngine.unlock();
+      soundEngine.startMusic();
+    }
     updateProfile((p) => ({ ...p, muted: nextMuted }));
   };
 
@@ -979,7 +984,7 @@ export function App() {
         </ComicModal>
       )}
 
-      {screen === 'playing' && paused && !choice && !victorySummary && (
+      {screen === 'playing' && paused && !choice && !relicModal && !victorySummary && (
         <PauseModal
           lang={profile.lang}
           muted={profile.muted}

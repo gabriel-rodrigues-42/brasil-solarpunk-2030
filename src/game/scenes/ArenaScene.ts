@@ -115,6 +115,8 @@ export class ArenaScene extends Phaser.Scene {
   solarpunkPct = 0;
   reachedSolarpunk100 = false;
   victoryOffered = false;
+  /** True during the 1.7 s celebration between 100% and opening the victory modal. */
+  victoryPending = false;
   /** True while the victory modal is open: nothing may unpause the world until the player picks. */
   victoryHold = false;
   endlessMode = false;
@@ -642,7 +644,7 @@ export class ArenaScene extends Phaser.Scene {
           this.joyVecY = 0;
           this.joyGfx.clear();
           soundEngine.stopMusic();
-        } else if (this.running) {
+        } else if (this.running && !this.victoryHold && !this.victoryPending) {
           soundEngine.startMusic();
         }
       }),
@@ -663,6 +665,7 @@ export class ArenaScene extends Phaser.Scene {
         this.overtimeSteps = 0;
         this.overtimeBank = 0;
         this.endlessBossTimerSec = 40;
+        this.victoryPending = false;
         this.victoryHold = false;
         this.paused = false;
         soundEngine.startMusic();
@@ -749,6 +752,9 @@ export class ArenaScene extends Phaser.Scene {
     this.bosses.endArenaLock(false);
     this.eventSys.clearActive();
     this.orbitBladeHitCooldowns.clear();
+    this.time.removeAllEvents();
+    this.time.paused = false;
+    this.pauseSynced = false;
   }
 
   private loadQueue: { files: MapArtFile[]; onDone: () => void }[] = [];
@@ -966,6 +972,7 @@ export class ArenaScene extends Phaser.Scene {
     this.world.updateAtmosphere(map.startPct);
     this.reachedSolarpunk100 = false;
     this.victoryOffered = false;
+    this.victoryPending = false;
     this.victoryHold = false;
     this.endlessMode = false;
     this.freeMandate = this.isDaily ? false : Boolean(cfg.freeMandate);
@@ -1129,13 +1136,14 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
-  /** Closing a pick/chest resumes play, except while the victory modal holds the world frozen. */
+  /** Closing a pick/chest resumes play, except while a modal or the victory card holds the world frozen. */
   resumeUnlessHeld() {
-    this.paused = this.victoryHold;
+    this.paused = this.victoryHold || this.activeChoiceKind !== null || this.eventSys.relicModalOpen;
   }
 
   finalizeRun(isVictoryEnd: boolean, dailyFinishedByTime = false) {
     this.running = false;
+    this.victoryPending = false;
     this.victoryHold = false;
     this.paused = false;
     this.joyPointerId = null;
@@ -1258,9 +1266,12 @@ export class ArenaScene extends Phaser.Scene {
     this.weapons.updateAllies(dtMs, dtSec);
     this.dmgSource = 'other';
     this.enemySys.updateEnemies(dtMs, dtSec);
+    if (!this.running || this.paused) return;
     this.projectileSys.updateProjectiles(dtMs, dtSec);
+    if (!this.running || this.paused) return;
     this.dmgSource = 'other';
     this.mandate.updateHotspots(dtSec);
+    if (!this.running || this.paused) return;
     this.pickupSys.updatePickups(dtMs, dtSec);
     this.fx.updateVisualEffects(dtMs, dtSec);
 

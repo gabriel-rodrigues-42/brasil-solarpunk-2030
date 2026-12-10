@@ -16,7 +16,7 @@ import type { Lang } from '../i18n/translations';
 type EventMap = {
   // Phaser -> React
   'hud:update': HudSnapshot;
-  'modal:choice': ChoiceModalPayload;
+  'modal:choice': ChoiceModalPayload | null;
   'modal:relic': RelicModalPayload | null;
   'modal:victory': RunSummary;
   'run:gameover': RunSummary;

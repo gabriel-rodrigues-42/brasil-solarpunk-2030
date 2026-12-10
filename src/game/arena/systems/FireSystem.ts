@@ -541,7 +541,7 @@ export class FireSystem {
       this.s.lastDamageSourcePt = 'A floresta caiu (Floresta em pé 0%)';
       this.s.lastDamageSourceEn = 'The forest fell (Forest standing 0%)';
       track('forest_fell', { t: Math.round(this.s.timeSurvivedSec), peak: Math.round(this.peakBurnShare * 100) });
-      this.s.finalizeRun(this.s.endlessMode);
+      this.s.finalizeRun(this.s.isDaily ? false : this.s.endlessMode, false);
     }
   }
 
