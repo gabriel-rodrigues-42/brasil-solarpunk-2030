@@ -103,7 +103,7 @@ export class MandateSystem {
         this.s.fx.showBanner(this.s.lang === 'pt' ? 'MANDATO LIVRE! Até onde você aguenta?' : 'FREE MANDATE! How long can you last?', '♾️');
       } else if (!this.s.victoryOffered) {
         this.s.victoryOffered = true;
-        this.s.victoryHold = true;
+        this.s.victoryPending = true;
         // The world keeps moving for the celebration (Gabriel is shielded), then pauses for the card.
         this.s.shieldSec = Math.max(this.s.shieldSec, 6);
         this.s.playerSys.triggerPose('victory', 2800);
@@ -111,11 +111,21 @@ export class MandateSystem {
         this.s.fire.celebrate();
         this.s.vote.celebrate();
         this.celebrateVictory();
-        const summary = this.s.hud.buildRunSummary(true);
         // Let the confetti and the fanfare land before the victory card opens.
         this.s.time.delayedCall(1700, () => {
           if (!this.s.running) return;
+          this.s.victoryPending = false;
+          this.s.victoryHold = true;
           this.s.paused = true;
+          if (this.s.activeChoiceKind) {
+            this.s.activeChoiceKind = null;
+            gameBus.emit('modal:choice', null);
+          }
+          if (this.s.eventSys.relicModalOpen) {
+            this.s.eventSys.relicModalOpen = false;
+            gameBus.emit('modal:relic', null);
+          }
+          const summary = this.s.hud.buildRunSummary(true);
           gameBus.emit('modal:victory', summary);
         });
       }

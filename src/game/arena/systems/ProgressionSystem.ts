@@ -322,7 +322,7 @@ export class ProgressionSystem {
   }
 
   tryOpenLawShop() {
-    if (!this.s.running || this.s.paused) return;
+    if (!this.s.running || this.s.paused || this.s.victoryPending || this.s.victoryHold) return;
     const remaining = this.getAvailableLaws().filter((l) => !this.s.passedLaws.includes(l.id));
     if (remaining.length === 0) return;
     const cost = this.getLawCost();
@@ -643,7 +643,10 @@ export class ProgressionSystem {
     this.s.activeChoiceKind = null;
     const def = PASSIVES_BY_ID[passiveId];
     const cur = this.s.passiveLevels[passiveId] ?? 0;
-    if (cur >= def.maxLevel) return;
+    if (cur >= def.maxLevel) {
+      this.s.resumeUnlessHeld();
+      return;
+    }
     this.s.passiveLevels[passiveId] = cur + 1;
     this.checkWeaponEvolutions(); // a new passive can complete a Lv 5 weapon's pairing
     const step = PASSIVE_PER_LEVEL[passiveId];

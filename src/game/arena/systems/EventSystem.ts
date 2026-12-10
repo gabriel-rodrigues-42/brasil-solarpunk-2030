@@ -373,7 +373,14 @@ export class EventSystem {
       return;
     }
 
-    if (ev.reopenCdMs <= 0 && !this.relicModalOpen && !this.s.activeChoiceKind && ev.offers.length > 0) {
+    if (
+      ev.reopenCdMs <= 0 &&
+      !this.relicModalOpen &&
+      !this.s.activeChoiceKind &&
+      !this.s.victoryPending &&
+      !this.s.victoryHold &&
+      ev.offers.length > 0
+    ) {
       const dist = Math.hypot(this.s.player.x - ev.x, this.s.player.y - ev.y);
       if (dist <= FEIRA_TRIGGER_R) {
         this.relicModalOpen = true;

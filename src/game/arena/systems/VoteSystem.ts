@@ -309,7 +309,7 @@ export class VoteSystem {
         this.s.lastDamageSourcePt = 'A reforma foi engavetada (Votos 0%)';
         this.s.lastDamageSourceEn = 'The reform was shelved (Votes 0%)';
         track('reform_shelved', { t: Math.round(this.s.timeSurvivedSec) });
-        this.s.finalizeRun(this.s.endlessMode);
+        this.s.finalizeRun(this.s.isDaily ? false : this.s.endlessMode, false);
       }
     }
   }

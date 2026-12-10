@@ -58,6 +58,10 @@ export class PickupSystem {
       const dist = Math.hypot(dx, dy);
       const magnetR = p.kind === 'chest' ? 70 : (p.kind === 'gratitude' ? 260 : 200) * this.s.magnetMult;
 
+      const victoryBusy = this.s.victoryPending || this.s.victoryHold;
+      // Leave chests on the ground during the victory celebration so they never interrupt it (still collectible in Overtime).
+      if (p.kind === 'chest' && victoryBusy) continue;
+
       if (dist < magnetR && dist > 1) {
         const pullSpeed = p.kind === 'chest' ? 220 : p.kind === 'gratitude' ? 520 : 440;
         p.sprite.x += (dx / dist) * pullSpeed * dtSec;
@@ -70,7 +74,7 @@ export class PickupSystem {
         } else if (p.kind === 'xp') {
           this.s.xp += Math.round(p.value * this.s.xpMult * this.s.eventSys.xpMult);
           soundEngine.playXpPickup();
-          if (this.s.xp >= this.s.xpToNext) {
+          if (this.s.xp >= this.s.xpToNext && !victoryBusy && !this.s.activeChoiceKind && !this.s.eventSys.relicModalOpen) {
             this.s.xp -= this.s.xpToNext;
             this.s.level++;
             this.s.playerSys.triggerPose('victory', 650);
@@ -85,6 +89,7 @@ export class PickupSystem {
         }
         p.sprite.destroy();
         this.s.pickups.splice(i, 1);
+        if (this.s.paused || !this.s.running) break;
       }
     }
   }
