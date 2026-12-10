@@ -51,7 +51,7 @@ export function ComicSheet({ lang, title, onClose, footer, children }: ComicShee
   };
 
   return (
-    <div className="fixed inset-0 app-viewport z-40 bg-[#071812]/70 overflow-hidden">
+    <div className="comic-sheet-backdrop fixed inset-0 app-viewport z-40 bg-[#071812]/70 overflow-hidden">
       <UiScale>
         <div
           className="w-full h-full flex items-end sm:items-center justify-center pt-10 sm:p-4"
@@ -83,7 +83,7 @@ export function ComicSheet({ lang, title, onClose, footer, children }: ComicShee
                 <X className="w-5 h-5 text-[#0d261e]" />
               </button>
             </div>
-            <div className="min-h-0 overflow-y-auto px-4 pt-1 pb-3 space-y-2.5">{children}</div>
+            <div className="min-h-0 overflow-y-auto px-4 pt-1 pb-4 space-y-4">{children}</div>
             <div className="shrink-0 flex items-stretch gap-2 border-t-[3px] border-[#0d261e] bg-[#efe0bb] px-4 pt-3 pb-3 max-sm:pb-[max(1.45rem,calc(env(safe-area-inset-bottom)+0.9rem))]">
               {footer}
             </div>

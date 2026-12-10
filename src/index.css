@@ -443,18 +443,37 @@
   animation: modal-spring 0.34s cubic-bezier(0.22, 1.25, 0.36, 1) both;
 }
 
-/* Title-screen sheets rise from the bottom edge on phones instead of popping. */
-@keyframes sheet-up {
+/* Title-screen sheets (Loadout & Daily): fast, snappy rise + fade with matching backdrop fade. */
+@keyframes sheet-backdrop-in {
   from {
-    transform: translateY(100%);
+    opacity: 0;
   }
   to {
+    opacity: 1;
+  }
+}
+.comic-sheet-backdrop {
+  animation: sheet-backdrop-in 0.16s ease-out both;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
     transform: translateY(0);
   }
 }
-@media (max-width: 639px) {
+.comic-sheet.animate-modal-pop {
+  animation: sheet-in 0.17s cubic-bezier(0.2, 0.85, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comic-sheet-backdrop,
   .comic-sheet.animate-modal-pop {
-    animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: none;
   }
 }
 
