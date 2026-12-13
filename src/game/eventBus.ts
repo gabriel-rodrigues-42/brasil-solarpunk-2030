@@ -12,18 +12,33 @@ import type { CosmeticId } from '../data/cosmetics';
 import type { MedalId } from '../data/medals';
 import type { RelicId } from '../data/relics';
 import type { Lang } from '../i18n/translations';
+import type {
+  ExpeditionHudSnapshot,
+  ExpeditionSkillId,
+  ExpeditionSummary,
+  GameMode,
+  StartExpeditionConfig,
+} from './expedition/types';
+import type { EquippedGearMap, OwnedGearItem } from '../data/gear';
 
 type EventMap = {
-  // Phaser -> React
+  // Phaser -> React (Shared & Arena)
   'hud:update': HudSnapshot;
   'modal:choice': ChoiceModalPayload | null;
   'modal:relic': RelicModalPayload | null;
   'modal:victory': RunSummary;
   'run:gameover': RunSummary;
   'scene:ready': void;
+  'mode:ready': GameMode;
   'medal:earned': { id: MedalId; mapOrder: number };
 
-  // React -> Phaser
+  // Phaser -> React (Expedition Act I)
+  'exp:hud': ExpeditionHudSnapshot;
+  'exp:complete': ExpeditionSummary;
+  'exp:defeat': ExpeditionSummary;
+  'exp:loot_picked': { gearId: string | null; shards: number; gratitude: number };
+
+  // React -> Phaser (Arena Act II)
   'cmd:start': StartRunConfig;
   'cmd:pause': boolean;
   'cmd:dash': void;
@@ -43,6 +58,15 @@ type EventMap = {
   'cmd:set_lang': Lang;
   'cmd:set_reduce_shake': boolean;
   'cmd:set_auto_upgrade': boolean;
+
+  // React -> Phaser (Expedition Act I)
+  'exp:cmd_start': StartExpeditionConfig;
+  'exp:cmd_pause': boolean;
+  'exp:cmd_dash': void;
+  'exp:cmd_skill': ExpeditionSkillId;
+  'exp:cmd_retry_checkpoint': void;
+  'exp:cmd_abort': void;
+  'exp:cmd_gear_updated': { equippedGear: EquippedGearMap; ownedGear: OwnedGearItem[] };
 };
 
 type Listener<T> = (payload: T) => void;

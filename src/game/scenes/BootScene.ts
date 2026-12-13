@@ -3,6 +3,7 @@ import { generateProceduralTextures, TEXTURE_KEYS } from '../assetManifest';
 import { getMap, type MapArtFile } from '../../data/maps';
 import { registerLoadedBaseAnimations, registerSkinAnimations } from '../arena/mapArt';
 import { assetUrl } from '../../services/assetUrl';
+import type { GameMode } from '../expedition/types';
 
 export function enqueueMapArt(loader: Phaser.Loader.LoaderPlugin, files: readonly MapArtFile[]) {
   for (const f of files) {
@@ -22,14 +23,14 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    // Core shared sprites needed on frame 1 of every map (player + boss chest icon).
+    // Core shared sprites needed on frame 1 of every mode (player + boss chest icon).
     this.load.spritesheet(TEXTURE_KEYS.player, assetUrl('/assets/sprites/gabriel_sheet.webp'), {
       frameWidth: 256,
       frameHeight: 256,
     });
     this.load.image(TEXTURE_KEYS.chestMandato, assetUrl('/assets/icons/chest_mandato.webp'));
 
-    // Load ONLY the selected map's frame-1 essential art (other maps & late-run bosses/allies lazy-load).
+    // Load ONLY the selected map's frame-1 essential art (other maps & late-run art lazy-load).
     const initialMapId = this.registry.get('initialMapId') as string | undefined;
     const map = getMap(initialMapId);
     enqueueMapArt(this.load, map.art);
@@ -40,6 +41,8 @@ export class BootScene extends Phaser.Scene {
     registerLoadedBaseAnimations(this);
     const initialMapId = this.registry.get('initialMapId') as string | undefined;
     registerSkinAnimations(this, getMap(initialMapId));
-    this.scene.start('ArenaScene');
+
+    const initialMode = (this.registry.get('initialMode') as GameMode | undefined) ?? 'arena';
+    this.scene.start(initialMode === 'expedition' ? 'ExpeditionScene' : 'ArenaScene');
   }
 }

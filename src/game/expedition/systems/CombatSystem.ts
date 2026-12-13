@@ -1,0 +1,260 @@
+import { randFloat } from '../../../services/seed';
+import { soundEngine } from '../../../services/audio';
+import { haptics } from '../../../services/haptics';
+import type { ComputedExpeditionStats } from '../../../data/gear';
+import type { SharedFxPool } from '../../shared/fxPool';
+import type { ExpeditionSkillHud, ExpeditionSkillId } from '../types';
+import type { EncounterCallbacks, EncounterSystem, ExpeditionEnemy } from './EncounterSystem';
+
+const SKILL_META: Record<ExpeditionSkillId, { pt: string; en: string; baseCdMs: number }> = {
+  solar_arc: { pt: 'Corte Solar', en: 'Solar Arc', baseCdMs: 4000 },
+  transparency_lance: { pt: 'Lança Clara', en: 'Clear Lance', baseCdMs: 6000 },
+  civic_slam: { pt: 'Impacto Cívico', en: 'Civic Slam', baseCdMs: 9500 },
+};
+
+const SKILL_ORDER: ExpeditionSkillId[] = ['solar_arc', 'transparency_lance', 'civic_slam'];
+
+/**
+ * Handles Act I Expedition combat:
+ * - Auto-basic Solar Strike whenever an enemy is within 155 px (frees thumbs for dodging!)
+ * - 3 Active Skills (Solar Arc cleave, Transparency Lance shield-pierce, Civic Slam stun + heal)
+ */
+export class CombatSystem {
+  private basicCdMs = 0;
+  private skillCds: Record<ExpeditionSkillId, number> = {
+    solar_arc: 0,
+    transparency_lance: 0,
+    civic_slam: 0,
+  };
+
+  reset(): void {
+    this.basicCdMs = 0;
+    this.skillCds = { solar_arc: 0, transparency_lance: 0, civic_slam: 0 };
+  }
+
+  refundCooldowns(fraction: number): void {
+    for (const id of SKILL_ORDER) {
+      this.skillCds[id] = Math.max(0, this.skillCds[id] - SKILL_META[id].baseCdMs * fraction);
+    }
+  }
+
+  getSkillHud(hastePct: number): ExpeditionSkillHud[] {
+    const hasteMult = 1 / (1 + Math.max(0, hastePct) / 100);
+    return SKILL_ORDER.map((id) => {
+      const max = Math.round(SKILL_META[id].baseCdMs * hasteMult);
+      const left = Math.max(0, this.skillCds[id]);
+      return {
+        id,
+        name: { pt: SKILL_META[id].pt, en: SKILL_META[id].en },
+        cooldownLeftMs: left,
+        cooldownMaxMs: max,
+        ready: left <= 0,
+      };
+    });
+  }
+
+  private rollCrit(base: number, critPct: number): { dmg: number; isCrit: boolean } {
+    const isCrit = randFloat(0, 100) < critPct;
+    return { dmg: isCrit ? Math.round(base * 1.65) : Math.round(base), isCrit };
+  }
+
+  updateAutoBasic(
+    dtMs: number,
+    activeTier: 1 | 2 | 3,
+    px: number,
+    py: number,
+    stats: ComputedExpeditionStats,
+    encounters: EncounterSystem,
+    fx: SharedFxPool,
+    callbacks: EncounterCallbacks,
+    onCastPose: (flipLeft: boolean) => void,
+  ): void {
+    for (const id of SKILL_ORDER) {
+      if (this.skillCds[id] > 0) this.skillCds[id] = Math.max(0, this.skillCds[id] - dtMs);
+    }
+    if (this.basicCdMs > 0) {
+      this.basicCdMs -= dtMs;
+      return;
+    }
+
+    const target = encounters.findNearestInTier(activeTier, px, py, 165);
+    if (!target) return;
+
+    const hasteMult = 1 / (1 + Math.max(0, stats.hastePct) / 100);
+    this.basicCdMs = Math.round(520 * hasteMult);
+
+    const ang = Math.atan2(target.y - py, target.x - px);
+    onCastPose(target.x < px);
+    fx.spawnSlashArc(px, py, ang, 102, Math.PI * 0.56, 0x34d399, 8, 175);
+    soundEngine.playShot();
+
+    // Hit all enemies inside a compact front cleave
+    for (const e of [...encounters.enemies]) {
+      if (e.tierIndex !== activeTier || e.hp <= 0) continue;
+      const dx = e.x - px;
+      const dy = e.y - py;
+      const d = Math.hypot(dx, dy);
+      if (d > 170 + e.radius) continue;
+      let diff = Math.atan2(dy, dx) - ang;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) > Math.PI * 0.42 && e !== target) continue;
+
+      const { dmg, isCrit } = this.rollCrit(stats.atk, stats.critPct);
+      const dealt = encounters.damageEnemy(
+        e,
+        dmg,
+        { knockX: Math.cos(ang) * 140, knockY: Math.sin(ang) * 140 },
+        callbacks,
+      );
+      if (dealt > 0) {
+        fx.spawnText(
+          e.x + randFloat(-10, 10),
+          e.y - 34,
+          isCrit ? `${dealt}!` : `${dealt}`,
+          isCrit ? '#fde047' : '#ffffff',
+          isCrit ? 21 : 15,
+        );
+        fx.spawnSparks(e.x, e.y - 8, isCrit ? 0xfde047 : 0x34d399, isCrit ? 7 : 4, 130);
+      }
+    }
+  }
+
+  triggerSkill(
+    skillId: ExpeditionSkillId,
+    activeTier: 1 | 2 | 3,
+    px: number,
+    py: number,
+    aimX: number,
+    aimY: number,
+    stats: ComputedExpeditionStats,
+    encounters: EncounterSystem,
+    fx: SharedFxPool,
+    callbacks: EncounterCallbacks,
+    onSkillFeedback: (opts: { healPct?: number; hitStopMs?: number; shake?: number; flipLeft: boolean }) => void,
+  ): boolean {
+    if (this.skillCds[skillId] > 0) return false;
+    const hasteMult = 1 / (1 + Math.max(0, stats.hastePct) / 100);
+    this.skillCds[skillId] = Math.round(SKILL_META[skillId].baseCdMs * hasteMult);
+
+    const nearest = encounters.findNearestInTier(activeTier, px, py, 440);
+    const ang = nearest ? Math.atan2(nearest.y - py, nearest.x - px) : Math.atan2(aimY, aimX);
+    const flipLeft = Math.cos(ang) < 0;
+
+    if (skillId === 'solar_arc') {
+      fx.spawnSlashArc(px, py, ang, 152, Math.PI * 0.92, 0xfacc15, 16, 260);
+      fx.spawnRing(px, py, 140, 0xfde047, 220);
+      soundEngine.playExplosion();
+      haptics.trigger('crit');
+      onSkillFeedback({ hitStopMs: 42, shake: 0.006, flipLeft });
+
+      for (const e of [...encounters.enemies]) {
+        if (e.tierIndex !== activeTier || e.hp <= 0) continue;
+        const dx = e.x - px;
+        const dy = e.y - py;
+        const d = Math.hypot(dx, dy);
+        if (d > 168 + e.radius) continue;
+        let diff = Math.atan2(dy, dx) - ang;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) > Math.PI * 0.52) continue;
+
+        const { dmg, isCrit } = this.rollCrit(stats.atk * 1.95, stats.critPct + 12);
+        const dealt = encounters.damageEnemy(
+          e,
+          dmg,
+          { knockX: Math.cos(ang) * 280, knockY: Math.sin(ang) * 280 },
+          callbacks,
+        );
+        if (dealt > 0) {
+          fx.spawnText(e.x, e.y - 40, isCrit ? `${dealt}!` : `${dealt}`, '#fde047', isCrit ? 24 : 19);
+          fx.spawnSparks(e.x, e.y - 10, 0xfacc15, 9, 175);
+        }
+      }
+      return true;
+    }
+
+    if (skillId === 'transparency_lance') {
+      const len = 340;
+      const ex = px + Math.cos(ang) * len;
+      const ey = py + Math.sin(ang) * len;
+      fx.spawnBeam(px, py - 8, ex, ey - 8, 0x38bdf8, 22, 310);
+      soundEngine.playRicochet();
+      haptics.trigger('dash');
+      onSkillFeedback({ hitStopMs: 36, shake: 0.005, flipLeft });
+
+      const cos = Math.cos(-ang);
+      const sin = Math.sin(-ang);
+      for (const e of [...encounters.enemies]) {
+        if (e.tierIndex !== activeTier || e.hp <= 0) continue;
+        const dx = e.x - px;
+        const dy = e.y - py;
+        const lx = dx * cos - dy * sin;
+        const ly = dx * sin + dy * cos;
+        if (lx < -12 || lx > len + e.radius || Math.abs(ly) > 36 + e.radius) continue;
+
+        const { dmg, isCrit } = this.rollCrit(stats.atk * 2.15, stats.critPct + 10);
+        const dealt = encounters.damageEnemy(
+          e,
+          dmg,
+          {
+            pierceShield: true,
+            exposeMs: 4500,
+            knockX: Math.cos(ang) * 160,
+            knockY: Math.sin(ang) * 160,
+          },
+          callbacks,
+        );
+        if (dealt > 0) {
+          fx.spawnText(e.x, e.y - 44, `${dealt}${isCrit ? '!' : ''}`, '#38bdf8', isCrit ? 24 : 19);
+          fx.spawnText(e.x, e.y - 64, 'EXPOSED +30%', '#bae6fd', 12, -32, 850);
+          fx.spawnSparks(e.x, e.y - 10, 0x38bdf8, 10, 185);
+        }
+      }
+      return true;
+    }
+
+    // civic_slam: 360° stun shockwave + telegraph interrupt + 12% Max HP heal
+    fx.spawnRing(px, py, 185, 0x34d399, 360);
+    fx.spawnRing(px, py, 125, 0xfacc15, 260);
+    fx.spawnSparks(px, py, 0xfde047, 14, 210);
+    soundEngine.playLawPassed();
+    haptics.trigger('law');
+    onSkillFeedback({ healPct: 0.12, hitStopMs: 55, shake: 0.0085, flipLeft });
+
+    for (const e of [...encounters.enemies]) {
+      if (e.tierIndex !== activeTier || e.hp <= 0) continue;
+      const dx = e.x - px;
+      const dy = e.y - py;
+      const d = Math.hypot(dx, dy);
+      if (d > 185 + e.radius) continue;
+      const nx = d > 0.1 ? dx / d : 1;
+      const ny = d > 0.1 ? dy / d : 0;
+
+      const { dmg, isCrit } = this.rollCrit(stats.atk * 2.4, stats.critPct + 15);
+      const dealt = encounters.damageEnemy(
+        e,
+        dmg,
+        {
+          pierceShield: true,
+          stunMs: 1350,
+          knockX: nx * 310,
+          knockY: ny * 310,
+        },
+        callbacks,
+      );
+      if (dealt > 0) {
+        fx.spawnText(e.x, e.y - 44, `${dealt}!`, '#4ade80', isCrit ? 25 : 20);
+        if (!e.isLieutenant) {
+          fx.spawnText(e.x, e.y - 66, 'STUN!', '#fde047', 13, -30, 800);
+        }
+      }
+    }
+    return true;
+  }
+
+  /** Helper so ExpeditionScene knows if any enemy is close enough to show auto-attack ring. */
+  hasTargetInRange(activeTier: 1 | 2 | 3, px: number, py: number, encounters: EncounterSystem): ExpeditionEnemy | null {
+    return encounters.findNearestInTier(activeTier, px, py, 165);
+  }
+}

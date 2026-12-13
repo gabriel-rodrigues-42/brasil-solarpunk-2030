@@ -1,14 +1,46 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
 import { ArenaScene } from './scenes/ArenaScene';
+import { ExpeditionScene } from './scenes/ExpeditionScene';
 import type { MapId } from '../data/maps';
+import type { GameMode, StartExpeditionConfig } from './expedition/types';
 
 export function getRenderDpr(): number {
   if (typeof window === 'undefined') return 1;
   return Math.min(window.devicePixelRatio || 1, 2);
 }
 
-export function createSolarpunkGame(parent: HTMLElement, initialMapId: MapId = 'goiania'): Phaser.Game {
+/**
+ * Cleanly switches the active Phaser gameplay scene (stopping the inactive mode completely
+ * so Arena and Expedition never run simultaneously or leak listeners).
+ */
+export function switchGameMode(
+  game: Phaser.Game,
+  mode: GameMode,
+  pendingExpeditionConfig?: StartExpeditionConfig,
+): void {
+  const targetKey = mode === 'expedition' ? 'ExpeditionScene' : 'ArenaScene';
+  const otherKey = mode === 'expedition' ? 'ArenaScene' : 'ExpeditionScene';
+
+  if (pendingExpeditionConfig) {
+    game.registry.set('pendingExpeditionConfig', pendingExpeditionConfig);
+  } else {
+    game.registry.remove('pendingExpeditionConfig');
+  }
+
+  if (game.scene.isActive(otherKey) || game.scene.isPaused(otherKey)) {
+    game.scene.stop(otherKey);
+  }
+  if (!game.scene.isActive(targetKey)) {
+    game.scene.start(targetKey);
+  }
+}
+
+export function createSolarpunkGame(
+  parent: HTMLElement,
+  initialMapId: MapId = 'goiania',
+  initialMode: GameMode = 'arena',
+): Phaser.Game {
   const dpr = getRenderDpr();
   const w = Math.max(320, Math.round(parent.clientWidth * dpr));
   const h = Math.max(320, Math.round(parent.clientHeight * dpr));
@@ -24,7 +56,7 @@ export function createSolarpunkGame(parent: HTMLElement, initialMapId: MapId = '
     scale: {
       mode: Phaser.Scale.NONE,
     },
-    // Joystick finger + a second finger on DASH/shop buttons (+1 spare).
+    // Joystick finger + a second finger on DASH/skill buttons (+1 spare).
     input: { activePointers: 3 },
     physics: {
       default: 'arcade',
@@ -32,10 +64,11 @@ export function createSolarpunkGame(parent: HTMLElement, initialMapId: MapId = '
         debug: false,
       },
     },
-    scene: [BootScene, ArenaScene],
+    scene: [BootScene, ArenaScene, ExpeditionScene],
     callbacks: {
       preBoot: (g) => {
         g.registry.set('initialMapId', initialMapId);
+        g.registry.set('initialMode', initialMode);
       },
     },
   };
@@ -64,9 +97,6 @@ export function createSolarpunkGame(parent: HTMLElement, initialMapId: MapId = '
     }
   };
 
-  // The canvas is CSS-sized to its parent; its backbuffer must follow the parent's real size, or the
-  // picture stretches. On iOS the browser bars change the page height without a window 'resize', so
-  // also watch the parent itself and the visual viewport.
   window.addEventListener('resize', onResize);
   window.visualViewport?.addEventListener('resize', onResize);
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => onResize()) : null;
@@ -79,8 +109,6 @@ export function createSolarpunkGame(parent: HTMLElement, initialMapId: MapId = '
     origDestroy(removeCanvas, noReturn);
   };
 
-  // Phaser captures W/A/S/D, Space and 1-4 page-wide (preventDefault), so text fields (the feedback
-  // box, the player name) couldn't receive them. Release the keyboard while a text field has focus.
   const isField = (t: EventTarget | null) =>
     t instanceof HTMLElement && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable);
   const setGameKeys = (on: boolean) => {

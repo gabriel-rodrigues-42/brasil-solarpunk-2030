@@ -42,6 +42,13 @@ interface Env {
 const KEY_RE = /^[a-f0-9]{32}$/;
 const MAX_BODY = 32 * 1024;
 const MAX_DAILY_BODY = 4 * 1024;
+const MAX_WORLD_BODY = 2 * 1024;
+const VALID_MAPS = new Set(['goiania', 'river', 'fire', 'congress']);
+const VALID_RARITIES = new Set(['common', 'rare', 'epic', 'solar']);
+const VALID_COSMETICS = new Set(['default', 'ipe_cape', 'cerrado_visor', 'solar_aura', 'mandato_dourado']);
+const WORLD_PRESENCE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const WORLD_PLAYER_GAP_MS = 8_000;
+const worldPlayerLastPost = new Map<string, number>();
 const MAX_BATCH = 20;
 const MIN_POST_GAP_MS = 10_000;
 const MAX_ROWS_PER_PLAYER = 2000;
@@ -82,6 +89,26 @@ const SCHEMA = [
     PRIMARY KEY (day, player)
   )`,
   'CREATE INDEX IF NOT EXISTS daily_scores_day_rank ON daily_scores (day, score DESC, received_at ASC)',
+  `CREATE TABLE IF NOT EXISTS world_presence (
+    map TEXT NOT NULL,
+    player TEXT NOT NULL,
+    nickname TEXT NOT NULL,
+    tier INTEGER NOT NULL,
+    gear_rarity TEXT NOT NULL,
+    cosmetic TEXT NOT NULL,
+    emote_id INTEGER NOT NULL,
+    x INTEGER NOT NULL,
+    y INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (map, player)
+  )`,
+  'CREATE INDEX IF NOT EXISTS world_presence_map_recent ON world_presence (map, updated_at DESC)',
+  `CREATE TABLE IF NOT EXISTS world_stats (
+    map TEXT PRIMARY KEY,
+    expeditions_cleared INTEGER NOT NULL DEFAULT 0,
+    nodes_gathered INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )`,
 ];
 
 let schemaReady: Promise<unknown> | null = null;
@@ -475,6 +502,142 @@ async function handleDaily(req: Request, url: URL, db: D1Database): Promise<Resp
   return json({ ok: true, day, nickname: stored.nickname, score: stored.score, rank, total }, 201);
 }
 
+interface WorldPresenceRow {
+  nickname: string;
+  tier: number;
+  gear_rarity: string;
+  cosmetic: string;
+  emote_id: number;
+  x: number;
+  y: number;
+}
+
+async function handleWorldState(req: Request, url: URL, db: D1Database): Promise<Response> {
+  if (req.method !== 'GET') return json({ error: 'method' }, 405);
+  await ensureSchema(db);
+  const map = url.searchParams.get('map') ?? 'goiania';
+  if (!VALID_MAPS.has(map)) return json({ error: 'invalid map' }, 400);
+
+  const since = Date.now() - WORLD_PRESENCE_WINDOW_MS;
+  const [statsRow, ghostsRes, activeRow] = await Promise.all([
+    db
+      .prepare('SELECT expeditions_cleared, nodes_gathered FROM world_stats WHERE map = ?')
+      .bind(map)
+      .first<{ expeditions_cleared: number; nodes_gathered: number }>(),
+    db
+      .prepare(
+        'SELECT nickname, tier, gear_rarity, cosmetic, emote_id, x, y FROM world_presence WHERE map = ? AND updated_at >= ? ORDER BY updated_at DESC LIMIT 6',
+      )
+      .bind(map, since)
+      .all<WorldPresenceRow>(),
+    db
+      .prepare('SELECT COUNT(*) AS n FROM world_presence WHERE map = ? AND updated_at >= ?')
+      .bind(map, since)
+      .first<{ n: number }>(),
+  ]);
+
+  const totalCleared = Number(statsRow?.expeditions_cleared ?? 0);
+  const totalNodes = Number(statsRow?.nodes_gathered ?? 0);
+  const activeBuilders = Math.max(1, Number(activeRow?.n ?? 0));
+  const restorationPct = Math.min(100, Math.max(12, Math.round(18 + Math.log10(1 + totalCleared * 4 + totalNodes) * 26)));
+
+  return json({
+    mapId: map,
+    totalCleared,
+    totalNodes,
+    restorationPct,
+    activeBuilders,
+    ghosts: ghostsRes.results.map((r) => ({
+      nickname: r.nickname,
+      tier: Math.max(1, Math.min(3, Math.round(r.tier))),
+      gearRarity: VALID_RARITIES.has(r.gear_rarity) ? r.gear_rarity : 'common',
+      cosmetic: VALID_COSMETICS.has(r.cosmetic) ? r.cosmetic : 'default',
+      emoteId: Math.max(0, Math.min(12, Math.round(r.emote_id))),
+      x: Math.max(90, Math.min(870, Math.round(r.x))),
+      y: Math.max(160, Math.min(2360, Math.round(r.y))),
+    })),
+  });
+}
+
+async function handleWorldPresence(req: Request, db: D1Database): Promise<Response> {
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  const key = (req.headers.get('x-player-key') ?? '').toLowerCase();
+  if (!KEY_RE.test(key)) return json({ error: 'bad key' }, 400);
+
+  const len = Number(req.headers.get('content-length') ?? 0);
+  if (len > MAX_WORLD_BODY) return json({ error: 'too large' }, 413);
+  const text = await req.text();
+  if (text.length > MAX_WORLD_BODY) return json({ error: 'too large' }, 413);
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return json({ error: 'bad json' }, 400);
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ error: 'bad json' }, 400);
+  }
+
+  const map = str(body.map, 24);
+  if (!VALID_MAPS.has(map)) return json({ error: 'invalid map' }, 400);
+
+  const player = await sha256(key);
+  const now = Date.now();
+  if (worldPlayerLastPost.size > 2000) worldPlayerLastPost.clear();
+  const prev = worldPlayerLastPost.get(player) ?? 0;
+  const cleared = body.cleared === true;
+  if (!cleared && now - prev < WORLD_PLAYER_GAP_MS) return json({ error: 'rate limited' }, 429);
+  worldPlayerLastPost.set(player, now);
+
+  await ensureSchema(db);
+
+  const nicknameSeed = sanitizeNicknameSeed(body.nicknameSeed ?? 0);
+  const nickname = generateDailyNickname(key, nicknameSeed);
+  const tier = isFiniteIntInRange(body.tier, 1, 3) ? Math.round(body.tier) : 1;
+  const gearRarity = VALID_RARITIES.has(str(body.gearRarity, 16)) ? str(body.gearRarity, 16) : 'common';
+  const cosmetic = VALID_COSMETICS.has(str(body.cosmetic, 24)) ? str(body.cosmetic, 24) : 'default';
+  const emoteId = isFiniteIntInRange(body.emoteId, 0, 12) ? Math.round(body.emoteId) : 0;
+  const x = isFiniteIntInRange(body.x, 80, 880) ? Math.round(body.x) : 480;
+  const y = isFiniteIntInRange(body.y, 150, 2380) ? Math.round(body.y) : 2200;
+  const nodesDelta = isFiniteIntInRange(body.nodesDelta, 0, 12) ? Math.round(body.nodesDelta) : 0;
+
+  const stmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO world_presence (map, player, nickname, tier, gear_rarity, cosmetic, emote_id, x, y, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(map, player) DO UPDATE SET
+           nickname = excluded.nickname,
+           tier = excluded.tier,
+           gear_rarity = excluded.gear_rarity,
+           cosmetic = excluded.cosmetic,
+           emote_id = excluded.emote_id,
+           x = excluded.x,
+           y = excluded.y,
+           updated_at = excluded.updated_at`,
+      )
+      .bind(map, player, nickname, tier, gearRarity, cosmetic, emoteId, x, y, now),
+  ];
+
+  if (cleared || nodesDelta > 0) {
+    stmts.push(
+      db
+        .prepare(
+          `INSERT INTO world_stats (map, expeditions_cleared, nodes_gathered, updated_at)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(map) DO UPDATE SET
+             expeditions_cleared = expeditions_cleared + excluded.expeditions_cleared,
+             nodes_gathered = nodes_gathered + excluded.nodes_gathered,
+             updated_at = excluded.updated_at`,
+        )
+        .bind(map, cleared ? 1 : 0, nodesDelta, now),
+    );
+  }
+
+  await db.batch(stmts);
+  return json({ ok: true, nickname });
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
@@ -490,6 +653,22 @@ export default {
       if (!env.DB) return json({ error: 'leaderboard storage not configured' }, 503);
       try {
         return await handleDaily(req, url, env.DB);
+      } catch {
+        return json({ error: 'server error' }, 500);
+      }
+    }
+    if (url.pathname === '/api/world/state') {
+      if (!env.DB) return json({ error: 'world storage not configured' }, 503);
+      try {
+        return await handleWorldState(req, url, env.DB);
+      } catch {
+        return json({ error: 'server error' }, 500);
+      }
+    }
+    if (url.pathname === '/api/world/presence') {
+      if (!env.DB) return json({ error: 'world storage not configured' }, 503);
+      try {
+        return await handleWorldPresence(req, env.DB);
       } catch {
         return json({ error: 'server error' }, 500);
       }

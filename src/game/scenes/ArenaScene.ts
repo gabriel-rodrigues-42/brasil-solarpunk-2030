@@ -446,7 +446,9 @@ export class ArenaScene extends Phaser.Scene {
 
     this.setupInputs();
     this.bindBusEvents();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.shutdown());
     gameBus.emit('scene:ready');
+    gameBus.emit('mode:ready', 'arena');
   }
 
   updateCameraZoom() {
@@ -956,7 +958,15 @@ export class ArenaScene extends Phaser.Scene {
     this.playerVx = 0;
     this.playerVy = 0;
 
-    const baseMaxHp = 130 + clinicLv * 15;
+    // Bounded Act I Expedition gear perks (strictly disabled in Daily Challenge for leaderboard fairness).
+    const gp = this.isDaily ? null : cfg.gearPerks ?? null;
+    const gearHp = gp ? Math.min(24, Math.max(0, gp.bonusMaxHp)) : 0;
+    const gearDmgPct = gp ? Math.min(12, Math.max(0, gp.damageBonusPct)) : 0;
+    const gearDashPct = gp ? Math.min(12, Math.max(0, gp.dashCdReductionPct)) : 0;
+    const gearGrat = gp ? Math.min(15, Math.max(0, gp.startGratitude)) : 0;
+    const gearMagPct = gp ? Math.min(12, Math.max(0, gp.magnetBonusPct)) : 0;
+
+    const baseMaxHp = 130 + clinicLv * 15 + gearHp;
     this.maxHp = this.hasDailyTwist('glass_cannon') ? Math.round(baseMaxHp * 0.75) : baseMaxHp;
     this.hp = this.maxHp;
     this.shieldSec = 2.6;
@@ -965,7 +975,7 @@ export class ArenaScene extends Phaser.Scene {
     this.xp = 0;
     this.xpToNext = 55;
     this.level = 1;
-    const startGrat = this.hasDailyTwist('civic_windfall') ? 130 : seedLv * 10;
+    const startGrat = this.hasDailyTwist('civic_windfall') ? 130 : seedLv * 10 + gearGrat;
     this.gratitude = startGrat;
     this.gratitudeEarned = startGrat;
     this.solarpunkPct = map.startPct;
@@ -1003,13 +1013,13 @@ export class ArenaScene extends Phaser.Scene {
     this.rerollCount = 0;
 
     this.fixSpeedMult = 1 + magnetLv * 0.08;
-    this.magnetMult = 1 + magnetLv * 0.18;
+    this.magnetMult = 1 + magnetLv * 0.18 + gearMagPct / 100;
     this.enemySlowPct = 0;
     this.fireRateMult = this.hasDailyTwist('glass_cannon') ? 1.15 : 1;
     this.moveSpeedMult = 1 + bikeLv * 0.05;
-    this.dashCooldownMaxMs = Math.round(BASE_DASH_COOLDOWN_MS * Math.pow(0.9, bikeLv));
+    this.dashCooldownMaxMs = Math.round(BASE_DASH_COOLDOWN_MS * Math.pow(0.9, bikeLv) * (1 - gearDashPct / 100));
     this.dashShockwave = false;
-    this.damageMult = damageBonusFor(this.clearedMaps) * (this.hasDailyTwist('glass_cannon') ? 1.25 : 1);
+    this.damageMult = damageBonusFor(this.clearedMaps) * (1 + gearDmgPct / 100) * (this.hasDailyTwist('glass_cannon') ? 1.25 : 1);
     this.xpMult = 1;
     this.hpRegenPerSec = 0;
     this.extraProjectiles = 0;

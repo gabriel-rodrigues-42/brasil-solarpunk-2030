@@ -14,6 +14,9 @@ import {
   CircleHelp,
   SlidersHorizontal,
   ChevronRight,
+  Backpack,
+  Compass,
+  Lock,
 } from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
@@ -25,6 +28,8 @@ import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
 import { formatCountdown, getSecondsUntilNextDaily, type DailyChallengeDef } from '../data/dailyChallenge';
 import type { LocalDailyAttempt } from '../services/dailyService';
 import { MAPS, MAP_LADDER, isMapUnlocked, type MapId } from '../data/maps';
+import { computeExpeditionStats } from '../data/gear';
+import type { GameMode } from '../game/expedition/types';
 import { STARTER_WEAPONS, isStarterWeaponUnlocked, type StarterWeaponId } from '../data/rewards';
 import type { PactId } from '../data/pacts';
 import { GratitudeCrestIcon, HeroPortraitBadge, HudActionComicIcon, SolarpunkSunIcon } from './GameIcons';
@@ -42,6 +47,11 @@ interface TitleScreenProps {
   onToggleHaptics: () => void;
   onToggleAutoUpgrade: () => void;
   onPlay: () => void;
+  onPlayExpedition: () => void;
+  selectedAct: GameMode;
+  arenaUnlocked: boolean;
+  onSelectAct: (act: GameMode) => void;
+  onOpenGear: () => void;
   onOpenCivicHub: () => void;
   onOpenHowToPlay: () => void;
   onOpenHistory: () => void;
@@ -114,6 +124,11 @@ export function TitleScreen({
   onToggleHaptics,
   onToggleAutoUpgrade,
   onPlay,
+  onPlayExpedition,
+  selectedAct,
+  arenaUnlocked,
+  onSelectAct,
+  onOpenGear,
   onOpenCivicHub,
   onOpenHowToPlay,
   onOpenHistory,
@@ -135,10 +150,11 @@ export function TitleScreen({
       if (e.target instanceof Element && e.target.matches('button:focus-visible, a:focus-visible')) return;
       if (e.key === 'Enter' && openModalCount() === 0) {
         e.preventDefault();
-        onPlay();
+        if (selectedAct === 'expedition') onPlayExpedition();
+        else onPlay();
       }
     },
-    [onPlay],
+    [onPlay, onPlayExpedition, selectedAct],
   );
   useHotkeys(onEnter);
 
@@ -165,6 +181,8 @@ export function TitleScreen({
       : 'Not played';
 
   const totalMetaLevels = Object.values(profile.metaLevels).reduce((a, b) => a + b, 0);
+  const expStats = computeExpeditionStats(profile.equippedGear, profile.ownedGear, profile.expeditionLevel);
+  const actOneCleared = profile.clearedExpeditions.includes(selectedMapDef.id);
 
   // Progressive disclosure: a first-time player has nothing to choose, so the Loadout pill stays hidden.
   const hasLoadoutChoices =
@@ -267,17 +285,89 @@ export function TitleScreen({
 
       {pillRow}
 
+      {/* 2-Act Cohesive Story Switcher: Act I (2.5D ARPG Expedition) -> unlocks Act II (Arena Mandate) */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#0d261e]/92 p-1 border-[2.5px] border-[#0d261e] shadow-[0_3px_0_#0d261e]">
+        <button
+          type="button"
+          data-act-tab="expedition"
+          onClick={() => onSelectAct('expedition')}
+          className={`rounded-xl px-2.5 py-1.5 text-left transition flex items-center gap-1.5 cursor-pointer ${
+            selectedAct === 'expedition'
+              ? 'bg-gradient-to-b from-[#6ee7b7] to-[#10b981] text-[#051410] shadow-inner'
+              : 'bg-transparent text-[#a7f3d0] hover:bg-[#14392d]'
+          }`}
+        >
+          <Compass className="w-4 h-4 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[9px] font-black uppercase tracking-wider leading-none opacity-80">
+              {lang === 'pt' ? 'ARPG • 3 Terraços' : 'ARPG • 3 Terraces'}
+            </span>
+            <span className="block text-[11px] sm:text-xs font-black leading-tight truncate">
+              {tText(UI_STRINGS.actOneLabel, lang)} {actOneCleared ? '✓' : ''}
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          data-act-tab="arena"
+          disabled={!arenaUnlocked}
+          title={!arenaUnlocked ? tText(UI_STRINGS.unlockActTwoHint, lang) : undefined}
+          onClick={() => {
+            if (arenaUnlocked) onSelectAct('arena');
+          }}
+          className={`rounded-xl px-2.5 py-1.5 text-left transition flex items-center gap-1.5 ${
+            !arenaUnlocked
+              ? 'bg-[#091a14] text-[#64748b] cursor-not-allowed opacity-75'
+              : selectedAct === 'arena'
+                ? 'bg-gradient-to-b from-[#fef08a] to-[#facc15] text-[#051410] shadow-inner cursor-pointer'
+                : 'bg-transparent text-[#fef08a] hover:bg-[#14392d] cursor-pointer'
+          }`}
+        >
+          {arenaUnlocked ? <Swords className="w-4 h-4 shrink-0" /> : <Lock className="w-4 h-4 shrink-0" />}
+          <span className="min-w-0 flex-1">
+            <span className="block text-[9px] font-black uppercase tracking-wider leading-none opacity-80">
+              {arenaUnlocked
+                ? lang === 'pt'
+                  ? 'Arena Roguelite'
+                  : 'Arena Roguelite'
+                : lang === 'pt'
+                  ? 'Vença o Ato I'
+                  : 'Clear Act I'}
+            </span>
+            <span className="block text-[11px] sm:text-xs font-black leading-tight truncate">
+              {tText(UI_STRINGS.actTwoLabel, lang)}
+            </span>
+          </span>
+        </button>
+      </div>
+
       <button
         type="button"
-        onClick={onPlay}
-        className="w-full comic-btn-gold btn-shine animate-cta-pulse rounded-2xl py-3.5 px-6 font-display text-2xl lg:text-3xl tracking-wide inline-flex items-center justify-center gap-2.5 cursor-pointer"
+        data-primary-play-btn
+        onClick={selectedAct === 'expedition' ? onPlayExpedition : onPlay}
+        className={`w-full btn-shine animate-cta-pulse rounded-2xl py-3.5 px-6 font-display text-2xl lg:text-3xl tracking-wide inline-flex items-center justify-center gap-2.5 cursor-pointer ${
+          selectedAct === 'expedition' ? 'comic-btn-emerald text-[#051410]' : 'comic-btn-gold'
+        }`}
       >
         <Play className="w-6 h-6 lg:w-7 lg:h-7 fill-[#0d261e]" />
-        <span>{tText(UI_STRINGS.play, lang)}</span>
+        <span>{selectedAct === 'expedition' ? tText(UI_STRINGS.playExpedition, lang) : tText(UI_STRINGS.play, lang)}</span>
         <KeyCap className="ml-1">Enter</KeyCap>
       </button>
 
       <div className="flex items-stretch gap-2 h-11">
+        <button
+          type="button"
+          data-gear-btn
+          onClick={onOpenGear}
+          className="comic-btn-cream rounded-xl px-2.5 font-display text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+        >
+          <Backpack className="w-4 h-4 text-emerald-700 shrink-0" />
+          <span>{tText(UI_STRINGS.gearButton, lang)}</span>
+          <span className="rounded-md bg-[#0d261e] text-[#fde047] px-1.5 py-0.5 text-[10px] font-black leading-none">
+            {expStats.powerScore}
+          </span>
+        </button>
         <button
           type="button"
           onClick={onOpenCivicHub}

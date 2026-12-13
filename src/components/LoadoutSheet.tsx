@@ -109,7 +109,8 @@ export function LoadoutSheet({
           <div className="min-w-0">
             <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a] leading-none">
               {tText(UI_STRINGS.map, lang)} {mapDef.order}
-              {isMapCleared && crowns === 0 ? ' ✓' : ''}
+              {profile.clearedExpeditions.includes(mapDef.id) ? (lang === 'pt' ? ' • Ato I ✓' : ' • Act I ✓') : ''}
+              {isMapCleared && crowns === 0 ? (lang === 'pt' ? ' • Ato II ✓' : ' • Act II ✓') : ''}
               {openMaps.length > 1 ? ` • ${openMaps.indexOf(mapDef.id) + 1}/${openMaps.length}` : ''}
             </div>
             <div className="font-display text-lg leading-tight text-white truncate">{mapDef.mandate[lang]}</div>
