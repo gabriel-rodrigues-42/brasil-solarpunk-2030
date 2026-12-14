@@ -1,0 +1,995 @@
+import Phaser from 'phaser';
+import { ENEMIES, type EnemyKind } from '../../../data/enemies';
+import type { ExpeditionDef, ExpeditionLieutenantDef } from '../../../data/expeditions';
+import type { MapDef } from '../../../data/maps';
+import type { Lang } from '../../../i18n/translations';
+import { TEXTURE_KEYS } from '../../assetManifest';
+import { skinAnimKey } from '../../arena/mapArt';
+import type { ExpeditionTierIndex } from '../types';
+import type { WorldCollider } from './TerrainSystem';
+
+export type TelegraphShape = 'cone' | 'ring' | 'line';
+
+export interface ActiveTelegraph {
+  shape: TelegraphShape;
+  x: number;
+  y: number;
+  angle: number;
+  radius: number;
+  spread: number; // for cone
+  width: number;  // for line
+  elapsedMs: number;
+  durationMs: number;
+  damage: number;
+  sourcePt: string;
+  sourceEn: string;
+  attackerId: number;
+  detonated: boolean;
+  color?: number;
+  dazzleMs?: number;
+}
+
+export interface ExpeditionEnemy {
+  id: number;
+  tierIndex: ExpeditionTierIndex;
+  kind: EnemyKind;
+  isElite: boolean;
+  isLieutenant: boolean;
+  phase2: boolean;
+  lieutenantDef?: ExpeditionLieutenantDef;
+  namePt: string;
+  nameEn: string;
+  sprite: Phaser.GameObjects.Sprite;
+  shadow: Phaser.GameObjects.Image;
+  eliteAura?: Phaser.GameObjects.Arc;
+  hpBg: Phaser.GameObjects.Rectangle;
+  hpFill: Phaser.GameObjects.Rectangle;
+  nameText: Phaser.GameObjects.Text;
+  x: number;
+  y: number;
+  baseScale: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  damage: number;
+  attackCdMs: number;
+  stunMs: number;
+  exposedMs: number;
+  shieldedMs: number;
+  flashMs: number;
+  vxKnock: number;
+  vyKnock: number;
+  patternIdx: number;
+  activeTelegraph: ActiveTelegraph | null;
+  baseTint: number | null;
+  lastTint: number | 'none';
+  lastHpRatio: number;
+}
+
+export interface EnemyProjectile {
+  sprite: Phaser.GameObjects.Image;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  damage: number;
+  lifeMs: number;
+  sourcePt: string;
+  sourceEn: string;
+}
+
+export interface EncounterCallbacks {
+  onPlayerHit: (damage: number, sourcePt: string, sourceEn: string, dazzleMs?: number) => void;
+  onPlayerOle: () => void;
+  onEnemyDied: (enemy: ExpeditionEnemy) => void;
+  onBossPhase2?: (enemy: ExpeditionEnemy) => void;
+  onTelegraphBurst: (x: number, y: number, radius: number, color: number) => void;
+}
+
+const KIND_ANIM: Record<Exclude<EnemyKind, 'camp'>, string> = {
+  lobbyist: 'enemy_lobbyist_run',
+  mercenary: 'enemy_mercenary_run',
+  disinfo_bot: 'enemy_bot_hover',
+  influencer: 'enemy_influencer_run',
+  enforcer: 'enemy_enforcer_run',
+  boss_baron: 'enemy_boss_walk',
+};
+
+/**
+ * Manages 1-vs-few tactical encounters across all 4 terraces:
+ * overhead nameplates + HP bars, crimson telegraphed ground AoEs (cones, lines, rings),
+ * Influencer shield aura & flash cone, Enforcer frontal guard, Elite Captains, and Tier 4 Summit Lieutenant.
+ */
+export class EncounterSystem {
+  enemies: ExpeditionEnemy[] = [];
+  projectiles: EnemyProjectile[] = [];
+  private telegraphs: ActiveTelegraph[] = [];
+  private telegraphGfx: Phaser.GameObjects.Graphics;
+  private nextId = 1;
+  private heroic = false;
+  private readonly linePts: [
+    { x: number; y: number },
+    { x: number; y: number },
+    { x: number; y: number },
+    { x: number; y: number },
+  ] = [
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+  ];
+
+  constructor(private readonly scene: Phaser.Scene) {
+    this.telegraphGfx = scene.add.graphics().setDepth(6);
+  }
+
+  private resolveEnemyTexture(mapDef: MapDef, baseKey: string): string {
+    const skinned = mapDef.skins[baseKey];
+    return skinned && this.scene.textures.exists(skinned) ? skinned : baseKey;
+  }
+
+  build(exp: ExpeditionDef, mapDef: MapDef, lang: Lang, heroic = false): void {
+    this.clear();
+    this.heroic = heroic;
+    const hpScale = heroic ? 1.35 : 1;
+    const dmgScale = heroic ? 1.15 : 1;
+
+    for (const tier of exp.tiers) {
+      // Standard 1-vs-few mobs + Elite Captains guarding ladders/chests
+      for (const m of tier.mobs) {
+        const def = ENEMIES[m.kind];
+        const tex = this.resolveEnemyTexture(mapDef, def.textureKey);
+        const nameObj = mapDef.enemyNames?.[m.kind] ?? def.name;
+        const isElite = Boolean(m.isElite);
+        const hp = Math.round(def.baseHp * 2.2 * (m.hpMult ?? 1) * (isElite ? 1.85 : 1) * hpScale);
+        const baseScale = m.kind === 'enforcer' ? 0.44 : 0.38;
+        this.spawnEnemy({
+          tierIndex: tier.index,
+          kind: m.kind,
+          isElite,
+          isLieutenant: false,
+          namePt: isElite ? `★ ${nameObj.pt}` : nameObj.pt,
+          nameEn: isElite ? `★ ${nameObj.en}` : nameObj.en,
+          texKey: tex,
+          x: m.x,
+          y: m.y,
+          scale: baseScale * (isElite ? 1.2 : 1),
+          radius: def.radius + (isElite ? 11 : 7),
+          hp,
+          speed: def.baseSpeed * (isElite ? 1.12 : 1.05) * (heroic ? 1.06 : 1),
+          damage: Math.round(def.contactDamage * 1.15 * (isElite ? 1.22 : 1) * dmgScale),
+          baseTint: tex === def.textureKey ? mapDef.fallbackTint : null,
+          lang,
+        });
+      }
+
+      // Tier 4 Summit Lieutenant mini-boss
+      if (tier.lieutenant) {
+        const lt = tier.lieutenant;
+        const tex = this.scene.textures.exists(lt.textureKey) ? lt.textureKey : TEXTURE_KEYS.enemyBoss;
+        this.spawnEnemy({
+          tierIndex: tier.index,
+          kind: 'boss_baron',
+          isElite: false,
+          isLieutenant: true,
+          lieutenantDef: lt,
+          namePt: lt.name.pt,
+          nameEn: lt.name.en,
+          texKey: tex,
+          x: lt.x,
+          y: lt.y,
+          scale: 0.5,
+          radius: 38,
+          hp: Math.round(lt.maxHp * hpScale),
+          speed: Math.round(lt.speed * (heroic ? 1.06 : 1)),
+          damage: Math.round(lt.damage * dmgScale),
+          baseTint: tex === TEXTURE_KEYS.enemyBoss ? lt.tint ?? null : null,
+          lang,
+        });
+      }
+    }
+  }
+
+  private spawnEnemy(opts: {
+    tierIndex: ExpeditionTierIndex;
+    kind: Exclude<EnemyKind, 'camp'>;
+    isElite: boolean;
+    isLieutenant: boolean;
+    lieutenantDef?: ExpeditionLieutenantDef;
+    namePt: string;
+    nameEn: string;
+    texKey: string;
+    x: number;
+    y: number;
+    scale: number;
+    radius: number;
+    hp: number;
+    speed: number;
+    damage: number;
+    baseTint: number | null;
+    lang: Lang;
+  }): void {
+    const tex = this.scene.textures.exists(opts.texKey) ? opts.texKey : TEXTURE_KEYS.enemyLobbyist;
+    const shadow = this.scene.add
+      .image(opts.x, opts.y + (opts.isLieutenant ? 34 : 20), TEXTURE_KEYS.shadowOval)
+      .setScale(opts.isLieutenant ? 1.85 : opts.isElite ? 1.35 : 1.05, opts.isLieutenant ? 1.35 : opts.isElite ? 1.0 : 0.8)
+      .setDepth(5);
+    const eliteAura = opts.isElite
+      ? this.scene.add
+          .circle(opts.x, opts.y + 18, 34, 0xfacc15, 0.16)
+          .setStrokeStyle(2.5, 0xfacc15, 0.8)
+          .setDepth(6)
+      : undefined;
+    const sprite = this.scene.add
+      .sprite(opts.x, opts.y, tex, 0)
+      .setScale(opts.scale)
+      .setOrigin(0.5, 0.72)
+      .setDepth(10 + opts.y / 400);
+
+    if (opts.baseTint !== null) sprite.setTint(opts.baseTint);
+
+    const baseAnim = KIND_ANIM[opts.kind];
+    const walk4fAnim = baseAnim.replace(/_(run|walk|hover)$/, '_walk_4f');
+    const skinnedAnim = skinAnimKey(tex, baseAnim);
+    if (this.scene.anims.exists(skinnedAnim)) {
+      sprite.play(skinnedAnim);
+    } else if (walk4fAnim !== baseAnim && this.scene.anims.exists(walk4fAnim)) {
+      sprite.play(walk4fAnim);
+    } else if (this.scene.anims.exists(baseAnim)) {
+      sprite.play(baseAnim);
+    }
+
+    const barW = opts.isLieutenant ? 96 : opts.isElite ? 68 : 52;
+    const barY = opts.y - (opts.isLieutenant ? 118 : opts.isElite ? 96 : 80);
+    const hpBg = this.scene.add.rectangle(opts.x, barY, barW + 4, 9, 0x051410, 0.88).setDepth(72);
+    const hpFill = this.scene.add
+      .rectangle(opts.x - barW / 2, barY, barW, 5, opts.isLieutenant ? 0xfacc15 : opts.isElite ? 0xf59e0b : 0xf43f5e, 1)
+      .setOrigin(0, 0.5)
+      .setDepth(73);
+
+    const nameText = this.scene.add
+      .text(opts.x, barY - 14, opts.lang === 'pt' ? opts.namePt : opts.nameEn, {
+        fontFamily: 'Fredoka, system-ui, sans-serif',
+        fontSize: opts.isLieutenant ? '13px' : opts.isElite ? '12px' : '11px',
+        fontStyle: '800',
+        color: opts.isLieutenant || opts.isElite ? '#fde047' : '#f8fafc',
+        stroke: '#051410',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(74);
+
+    this.enemies.push({
+      id: this.nextId++,
+      tierIndex: opts.tierIndex,
+      kind: opts.kind,
+      isElite: opts.isElite,
+      isLieutenant: opts.isLieutenant,
+      phase2: false,
+      lieutenantDef: opts.lieutenantDef,
+      namePt: opts.namePt,
+      nameEn: opts.nameEn,
+      sprite,
+      shadow,
+      eliteAura,
+      hpBg,
+      hpFill,
+      nameText,
+      x: opts.x,
+      y: opts.y,
+      baseScale: opts.scale,
+      radius: opts.radius,
+      hp: opts.hp,
+      maxHp: opts.hp,
+      speed: opts.speed,
+      damage: opts.damage,
+      attackCdMs: 900 + (this.nextId % 4) * 350,
+      stunMs: 0,
+      exposedMs: 0,
+      shieldedMs: 0,
+      flashMs: 0,
+      vxKnock: 0,
+      vyKnock: 0,
+      patternIdx: 0,
+      activeTelegraph: null,
+      baseTint: opts.baseTint,
+      lastTint: opts.baseTint !== null ? opts.baseTint : 'none',
+      lastHpRatio: 1,
+    });
+  }
+
+  countAliveInTier(tierIndex: ExpeditionTierIndex): number {
+    let count = 0;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (e.tierIndex === tierIndex && e.hp > 0) count++;
+    }
+    return count;
+  }
+
+  getActiveLieutenant(tierIndex: ExpeditionTierIndex): ExpeditionEnemy | null {
+    return this.enemies.find((e) => e.tierIndex === tierIndex && e.isLieutenant && e.hp > 0) ?? null;
+  }
+
+  findNearestInTier(tierIndex: ExpeditionTierIndex, px: number, py: number, maxRange: number): ExpeditionEnemy | null {
+    let best: ExpeditionEnemy | null = null;
+    let bestD = maxRange;
+    for (const e of this.enemies) {
+      if (e.tierIndex !== tierIndex || e.hp <= 0) continue;
+      const d = Math.hypot(e.x - px, e.y - py);
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  damageEnemy(
+    e: ExpeditionEnemy,
+    rawDmg: number,
+    opts: { pierceShield?: boolean; knockX?: number; knockY?: number; stunMs?: number; exposeMs?: number },
+    callbacks: EncounterCallbacks,
+  ): number {
+    if (e.hp <= 0) return 0;
+
+    let dmg = rawDmg;
+    // Exposed enemies take +30% damage
+    if (e.exposedMs > 0) dmg *= 1.3;
+    // Influencer shield cuts damage unless pierced by Transparency Lance
+    if (e.shieldedMs > 0 && !opts.pierceShield) dmg *= 0.6;
+    // Enforcer frontal guard resists basic attacks unless pierced or stunned
+    if (e.kind === 'enforcer' && !opts.pierceShield && e.stunMs <= 0) dmg *= 0.72;
+
+    const finalDmg = Math.max(1, Math.round(dmg));
+    e.hp = Math.max(0, e.hp - finalDmg);
+    e.flashMs = 110;
+
+    if (opts.exposeMs) e.exposedMs = Math.max(e.exposedMs, opts.exposeMs);
+    if (opts.stunMs && !e.isLieutenant) {
+      e.stunMs = Math.max(e.stunMs, opts.stunMs);
+      // Stun interrupts any charging telegraph!
+      if (e.activeTelegraph) {
+        e.activeTelegraph.detonated = true;
+        e.activeTelegraph = null;
+      }
+    }
+
+    const kbResist = e.isLieutenant ? 0.15 : e.isElite ? 0.3 : e.kind === 'enforcer' ? 0.35 : 1;
+    if (opts.knockX) e.vxKnock += opts.knockX * kbResist;
+    if (opts.knockY) e.vyKnock += opts.knockY * kbResist;
+
+    // Trigger Summit Boss enraged Phase 2 at 50% HP!
+    if (e.isLieutenant && !e.phase2 && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
+      e.phase2 = true;
+      e.speed = Math.round(e.speed * 1.15);
+      callbacks.onTelegraphBurst(e.x, e.y, 175, 0xfacc15);
+      callbacks.onBossPhase2?.(e);
+    }
+
+    if (e.hp <= 0) {
+      if (e.activeTelegraph) {
+        e.activeTelegraph.detonated = true;
+        e.activeTelegraph = null;
+      }
+      e.sprite.destroy();
+      e.shadow.destroy();
+      e.eliteAura?.destroy();
+      e.hpBg.destroy();
+      e.hpFill.destroy();
+      e.nameText.destroy();
+      callbacks.onEnemyDied(e);
+    }
+    return finalDmg;
+  }
+
+  /** Checks if a player Dash occurred inside an active telegraph right before detonation -> OLÉ! */
+  checkDashOle(px: number, py: number): boolean {
+    for (const t of this.telegraphs) {
+      if (t.detonated) continue;
+      const ratio = t.elapsedMs / t.durationMs;
+      if (ratio >= 0.42 && this.isPointInsideTelegraph(px, py, t)) {
+        return true;
+      }
+    }
+    for (const p of this.projectiles) {
+      if (Math.hypot(px - p.x, py - p.y) <= 58) return true;
+    }
+    return false;
+  }
+
+  private isPointInsideTelegraph(px: number, py: number, t: ActiveTelegraph): boolean {
+    const dx = px - t.x;
+    const dy = py - t.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (t.shape === 'ring') {
+      return dist <= t.radius;
+    }
+    if (t.shape === 'cone') {
+      if (dist > t.radius) return false;
+      const ang = Math.atan2(dy, dx);
+      let diff = ang - t.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return Math.abs(diff) <= t.spread / 2;
+    }
+    // 'line' rush/laser rectangle along t.angle
+    const cos = Math.cos(-t.angle);
+    const sin = Math.sin(-t.angle);
+    const lx = dx * cos - dy * sin;
+    const ly = dx * sin + dy * cos;
+    return lx >= -12 && lx <= t.radius && Math.abs(ly) <= t.width / 2;
+  }
+
+  update(
+    dtSec: number,
+    dtMs: number,
+    activeTier: ExpeditionTierIndex,
+    exp: ExpeditionDef,
+    px: number,
+    py: number,
+    isDashing: boolean,
+    callbacks: EncounterCallbacks,
+    colliders: readonly WorldCollider[] = [],
+    getEnemySpeedMult?: (x: number, y: number) => number,
+  ): void {
+    const tierDef = exp.tiers[activeTier - 1];
+
+    // 1. Update enemies in the active tier
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (e.hp <= 0) {
+        this.enemies.splice(i, 1);
+        continue;
+      }
+      if (e.tierIndex !== activeTier) continue;
+
+      if (e.stunMs > 0) e.stunMs = Math.max(0, e.stunMs - dtMs);
+      if (e.exposedMs > 0) e.exposedMs = Math.max(0, e.exposedMs - dtMs);
+      if (e.shieldedMs > 0) e.shieldedMs = Math.max(0, e.shieldedMs - dtMs);
+      let desiredTint: number | 'none';
+      if (e.flashMs > 0) {
+        e.flashMs -= dtMs;
+        desiredTint = 0xffffff;
+      } else if (e.stunMs > 0) {
+        desiredTint = 0xfde047;
+      } else if (e.exposedMs > 0) {
+        desiredTint = 0x7dd3fc;
+      } else if (e.shieldedMs > 0) {
+        desiredTint = 0xc084fc;
+      } else if (e.baseTint !== null) {
+        desiredTint = e.baseTint;
+      } else {
+        desiredTint = 'none';
+      }
+      if (desiredTint !== e.lastTint) {
+        e.lastTint = desiredTint;
+        if (desiredTint === 'none') e.sprite.clearTint();
+        else e.sprite.setTint(desiredTint);
+      }
+
+      const prevX = e.x;
+      const prevY = e.y;
+
+      // Apply knockback decay
+      e.x += e.vxKnock * dtSec;
+      e.y += e.vyKnock * dtSec;
+      e.vxKnock *= Math.pow(0.05, dtSec);
+      e.vyKnock *= Math.pow(0.05, dtSec);
+
+      const dx = px - e.x;
+      const dy = py - e.y;
+      const dist = Math.hypot(dx, dy);
+      const angToPlayer = Math.atan2(dy, dx);
+
+      // Only engage once player approaches the pack (gives tactical 1-vs-few pacing across large terraces!)
+      const aggroRange = e.isLieutenant ? 540 : e.isElite ? 440 : 385;
+
+      if (e.stunMs <= 0 && !e.activeTelegraph && dist < aggroRange) {
+        e.attackCdMs -= dtMs;
+        const desiredDist =
+          e.kind === 'mercenary'
+            ? 210
+            : e.kind === 'influencer'
+              ? 150
+              : e.isLieutenant
+                ? 120
+                : 88;
+
+        const terrainSpeedMult = getEnemySpeedMult ? getEnemySpeedMult(e.x, e.y) : 1;
+        if (dist > desiredDist) {
+          e.x += (dx / Math.max(1, dist)) * e.speed * terrainSpeedMult * dtSec;
+          e.y += (dy / Math.max(1, dist)) * e.speed * terrainSpeedMult * dtSec;
+        } else if (e.kind === 'mercenary' && dist < 130) {
+          e.x -= (dx / Math.max(1, dist)) * e.speed * terrainSpeedMult * 0.55 * dtSec;
+          e.y -= (dy / Math.max(1, dist)) * e.speed * terrainSpeedMult * 0.55 * dtSec;
+        }
+
+        // Start telegraphed attack when ready
+        if (e.attackCdMs <= 0) {
+          this.startEnemyAttack(e, angToPlayer, dist, activeTier, callbacks);
+        }
+      }
+
+      // Gentle enemy-enemy separation so packs stay crisp and readable
+      for (const other of this.enemies) {
+        if (other === e || other.tierIndex !== activeTier || other.hp <= 0) continue;
+        const sx = e.x - other.x;
+        const sy = e.y - other.y;
+        const sd = Math.hypot(sx, sy);
+        const minSep = e.radius + other.radius + 8;
+        if (sd > 0.1 && sd < minSep) {
+          const push = (minSep - sd) * 3.5 * dtSec;
+          e.x += (sx / sd) * push;
+          e.y += (sy / sd) * push;
+        }
+      }
+
+      // Slide cleanly around interior cover islands
+      for (const col of colliders) {
+        const cx = e.x - col.x;
+        const cy = e.y - col.y;
+        const cd = Math.hypot(cx, cy);
+        const minD = e.radius + col.r;
+        if (cd > 0.01 && cd < minD) {
+          e.x += (cx / cd) * (minD - cd);
+          e.y += (cy / cd) * (minD - cd);
+        }
+      }
+
+      // Clamp to terrace
+      e.x = Phaser.Math.Clamp(e.x, 114, exp.worldWidth - 114);
+      e.y = Phaser.Math.Clamp(e.y, tierDef.yMin + 24, tierDef.yMax - 24);
+
+      // Anti-sliding animation juice: attack windup pose OR lively rhythmic stride hop + waddle!
+      const movedDist = Math.hypot(e.x - prevX, e.y - prevY);
+      const tNow = this.scene.time.now * 0.001;
+      if (e.activeTelegraph) {
+        // Show frame 1 attack windup pose & anticipation squash
+        if (!e.sprite.anims.isPaused) {
+          e.sprite.anims.pause();
+          if (e.sprite.texture.frameTotal > 2) e.sprite.setFrame(1);
+        }
+        const charge = Math.min(1, e.activeTelegraph.elapsedMs / Math.max(1, e.activeTelegraph.durationMs));
+        e.sprite.setScale(e.baseScale * (1 + charge * 0.14), e.baseScale * (1 - charge * 0.1));
+        e.sprite.setRotation(Math.sin(tNow * 28) * 0.04 * charge);
+      } else {
+        if (e.sprite.anims.isPaused) e.sprite.anims.resume();
+        const isMoving = movedDist > 0.25;
+        const phase = tNow * (isMoving ? 11.5 : 3.2) + e.id * 1.3;
+        const stepWave = Math.sin(phase);
+        const bobAmp = isMoving ? 0.065 : 0.022;
+        const hopY = isMoving ? -Math.abs(stepWave) * 5.5 : 0;
+        e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 - stepWave * bobAmp), 0.28);
+        e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + stepWave * bobAmp), 0.28);
+        e.sprite.setRotation(isMoving ? stepWave * (e.isLieutenant ? 0.04 : 0.065) : 0);
+        e.sprite.setPosition(e.x, e.y + hopY);
+      }
+
+      // Sync visuals & overhead nameplate cleanly above sprite top (never clipping heads!)
+      if (e.activeTelegraph) e.sprite.setPosition(e.x, e.y);
+      e.sprite.setDepth(10 + e.y / 400).setFlipX(dx < 0);
+      e.shadow.setPosition(e.x, e.y + (e.isLieutenant ? 34 : 22));
+      if (e.eliteAura) {
+        e.eliteAura.setPosition(e.x, e.y + 18).setScale(0.94 + Math.sin(tNow * 4 + e.id) * 0.08);
+      }
+
+      const barW = e.isLieutenant ? 96 : e.isElite ? 68 : 52;
+      const barY = e.y - (e.isLieutenant ? 118 : e.isElite ? 96 : 80);
+      e.hpBg.setPosition(e.x, barY);
+      e.hpFill.setPosition(e.x - barW / 2, barY);
+      const hpRatio = e.hp / e.maxHp;
+      if (hpRatio !== e.lastHpRatio) {
+        e.lastHpRatio = hpRatio;
+        e.hpFill.setSize(Math.max(1, barW * hpRatio), 5);
+      }
+      e.nameText.setPosition(e.x, barY - 14);
+    }
+
+    // 2. Update & draw crimson ground telegraphs
+    this.telegraphGfx.clear();
+    for (let i = this.telegraphs.length - 1; i >= 0; i--) {
+      const t = this.telegraphs[i];
+      if (t.detonated) {
+        this.telegraphs.splice(i, 1);
+        continue;
+      }
+      t.elapsedMs += dtMs;
+      const p = Math.min(1, t.elapsedMs / t.durationMs);
+      this.drawTelegraph(t, p);
+
+      if (t.elapsedMs >= t.durationMs) {
+        t.detonated = true;
+        const owner = this.enemies.find((e) => e.id === t.attackerId);
+        if (owner) {
+          owner.activeTelegraph = null;
+          // Lunge/rush movement on detonation for bots/lobbyists
+          if (t.shape === 'line' && owner.kind === 'disinfo_bot') {
+            owner.x += Math.cos(t.angle) * Math.min(140, t.radius * 0.65);
+            owner.y += Math.sin(t.angle) * Math.min(140, t.radius * 0.65);
+          }
+          // Mercenary fires projectile along sniper sightline
+          if (t.shape === 'line' && owner.kind === 'mercenary') {
+            this.spawnProjectile(owner.x, owner.y - 10, t.angle, 390, t.damage, t.sourcePt, t.sourceEn);
+            callbacks.onTelegraphBurst(owner.x, owner.y, 28, 0xff2a55);
+            this.telegraphs.splice(i, 1);
+            continue;
+          }
+        }
+
+        callbacks.onTelegraphBurst(t.x, t.y, t.shape === 'ring' ? t.radius : 76, t.color ?? 0xff2a55);
+        if (this.isPointInsideTelegraph(px, py, t)) {
+          if (isDashing) {
+            callbacks.onPlayerOle();
+          } else {
+            callbacks.onPlayerHit(t.damage, t.sourcePt, t.sourceEn, t.dazzleMs);
+          }
+        }
+        this.telegraphs.splice(i, 1);
+      }
+    }
+
+    // 3. Update enemy projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.lifeMs -= dtMs;
+      pr.x += pr.vx * dtSec;
+      pr.y += pr.vy * dtSec;
+      pr.sprite.setPosition(pr.x, pr.y);
+
+      const d = Math.hypot(px - pr.x, py - pr.y);
+      if (d <= 26) {
+        pr.sprite.destroy();
+        this.projectiles.splice(i, 1);
+        if (isDashing) {
+          callbacks.onPlayerOle();
+        } else {
+          callbacks.onPlayerHit(pr.damage, pr.sourcePt, pr.sourceEn);
+        }
+        continue;
+      }
+
+      if (pr.lifeMs <= 0 || pr.x < 40 || pr.x > exp.worldWidth - 40) {
+        pr.sprite.destroy();
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  private startEnemyAttack(
+    e: ExpeditionEnemy,
+    angle: number,
+    dist: number,
+    activeTier: ExpeditionTierIndex,
+    callbacks: EncounterCallbacks,
+  ): void {
+    const hMult = this.heroic ? 0.85 : 1;
+    if (e.kind === 'influencer') {
+      const nearbyAllies = this.enemies.filter(
+        (ally) =>
+          ally !== e &&
+          ally.tierIndex === activeTier &&
+          ally.hp > 0 &&
+          Math.hypot(ally.x - e.x, ally.y - e.y) <= 230,
+      );
+      const shouldShield = nearbyAllies.length > 0 && e.patternIdx % 2 === 0;
+      e.patternIdx += 1;
+
+      if (shouldShield) {
+        // Pulses a protective shield onto nearby allies in the same terrace
+        e.attackCdMs = Math.round(2600 * hMult);
+        for (const ally of nearbyAllies) {
+          ally.shieldedMs = 3200;
+        }
+        e.shieldedMs = 2400;
+        callbacks.onTelegraphBurst(e.x, e.y, 175, 0xc084fc);
+        return;
+      }
+
+      // Ring-Light Flash Cone: dazzling magenta-white cone attack that deals damage + brief dazzle slow!
+      if (dist <= 235) {
+        const t: ActiveTelegraph = {
+          shape: 'cone',
+          x: e.x,
+          y: e.y + 4,
+          angle,
+          radius: 195,
+          spread: Math.PI * 0.62,
+          width: 0,
+          elapsedMs: 0,
+          durationMs: Math.round(820 * hMult),
+          damage: Math.max(12, e.damage),
+          sourcePt: e.namePt,
+          sourceEn: e.nameEn,
+          attackerId: e.id,
+          detonated: false,
+          color: 0xd946ef,
+          dazzleMs: 1300,
+        };
+        e.activeTelegraph = t;
+        this.telegraphs.push(t);
+        e.attackCdMs = Math.round(2350 * hMult);
+      }
+      return;
+    }
+
+    if (e.isLieutenant) {
+      const cdMult = (e.phase2 ? 0.78 : 1) * hMult;
+      e.patternIdx = (e.patternIdx + 1) % 3;
+      if (e.patternIdx === 0) {
+        const t: ActiveTelegraph = {
+          shape: 'cone',
+          x: e.x,
+          y: e.y + 8,
+          angle,
+          radius: e.phase2 ? 195 : 175,
+          spread: Math.PI * (e.phase2 ? 0.76 : 0.68),
+          width: 0,
+          elapsedMs: 0,
+          durationMs: Math.round(920 * cdMult),
+          damage: e.damage,
+          sourcePt: e.namePt,
+          sourceEn: e.nameEn,
+          attackerId: e.id,
+          detonated: false,
+        };
+        e.activeTelegraph = t;
+        this.telegraphs.push(t);
+        e.attackCdMs = Math.round(2050 * cdMult);
+      } else if (e.patternIdx === 1) {
+        const t: ActiveTelegraph = {
+          shape: 'ring',
+          x: e.x,
+          y: e.y + 8,
+          angle: 0,
+          radius: e.phase2 ? 168 : 148,
+          spread: 0,
+          width: 0,
+          elapsedMs: 0,
+          durationMs: Math.round(1020 * cdMult),
+          damage: Math.round(e.damage * 1.15),
+          sourcePt: e.namePt,
+          sourceEn: e.nameEn,
+          attackerId: e.id,
+          detonated: false,
+        };
+        e.activeTelegraph = t;
+        this.telegraphs.push(t);
+        e.attackCdMs = Math.round(2200 * cdMult);
+      } else {
+        const offsets = e.phase2 ? [-0.46, -0.23, 0, 0.23, 0.46] : [-0.28, 0, 0.28];
+        for (const offset of offsets) {
+          this.spawnProjectile(e.x, e.y - 6, angle + offset, e.phase2 ? 340 : 310, Math.round(e.damage * 0.8), e.namePt, e.nameEn);
+        }
+        callbacks.onTelegraphBurst(e.x, e.y, 48, 0xfacc15);
+        e.attackCdMs = Math.round(1850 * cdMult);
+      }
+      return;
+    }
+
+    // Elite Captains alternate a radial shockwave slam every 2nd attack!
+    if (e.isElite && dist <= 185) {
+      e.patternIdx = (e.patternIdx + 1) % 2;
+      if (e.patternIdx === 1) {
+        const t: ActiveTelegraph = {
+          shape: 'ring',
+          x: e.x,
+          y: e.y + 8,
+          angle: 0,
+          radius: 132,
+          spread: 0,
+          width: 0,
+          elapsedMs: 0,
+          durationMs: Math.round(920 * hMult),
+          damage: Math.round(e.damage * 1.15),
+          sourcePt: e.namePt,
+          sourceEn: e.nameEn,
+          attackerId: e.id,
+          detonated: false,
+        };
+        e.activeTelegraph = t;
+        this.telegraphs.push(t);
+        e.attackCdMs = Math.round(2250 * hMult);
+        return;
+      }
+    }
+
+    if (e.kind === 'mercenary') {
+      const t: ActiveTelegraph = {
+        shape: 'line',
+        x: e.x,
+        y: e.y,
+        angle,
+        radius: 310,
+        spread: 0,
+        width: 24,
+        elapsedMs: 0,
+        durationMs: Math.round(720 * hMult),
+        damage: e.damage,
+        sourcePt: e.namePt,
+        sourceEn: e.nameEn,
+        attackerId: e.id,
+        detonated: false,
+      };
+      e.activeTelegraph = t;
+      this.telegraphs.push(t);
+      e.attackCdMs = Math.round(2400 * hMult);
+      return;
+    }
+
+    if (e.kind === 'disinfo_bot' && dist <= 240) {
+      const t: ActiveTelegraph = {
+        shape: 'line',
+        x: e.x,
+        y: e.y + 6,
+        angle,
+        radius: 200,
+        spread: 0,
+        width: 44,
+        elapsedMs: 0,
+        durationMs: Math.round(760 * hMult),
+        damage: e.damage,
+        sourcePt: e.namePt,
+        sourceEn: e.nameEn,
+        attackerId: e.id,
+        detonated: false,
+      };
+      e.activeTelegraph = t;
+      this.telegraphs.push(t);
+      e.attackCdMs = Math.round(2200 * hMult);
+      return;
+    }
+
+    // Lobbyist & Enforcer melee cone telegraph
+    if (dist <= 165) {
+      const t: ActiveTelegraph = {
+        shape: 'cone',
+        x: e.x,
+        y: e.y + 8,
+        angle,
+        radius: e.kind === 'enforcer' ? 142 : 124,
+        spread: e.kind === 'enforcer' ? Math.PI * 0.65 : Math.PI * 0.55,
+        width: 0,
+        elapsedMs: 0,
+        durationMs: Math.round((e.kind === 'enforcer' ? 920 : 780) * hMult),
+        damage: e.damage,
+        sourcePt: e.namePt,
+        sourceEn: e.nameEn,
+        attackerId: e.id,
+        detonated: false,
+      };
+      e.activeTelegraph = t;
+      this.telegraphs.push(t);
+      e.attackCdMs = Math.round((e.kind === 'enforcer' ? 2350 : 1950) * hMult);
+    }
+  }
+
+  private spawnProjectile(
+    x: number,
+    y: number,
+    angle: number,
+    speed: number,
+    damage: number,
+    sourcePt: string,
+    sourceEn: string,
+  ): void {
+    const sprite = this.scene.add.image(x, y, TEXTURE_KEYS.projEnemy).setDepth(45).setScale(1.05);
+    this.projectiles.push({
+      sprite,
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      damage,
+      lifeMs: 2100,
+      sourcePt,
+      sourceEn,
+    });
+  }
+
+  private drawTelegraph(t: ActiveTelegraph, progress: number): void {
+    const g = this.telegraphGfx;
+    const borderColor = t.color ?? 0xff2a55;
+    const isFlash = t.color === 0xd946ef;
+    const fillAlpha = isFlash ? 0.2 + progress * 0.42 : 0.16 + progress * 0.28;
+
+    if (t.shape === 'ring') {
+      g.fillStyle(borderColor, 0.12);
+      g.fillCircle(t.x, t.y, t.radius);
+      g.fillStyle(borderColor, fillAlpha);
+      g.fillCircle(t.x, t.y, t.radius * progress);
+      g.lineStyle(3, borderColor, 0.92);
+      g.strokeCircle(t.x, t.y, t.radius);
+      return;
+    }
+
+    if (t.shape === 'cone') {
+      const a0 = t.angle - t.spread / 2;
+      const a1 = t.angle + t.spread / 2;
+      // Full telegraph outline sector
+      g.fillStyle(borderColor, 0.14);
+      g.beginPath();
+      g.moveTo(t.x, t.y);
+      g.arc(t.x, t.y, t.radius, a0, a1, false);
+      g.closePath();
+      g.fillPath();
+
+      // Expanding inner fill showing exact detonation timing
+      g.fillStyle(isFlash ? 0xf5d0fe : borderColor, fillAlpha);
+      g.beginPath();
+      g.moveTo(t.x, t.y);
+      g.arc(t.x, t.y, t.radius * progress, a0, a1, false);
+      g.closePath();
+      g.fillPath();
+
+      g.lineStyle(3, isFlash ? 0xf5d0fe : borderColor, 0.96);
+      g.beginPath();
+      g.moveTo(t.x, t.y);
+      g.arc(t.x, t.y, t.radius, a0, a1, false);
+      g.closePath();
+      g.strokePath();
+      return;
+    }
+
+    // 'line' shape: rotated rectangle
+    const cos = Math.cos(t.angle);
+    const sin = Math.sin(t.angle);
+    const hw = t.width / 2;
+    const px = -sin * hw;
+    const py = cos * hw;
+    const ex = t.x + cos * t.radius;
+    const ey = t.y + sin * t.radius;
+    const fx = t.x + cos * (t.radius * progress);
+    const fy = t.y + sin * (t.radius * progress);
+
+    const pts = this.linePts;
+    pts[0].x = t.x + px;
+    pts[0].y = t.y + py;
+    pts[1].x = ex + px;
+    pts[1].y = ey + py;
+    pts[2].x = ex - px;
+    pts[2].y = ey - py;
+    pts[3].x = t.x - px;
+    pts[3].y = t.y - py;
+
+    g.fillStyle(borderColor, 0.14);
+    g.fillPoints(pts, true);
+
+    pts[1].x = fx + px;
+    pts[1].y = fy + py;
+    pts[2].x = fx - px;
+    pts[2].y = fy - py;
+    g.fillStyle(borderColor, fillAlpha);
+    g.fillPoints(pts, true);
+
+    pts[1].x = ex + px;
+    pts[1].y = ey + py;
+    pts[2].x = ex - px;
+    pts[2].y = ey - py;
+    g.lineStyle(2.5, borderColor, 0.92);
+    g.strokePoints(pts, true);
+  }
+
+  clear(): void {
+    for (const e of this.enemies) {
+      e.sprite.destroy();
+      e.shadow.destroy();
+      e.eliteAura?.destroy();
+      e.hpBg.destroy();
+      e.hpFill.destroy();
+      e.nameText.destroy();
+    }
+    this.enemies = [];
+    for (const p of this.projectiles) p.sprite.destroy();
+    this.projectiles = [];
+    this.telegraphs = [];
+    this.telegraphGfx.clear();
+  }
+
+  destroy(): void {
+    this.clear();
+    this.telegraphGfx.destroy();
+  }
+}

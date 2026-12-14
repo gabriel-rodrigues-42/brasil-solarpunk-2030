@@ -48,11 +48,18 @@ export class ProjectileSystem {
         continue;
       }
 
+      const px = p.sprite.x;
+      const py = p.sprite.y;
+
       if (p.fromEnemy) {
         let blocked = false;
         for (const a of this.s.allies) {
           if (!a.def.blocksBullets) continue;
-          if (Math.hypot(a.sprite.x - p.sprite.x, a.sprite.y - p.sprite.y) <= 26) {
+          const dx = a.sprite.x - px;
+          if (dx > 26 || dx < -26) continue;
+          const dy = a.sprite.y - py;
+          if (dy > 26 || dy < -26) continue;
+          if (dx * dx + dy * dy <= 26 * 26) {
             blocked = true;
             this.s.fx.spawnRing(a.sprite.x, a.sprite.y, 28, 0x34d399, 180);
             soundEngine.playRicochet();
@@ -65,7 +72,10 @@ export class ProjectileSystem {
           continue;
         }
 
-        if (Math.hypot(this.s.player.x - p.sprite.x, this.s.player.y - p.sprite.y) <= 18 + p.radius) {
+        const hitR = 18 + p.radius;
+        const pdx = this.s.player.x - px;
+        const pdy = this.s.player.y - py;
+        if (pdx <= hitR && pdx >= -hitR && pdy <= hitR && pdy >= -hitR && pdx * pdx + pdy * pdy <= hitR * hitR) {
           if (this.s.dashTimerMs > 0) {
             // Dash i-frames: OLÉ! perfect dodge (max once per dash).
             this.s.playerSys.triggerOle();
@@ -85,16 +95,21 @@ export class ProjectileSystem {
 
       let consumed = false;
       // Map 2's Rei do Aterro: trash piles eat player shots.
-      if (this.s.bossSig.blocksShot(p.sprite.x, p.sprite.y)) {
-        this.s.fx.spawnDebrisBurst(p.sprite.x, p.sprite.y, 0x78716c, 3, 90);
+      if (this.s.bossSig.blocksShot(px, py)) {
+        this.s.fx.spawnDebrisBurst(px, py, 0x78716c, 3, 90);
         consumed = true;
       }
 
       for (let pi = this.s.props.length - 1; pi >= 0; pi--) {
         const prop = this.s.props[pi];
-        if (Math.hypot(prop.x - p.sprite.x, prop.y - p.sprite.y) <= prop.radius + p.radius) {
+        const r = prop.radius + p.radius;
+        const dx = prop.x - px;
+        if (dx > r || dx < -r) continue;
+        const dy = prop.y - py;
+        if (dy > r || dy < -r) continue;
+        if (dx * dx + dy * dy <= r * r) {
           if (p.explosiveRadius > 0) {
-            this.s.fx.triggerShockwave(p.sprite.x, p.sprite.y, p.explosiveRadius, p.damage, 210, 0xfb923c, true);
+            this.s.fx.triggerShockwave(px, py, p.explosiveRadius, p.damage, 210, 0xfb923c, true);
           } else {
             this.s.world.damageProp(prop, pi, p.damage);
           }
@@ -107,10 +122,15 @@ export class ProjectileSystem {
         for (let ei = this.s.enemies.length - 1; ei >= 0; ei--) {
           const e = this.s.enemies[ei];
           if (p.hitIds.has(e.id)) continue;
-          if (Math.hypot(e.sprite.x - p.sprite.x, e.sprite.y - p.sprite.y) <= e.radius + p.radius) {
+          const r = e.radius + p.radius;
+          const dx = e.sprite.x - px;
+          if (dx > r || dx < -r) continue;
+          const dy = e.sprite.y - py;
+          if (dy > r || dy < -r) continue;
+          if (dx * dx + dy * dy <= r * r) {
             p.hitIds.add(e.id);
             if (p.explosiveRadius > 0) {
-              this.s.fx.triggerShockwave(p.sprite.x, p.sprite.y, p.explosiveRadius, p.damage, 220, 0xfb923c, p.explosiveRadius >= 70);
+              this.s.fx.triggerShockwave(px, py, p.explosiveRadius, p.damage, 220, 0xfb923c, p.explosiveRadius >= 70);
               consumed = true;
               break;
             } else {
@@ -144,7 +164,11 @@ export class ProjectileSystem {
                 for (let ci = this.s.enemies.length - 1; ci >= 0 && chained < 2; ci--) { // v5.9: chain hits 0.35× (was 0.65×)
                   const target2 = this.s.enemies[ci];
                   if (target2.id === e.id) continue;
-                  if (Math.hypot(target2.sprite.x - hitX, target2.sprite.y - hitY) <= 170) {
+                  const cdx = target2.sprite.x - hitX;
+                  if (cdx > 170 || cdx < -170) continue;
+                  const cdy = target2.sprite.y - hitY;
+                  if (cdy > 170 || cdy < -170) continue;
+                  if (cdx * cdx + cdy * cdy <= 170 * 170) {
                     this.s.fx.spawnLightningBolt(hitX, hitY, target2.sprite.x, target2.sprite.y, p.water ? 0x7dd3fc : undefined);
                     this.s.enemySys.damageEnemy(target2, ci, p.damage * 0.35);
                     chained++;

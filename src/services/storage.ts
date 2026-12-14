@@ -6,6 +6,14 @@ import type { LawId } from '../data/laws';
 import type { MetaUpgradeId } from '../data/metaUpgrades';
 import { MEDALS_BY_ID, isMedalId, type MedalId } from '../data/medals';
 import { sanitizePacts, type PactId } from '../data/pacts';
+import {
+  GEAR_BY_ID,
+  GEAR_SLOTS,
+  MAX_GEAR_LEVEL,
+  isGearId,
+  type EquippedGearMap,
+  type OwnedGearItem,
+} from '../data/gear';
 
 import type { UiSize } from './uiScale';
 
@@ -69,6 +77,17 @@ export interface PlayerProfile {
   mapCrowns: Partial<Record<MapId, number>>;
   /** Numeric reroll seed for deterministic generated Daily Challenge nicknames (v6.6). */
   dailyNicknameSeed: number;
+  /** Maps whose Act I Expedition has been cleared (unlocks Act II Arena Mandate for that map). */
+  clearedExpeditions: MapId[];
+  /** Biome crafting shards gathered in Act I Expeditions to upgrade gear. */
+  solarShards: number;
+  /** Owned 4-slot Equipment pieces earned from Expedition drops & chapter clears. */
+  ownedGear: OwnedGearItem[];
+  /** Currently equipped gear per slot (Visor / Mantle / Tool / Emblem). */
+  equippedGear: EquippedGearMap;
+  /** Persistent Act I Expedition hero level & XP. */
+  expeditionLevel: number;
+  expeditionXp: number;
 }
 
 const DEFAULT_META_LEVELS: Record<MetaUpgradeId, number> = {
@@ -114,6 +133,12 @@ const DEFAULT_PROFILE: PlayerProfile = {
   selectedPactsByMap: {},
   mapCrowns: {},
   dailyNicknameSeed: 0,
+  clearedExpeditions: [],
+  solarShards: 15,
+  ownedGear: [{ id: 'tool_manopla_base', level: 1, obtainedAt: 'starter' }],
+  equippedGear: { tool: 'tool_manopla_base' },
+  expeditionLevel: 1,
+  expeditionXp: 0,
 };
 
 export function getTodayKey(): string {
@@ -129,7 +154,61 @@ function freshProfile(): PlayerProfile {
     wonStarterWeapons: [],
     selectedPactsByMap: {},
     mapCrowns: {},
+    clearedExpeditions: [],
+    ownedGear: [{ id: 'tool_manopla_base', level: 1, obtainedAt: 'starter' }],
+    equippedGear: { tool: 'tool_manopla_base' },
   };
+}
+
+function sanitizeOwnedGear(raw: unknown): OwnedGearItem[] {
+  const byId = new Map<string, OwnedGearItem>();
+  byId.set('tool_manopla_base', { id: 'tool_manopla_base', level: 1, obtainedAt: 'starter' });
+  if (Array.isArray(raw)) {
+    for (const entry of raw) {
+      if (!entry || typeof entry !== 'object') continue;
+      const e = entry as Record<string, unknown>;
+      if (typeof e.id !== 'string' || !isGearId(e.id)) continue;
+      const lv =
+        typeof e.level === 'number' && Number.isFinite(e.level)
+          ? Math.max(1, Math.min(MAX_GEAR_LEVEL, Math.floor(e.level)))
+          : 1;
+      const existing = byId.get(e.id);
+      if (!existing || lv > existing.level) {
+        byId.set(e.id, {
+          id: e.id,
+          level: lv,
+          obtainedAt: typeof e.obtainedAt === 'string' ? e.obtainedAt : getTodayKey(),
+        });
+      }
+    }
+  }
+  return [...byId.values()];
+}
+
+function sanitizeEquippedGear(raw: unknown, owned: readonly OwnedGearItem[]): EquippedGearMap {
+  const ownedIds = new Set(owned.map((o) => o.id));
+  const out: EquippedGearMap = {};
+  if (raw && typeof raw === 'object') {
+    const obj = raw as Record<string, unknown>;
+    for (const slot of GEAR_SLOTS) {
+      const id = obj[slot];
+      if (typeof id === 'string' && ownedIds.has(id) && GEAR_BY_ID[id]?.slot === slot) {
+        out[slot] = id;
+      }
+    }
+  }
+  if (!out.tool && ownedIds.has('tool_manopla_base')) {
+    out.tool = 'tool_manopla_base';
+  }
+  return out;
+}
+
+/**
+ * Act II (Arena Mandate) is unlocked for a map once its Act I (Expedition) is cleared,
+ * OR automatically preserved if the player already cleared that map in a prior version.
+ */
+export function isArenaUnlocked(mapId: MapId, profile: Pick<PlayerProfile, 'clearedExpeditions' | 'clearedMaps'>): boolean {
+  return profile.clearedExpeditions.includes(mapId) || profile.clearedMaps.includes(mapId);
 }
 
 function sanitizeEarnedMedals(raw: unknown): Partial<Record<MedalId, string>> {
@@ -222,6 +301,23 @@ export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile 
       dailyNicknameSeed:
         typeof parsed.dailyNicknameSeed === 'number' && Number.isFinite(parsed.dailyNicknameSeed)
           ? Math.max(0, Math.min(999_999, Math.floor(parsed.dailyNicknameSeed)))
+          : 0,
+      clearedExpeditions: Array.isArray(parsed.clearedExpeditions)
+        ? [...new Set(parsed.clearedExpeditions.filter((m): m is MapId => typeof m === 'string' && m in MAPS))]
+        : [],
+      solarShards:
+        typeof parsed.solarShards === 'number' && Number.isFinite(parsed.solarShards)
+          ? Math.max(0, Math.floor(parsed.solarShards))
+          : 15,
+      ownedGear: sanitizeOwnedGear(parsed.ownedGear),
+      equippedGear: sanitizeEquippedGear(parsed.equippedGear, sanitizeOwnedGear(parsed.ownedGear)),
+      expeditionLevel:
+        typeof parsed.expeditionLevel === 'number' && Number.isFinite(parsed.expeditionLevel)
+          ? Math.max(1, Math.min(50, Math.floor(parsed.expeditionLevel)))
+          : 1,
+      expeditionXp:
+        typeof parsed.expeditionXp === 'number' && Number.isFinite(parsed.expeditionXp)
+          ? Math.max(0, Math.floor(parsed.expeditionXp))
           : 0,
     };
   } catch {

@@ -10,6 +10,7 @@ import type { MedalId } from '../data/medals';
 import type { PactId } from '../data/pacts';
 import type { RelicId } from '../data/relics';
 import type { DailyTwistId } from '../data/dailyChallenge';
+import type { ArenaGearPerks } from '../data/gear';
 import type { Lang } from '../i18n/translations';
 
 export type PopUpEventKind = 'feira' | 'escolta' | 'fake_news';
@@ -274,6 +275,8 @@ export interface StartRunConfig {
   activePacts?: PactId[];
   /** Medal IDs already earned before this run so in-run detection won't re-toast them. */
   earnedMedals?: MedalId[];
+  /** Bounded perks carried over from Act I Expedition equipped gear (zeroed in Daily Challenge). */
+  gearPerks?: ArenaGearPerks;
   /** Daily Challenge config (v6.6): fixed 5:00 run, baseline meta (no Civic Hub perks), no pacts. */
   daily?: {
     dayKey: string;

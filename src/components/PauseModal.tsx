@@ -1,8 +1,11 @@
-import { Play, RotateCcw, Home, BookOpen, ShieldAlert, Sparkles, BellMinus, Monitor } from 'lucide-react';
+import { Play, RotateCcw, Home, BookOpen, ShieldAlert, Sparkles, BellMinus, Monitor, ChevronRight } from 'lucide-react';
 import { UI_SIZES, type UiSize } from '../services/uiScale';
+import { assetUrl } from '../services/assetUrl';
 import { ComicModal } from './ComicModal';
 import { FeedbackPanel } from './FeedbackPanel';
 import { useHudSnapshot } from '../game/hudStore';
+import { useExpeditionHudSnapshot } from '../game/expeditionHudStore';
+import type { ExpeditionHudSnapshot, GameMode } from '../game/expedition/types';
 import type { HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
@@ -36,6 +39,8 @@ function ToggleRow({
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={on}
       onClick={onClick}
       className="comic-btn-cream w-full rounded-xl px-3 py-2 flex items-center justify-between text-xs font-extrabold cursor-pointer"
     >
@@ -55,6 +60,7 @@ function ToggleRow({
 }
 
 interface PauseModalProps {
+  gameMode: GameMode;
   lang: Lang;
   muted: boolean;
   musicVolume: number;
@@ -63,6 +69,10 @@ interface PauseModalProps {
   reduceShake: boolean;
   compactNotifs: boolean;
   autoUpgrade: boolean;
+  hasNewGear?: boolean;
+  equippedGearCount?: number;
+  ownedGearCount?: number;
+  onOpenGear?: () => void;
   onResume: () => void;
   onRestart: () => void;
   onQuitToTitle: () => void;
@@ -79,9 +89,231 @@ interface PauseModalProps {
   onOpenHowToPlay: () => void;
 }
 
+const EXP_ICON_HEART = assetUrl('/assets/expedition/icons/icon_heart.webp');
+const EXP_ICON_SHARD = assetUrl('/assets/expedition/icons/icon_shard.webp');
+const EXP_ICON_GRAT = assetUrl('/assets/icons/icon_gratitude.webp');
+const EXP_ICON_GEAR_BAG = assetUrl('/assets/expedition/icons/icon_gear_bag.webp');
+
 export function PauseModal(props: PauseModalProps) {
-  const hud = useHudSnapshot();
-  return hud ? <PauseModalView hud={hud} {...props} /> : null;
+  const arenaHud = useHudSnapshot();
+  const expHud = useExpeditionHudSnapshot();
+  if (props.gameMode === 'expedition') {
+    return <ExpeditionPauseModalView expHud={expHud} {...props} />;
+  }
+  return arenaHud ? <PauseModalView hud={arenaHud} {...props} /> : null;
+}
+
+function ExpeditionPauseModalView({
+  expHud,
+  lang,
+  muted,
+  musicVolume,
+  sfxVolume,
+  hapticsEnabled,
+  reduceShake,
+  hasNewGear = false,
+  equippedGearCount = 0,
+  ownedGearCount = 0,
+  onOpenGear,
+  onResume,
+  onRestart,
+  onQuitToTitle,
+  onToggleMute,
+  onChangeMusicVolume,
+  onChangeSfxVolume,
+  onToggleHaptics,
+  onToggleReduceShake,
+  uiSize,
+  onSetUiSize,
+  onToggleLang,
+  onOpenHowToPlay,
+}: PauseModalProps & { expHud: ExpeditionHudSnapshot | null }) {
+  return (
+    <ComicModal
+      overlayClassName="p-3.5"
+      panelClassName="max-w-md flex flex-col"
+      onClose={onResume}
+      ariaLabel={tText(UI_STRINGS.paused, lang)}
+    >
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
+        {/* Header with Gabriel Coach Portrait + Utility Buttons */}
+        <div className="flex items-center gap-3">
+          <HeroPortraitBadge mood="coach" className="w-16 h-16 short-landscape:w-11 short-landscape:h-11" />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-lg font-display leading-tight">
+                {tText(UI_STRINGS.paused, lang)}
+              </div>
+              <SettingsQuickButtons
+                lang={lang}
+                muted={muted}
+                hapticsEnabled={hapticsEnabled}
+                onToggleLang={onToggleLang}
+                onToggleHaptics={onToggleHaptics}
+                onToggleMute={onToggleMute}
+                className="gap-1 shrink-0"
+              />
+            </div>
+            <p className="text-[11px] font-extrabold text-emerald-900 mt-1.5 truncate">
+              {expHud
+                ? `${expHud.tierName[lang]} • ${lang === 'pt' ? 'Nv.' : 'Lv.'} ${expHud.level} • ${lang === 'pt' ? 'Poder' : 'Power'} ${expHud.powerScore}`
+                : lang === 'pt'
+                  ? 'Ato I • Expedição Solarpunk'
+                  : 'Act I • Solarpunk Expedition'}
+            </p>
+          </div>
+        </div>
+
+        {/* Prominent Gear & Equipment Button (moved out of live HUD to declutter playfield) */}
+        {onOpenGear && (
+          <button
+            type="button"
+            onClick={onOpenGear}
+            className="comic-btn-emerald w-full rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left cursor-pointer"
+          >
+            <div className="w-11 h-11 rounded-xl bg-[#0d261e]/15 border-2 border-[#0d261e] flex items-center justify-center shrink-0">
+              <img src={EXP_ICON_GEAR_BAG} alt="" className="w-8 h-8 object-contain" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-display text-base text-[#0d261e] leading-none">
+                  {lang === 'pt' ? 'Equipar Gear' : 'Equip Gear'}
+                </span>
+                {hasNewGear && (
+                  <span className="rounded-md bg-[#facc15] border-2 border-[#0d261e] px-1.5 py-0.5 text-[10px] font-black text-[#0d261e] leading-none uppercase animate-pulse">
+                    {lang === 'pt' ? 'Novo' : 'New'}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] font-extrabold text-[#0d261e]/80 mt-0.5">
+                {lang === 'pt'
+                  ? `${equippedGearCount}/4 equipados • ${ownedGearCount} na mochila`
+                  : `${equippedGearCount}/4 equipped • ${ownedGearCount} in bag`}
+              </p>
+            </div>
+            <ChevronRight className="w-5 h-5 text-[#0d261e] shrink-0" />
+          </button>
+        )}
+
+        {/* Expedition Stat Stamps (zero OS emojis) */}
+        {expHud && (
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="comic-stat-box rounded-2xl py-2 px-1">
+              <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800 inline-flex items-center justify-center gap-1">
+                <img src={EXP_ICON_HEART} alt="" className="w-3.5 h-3.5 object-contain" />
+                HP
+              </div>
+              <div className="font-display text-base text-emerald-700 tabular-nums mt-0.5">
+                {expHud.hp}/{expHud.maxHp}
+              </div>
+            </div>
+            <div className="comic-stat-box rounded-2xl py-2 px-1">
+              <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800 inline-flex items-center justify-center gap-1">
+                <img src={EXP_ICON_SHARD} alt="" className="w-3.5 h-3.5 object-contain" />
+                {lang === 'pt' ? 'Frag.' : 'Shards'}
+              </div>
+              <div className="font-display text-base text-sky-700 tabular-nums mt-0.5">{expHud.shardsEarned}</div>
+            </div>
+            <div className="comic-stat-box rounded-2xl py-2 px-1">
+              <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800 inline-flex items-center justify-center gap-1">
+                <img src={EXP_ICON_GRAT} alt="" className="w-3.5 h-3.5 object-contain" />
+                {lang === 'pt' ? 'Gratidão' : 'Gratitude'}
+              </div>
+              <div className="font-display text-base text-amber-700 tabular-nums mt-0.5">{expHud.gratitudeEarned}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Audio Volume Sliders + Expedition Toggles */}
+        <div className="space-y-2">
+          <VolumeSliders
+            lang={lang}
+            musicVolume={musicVolume}
+            sfxVolume={sfxVolume}
+            muted={muted}
+            onChangeMusicVolume={onChangeMusicVolume}
+            onChangeSfxVolume={onChangeSfxVolume}
+          />
+          <ToggleRow
+            icon={<ShieldAlert className="w-4 h-4 text-emerald-700" />}
+            label={lang === 'pt' ? 'Reduzir tremor de tela' : 'Reduce screen shake'}
+            on={reduceShake}
+            onClass="bg-emerald-300 text-[#0d261e]"
+            lang={lang}
+            onClick={onToggleReduceShake}
+          />
+          {/* Desktop only: phones and short landscape viewports always use the 1× layout. */}
+          <div className="hidden [@media(min-width:768px)_and_(min-height:560px)]:flex short-landscape:hidden items-center justify-between gap-2 rounded-2xl border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_3px_0_#0d261e] px-3 py-2">
+            <span className="inline-flex items-center gap-2 text-sm font-black text-[#0d261e]">
+              <Monitor className="w-4 h-4 text-sky-700" />
+              {lang === 'pt' ? 'Tamanho da interface' : 'Interface size'}
+            </span>
+            <div
+              className="flex gap-1"
+              role="radiogroup"
+              aria-label={lang === 'pt' ? 'Tamanho da interface' : 'Interface size'}
+            >
+              {UI_SIZES.map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  role="radio"
+                  aria-checked={uiSize === sz}
+                  onClick={() => onSetUiSize(sz)}
+                  className={`rounded-lg border-2 border-[#0d261e] px-2 py-0.5 text-xs font-black uppercase cursor-pointer ${
+                    uiSize === sz ? 'bg-sky-300 text-[#0d261e]' : 'bg-white text-[#0d261e]/70'
+                  }`}
+                >
+                  {sz === 'auto' ? 'Auto' : sz}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenHowToPlay}
+          className="comic-btn-ink w-full inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2 text-xs cursor-pointer"
+        >
+          <BookOpen className="w-3.5 h-3.5 text-yellow-300" />
+          {tText(UI_STRINGS.howToPlay, lang)}
+        </button>
+      </div>
+
+      {/* Pinned footer: main actions within thumb reach */}
+      <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 sm:px-5 pt-3 pb-3 short-landscape:px-3 short-landscape:py-2">
+        <div className="flex flex-col gap-2 short-landscape:flex-row short-landscape:items-stretch">
+          <button
+            type="button"
+            onClick={onResume}
+            className="comic-btn-gold w-full short-landscape:w-auto short-landscape:flex-[2] inline-flex items-center justify-center gap-2 rounded-2xl font-display py-3 short-landscape:py-2 short-landscape:px-3 text-lg short-landscape:text-base cursor-pointer"
+          >
+            <Play className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 fill-[#0d261e] shrink-0" />
+            <span className="truncate">{tText(UI_STRINGS.resume, lang)}</span>
+          </button>
+          <div className="grid grid-cols-2 gap-2 short-landscape:contents">
+            <button
+              type="button"
+              onClick={onRestart}
+              className="comic-btn-cream short-landscape:flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 short-landscape:py-2 short-landscape:px-2 text-sm short-landscape:text-xs cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4 shrink-0" />
+              <span className="truncate">{tText(UI_STRINGS.restart, lang)}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onQuitToTitle}
+              className="comic-btn-cream short-landscape:flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 short-landscape:py-2 short-landscape:px-2 text-sm short-landscape:text-xs cursor-pointer"
+            >
+              <Home className="w-4 h-4 shrink-0" />
+              <span className="truncate">{tText(UI_STRINGS.backToTitle, lang)}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </ComicModal>
+  );
 }
 
 function PauseModalView({
@@ -112,11 +344,16 @@ function PauseModalView({
   const activeWeapons = Object.entries(hud.weapons) as [WeaponId, number][];
 
   return (
-    <ComicModal overlayClassName="p-3.5" panelClassName="max-w-md flex flex-col">
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+    <ComicModal
+      overlayClassName="p-3.5"
+      panelClassName="max-w-md flex flex-col"
+      onClose={onResume}
+      ariaLabel={tText(UI_STRINGS.paused, lang)}
+    >
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
         {/* Comic Header with Gabriel Coach Portrait + Utility Buttons */}
         <div className="flex items-center gap-3">
-          <HeroPortraitBadge mood="coach" className="w-16 h-16" />
+          <HeroPortraitBadge mood="coach" className="w-16 h-16 short-landscape:w-11 short-landscape:h-11" />
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-lg font-display leading-tight">
@@ -448,13 +685,17 @@ function PauseModalView({
             lang={lang}
             onClick={onToggleCompactNotifs}
           />
-          {/* Desktop only: phones always use the 1× layout. */}
-          <div className="hidden md:flex items-center justify-between gap-2 rounded-2xl border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_3px_0_#0d261e] px-3 py-2">
+          {/* Desktop only: phones and short landscape viewports always use the 1× layout. */}
+          <div className="hidden [@media(min-width:768px)_and_(min-height:560px)]:flex short-landscape:hidden items-center justify-between gap-2 rounded-2xl border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_3px_0_#0d261e] px-3 py-2">
             <span className="inline-flex items-center gap-2 text-sm font-black text-[#0d261e]">
               <Monitor className="w-4 h-4 text-sky-700" />
               {lang === 'pt' ? 'Tamanho da interface' : 'Interface size'}
             </span>
-            <div className="flex gap-1" role="radiogroup">
+            <div
+              className="flex gap-1"
+              role="radiogroup"
+              aria-label={lang === 'pt' ? 'Tamanho da interface' : 'Interface size'}
+            >
               {UI_SIZES.map((sz) => (
                 <button
                   key={sz}
@@ -506,36 +747,36 @@ function PauseModalView({
       </div>
 
       {/* Pinned footer: the main actions stay within thumb reach */}
-      <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 sm:px-5 pt-3 pb-3">
+      <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 sm:px-5 pt-3 pb-3 short-landscape:px-3 short-landscape:py-2">
         {/* Action Buttons */}
-          <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 short-landscape:flex-row short-landscape:items-stretch">
+          <button
+            type="button"
+            onClick={onResume}
+            className="comic-btn-gold w-full short-landscape:w-auto short-landscape:flex-[2] inline-flex items-center justify-center gap-2 rounded-2xl font-display py-3 short-landscape:py-2 short-landscape:px-3 text-lg short-landscape:text-base cursor-pointer"
+          >
+            <Play className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 fill-[#0d261e] shrink-0" />
+            <span className="truncate">{tText(UI_STRINGS.resume, lang)}</span>
+          </button>
+          <div className="grid grid-cols-2 gap-2 short-landscape:contents">
             <button
               type="button"
-              onClick={onResume}
-              className="comic-btn-gold w-full inline-flex items-center justify-center gap-2 rounded-2xl font-display py-3 text-lg cursor-pointer"
+              onClick={onRestart}
+              className="comic-btn-cream short-landscape:flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 short-landscape:py-2 short-landscape:px-2 text-sm short-landscape:text-xs cursor-pointer"
             >
-              <Play className="w-5 h-5 fill-[#0d261e]" />
-              {tText(UI_STRINGS.resume, lang)}
+              <RotateCcw className="w-4 h-4 shrink-0" />
+              <span className="truncate">{tText(UI_STRINGS.restart, lang)}</span>
             </button>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={onRestart}
-                className="comic-btn-cream inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 text-sm cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                {tText(UI_STRINGS.restart, lang)}
-              </button>
-              <button
-                type="button"
-                onClick={onQuitToTitle}
-                className="comic-btn-cream inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 text-sm cursor-pointer"
-              >
-                <Home className="w-4 h-4" />
-                {tText(UI_STRINGS.backToTitle, lang)}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onQuitToTitle}
+              className="comic-btn-cream short-landscape:flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 short-landscape:py-2 short-landscape:px-2 text-sm short-landscape:text-xs cursor-pointer"
+            >
+              <Home className="w-4 h-4 shrink-0" />
+              <span className="truncate">{tText(UI_STRINGS.backToTitle, lang)}</span>
+            </button>
           </div>
+        </div>
       </div>
     </ComicModal>
   );

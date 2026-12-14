@@ -5,6 +5,7 @@ import type { AutoUpgradeToast, DistrictId, HudAlert, HudSnapshot, StartRunConfi
 import { MAPS, BASE_ALLY_ART, EVENT_ART, SHARED_REWARD_ART, CANETA_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
 import { registerAllyAnimations, registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
+import { computePortraitZoom } from '../shared/camera';
 import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../map1Atlas';
 import { enqueueMapArt } from './BootScene';
 import { WEAPONS_BY_ID, type WeaponId } from '../../data/weapons';
@@ -446,15 +447,14 @@ export class ArenaScene extends Phaser.Scene {
 
     this.setupInputs();
     this.bindBusEvents();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.shutdown());
     gameBus.emit('scene:ready');
+    gameBus.emit('mode:ready', 'arena');
   }
 
   updateCameraZoom() {
     if (!this.cameras?.main) return;
-    // Keeps mobile zoomed-in AND guarantees >=480 world px width on portrait phones so FOV is fair!
-    const byHeight = this.scale.height / TARGET_WORLD_HEIGHT;
-    const byWidth = this.scale.width / MIN_WORLD_WIDTH;
-    const zoom = Phaser.Math.Clamp(Math.min(byHeight, byWidth), 0.65, 2.2);
+    const zoom = computePortraitZoom(this.scale.width, this.scale.height, TARGET_WORLD_HEIGHT, MIN_WORLD_WIDTH);
     this.cameras.main.setZoom(zoom);
     this.oleFlashRect?.setSize(this.scale.width, this.scale.height);
   }
@@ -956,7 +956,15 @@ export class ArenaScene extends Phaser.Scene {
     this.playerVx = 0;
     this.playerVy = 0;
 
-    const baseMaxHp = 130 + clinicLv * 15;
+    // Bounded Act I Expedition gear perks (strictly disabled in Daily Challenge for leaderboard fairness).
+    const gp = this.isDaily ? null : cfg.gearPerks ?? null;
+    const gearHp = gp ? Math.min(24, Math.max(0, gp.bonusMaxHp)) : 0;
+    const gearDmgPct = gp ? Math.min(12, Math.max(0, gp.damageBonusPct)) : 0;
+    const gearDashPct = gp ? Math.min(12, Math.max(0, gp.dashCdReductionPct)) : 0;
+    const gearGrat = gp ? Math.min(15, Math.max(0, gp.startGratitude)) : 0;
+    const gearMagPct = gp ? Math.min(12, Math.max(0, gp.magnetBonusPct)) : 0;
+
+    const baseMaxHp = 130 + clinicLv * 15 + gearHp;
     this.maxHp = this.hasDailyTwist('glass_cannon') ? Math.round(baseMaxHp * 0.75) : baseMaxHp;
     this.hp = this.maxHp;
     this.shieldSec = 2.6;
@@ -965,7 +973,7 @@ export class ArenaScene extends Phaser.Scene {
     this.xp = 0;
     this.xpToNext = 55;
     this.level = 1;
-    const startGrat = this.hasDailyTwist('civic_windfall') ? 130 : seedLv * 10;
+    const startGrat = this.hasDailyTwist('civic_windfall') ? 130 : seedLv * 10 + gearGrat;
     this.gratitude = startGrat;
     this.gratitudeEarned = startGrat;
     this.solarpunkPct = map.startPct;
@@ -1003,13 +1011,13 @@ export class ArenaScene extends Phaser.Scene {
     this.rerollCount = 0;
 
     this.fixSpeedMult = 1 + magnetLv * 0.08;
-    this.magnetMult = 1 + magnetLv * 0.18;
+    this.magnetMult = 1 + magnetLv * 0.18 + gearMagPct / 100;
     this.enemySlowPct = 0;
     this.fireRateMult = this.hasDailyTwist('glass_cannon') ? 1.15 : 1;
     this.moveSpeedMult = 1 + bikeLv * 0.05;
-    this.dashCooldownMaxMs = Math.round(BASE_DASH_COOLDOWN_MS * Math.pow(0.9, bikeLv));
+    this.dashCooldownMaxMs = Math.round(BASE_DASH_COOLDOWN_MS * Math.pow(0.9, bikeLv) * (1 - gearDashPct / 100));
     this.dashShockwave = false;
-    this.damageMult = damageBonusFor(this.clearedMaps) * (this.hasDailyTwist('glass_cannon') ? 1.25 : 1);
+    this.damageMult = damageBonusFor(this.clearedMaps) * (1 + gearDmgPct / 100) * (this.hasDailyTwist('glass_cannon') ? 1.25 : 1);
     this.xpMult = 1;
     this.hpRegenPerSec = 0;
     this.extraProjectiles = 0;
@@ -1234,9 +1242,9 @@ export class ArenaScene extends Phaser.Scene {
       this.vignetteTimerMs -= dtMs;
       if (this.vignetteTimerMs <= 0) this.vignetteText = null;
     }
-    if (this.alerts.length) {
-      for (const a of this.alerts) a.ms -= dtMs;
-      this.alerts = this.alerts.filter((a) => a.ms > 0);
+    for (let i = this.alerts.length - 1; i >= 0; i--) {
+      this.alerts[i].ms -= dtMs;
+      if (this.alerts[i].ms <= 0) this.alerts.splice(i, 1);
     }
     if (this.autoUpgradeToastMs > 0) {
       this.autoUpgradeToastMs -= dtMs;

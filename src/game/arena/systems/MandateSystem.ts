@@ -314,11 +314,18 @@ export class MandateSystem {
     const volunteerBonus = 1 + volunteers * 0.16;
     const escalationMult = Math.min(1.4, 1 + this.s.problemsFixed * 0.03);
 
+    const view = this.s.cameras?.main?.worldView;
+    const minX = view ? view.x - 180 : -Infinity;
+    const maxX = view ? view.right + 180 : Infinity;
+    const minY = view ? view.y - 180 : -Infinity;
+    const maxY = view ? view.bottom + 180 : Infinity;
+
     for (let i = this.s.hotspots.length - 1; i >= 0; i--) {
       const h = this.s.hotspots[i];
       h.pulsePhase += dtSec * 3.6;
-      const dist = Math.hypot(this.s.player.x - h.x, this.s.player.y - h.y);
-      const inside = dist <= h.radius;
+      const dx = this.s.player.x - h.x;
+      const dy = this.s.player.y - h.y;
+      const inside = dx * dx + dy * dy <= h.radius * h.radius;
 
       if (inside) {
         // Contested Hotspot: spawns 2 melee Lobbyists at a fair 260px radius (never instant snipers!)
@@ -348,21 +355,23 @@ export class MandateSystem {
         h.progress = Math.max(0, h.progress - dtSec * 0.25);
       }
 
-      h.ring.clear();
-      const pulse = Math.sin(h.pulsePhase) * 4;
-      h.ring.fillStyle(h.def.color, inside ? 0.24 : 0.11);
-      h.ring.fillCircle(h.x, h.y, h.radius + pulse);
-      h.ring.lineStyle(3.5, h.def.color, inside ? 0.98 : 0.65);
-      h.ring.strokeCircle(h.x, h.y, h.radius + pulse);
+      if (h.x >= minX && h.x <= maxX && h.y >= minY && h.y <= maxY) {
+        h.ring.clear();
+        const pulse = Math.sin(h.pulsePhase) * 4;
+        h.ring.fillStyle(h.def.color, inside ? 0.24 : 0.11);
+        h.ring.fillCircle(h.x, h.y, h.radius + pulse);
+        h.ring.lineStyle(3.5, h.def.color, inside ? 0.98 : 0.65);
+        h.ring.strokeCircle(h.x, h.y, h.radius + pulse);
 
-      if (h.progress > 0.01) {
-        h.ring.lineStyle(7, h.stunMs > 0 ? 0xef4444 : 0xfde047, 1);
-        h.ring.beginPath();
-        h.ring.arc(h.x, h.y, h.radius - 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * h.progress, false);
-        h.ring.strokePath();
+        if (h.progress > 0.01) {
+          h.ring.lineStyle(7, h.stunMs > 0 ? 0xef4444 : 0xfde047, 1);
+          h.ring.beginPath();
+          h.ring.arc(h.x, h.y, h.radius - 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * h.progress, false);
+          h.ring.strokePath();
+        }
+
+        h.beacon.setScale(0.76 + Math.sin(h.pulsePhase) * 0.07);
       }
-
-      h.beacon.setScale(0.76 + Math.sin(h.pulsePhase) * 0.07);
 
       if (h.progress >= 1) {
         const hx = h.x;

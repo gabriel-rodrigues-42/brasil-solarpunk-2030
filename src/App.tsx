@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { KeyCap, isTypingTarget } from './components/KeyCap';
 import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
-import { Trophy, ArrowRight } from 'lucide-react';
+import { Trophy, ArrowRight, Gift } from 'lucide-react';
 import { MAP_REWARDS, STARTER_WEAPONS, isStarterWeaponId, resolveStarterWeapon, type RewardChip, type StarterWeaponId } from './data/rewards';
 import { useUiScale, type UiSize } from './services/uiScale';
 import { gameBus } from './game/eventBus';
@@ -12,13 +12,29 @@ import type {
   RunSummary,
   StartRunConfig,
 } from './game/types';
-import { getTodayKey, loadProfile, saveProfile, type PlayerProfile } from './services/storage';
+import { getTodayKey, isArenaUnlocked, loadProfile, saveProfile, type PlayerProfile } from './services/storage';
 import { soundEngine } from './services/audio';
 import { haptics } from './services/haptics';
 import { track } from './services/analytics';
 import { TitleScreen } from './components/TitleScreen';
 import { getMap, ENDING_PANELS, type MapId } from './data/maps';
-import { recordRun, syncPending } from './services/runHistory';
+import { getPlayerKey, recordRun, syncPending } from './services/runHistory';
+import {
+  GEAR_BY_ID,
+  MAX_GEAR_LEVEL,
+  computeArenaGearPerks,
+  getGearUpgradeCost,
+  type GearSlot,
+} from './data/gear';
+import { getExpedition } from './data/expeditions';
+import type {
+  ExpeditionBlessingModalPayload,
+  ExpeditionSkillId,
+  ExpeditionSummary,
+  GameMode,
+  StartExpeditionConfig,
+} from './game/expedition/types';
+import { clearExpeditionHudSnapshot } from './game/expeditionHudStore';
 import { HeroPortraitBadge } from './components/GameIcons';
 import { LAWS_BY_ID, type LawId } from './data/laws';
 import type { WeaponId } from './data/weapons';
@@ -55,6 +71,18 @@ const RunHistoryModal = lazy(() => import('./components/RunHistoryModal').then((
 const DailyLeaderboardModal = lazy(() =>
   import('./components/DailyLeaderboardModal').then((m) => ({ default: m.DailyLeaderboardModal })),
 );
+const ExpeditionHud = lazy(() =>
+  import('./components/ExpeditionHud').then((m) => ({ default: m.ExpeditionHud })),
+);
+const GearShowcaseModal = lazy(() =>
+  import('./components/GearShowcaseModal').then((m) => ({ default: m.GearShowcaseModal })),
+);
+const ExpeditionResultModal = lazy(() =>
+  import('./components/ExpeditionResultModal').then((m) => ({ default: m.ExpeditionResultModal })),
+);
+const ExpeditionBlessingModal = lazy(() =>
+  import('./components/ExpeditionBlessingModal').then((m) => ({ default: m.ExpeditionBlessingModal })),
+);
 
 type ScreenState = 'title' | 'playing' | 'gameover';
 
@@ -62,10 +90,17 @@ export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const gameBootingRef = useRef(false);
-  const warmupTimerRef = useRef<number | null>(null);
+  const warmupCancelRef = useRef<(() => void) | null>(null);
   const sceneReadyRef = useRef(false);
+  const activePhaserModeRef = useRef<GameMode | null>(null);
   const pendingStartConfigRef = useRef<StartRunConfig | null>(null);
+  const pendingExpeditionConfigRef = useRef<StartExpeditionConfig | null>(null);
   const [engineReady, setEngineReady] = useState(false);
+
+  const isBotOrDevMap = useMemo(() => {
+    const q = new URLSearchParams(location.search);
+    return q.has('mute') || (import.meta.env.DEV && q.has('map'));
+  }, []);
 
   const { city, challenge } = useMemo(() => parseChallengeFromUrl(), []);
   const citySeed = useMemo(() => getDailyCitySeed(), []);
@@ -137,6 +172,16 @@ export function App() {
   const [dailyLeaderboardOpen, setDailyLeaderboardOpen] = useState(false);
   const [dailyResolution, setDailyResolution] = useState<DailyRunResolution | null>(null);
   const activeRunModeRef = useRef<'campaign' | 'daily'>('campaign');
+  const [activeGameMode, setActiveGameMode] = useState<GameMode>('arena');
+  const [selectedAct, setSelectedAct] = useState<GameMode>(() => {
+    if (isBotOrDevMap) return 'arena';
+    return isArenaUnlocked(profile.selectedMap, profile) ? 'arena' : 'expedition';
+  });
+  const [gearModalOpen, setGearModalOpen] = useState(false);
+  const [hasUnseenGearLoot, setHasUnseenGearLoot] = useState(false);
+  const [expeditionSummary, setExpeditionSummary] = useState<ExpeditionSummary | null>(null);
+  const [expBlessingModal, setExpBlessingModal] = useState<ExpeditionBlessingModalPayload | null>(null);
+  const [heroicExpedition, setHeroicExpedition] = useState(false);
 
   // Daily Challenge day key (rolls over at midnight America/Sao_Paulo; dev `?dailyDay=YYYY-MM-DD` override)
   const devDailyDay = useMemo(() => {
@@ -264,18 +309,29 @@ export function App() {
     return getMap(devMap ?? selected).id;
   }, []);
 
-  /** Lazy-loads the Phaser chunk and boots BootScene for the active map only. */
-  const ensureGame = useCallback((mapId: MapId) => {
-    if (gameRef.current || gameBootingRef.current || !containerRef.current) return;
+  /** Lazy-loads the Phaser chunk and boots BootScene (or switches mode cleanly if already booted). */
+  const ensureGame = useCallback((mapId: MapId, targetMode: GameMode = 'arena') => {
+    if (gameRef.current) {
+      if (activePhaserModeRef.current !== targetMode) {
+        sceneReadyRef.current = false;
+        void import('./game/createGame').then(({ switchGameMode }) => {
+          if (!gameRef.current) return;
+          switchGameMode(gameRef.current, targetMode, pendingExpeditionConfigRef.current ?? undefined);
+          pendingExpeditionConfigRef.current = null;
+        });
+      }
+      return;
+    }
+    if (gameBootingRef.current || !containerRef.current) return;
     gameBootingRef.current = true;
-    if (warmupTimerRef.current !== null) {
-      window.clearTimeout(warmupTimerRef.current);
-      warmupTimerRef.current = null;
+    if (warmupCancelRef.current) {
+      warmupCancelRef.current();
+      warmupCancelRef.current = null;
     }
     void import('./game/createGame')
       .then(({ createSolarpunkGame }) => {
         if (!containerRef.current || gameRef.current) return;
-        gameRef.current = createSolarpunkGame(containerRef.current, mapId);
+        gameRef.current = createSolarpunkGame(containerRef.current, mapId, targetMode);
       })
       .catch(() => {
         gameBootingRef.current = false;
@@ -284,17 +340,29 @@ export function App() {
 
   /** After Title Screen hero paints, quietly warm up Phaser + current map art during idle time. */
   const scheduleWarmup = useCallback(() => {
-    if (gameRef.current || gameBootingRef.current || warmupTimerRef.current !== null) return;
+    if (gameRef.current || gameBootingRef.current || warmupCancelRef.current !== null) return;
     const mapId = resolveTargetMapId(profile.selectedMap);
-    warmupTimerRef.current = window.setTimeout(() => {
-      warmupTimerRef.current = null;
-      ensureGame(mapId);
-    }, 900);
-  }, [ensureGame, profile.selectedMap, resolveTargetMapId]);
+    const run = () => {
+      warmupCancelRef.current = null;
+      ensureGame(mapId, selectedAct);
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(run, { timeout: 2500 });
+      warmupCancelRef.current = () => w.cancelIdleCallback?.(id);
+    } else {
+      const id = window.setTimeout(run, 2200);
+      warmupCancelRef.current = () => window.clearTimeout(id);
+    }
+  }, [ensureGame, profile.selectedMap, resolveTargetMapId, selectedAct]);
 
   useEffect(() => {
     return () => {
-      if (warmupTimerRef.current !== null) window.clearTimeout(warmupTimerRef.current);
+      warmupCancelRef.current?.();
+      warmupCancelRef.current = null;
       gameRef.current?.destroy(true);
       gameRef.current = null;
       gameBootingRef.current = false;
@@ -303,14 +371,84 @@ export function App() {
 
   useEffect(() => {
     const unsubs = [
-      gameBus.on('scene:ready', () => {
+      gameBus.on('mode:ready', (mode) => {
+        activePhaserModeRef.current = mode;
         sceneReadyRef.current = true;
         setEngineReady(true);
-        if (pendingStartConfigRef.current) {
+        if (mode === 'arena' && pendingStartConfigRef.current) {
           const cfg = pendingStartConfigRef.current;
           pendingStartConfigRef.current = null;
           gameBus.emit('cmd:start', cfg);
+        } else if (mode === 'expedition' && pendingExpeditionConfigRef.current) {
+          const cfg = pendingExpeditionConfigRef.current;
+          pendingExpeditionConfigRef.current = null;
+          gameBus.emit('exp:cmd_start', cfg);
         }
+      }),
+      gameBus.on('exp:loot_picked', ({ gearId, shards, gratitude }) => {
+        if (gearId && GEAR_BY_ID[gearId] && !profileRef.current.ownedGear.some((o) => o.id === gearId)) {
+          setHasUnseenGearLoot(true);
+        }
+        updateProfile((prev) => {
+          let ownedGear = prev.ownedGear;
+          if (gearId && GEAR_BY_ID[gearId] && !prev.ownedGear.some((o) => o.id === gearId)) {
+            ownedGear = [...prev.ownedGear, { id: gearId, level: 1, obtainedAt: getTodayKey() }];
+          }
+          return {
+            ...prev,
+            solarShards: prev.solarShards + Math.max(0, shards),
+            metaGratitude: prev.metaGratitude + Math.max(0, gratitude),
+            ownedGear,
+          };
+        });
+      }),
+      gameBus.on('exp:modal_blessing', (payload) => {
+        setExpBlessingModal(payload);
+      }),
+      gameBus.on('exp:complete', (res) => {
+        const firstClear = !profileRef.current.clearedExpeditions.includes(res.mapId);
+        const expDef = getExpedition(res.mapId);
+        const heroicMult = res.heroic ? 2 : 1;
+        const bonusShards =
+          (firstClear ? expDef.clearReward.solarShards : Math.round(expDef.clearReward.solarShards * 0.5)) * heroicMult;
+        const bonusGrat = firstClear ? expDef.clearReward.metaGratitude : Math.round(expDef.clearReward.metaGratitude * 0.5);
+        updateProfile((prev) => {
+          const clearedExpeditions = prev.clearedExpeditions.includes(res.mapId)
+            ? prev.clearedExpeditions
+            : [...prev.clearedExpeditions, res.mapId];
+          const ownedIds = new Set(prev.ownedGear.map((o) => o.id));
+          const addedGear = res.lootedGearIds
+            .filter((id) => GEAR_BY_ID[id] && !ownedIds.has(id))
+            .map((id) => ({ id, level: 1, obtainedAt: getTodayKey() }));
+          return {
+            ...prev,
+            clearedExpeditions,
+            ownedGear: addedGear.length > 0 ? [...prev.ownedGear, ...addedGear] : prev.ownedGear,
+            solarShards: prev.solarShards + bonusShards,
+            metaGratitude: prev.metaGratitude + bonusGrat,
+            expeditionLevel: Math.max(prev.expeditionLevel, res.newHeroLevel),
+            expeditionXp: res.newHeroXp,
+          };
+        });
+        setSelectedAct('arena');
+        setExpBlessingModal(null);
+        setPaused(false);
+        setExpeditionSummary({
+          ...res,
+          firstClear,
+          shardsEarned: res.shardsEarned + bonusShards,
+          metaGratitudeEarned: res.metaGratitudeEarned + bonusGrat,
+        });
+      }),
+      gameBus.on('exp:defeat', (res) => {
+        updateProfile((prev) => ({
+          ...prev,
+          expeditionLevel: Math.max(prev.expeditionLevel, res.newHeroLevel),
+          expeditionXp: res.newHeroXp,
+        }));
+        setExpBlessingModal(null);
+        setPaused(false);
+        setExpeditionSummary(res);
       }),
       gameBus.on('modal:choice', (payload) => setChoice(payload)),
       gameBus.on('modal:relic', (payload) => setRelicModal(payload)),
@@ -322,6 +460,7 @@ export function App() {
         setVictorySummary(vic);
         // Clearing a map unlocks the next one, saves hard-mode crowns (best), and awards clear medals.
         const earnedCrowns = vic.activePacts.length;
+        const nextMap = getMap(vic.mapId).nextMap;
         updateProfile((prev) => {
           const first = !prev.clearedMaps.includes(vic.mapId);
           const clearedMaps = first ? [...prev.clearedMaps, vic.mapId] : prev.clearedMaps;
@@ -337,6 +476,20 @@ export function App() {
             mapCrowns,
           };
         });
+        if (nextMap) {
+          const nextClearedMaps =
+            devClearedMaps ??
+            (profileRef.current.clearedMaps.includes(vic.mapId)
+              ? profileRef.current.clearedMaps
+              : [...profileRef.current.clearedMaps, vic.mapId]);
+          const nextArenaUnlocked =
+            isBotOrDevMap ||
+            isArenaUnlocked(nextMap, {
+              clearedMaps: nextClearedMaps,
+              clearedExpeditions: profileRef.current.clearedExpeditions,
+            });
+          if (!nextArenaUnlocked) setSelectedAct('expedition');
+        }
         evaluateClearAndEndMedals(vic, true);
       }),
       gameBus.on('run:gameover', (runSummary) => {
@@ -385,29 +538,87 @@ export function App() {
       }),
     ];
     return () => unsubs.forEach((u) => u());
-  }, [evaluateClearAndEndMedals, grantMedal, updateProfile]);
+  }, [devClearedMaps, evaluateClearAndEndMedals, grantMedal, isBotOrDevMap, updateProfile]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (screen !== 'playing' || choice || relicModal || victorySummary || civicHubOpen || howToPlayOpen) return;
+      if (
+        screen !== 'playing' ||
+        choice ||
+        relicModal ||
+        victorySummary ||
+        expeditionSummary ||
+        expBlessingModal ||
+        gearModalOpen ||
+        civicHubOpen ||
+        howToPlayOpen
+      )
+        return;
       // Typing "p" in the feedback box must not resume the game.
       if (isTypingTarget(e) && e.key !== 'Escape') return;
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
         setPaused((prev) => {
           const next = !prev;
-          gameBus.emit('cmd:pause', next);
+          if (activeGameMode === 'expedition') gameBus.emit('exp:cmd_pause', next);
+          else gameBus.emit('cmd:pause', next);
           return next;
         });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, choice, relicModal, victorySummary, civicHubOpen, howToPlayOpen]);
+  }, [screen, choice, relicModal, victorySummary, expeditionSummary, expBlessingModal, gearModalOpen, civicHubOpen, howToPlayOpen, activeGameMode]);
 
   const effectiveClearedMaps = devClearedMaps ?? profile.clearedMaps;
   const effectiveStarter = resolveStarterWeapon(profile.selectedStarter, effectiveClearedMaps);
+  const currentMapArenaUnlocked =
+    isBotOrDevMap || isArenaUnlocked(profile.selectedMap, { clearedMaps: effectiveClearedMaps, clearedExpeditions: profile.clearedExpeditions });
 
-  const startRun = () => {
+  const startExpedition = (overrideMapId?: MapId) => {
+    soundEngine.unlock();
+    soundEngine.playUiClick();
+    haptics.trigger('tap');
+    clearExpeditionHudSnapshot();
+    setChoice(null);
+    setRelicModal(null);
+    setVictorySummary(null);
+    setExpeditionSummary(null);
+    setExpBlessingModal(null);
+    setHasUnseenGearLoot(false);
+    setSummary(null);
+    setPaused(false);
+    setActiveGameMode('expedition');
+    setScreen('playing');
+
+    const curProfile = profileRef.current;
+    const mapId = overrideMapId ?? resolveTargetMapId(curProfile.selectedMap);
+    const canHeroic = isArenaUnlocked(mapId, {
+      clearedMaps: devClearedMaps ?? curProfile.clearedMaps,
+      clearedExpeditions: curProfile.clearedExpeditions,
+    });
+    const expCfg: StartExpeditionConfig = {
+      mapId,
+      lang: curProfile.lang,
+      cosmetic: curProfile.equippedCosmetic,
+      reduceShake: curProfile.reduceShake,
+      equippedGear: curProfile.equippedGear,
+      ownedGear: curProfile.ownedGear,
+      heroLevel: curProfile.expeditionLevel,
+      heroXp: curProfile.expeditionXp,
+      playerKey: getPlayerKey(),
+      nicknameSeed: curProfile.dailyNicknameSeed,
+      heroic: heroicExpedition && canHeroic,
+    };
+
+    if (sceneReadyRef.current && activePhaserModeRef.current === 'expedition') {
+      gameBus.emit('exp:cmd_start', expCfg);
+    } else {
+      pendingExpeditionConfigRef.current = expCfg;
+      ensureGame(mapId, 'expedition');
+    }
+  };
+
+  const startRun = (overrideMapId?: MapId) => {
     activeRunModeRef.current = 'campaign';
     soundEngine.unlock();
     soundEngine.playUiClick();
@@ -417,20 +628,25 @@ export function App() {
     setChoice(null);
     setRelicModal(null);
     setVictorySummary(null);
+    setExpeditionSummary(null);
+    setExpBlessingModal(null);
+    setHasUnseenGearLoot(false);
     setSummary(null);
     setDailyResolution(null);
     setPaused(false);
+    setActiveGameMode('arena');
     setScreen('playing');
     const curProfile = profileRef.current;
+    const clearedForRun = devClearedMaps ?? curProfile.clearedMaps;
     // Dev/bot only: `?map=<id>` plays any map regardless of unlocks.
-    const map = getMap(resolveTargetMapId(curProfile.selectedMap));
+    const map = getMap(overrideMapId ?? resolveTargetMapId(curProfile.selectedMap));
     const isMap1 = map.id === 'goiania';
-    const activePacts = effectiveClearedMaps.includes(map.id)
+    const activePacts = clearedForRun.includes(map.id)
       ? curProfile.selectedPactsByMap[map.id] ?? []
       : [];
     const startConfig: StartRunConfig = {
       mapId: map.id,
-      clearedMaps: effectiveClearedMaps,
+      clearedMaps: clearedForRun,
       cosmetic: curProfile.equippedCosmetic,
       lang: curProfile.lang,
       // Map 1 hosts the "city of the day"; later maps have their own city.
@@ -440,16 +656,37 @@ export function App() {
       reduceShake: curProfile.reduceShake,
       autoUpgrade: curProfile.autoUpgrade,
       metaLevels: curProfile.metaLevels,
-      freeMandate: curProfile.freeMandate && effectiveClearedMaps.includes('congress'),
-      startingWeapon: effectiveStarter,
+      freeMandate: curProfile.freeMandate && clearedForRun.includes('congress'),
+      startingWeapon: resolveStarterWeapon(curProfile.selectedStarter, clearedForRun),
       activePacts,
       earnedMedals: [...earnedMedalsRef.current],
+      gearPerks: computeArenaGearPerks(curProfile.equippedGear, curProfile.ownedGear),
     };
-    if (sceneReadyRef.current) {
+    if (sceneReadyRef.current && activePhaserModeRef.current === 'arena') {
       gameBus.emit('cmd:start', startConfig);
     } else {
       pendingStartConfigRef.current = startConfig;
-      ensureGame(map.id);
+      ensureGame(map.id, 'arena');
+    }
+  };
+
+  /** Seamless 8-Act Campaign launcher: enters Act I Expedition first if Arena isn't unlocked on target map yet. */
+  const startSelectedCampaignMap = (mapIdOverride?: MapId) => {
+    const curProfile = profileRef.current;
+    const targetMapId = mapIdOverride ?? resolveTargetMapId(curProfile.selectedMap);
+    const effectiveCleared = devClearedMaps ?? curProfile.clearedMaps;
+    const arenaReady =
+      isBotOrDevMap ||
+      isArenaUnlocked(targetMapId, {
+        clearedMaps: effectiveCleared,
+        clearedExpeditions: curProfile.clearedExpeditions,
+      });
+    if (!arenaReady) {
+      setSelectedAct('expedition');
+      startExpedition(targetMapId);
+    } else {
+      setSelectedAct('arena');
+      startRun(mapIdOverride);
     }
   };
 
@@ -465,7 +702,10 @@ export function App() {
     setSummary(null);
     setDailyResolution(null);
     setDailyLeaderboardOpen(false);
+    setExpeditionSummary(null);
+    setExpBlessingModal(null);
     setPaused(false);
+    setActiveGameMode('arena');
     setScreen('playing');
 
     const curProfile = profileRef.current;
@@ -502,11 +742,11 @@ export function App() {
         isPractice,
       },
     };
-    if (sceneReadyRef.current) {
+    if (sceneReadyRef.current && activePhaserModeRef.current === 'arena') {
       gameBus.emit('cmd:start', startConfig);
     } else {
       pendingStartConfigRef.current = startConfig;
-      ensureGame(map.id);
+      ensureGame(map.id, 'arena');
     }
   };
 
@@ -518,10 +758,10 @@ export function App() {
       dailyNicknameSeed: ((p.dailyNicknameSeed ?? 0) + 1) % 1_000_000,
     }));
   };
-  // The victory card's "Next map" button: once the finished run lands on the summary, start the next map.
+  // The victory card's "Next map" button: once the finished run lands on the summary, start the next map (Act I first if needed).
   const [autoStart, setAutoStart] = useState(0);
   useEffect(() => {
-    if (autoStart > 0) startRun();
+    if (autoStart > 0) startSelectedCampaignMap();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart]);
 
@@ -588,18 +828,56 @@ export function App() {
     updateProfile((p) => ({ ...p, compactNotifs: !p.compactNotifs, compactNotifsChosen: true }));
   };
 
-  const toggleAutoUpgrade = () => {
+  const toggleAutoUpgrade = useCallback(() => {
     soundEngine.playUiClick();
     haptics.trigger('tap');
-    const next = !profile.autoUpgrade;
+    const next = !profileRef.current.autoUpgrade;
     updateProfile((p) => ({ ...p, autoUpgrade: next }));
     gameBus.emit('cmd:set_auto_upgrade', next);
+  }, [updateProfile]);
+
+  const handlePauseToggle = useCallback(
+    (nextPaused: boolean) => {
+      haptics.trigger('tap');
+      setPaused(nextPaused);
+      if (activeGameMode === 'expedition') gameBus.emit('exp:cmd_pause', nextPaused);
+      else gameBus.emit('cmd:pause', nextPaused);
+    },
+    [activeGameMode],
+  );
+
+  const handleHudPause = useCallback(() => handlePauseToggle(true), [handlePauseToggle]);
+  const handleArenaDash = useCallback(() => gameBus.emit('cmd:dash'), []);
+  const handleArenaBuyHeal = useCallback(() => gameBus.emit('cmd:buy_heal'), []);
+  const handleArenaBuyAlly = useCallback(() => gameBus.emit('cmd:buy_ally'), []);
+  const handleArenaOpenLawShop = useCallback(() => gameBus.emit('cmd:open_law_shop'), []);
+  const handleArenaTriggerMutirao = useCallback(() => gameBus.emit('cmd:trigger_mutirao'), []);
+  const handleExpDash = useCallback(() => gameBus.emit('exp:cmd_dash'), []);
+  const handleExpHeal = useCallback(() => gameBus.emit('exp:cmd_heal'), []);
+  const handleExpSkill = useCallback((skillId: ExpeditionSkillId) => gameBus.emit('exp:cmd_skill', skillId), []);
+
+  const handleEquipGear = (slot: GearSlot, gearId: string) => {
+    haptics.trigger('tap');
+    updateProfile((prev) => {
+      if (!prev.ownedGear.some((o) => o.id === gearId)) return prev;
+      const equippedGear = { ...prev.equippedGear, [slot]: gearId };
+      gameBus.emit('exp:cmd_gear_updated', { equippedGear, ownedGear: prev.ownedGear });
+      return { ...prev, equippedGear };
+    });
   };
 
-  const handlePauseToggle = (nextPaused: boolean) => {
-    haptics.trigger('tap');
-    setPaused(nextPaused);
-    gameBus.emit('cmd:pause', nextPaused);
+  const handleUpgradeGear = (gearId: string) => {
+    haptics.trigger('gratitude');
+    updateProfile((prev) => {
+      const def = GEAR_BY_ID[gearId];
+      const item = prev.ownedGear.find((o) => o.id === gearId);
+      if (!def || !item || item.level >= MAX_GEAR_LEVEL) return prev;
+      const cost = getGearUpgradeCost(def, item.level);
+      if (prev.solarShards < cost) return prev;
+      const ownedGear = prev.ownedGear.map((o) => (o.id === gearId ? { ...o, level: o.level + 1 } : o));
+      gameBus.emit('exp:cmd_gear_updated', { equippedGear: prev.equippedGear, ownedGear });
+      return { ...prev, solarShards: prev.solarShards - cost, ownedGear };
+    });
   };
 
   const handleOpenProposalLink = (lawId: LawId) => {
@@ -720,7 +998,26 @@ export function App() {
           onToggleHaptics={toggleHaptics}
           onToggleAutoUpgrade={toggleAutoUpgrade}
           onToggleFreeMandate={toggleFreeMandate}
-          onPlay={startRun}
+          onPlay={() => startSelectedCampaignMap()}
+          onPlayExpedition={() => startExpedition()}
+          selectedAct={selectedAct}
+          arenaUnlocked={currentMapArenaUnlocked}
+          heroicExpedition={heroicExpedition && currentMapArenaUnlocked}
+          onToggleHeroicExpedition={() => {
+            soundEngine.playUiClick();
+            haptics.trigger('tap');
+            setHeroicExpedition((v) => !v);
+          }}
+          onSelectAct={(act) => {
+            soundEngine.playUiClick();
+            haptics.trigger('tap');
+            setSelectedAct(act);
+          }}
+          onOpenGear={() => {
+            soundEngine.playUiClick();
+            haptics.trigger('tap');
+            setGearModalOpen(true);
+          }}
           onOpenCivicHub={() => {
             haptics.trigger('tap');
             setCivicHubOpen(true);
@@ -732,6 +1029,10 @@ export function App() {
           onSelectMap={(id: MapId) => {
             haptics.trigger('tap');
             updateProfile((prev) => ({ ...prev, selectedMap: id }));
+            const nextUnlocked =
+              isBotOrDevMap ||
+              isArenaUnlocked(id, { clearedMaps: effectiveClearedMaps, clearedExpeditions: profileRef.current.clearedExpeditions });
+            if (!nextUnlocked) setSelectedAct('expedition');
           }}
           clearedMaps={effectiveClearedMaps}
           selectedStarter={effectiveStarter}
@@ -771,19 +1072,75 @@ export function App() {
       )}
 
       <Suspense fallback={null}>
-      {screen === 'playing' && (
+      {screen === 'playing' && activeGameMode === 'arena' && (
         <GameHud
           lang={profile.lang}
-          onPause={() => handlePauseToggle(true)}
-          onDash={() => gameBus.emit('cmd:dash')}
-          onBuyHeal={() => gameBus.emit('cmd:buy_heal')}
-          onBuyAlly={() => gameBus.emit('cmd:buy_ally')}
-          onOpenLawShop={() => gameBus.emit('cmd:open_law_shop')}
-          onTriggerMutirao={() => gameBus.emit('cmd:trigger_mutirao')}
+          onPause={handleHudPause}
+          onDash={handleArenaDash}
+          onBuyHeal={handleArenaBuyHeal}
+          onBuyAlly={handleArenaBuyAlly}
+          onOpenLawShop={handleArenaOpenLawShop}
+          onTriggerMutirao={handleArenaTriggerMutirao}
           onToggleAutoUpgrade={toggleAutoUpgrade}
           compactNotifs={profile.compactNotifs}
           showSkillLabels={profile.runsStarted <= 3}
           medalToast={medalToast}
+        />
+      )}
+
+      {screen === 'playing' && activeGameMode === 'expedition' && (
+        <ExpeditionHud
+          lang={profile.lang}
+          hasNewGear={hasUnseenGearLoot}
+          onPause={handleHudPause}
+          onDash={handleExpDash}
+          onHeal={handleExpHeal}
+          onSkill={handleExpSkill}
+        />
+      )}
+
+      {screen === 'playing' && activeGameMode === 'expedition' && expBlessingModal && (
+        <ExpeditionBlessingModal
+          lang={profile.lang}
+          tierIndex={expBlessingModal.tierIndex}
+          options={expBlessingModal.options}
+          onPick={(blessingId) => {
+            setExpBlessingModal(null);
+            gameBus.emit('exp:cmd_pick_blessing', blessingId);
+          }}
+        />
+      )}
+
+      {screen === 'playing' && activeGameMode === 'expedition' && expeditionSummary && (
+        <ExpeditionResultModal
+          lang={profile.lang}
+          summary={expeditionSummary}
+          onLaunchActTwo={() => {
+            const mId = expeditionSummary.mapId;
+            setExpeditionSummary(null);
+            updateProfile((prev) => ({ ...prev, selectedMap: mId }));
+            setSelectedAct('arena');
+            startRun(mId);
+          }}
+          onOpenGear={() => {
+            haptics.trigger('tap');
+            setGearModalOpen(true);
+          }}
+          onRetryCheckpoint={() => {
+            setExpeditionSummary(null);
+            gameBus.emit('exp:cmd_retry_checkpoint');
+          }}
+          onReplay={() => {
+            const mId = expeditionSummary.mapId;
+            setExpeditionSummary(null);
+            startExpedition(mId);
+          }}
+          onBackToTitle={() => {
+            soundEngine.playUiClick();
+            setExpeditionSummary(null);
+            gameBus.emit('exp:cmd_pause', true);
+            setScreen('title');
+          }}
         />
       )}
 
@@ -887,8 +1244,9 @@ export function App() {
             )}
             {victoryRewards.length > 0 && (
               <div className="rounded-2xl border-[3px] border-[#0d261e] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] shadow-[0_3px_0_#0d261e] p-3">
-                <div className="text-center text-[11px] font-black uppercase tracking-widest text-amber-900 mb-2">
-                  {profile.lang === 'pt' ? '🎁 Recompensas desbloqueadas' : '🎁 Rewards unlocked'}
+                <div className="text-center text-[11px] font-black uppercase tracking-widest text-amber-900 mb-2 inline-flex w-full items-center justify-center gap-1.5">
+                  <Gift className="w-3.5 h-3.5 shrink-0" />
+                  <span>{profile.lang === 'pt' ? 'Recompensas desbloqueadas' : 'Rewards unlocked'}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {victoryRewards.map((chip, i) => (
@@ -915,6 +1273,12 @@ export function App() {
                 const next = getMap(victorySummary.mapId).nextMap;
                 if (!next) return null;
                 const n = getMap(next);
+                const nextLaunchesExpedition =
+                  !isBotOrDevMap &&
+                  !isArenaUnlocked(next, {
+                    clearedMaps: effectiveClearedMaps,
+                    clearedExpeditions: profile.clearedExpeditions,
+                  });
                 return (
                   <button
                     type="button"
@@ -927,7 +1291,13 @@ export function App() {
                     className="relative w-full rounded-2xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-4 py-3 text-left cursor-pointer animate-cta-pulse"
                   >
                     <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a]">
-                      {profile.lang === 'pt' ? `Próximo: Mapa ${n.order}` : `Next: Map ${n.order}`}
+                      {nextLaunchesExpedition
+                        ? profile.lang === 'pt'
+                          ? `Próximo: Mapa ${n.order} • Ato I (Expedição)`
+                          : `Next: Map ${n.order} • Act I (Expedition)`
+                        : profile.lang === 'pt'
+                          ? `Próximo: Mapa ${n.order}`
+                          : `Next: Map ${n.order}`}
                     </div>
                     <div className="font-display text-xl text-white inline-flex items-center gap-2">
                       {n.mandate[profile.lang]} • {n.cityName}
@@ -984,8 +1354,9 @@ export function App() {
         </ComicModal>
       )}
 
-      {screen === 'playing' && paused && !choice && !relicModal && !victorySummary && (
+      {screen === 'playing' && paused && !choice && !relicModal && !victorySummary && !expeditionSummary && !expBlessingModal && !gearModalOpen && (
         <PauseModal
+          gameMode={activeGameMode}
           lang={profile.lang}
           muted={profile.muted}
           musicVolume={profile.musicVolume}
@@ -997,10 +1368,32 @@ export function App() {
           uiSize={profile.uiSize}
           onSetUiSize={setUiSize}
           autoUpgrade={profile.autoUpgrade}
+          hasNewGear={hasUnseenGearLoot}
+          equippedGearCount={Object.values(profile.equippedGear).filter(Boolean).length}
+          ownedGearCount={profile.ownedGear.length}
+          onOpenGear={
+            activeGameMode === 'expedition'
+              ? () => {
+                  soundEngine.playUiClick();
+                  haptics.trigger('tap');
+                  setHasUnseenGearLoot(false);
+                  setGearModalOpen(true);
+                }
+              : undefined
+          }
           onResume={() => handlePauseToggle(false)}
-          onRestart={() => (activeRunModeRef.current === 'daily' ? startDailyRun() : startRun())}
+          onRestart={() =>
+            activeGameMode === 'expedition'
+              ? startExpedition()
+              : activeRunModeRef.current === 'daily'
+                ? startDailyRun()
+                : startRun()
+          }
           onQuitToTitle={() => {
-            gameBus.emit('cmd:pause', true);
+            if (activeGameMode === 'expedition') gameBus.emit('exp:cmd_pause', true);
+            else gameBus.emit('cmd:pause', true);
+            setHasUnseenGearLoot(false);
+            setExpBlessingModal(null);
             setPaused(false);
             setScreen('title');
           }}
@@ -1026,13 +1419,32 @@ export function App() {
           previousBestScore={prevBestBeforeRun}
           realDeedsCount={profile.realGoodDeeds.length}
           onSavePlayerName={(name) => updateProfile((p) => ({ ...p, playerName: name }))}
-          onPlayAgain={() => (summary.isDaily ? startDailyRun() : startRun())}
+          onPlayAgain={() => (summary.isDaily ? startDailyRun() : startSelectedCampaignMap())}
+          nextIsExpedition={
+            !summary.isDaily &&
+            !isBotOrDevMap &&
+            !isArenaUnlocked(profile.selectedMap, {
+              clearedMaps: effectiveClearedMaps,
+              clearedExpeditions: profile.clearedExpeditions,
+            })
+          }
           nextMapLabel={(() => {
             if (summary.isDaily) {
               const m = getMap(dailyChallenge.mapId);
               return `${profile.lang === 'pt' ? 'Desafio do Dia' : 'Daily Challenge'} • ${m.cityName} (5:00)`;
             }
             const m = getMap(profile.selectedMap);
+            const nextIsExpedition =
+              !isBotOrDevMap &&
+              !isArenaUnlocked(m.id, {
+                clearedMaps: effectiveClearedMaps,
+                clearedExpeditions: profile.clearedExpeditions,
+              });
+            if (nextIsExpedition) {
+              return profile.lang === 'pt'
+                ? `Mapa ${m.order} • Ato I: Expedição`
+                : `Map ${m.order} • Act I: Expedition`;
+            }
             return `${profile.lang === 'pt' ? 'Mapa' : 'Map'} ${m.order} • ${m.mandate[profile.lang]}`;
           })()}
           dailyResolution={dailyResolution}
@@ -1046,6 +1458,24 @@ export function App() {
           onOpenCivicHub={() => {
             haptics.trigger('tap');
             setCivicHubOpen(true);
+          }}
+        />
+      )}
+
+      {gearModalOpen && (
+        <GearShowcaseModal
+          lang={profile.lang}
+          heroLevel={profile.expeditionLevel}
+          solarShards={profile.solarShards}
+          ownedGear={profile.ownedGear}
+          equippedGear={profile.equippedGear}
+          onEquip={handleEquipGear}
+          onUpgrade={handleUpgradeGear}
+          onClose={() => {
+            setGearModalOpen(false);
+            if (screen === 'playing' && activeGameMode === 'expedition' && !paused && !expeditionSummary) {
+              gameBus.emit('exp:cmd_pause', false);
+            }
           }}
         />
       )}

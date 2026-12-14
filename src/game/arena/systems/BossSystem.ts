@@ -12,6 +12,8 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Boss telegraphs, spawns and arena locks. */
 export class BossSystem {
+  private lastLockSecsLeft = -1;
+
   constructor(readonly s: ArenaScene) {}
 
   queueTelegraphedBoss(bossDef: BossStageDef) {
@@ -108,6 +110,7 @@ export class BossSystem {
         })
         .setOrigin(0.5, 1)
         .setDepth(90); // above the lighting tint (86) so the countdown never dims
+      this.lastLockSecsLeft = -1;
       this.s.bossArenaLock = { cx, cy, radius, timerMs: ARENA_LOCK_MS, gfx: this.s.add.graphics().setDepth(68), label };
     }
 
@@ -150,7 +153,10 @@ export class BossSystem {
       g.beginPath();
       g.arc(lock.cx, lock.cy, lock.radius - 10, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2, false);
       g.strokePath();
-      lock.label.setText(`🔒 ${secsLeft}s`);
+      if (secsLeft !== this.lastLockSecsLeft) {
+        this.lastLockSecsLeft = secsLeft;
+        lock.label.setText(`🔒 ${secsLeft}s`);
+      }
       // Keep the countdown readable: when the fence top is off-screen, pin it just below the HUD plaques (~top 28%).
       const view = this.s.cameras.main.worldView;
       lock.label.setPosition(lock.cx, Math.max(lock.cy - lock.radius - 6, view.y + view.height * 0.28));
@@ -163,6 +169,7 @@ export class BossSystem {
     const lock = this.s.bossArenaLock;
     if (!lock) return;
     this.s.bossArenaLock = null;
+    this.lastLockSecsLeft = -1;
     this.s.lastArenaLockEndedAtSec = this.s.timeSurvivedSec;
     if (!fade) {
       lock.gfx.destroy();

@@ -402,4 +402,24 @@ export const UI_STRINGS = {
     pt: 'Inspirado nas propostas abertas de gabriel-rodrigues.com',
     en: 'Inspired by open public proposals at gabriel-rodrigues.com',
   },
+  actOneLabel: {
+    pt: 'Ato I • Expedição',
+    en: 'Act I • Expedition',
+  },
+  actTwoLabel: {
+    pt: 'Ato II • Mandato',
+    en: 'Act II • Mandate',
+  },
+  playExpedition: {
+    pt: 'INICIAR EXPEDIÇÃO',
+    en: 'START EXPEDITION',
+  },
+  gearButton: {
+    pt: 'Gear',
+    en: 'Gear',
+  },
+  unlockActTwoHint: {
+    pt: 'Vença o Ato I deste mapa para liberar',
+    en: 'Clear Act I on this map to unlock',
+  },
 } as const;

@@ -17,6 +17,7 @@ export class EnemySystem {
   private readonly usedGridKeys: number[] = [];
   private readonly shooterCandidates: { id: number; d: number }[] = [];
   private readonly activeShooters = new Set<number>();
+  private readonly stepDustTimers = new Map<number, number>();
   private aimDrawn = false;
 
   constructor(readonly s: ArenaScene) {}
@@ -59,24 +60,52 @@ export class EnemySystem {
       camp: '',
     };
     const baseScale = scaleMap[kind] * (isElite ? 1.32 : 1);
-    // Phase-pack enemies fall back to a tinted lobbyist/mercenary until their own sheet ships.
+    const resolveWalk4f = (baseAnim: string): string | null => {
+      const suffixKey = `${baseAnim}_walk_4f`;
+      if (this.s.anims.exists(suffixKey)) return suffixKey;
+      const replacedKey = baseAnim.replace(/_(run|walk|hover)$/, '_walk_4f');
+      if (replacedKey !== baseAnim && this.s.anims.exists(replacedKey)) return replacedKey;
+      return null;
+    };
+    // Phase-pack enemies fall back to a tinted lobbyist/mercenary only if neither base nor 4-frame sheet exists.
     let textureKey = def.textureKey;
     let animKey = animMap[kind];
     let baseTint: number | null = null;
-    if (!this.s.textures.exists(textureKey) || !this.s.anims.exists(animKey)) {
+    const baseWalk4f = resolveWalk4f(animKey);
+    if ((!this.s.textures.exists(textureKey) || !this.s.anims.exists(animKey)) && !baseWalk4f) {
       const fallback = kind === 'enforcer' ? 'mercenary' : 'lobbyist';
       textureKey = ENEMIES[fallback].textureKey;
       animKey = animMap[fallback];
       baseTint = kind === 'enforcer' ? 0x93c5fd : 0xe9a8ff;
     }
-    // Map skin: the map's own sheet if it landed, else the Map 1 sprite with the map's tint.
+    // Map skin: the map's own sheet if it landed (preferring 4-frame walk if registered),
+    // else the Map 1 sprite (preferring 4-frame walk if registered) with the map's tint.
     const skinned = this.s.skin(textureKey);
-    if (skinned !== textureKey && this.s.anims.exists(skinAnimKey(skinned, animKey))) {
-      animKey = skinAnimKey(skinned, animKey);
+    const skin4fA = skinned !== textureKey ? skinAnimKey(skinned, `${animKey}_walk_4f`) : '';
+    const replaced4f = animKey.replace(/_(run|walk|hover)$/, '_walk_4f');
+    const skin4fB = skinned !== textureKey && replaced4f !== animKey ? skinAnimKey(skinned, replaced4f) : '';
+    const skinBase = skinned !== textureKey ? skinAnimKey(skinned, animKey) : '';
+    if (skin4fA && this.s.anims.exists(skin4fA)) {
+      animKey = skin4fA;
       textureKey = skinned;
       baseTint = null;
-    } else if (baseTint === null) {
-      baseTint = this.s.skinTint(textureKey);
+    } else if (skin4fB && this.s.anims.exists(skin4fB)) {
+      animKey = skin4fB;
+      textureKey = skinned;
+      baseTint = null;
+    } else if (skinBase && this.s.anims.exists(skinBase)) {
+      animKey = skinBase;
+      textureKey = skinned;
+      baseTint = null;
+    } else {
+      const walk4f = resolveWalk4f(animKey);
+      if (walk4f) {
+        animKey = walk4f;
+        if (this.s.textures.exists(walk4f)) textureKey = walk4f;
+      }
+      if (baseTint === null) {
+        baseTint = this.s.skinTint(def.textureKey);
+      }
     }
 
     const shadow = this.s.add
@@ -217,6 +246,7 @@ export class EnemySystem {
       const ey = enemy.sprite.y;
       const def = ENEMIES[enemy.kind];
       const totalPop = enemy.pendingDmg;
+      this.stepDustTimers.delete(enemy.id);
       enemy.sprite.destroy();
       enemy.shadow.destroy();
       this.s.enemies.splice(index, 1);
@@ -472,6 +502,9 @@ export class EnemySystem {
       this.s.aimGfx.clear();
       this.aimDrawn = false;
     }
+    if (this.s.enemies.length === 0 && this.stepDustTimers.size > 0) {
+      this.stepDustTimers.clear();
+    }
     // Shooter cap: only the nearest on-screen mercenaries get to fire (reused containers, zero per-frame allocations).
     const view = this.s.cameras.main.worldView;
     const cands = this.shooterCandidates;
@@ -543,10 +576,11 @@ export class EnemySystem {
         }
       }
 
-      const walkBob = e.kind === 'mercenary' || e.kind === 'influencer' || e.kind === 'enforcer' || e.isBoss ? Math.sin(this.s.timeSurvivedSec * 9.5 + e.wobbleSeed) * 0.045 : 0;
-      e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 - walkBob), 0.2);
-      e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + walkBob), 0.2);
-      if (e.kind === 'camp') continue; // structures don't move, shoot or touch
+      if (e.kind === 'camp') {
+        e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale, 0.22);
+        e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale, 0.22);
+        continue; // structures don't move, shoot or touch
+      }
 
       // Map 4: a Lobista de mala heads for its caucus zone (and waits there) instead of chasing you.
       // Escolta do Baú: nearby non-boss enemies target the supply cart instead of the player.
@@ -590,17 +624,7 @@ export class EnemySystem {
         moveVy *= hold;
       }
 
-      // Boss lunge charge & Mercenary firing pose overrides
       if (e.shootAnimTimerMs > 0) e.shootAnimTimerMs = Math.max(0, e.shootAnimTimerMs - dtMs);
-      const attackPose = e.shootAnimTimerMs > 0 || (e.isBoss && e.bossChargeTimer > 0);
-      if (attackPose) {
-        if (!e.sprite.anims.isPaused) {
-          e.sprite.anims.pause();
-          e.sprite.setFrame(1);
-        }
-      } else if (e.sprite.anims.isPaused) {
-        e.sprite.anims.resume();
-      }
 
       // Melee threats: lobbyists wind up and lunge, bots dash in bursts (phase pressure beyond bullets).
       if (!e.isBoss && !e.zoneTarget && (e.kind === 'lobbyist' || e.kind === 'disinfo_bot') && e.rootedMs <= 0) {
@@ -611,7 +635,6 @@ export class EnemySystem {
           e.windupMs -= dtMs;
           moveVx *= 0.15;
           moveVy *= 0.15;
-          e.sprite.setScale(e.baseScale * 1.12, e.baseScale * 0.88);
           if (e.windupMs <= 0) {
             const spd = lunger ? 300 : 330;
             e.bossChargeTimer = lunger ? 300 : 420;
@@ -643,11 +666,20 @@ export class EnemySystem {
         moveVy *= back;
       }
 
+      // Boss lunge charge, melee windup & shooter firing pose overrides (safe across 1-, 2- and 4-frame sheets!)
+      const attackPose = e.shootAnimTimerMs > 0 || e.windupMs > 0 || e.bossChargeTimer > 0;
+      if (attackPose) {
+        if (e.sprite.anims.currentAnim && !e.sprite.anims.isPaused) {
+          e.sprite.anims.pause();
+          e.sprite.setFrame(Math.max(0, Math.min(1, e.sprite.texture.frameTotal - 2)));
+        }
+      } else if (e.sprite.anims.isPaused) {
+        e.sprite.anims.resume();
+      }
+
       e.sprite.x += (moveVx + e.vxKnock) * dtSec;
       e.sprite.y += (moveVy + e.vyKnock) * dtSec;
       e.sprite.setFlipX(dx < 0);
-      e.sprite.setDepth(10 + e.sprite.y / 400);
-      e.shadow.setPosition(e.sprite.x, e.sprite.y + (e.isBoss ? 36 : 18));
 
       const knockSpeed = Math.hypot(e.vxKnock, e.vyKnock);
 
@@ -683,7 +715,71 @@ export class EnemySystem {
 
       e.vxKnock *= Math.pow(0.05, dtSec);
       e.vyKnock *= Math.pow(0.05, dtSec);
-      e.sprite.rotation = knockSpeed > 70 ? Phaser.Math.Clamp(e.vxKnock * 0.0014, -0.35, 0.35) : 0;
+      e.sprite.setDepth(10 + e.sprite.y / 400);
+      e.shadow.setPosition(e.sprite.x, e.sprite.y + (e.isBoss ? 36 : 18));
+
+      // Anti-sliding locomotion juice: vertical stride hop via originY (preserves physics y & anchored shadow),
+      // squash-and-stretch, rhythmic waddle lean, and sharp attack windup/firing anticipation!
+      const moveSpeed = Math.hypot(moveVx, moveVy);
+      const isMoving = moveSpeed > 18;
+      const isFloating = e.kind === 'disinfo_bot';
+      const cadence = isFloating ? 6.5 : isMoving ? (e.isBoss ? 9.5 : 11.5) : 3.4;
+      const walkCycle = Math.sin(this.s.timeSurvivedSec * cadence + e.wobbleSeed);
+
+      if (attackPose) {
+        e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * 1.14, 0.35);
+        e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * 0.88, 0.35);
+        const attackOriginY = isFloating
+          ? 0.78 + walkCycle * 0.05
+          : e.bossChargeTimer > 0
+            ? 0.78 + 0.035
+            : 0.78;
+        e.sprite.setOrigin(0.5, attackOriginY);
+        e.sprite.rotation =
+          knockSpeed > 70
+            ? Phaser.Math.Clamp(e.vxKnock * 0.0014, -0.35, 0.35)
+            : Math.sin(this.s.timeSurvivedSec * 34 + e.wobbleSeed) * 0.055;
+      } else {
+        const walkBob = isFloating
+          ? walkCycle * 0.035
+          : walkCycle * (isMoving ? (e.isBoss ? 0.058 : 0.062) : 0.022);
+        e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 - walkBob), 0.25);
+        e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + walkBob), 0.25);
+        const hopOriginOffset = isFloating
+          ? walkCycle * 0.05
+          : isMoving
+            ? Math.abs(walkCycle) * (e.isBoss ? 0.05 : 0.065)
+            : 0;
+        e.sprite.setOrigin(0.5, 0.78 + hopOriginOffset);
+        e.sprite.rotation =
+          knockSpeed > 70
+            ? Phaser.Math.Clamp(e.vxKnock * 0.0014, -0.35, 0.35)
+            : isFloating
+              ? walkCycle * 0.055
+              : isMoving
+                ? walkCycle * (e.isBoss ? 0.042 : 0.062)
+                : 0;
+      }
+
+      // Subtle footstep dust decals for Bosses & Elites as they stride across streets
+      if ((e.isBoss || e.isElite) && !isFloating && isMoving && view.contains(e.sprite.x, e.sprite.y)) {
+        const remaining = (this.stepDustTimers.get(e.id) ?? 0) - dtMs;
+        if (remaining <= 0) {
+          const isCharging = e.bossChargeTimer > 0;
+          this.stepDustTimers.set(e.id, e.isBoss ? (isCharging ? 110 : 210) : 230);
+          this.s.fx.spawnDecal(
+            e.sprite.x + randInt(e.isBoss ? -10 : -6, e.isBoss ? 10 : 6),
+            e.sprite.y + (e.isBoss ? 34 : 18),
+            e.isBoss ? (isCharging ? 9.5 : 7.2) : 5,
+            e.isBoss ? 0xd6d3d1 : 0xfef08a,
+            e.isBoss ? 0.36 : 0.3,
+            4,
+            e.isBoss ? 360 : 280,
+          );
+        } else {
+          this.stepDustTimers.set(e.id, remaining);
+        }
+      }
 
       if (targetingCart && activeEscort) {
         const cdx = activeEscort.x - e.sprite.x;

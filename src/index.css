@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant short-landscape (@media (orientation: landscape) and (max-height: 500px));
 
 @layer base {
   :root {
@@ -39,6 +40,47 @@
 
 .safe-bottom {
   padding-bottom: max(1.45rem, calc(env(safe-area-inset-bottom) + 0.9rem));
+}
+
+.safe-left {
+  padding-left: max(var(--safe-x-min, 0.625rem), env(safe-area-inset-left));
+}
+
+.safe-right {
+  padding-right: max(var(--safe-x-min, 0.625rem), env(safe-area-inset-right));
+}
+
+.safe-x {
+  padding-left: max(var(--safe-x-min, 0.625rem), env(safe-area-inset-left));
+  padding-right: max(var(--safe-x-min, 0.625rem), env(safe-area-inset-right));
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .safe-top {
+    padding-top: max(0.25rem, env(safe-area-inset-top));
+  }
+  .safe-bottom {
+    padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+  }
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[role="tab"]:focus-visible,
+[role="switch"]:focus-visible,
+[role="radio"]:focus-visible {
+  outline: 3px solid #facc15;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #0d261e;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* ===== BRAZILIAN COMIC-SOLARPUNK DESIGN SYSTEM (v4.0) ===== */
@@ -470,13 +512,6 @@
   animation: sheet-in 0.17s cubic-bezier(0.2, 0.85, 0.3, 1) both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .comic-sheet-backdrop,
-  .comic-sheet.animate-modal-pop {
-    animation: none;
-  }
-}
-
 @keyframes card-pop {
   0% {
     opacity: 0;
@@ -584,6 +619,42 @@
   }
   100% {
     transform: translateX(483.33%) skewX(-20deg);
+  }
+}
+
+@keyframes hud-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.animate-hud-spin {
+  animation: hud-spin 6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comic-sheet-backdrop,
+  .comic-sheet.animate-modal-pop,
+  .animate-hero-breathe,
+  .animate-sunbeam,
+  .animate-petal-drift,
+  .animate-logo-pop,
+  .animate-logo-float,
+  .animate-dock-up,
+  .animate-modal-pop,
+  .animate-card-pop,
+  .animate-cta-pulse,
+  .animate-gold-glow::before,
+  .btn-shine::after,
+  .animate-hud-spin {
+    animation: none !important;
+  }
+
+  .animate-petal-drift,
+  .animate-sunbeam {
+    display: none;
   }
 }
 

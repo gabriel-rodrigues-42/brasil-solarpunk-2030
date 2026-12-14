@@ -31,32 +31,70 @@ export function SettingsQuickButtons({
 }: SettingsQuickButtonsProps) {
   const lg = (cls: string) => (responsive ? ` ${cls}` : '');
   const [controlsOpen, setControlsOpen] = useState(false);
-  const iconBtn = `comic-btn-cream inline-flex items-center justify-center rounded-xl p-1.5${lg('lg:p-2')} cursor-pointer`;
+  const iconBtn = `comic-btn-cream min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl p-1.5${lg('lg:p-2')} cursor-pointer`;
   return (
     <div className={`flex items-center ${className}`}>
       <button
         type="button"
         onClick={onToggleLang}
-        className={`comic-btn-cream inline-flex items-center gap-1 rounded-xl ${responsive ? 'px-2.5 lg:px-3' : 'px-2'} py-1.5 text-[11px]${lg('lg:text-xs')} font-black cursor-pointer`}
+        aria-label={
+          lang === 'pt'
+            ? 'Idioma: Português — mudar para Inglês'
+            : 'Language: English — switch to Portuguese'
+        }
+        title={lang === 'pt' ? 'Mudar idioma' : 'Switch language'}
+        className={`comic-btn-cream min-w-[40px] min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl ${responsive ? 'px-2.5 lg:px-3' : 'px-2'} py-1.5 text-[11px]${lg('lg:text-xs')} font-black cursor-pointer`}
       >
-        <Globe className={`w-3.5 h-3.5${lg('lg:w-4 lg:h-4')} text-emerald-700`} />
+        <Globe className={`w-3.5 h-3.5${lg('lg:w-4 lg:h-4')} text-emerald-700 shrink-0`} />
         {lang === 'pt' ? 'PT' : 'EN'}
       </button>
-      <button type="button" onClick={onToggleHaptics} aria-label="Toggle Haptics" className={iconBtn}>
-        <Vibrate className={`w-4 h-4 ${hapticsEnabled ? 'text-emerald-700' : 'text-slate-400'}`} />
-      </button>
-      <button type="button" onClick={onToggleMute} aria-label="Toggle Audio" className={iconBtn}>
-        {muted ? <VolumeX className="w-4 h-4 text-rose-600" /> : <Volume2 className="w-4 h-4 text-emerald-700" />}
-      </button>
-      {showControls && <button
+      <button
         type="button"
-        onClick={() => setControlsOpen(true)}
-        aria-label={lang === 'pt' ? 'Controles do teclado' : 'Keyboard controls'}
-        title={lang === 'pt' ? 'Controles' : 'Controls'}
+        onClick={onToggleHaptics}
+        aria-label={lang === 'pt' ? 'Vibração' : 'Haptics'}
+        aria-pressed={hapticsEnabled}
+        title={
+          lang === 'pt'
+            ? hapticsEnabled
+              ? 'Vibração ligada'
+              : 'Vibração desligada'
+            : hapticsEnabled
+              ? 'Haptics on'
+              : 'Haptics off'
+        }
         className={iconBtn}
       >
-        <Keyboard className="w-4 h-4 text-emerald-700" />
-      </button>}
+        <Vibrate className={`w-4 h-4 ${hapticsEnabled ? 'text-emerald-700' : 'text-slate-400'}`} />
+      </button>
+      <button
+        type="button"
+        onClick={onToggleMute}
+        aria-label={lang === 'pt' ? 'Silenciar áudio' : 'Mute audio'}
+        aria-pressed={muted}
+        title={
+          lang === 'pt'
+            ? muted
+              ? 'Áudio silenciado'
+              : 'Silenciar áudio'
+            : muted
+              ? 'Audio muted'
+              : 'Mute audio'
+        }
+        className={iconBtn}
+      >
+        {muted ? <VolumeX className="w-4 h-4 text-rose-600" /> : <Volume2 className="w-4 h-4 text-emerald-700" />}
+      </button>
+      {showControls && (
+        <button
+          type="button"
+          onClick={() => setControlsOpen(true)}
+          aria-label={lang === 'pt' ? 'Controles do teclado' : 'Keyboard controls'}
+          title={lang === 'pt' ? 'Controles' : 'Controls'}
+          className={iconBtn}
+        >
+          <Keyboard className="w-4 h-4 text-emerald-700" />
+        </button>
+      )}
       {controlsOpen && <ControlsModal lang={lang} onClose={() => setControlsOpen(false)} />}
     </div>
   );
