@@ -34,6 +34,8 @@ export class LootSystem {
   private gfx: Phaser.GameObjects.Graphics;
   private nextId = 1;
   private time = 0;
+  private vacuumActive = false;
+  private vacuumElapsedSec = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
     this.gfx = scene.add.graphics().setDepth(66);
@@ -104,8 +106,22 @@ export class LootSystem {
     });
   }
 
+  startVacuumAll(): void {
+    if (!this.vacuumActive) {
+      this.vacuumActive = true;
+      this.vacuumElapsedSec = 0;
+    }
+  }
+
+  get pendingCount(): number {
+    return this.pillars.length;
+  }
+
   update(dtSec: number, px: number, py: number, onCollect: (ev: LootCollectedEvent) => void): void {
     this.time += dtSec;
+    if (this.vacuumActive) {
+      this.vacuumElapsedSec += dtSec;
+    }
     this.gfx.clear();
 
     for (let i = this.pillars.length - 1; i >= 0; i--) {
@@ -113,15 +129,33 @@ export class LootSystem {
       p.spawnAgeSec += dtSec;
 
       const dist = Math.hypot(px - p.x, py - p.y);
-      if (p.spawnAgeSec > 0.35 && dist < 130) {
-        const pull = (1 - dist / 130) * 290 * dtSec;
-        const nx = (px - p.x) / Math.max(1, dist);
-        const ny = (py - p.y) / Math.max(1, dist);
-        p.x += nx * pull;
-        p.y += ny * pull;
+      let shouldCollect = false;
+
+      if (this.vacuumActive) {
+        if (p.spawnAgeSec > 0.25) {
+          const activeAge = Math.min(this.vacuumElapsedSec, p.spawnAgeSec - 0.25);
+          const ramp = Math.min(1, Math.max(0, activeAge / 0.75));
+          const speed = 520 + (980 - 520) * ramp;
+          const step = Math.min(dist, speed * dtSec);
+          if (dist > 0.001) {
+            p.x += ((px - p.x) / dist) * step;
+            p.y += ((py - p.y) / dist) * step;
+          }
+          const nextDist = Math.max(0, dist - step);
+          shouldCollect = nextDist < 46;
+        }
+      } else {
+        if (p.spawnAgeSec > 0.35 && dist < 130) {
+          const pull = (1 - dist / 130) * 290 * dtSec;
+          const nx = (px - p.x) / Math.max(1, dist);
+          const ny = (py - p.y) / Math.max(1, dist);
+          p.x += nx * pull;
+          p.y += ny * pull;
+        }
+        shouldCollect = p.spawnAgeSec > 0.35 && dist < 42;
       }
 
-      if (p.spawnAgeSec > 0.35 && dist < 42) {
+      if (shouldCollect) {
         p.collected = true;
         p.pill.destroy(true);
         this.pillars.splice(i, 1);
@@ -165,6 +199,8 @@ export class LootSystem {
   clear(): void {
     for (const p of this.pillars) p.pill.destroy(true);
     this.pillars = [];
+    this.vacuumActive = false;
+    this.vacuumElapsedSec = 0;
     this.gfx.clear();
   }
 

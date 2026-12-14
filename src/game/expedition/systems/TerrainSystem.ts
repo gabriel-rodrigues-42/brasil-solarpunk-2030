@@ -3,7 +3,7 @@ import type { ExpeditionDef } from '../../../data/expeditions';
 import type { MapDef } from '../../../data/maps';
 import { TEXTURE_KEYS } from '../../assetManifest';
 import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../../map1Atlas';
-import { EXP_TEX } from '../expeditionAssets';
+import { EXPEDITION_BIOME_KEYS, EXP_TEX } from '../expeditionAssets';
 import type { ExpeditionTierIndex } from '../types';
 
 interface CampVisual {
@@ -91,14 +91,23 @@ export class TerrainSystem {
     const w = exp.worldWidth;
     const h = exp.worldHeight;
 
-    // 1. Bespoke Solarpunk cobblestone & mossy limestone courtyard tile (extended horizontally for ultrawide monitors)
+    // 1. Bespoke per-biome floor tile (extended horizontally for ultrawide monitors)
     const padX = 640;
     const fullW = w + padX * 2;
-    const stoneKey = this.scene.textures.exists(EXP_TEX.tileStone) ? EXP_TEX.tileStone : TEXTURE_KEYS.cityBlockSolar;
+    const biomeKeys = EXPEDITION_BIOME_KEYS[exp.mapId];
+    const hasDedicatedFloor = biomeKeys && this.scene.textures.exists(biomeKeys.tile);
+    const stoneKey = hasDedicatedFloor
+      ? biomeKeys.tile
+      : this.scene.textures.exists(EXP_TEX.tileStone)
+        ? EXP_TEX.tileStone
+        : TEXTURE_KEYS.cityBlockSolar;
     const groundStone = this.scene.add
       .tileSprite(w / 2, h / 2, fullW, h, stoneKey)
-      .setDepth(0)
-      .setTint(exp.palette.floorTint);
+      .setDepth(0);
+    // Dedicated biome tiles carry their own rich hand-painted palette; only tint fallback stone
+    if (!hasDedicatedFloor || exp.mapId === 'goiania') {
+      groundStone.setTint(exp.palette.floorTint);
+    }
     this.objects.push(groundStone);
 
     // 2. Soft grassy canyon borders & sunlit courtyard garden trails
@@ -127,6 +136,8 @@ export class TerrainSystem {
     this.objects.push(pathGfx);
 
     // 3. Dynamic 2.5D Horizontal Cliff Walls separating consecutive terraces (1->2, 2->3, 3->4)
+    const hasDedicatedCliff = biomeKeys && this.scene.textures.exists(biomeKeys.cliff);
+    const cliffKey = hasDedicatedCliff ? biomeKeys.cliff : EXP_TEX.cliff;
     for (let i = 0; i < exp.tiers.length - 1; i++) {
       const lower = exp.tiers[i];
       const upper = exp.tiers[i + 1];
@@ -136,9 +147,11 @@ export class TerrainSystem {
         .rectangle(w / 2, yTop + cliffH + 12, fullW, 36, 0x051410, 0.46)
         .setDepth(3);
       const cliff = this.scene.add
-        .tileSprite(w / 2, yTop + cliffH / 2, fullW, cliffH, EXP_TEX.cliff)
-        .setDepth(4)
-        .setTint(exp.palette.cliffTint);
+        .tileSprite(w / 2, yTop + cliffH / 2, fullW, cliffH, cliffKey)
+        .setDepth(4);
+      if (!hasDedicatedCliff || exp.mapId === 'goiania') {
+        cliff.setTint(exp.palette.cliffTint);
+      }
       this.objects.push(shadow, cliff);
     }
 

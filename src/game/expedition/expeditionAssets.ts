@@ -1,18 +1,51 @@
 import Phaser from 'phaser';
-import type { MapArtFile } from '../../data/maps';
+import type { MapArtFile, MapId } from '../../data/maps';
 import { assetUrl } from '../../services/assetUrl';
 
 export const EXP_TEX = {
   cliff: 'exp_cliff_terrace',
+  cliffRiver: 'exp_cliff_river',
+  cliffFire: 'exp_cliff_fire',
+  cliffCongress: 'exp_cliff_congress',
   ladder: 'exp_ladder_wood',
   node: 'exp_node_bloom',
   camp: 'exp_camp_beacon',
   tileStone: 'exp_tile_stone',
+  tileRiver: 'exp_tile_river',
+  tileFire: 'exp_tile_fire',
+  tileCongress: 'exp_tile_congress',
   iconLadderUp: 'exp_icon_ladder_up',
   iconLock: 'exp_icon_lock',
   iconShard: 'exp_icon_shard',
   iconGearBag: 'exp_icon_gear_bag',
 } as const;
+
+export const EXPEDITION_BIOME_KEYS: Record<MapId, { tile: string; cliff: string; hasDedicatedArt: boolean }> = {
+  goiania: { tile: EXP_TEX.tileStone, cliff: EXP_TEX.cliff, hasDedicatedArt: true },
+  river: { tile: EXP_TEX.tileRiver, cliff: EXP_TEX.cliffRiver, hasDedicatedArt: true },
+  fire: { tile: EXP_TEX.tileFire, cliff: EXP_TEX.cliffFire, hasDedicatedArt: true },
+  congress: { tile: EXP_TEX.tileCongress, cliff: EXP_TEX.cliffCongress, hasDedicatedArt: true },
+};
+
+const BIOME_ART_FILES: Record<MapId, MapArtFile[]> = {
+  goiania: [],
+  river: [
+    { key: EXP_TEX.tileRiver, path: assetUrl('/assets/expedition/tile_terrace_river.webp') },
+    { key: EXP_TEX.cliffRiver, path: assetUrl('/assets/expedition/cliff_terrace_river.webp') },
+  ],
+  fire: [
+    { key: EXP_TEX.tileFire, path: assetUrl('/assets/expedition/tile_terrace_fire.webp') },
+    { key: EXP_TEX.cliffFire, path: assetUrl('/assets/expedition/cliff_terrace_fire.webp') },
+  ],
+  congress: [
+    { key: EXP_TEX.tileCongress, path: assetUrl('/assets/expedition/tile_terrace_congress.webp') },
+    { key: EXP_TEX.cliffCongress, path: assetUrl('/assets/expedition/cliff_terrace_congress.webp') },
+  ],
+};
+
+export function getExpeditionBiomeArt(mapId: MapId): MapArtFile[] {
+  return BIOME_ART_FILES[mapId] ?? [];
+}
 
 export const EXPEDITION_SHARED_ART: MapArtFile[] = [
   { key: EXP_TEX.cliff, path: assetUrl('/assets/expedition/cliff_terrace_stone.webp') },

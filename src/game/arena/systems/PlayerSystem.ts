@@ -324,10 +324,17 @@ export class PlayerSystem {
       }
     }
 
-    const strideBob = speedMag > 24 ? Math.sin(this.s.stridePhase) * 0.032 : Math.sin(this.s.timeSurvivedSec * 3.4) * 0.014;
+    const isRunning = speedMag > 24 && this.s.dashTimerMs <= 0;
+    const isSkinned2Frame = !use4FrameWalk;
+    const strideWave = Math.sin(this.s.stridePhase);
+    const runBobAmp = isSkinned2Frame ? 0.055 : 0.036;
+    const runHopAmp = isSkinned2Frame ? 0.06 : 0.045;
+    const runTiltAmp = isSkinned2Frame ? 0.052 : 0.038;
+    const strideBob = isRunning ? strideWave * runBobAmp : Math.sin(this.s.timeSurvivedSec * 3.4) * 0.014;
     this.s.player.scaleX = Phaser.Math.Linear(this.s.player.scaleX, this.s.playerBaseScale * (1 - strideBob), 0.22);
     this.s.player.scaleY = Phaser.Math.Linear(this.s.player.scaleY, this.s.playerBaseScale * (1 + strideBob), 0.22);
-    this.s.player.rotation = speedMag > 24 && this.s.dashTimerMs <= 0 ? Math.sin(this.s.stridePhase) * 0.035 : 0;
+    this.s.player.setOrigin(0.5, isRunning ? 0.78 + Math.abs(strideWave) * runHopAmp : 0.78);
+    this.s.player.rotation = isRunning ? strideWave * runTiltAmp : 0;
     this.s.player.setDepth(10 + this.s.player.y / 400);
     this.s.player.setAlpha(this.s.invulnMs > 0 && Math.floor(this.s.invulnMs / 60) % 2 === 0 ? 0.45 : 1);
     this.s.playerShadow.setPosition(this.s.player.x, this.s.player.y + 16);

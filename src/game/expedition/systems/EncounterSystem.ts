@@ -213,9 +213,15 @@ export class EncounterSystem {
     if (opts.baseTint !== null) sprite.setTint(opts.baseTint);
 
     const baseAnim = KIND_ANIM[opts.kind];
+    const walk4fAnim = baseAnim.replace(/_(run|walk|hover)$/, '_walk_4f');
     const skinnedAnim = skinAnimKey(tex, baseAnim);
-    if (this.scene.anims.exists(skinnedAnim)) sprite.play(skinnedAnim);
-    else if (this.scene.anims.exists(baseAnim)) sprite.play(baseAnim);
+    if (this.scene.anims.exists(skinnedAnim)) {
+      sprite.play(skinnedAnim);
+    } else if (walk4fAnim !== baseAnim && this.scene.anims.exists(walk4fAnim)) {
+      sprite.play(walk4fAnim);
+    } else if (this.scene.anims.exists(baseAnim)) {
+      sprite.play(baseAnim);
+    }
 
     const barW = opts.isLieutenant ? 96 : opts.isElite ? 68 : 52;
     const barY = opts.y - (opts.isLieutenant ? 118 : opts.isElite ? 96 : 80);

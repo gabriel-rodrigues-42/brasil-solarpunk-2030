@@ -23,7 +23,7 @@ import { computePortraitZoom, safeCameraShake } from '../shared/camera';
 import { SharedInputController } from '../shared/joystick';
 import { SharedFxPool } from '../shared/fxPool';
 import { SerializedAssetQueue, applyHeroCosmeticSheet, ensureMapAssetsLoaded } from '../shared/mapLoader';
-import { EXPEDITION_SHARED_ART, ensureExpeditionFallbackTextures } from '../expedition/expeditionAssets';
+import { EXPEDITION_SHARED_ART, ensureExpeditionFallbackTextures, getExpeditionBiomeArt } from '../expedition/expeditionAssets';
 import { TerrainSystem } from '../expedition/systems/TerrainSystem';
 import { LadderSystem } from '../expedition/systems/LadderSystem';
 import { EncounterSystem, type EncounterCallbacks, type ExpeditionEnemy } from '../expedition/systems/EncounterSystem';
@@ -126,6 +126,8 @@ export class ExpeditionScene extends Phaser.Scene {
   private tierTotalMobs: Record<ExpeditionTierIndex, number> = { 1: 7, 2: 8, 3: 8, 4: 4 };
   private communityState = { restorationPct: 52, activeBuilders: 18, source: 'offline' as 'live' | 'offline' };
   private victoryDelayTimer: Phaser.Time.TimerEvent | null = null;
+  private victoryLootStage: 'none' | 'wait_vacuum' | 'vacuuming' | 'celebrate' = 'none';
+  private victoryStageMs = 0;
 
   constructor() {
     super({ key: 'ExpeditionScene' });
@@ -293,8 +295,8 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.stats = computeExpeditionStats(this.equippedGear, this.ownedGear, this.heroLevel);
 
-    // Load expedition sprites + full map art (including all 5 enemies & lieutenant boss sheet)
-    this.assetQueue.enqueue(EXPEDITION_SHARED_ART, () => {
+    // Load expedition sprites + bespoke biome floor/cliff + full map art (all 5 enemies & lieutenant boss)
+    this.assetQueue.enqueue([...EXPEDITION_SHARED_ART, ...getExpeditionBiomeArt(cfg.mapId)], () => {
       ensureExpeditionFallbackTextures(this);
       ensureMapAssetsLoaded(this, this.assetQueue, this.mapDef, true, () => {
         this.beginChapter();
@@ -357,6 +359,8 @@ export class ExpeditionScene extends Phaser.Scene {
     this.paused = false;
     this.completed = false;
     this.defeated = false;
+    this.victoryLootStage = 'none';
+    this.victoryStageMs = 0;
 
     this.applyHeroOutfit();
     this.player.setPosition(this.px, this.py).setVisible(true).setAlpha(1).setScale(this.playerBaseScale).setRotation(0);
@@ -615,18 +619,20 @@ export class ExpeditionScene extends Phaser.Scene {
               soundEngine.playLawPassed();
             }
           } else {
-            // Tier 4 Summit & Lieutenant cleared -> Chapter Victory!
+            // Tier 4 Summit & Lieutenant cleared -> Dramatic Boss Loot Vacuum before Victory modal!
             this.completed = true;
+            this.slowMoMs = 260;
+            this.victoryLootStage = 'wait_vacuum';
+            this.victoryStageMs = 450;
             this.showBanner(
               this.lang === 'pt'
-                ? 'EXPEDIÇÃO CONCLUÍDA! Ato II (Mandato) liberado!'
-                : 'EXPEDITION COMPLETE! Act II (Mandate) unlocked!',
+                ? 'EXPEDIÇÃO CONCLUÍDA! Recolhendo espólios...'
+                : 'EXPEDITION COMPLETE! Collecting spoils...',
             );
+            this.fx.spawnRing(enemy.x, enemy.y, 165, 0xfacc15, 480);
+            this.fx.spawnSparks(enemy.x, enemy.y - 12, 0xfde047, 24, 240);
             soundEngine.playLawPassed();
             haptics.trigger('law');
-            this.victoryDelayTimer = this.time.delayedCall(1550, () => {
-              this.finishExpedition(true);
-            });
           }
         }
         this.emitHud();
@@ -1033,6 +1039,40 @@ export class ExpeditionScene extends Phaser.Scene {
     });
 
     this.fx.update(dtSec, dtMs);
+
+    // Dramatic post-boss Loot Vacuum state machine: guarantees every dropped chest/pillar flies into Gabriel BEFORE Victory modal opens!
+    if (this.victoryLootStage !== 'none') {
+      this.victoryStageMs -= rawDtMs;
+      if (this.victoryLootStage === 'wait_vacuum' && this.victoryStageMs <= 0) {
+        this.loot.startVacuumAll();
+        this.fx.spawnRing(this.px, this.py, 150, 0xfacc15, 380);
+        this.victoryLootStage = 'vacuuming';
+        this.victoryStageMs = 2400;
+      } else if (
+        this.victoryLootStage === 'vacuuming' &&
+        (this.loot.pendingCount === 0 || this.victoryStageMs <= 0)
+      ) {
+        this.player.play(this.playerAnim('gabriel_victory'), true);
+        this.fx.spawnRing(this.px, this.py, 130, 0x34d399, 460);
+        this.fx.spawnSparks(this.px, this.py - 12, 0xfde047, 18, 200);
+        this.fx.spawnText(
+          this.px,
+          this.py - 72,
+          this.lang === 'pt' ? 'TESOUROS COLETADOS!' : 'SPOILS COLLECTED!',
+          '#fde047',
+          20,
+          -34,
+          950,
+        );
+        soundEngine.playGratitudeBurst();
+        this.victoryLootStage = 'celebrate';
+        this.victoryStageMs = 950;
+      } else if (this.victoryLootStage === 'celebrate' && this.victoryStageMs <= 0) {
+        this.victoryLootStage = 'none';
+        this.finishExpedition(true);
+        return;
+      }
+    }
 
     // Throttled HUD broadcast (~10 Hz)
     this.hudTimerMs += rawDtMs;

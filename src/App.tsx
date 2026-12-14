@@ -421,6 +421,7 @@ export function App() {
         setVictorySummary(vic);
         // Clearing a map unlocks the next one, saves hard-mode crowns (best), and awards clear medals.
         const earnedCrowns = vic.activePacts.length;
+        const nextMap = getMap(vic.mapId).nextMap;
         updateProfile((prev) => {
           const first = !prev.clearedMaps.includes(vic.mapId);
           const clearedMaps = first ? [...prev.clearedMaps, vic.mapId] : prev.clearedMaps;
@@ -436,6 +437,20 @@ export function App() {
             mapCrowns,
           };
         });
+        if (nextMap) {
+          const nextClearedMaps =
+            devClearedMaps ??
+            (profileRef.current.clearedMaps.includes(vic.mapId)
+              ? profileRef.current.clearedMaps
+              : [...profileRef.current.clearedMaps, vic.mapId]);
+          const nextArenaUnlocked =
+            isBotOrDevMap ||
+            isArenaUnlocked(nextMap, {
+              clearedMaps: nextClearedMaps,
+              clearedExpeditions: profileRef.current.clearedExpeditions,
+            });
+          if (!nextArenaUnlocked) setSelectedAct('expedition');
+        }
         evaluateClearAndEndMedals(vic, true);
       }),
       gameBus.on('run:gameover', (runSummary) => {
@@ -484,7 +499,7 @@ export function App() {
       }),
     ];
     return () => unsubs.forEach((u) => u());
-  }, [evaluateClearAndEndMedals, grantMedal, updateProfile]);
+  }, [devClearedMaps, evaluateClearAndEndMedals, grantMedal, isBotOrDevMap, updateProfile]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -557,7 +572,7 @@ export function App() {
     }
   };
 
-  const startRun = () => {
+  const startRun = (overrideMapId?: MapId) => {
     activeRunModeRef.current = 'campaign';
     soundEngine.unlock();
     soundEngine.playUiClick();
@@ -575,15 +590,16 @@ export function App() {
     setActiveGameMode('arena');
     setScreen('playing');
     const curProfile = profileRef.current;
+    const clearedForRun = devClearedMaps ?? curProfile.clearedMaps;
     // Dev/bot only: `?map=<id>` plays any map regardless of unlocks.
-    const map = getMap(resolveTargetMapId(curProfile.selectedMap));
+    const map = getMap(overrideMapId ?? resolveTargetMapId(curProfile.selectedMap));
     const isMap1 = map.id === 'goiania';
-    const activePacts = effectiveClearedMaps.includes(map.id)
+    const activePacts = clearedForRun.includes(map.id)
       ? curProfile.selectedPactsByMap[map.id] ?? []
       : [];
     const startConfig: StartRunConfig = {
       mapId: map.id,
-      clearedMaps: effectiveClearedMaps,
+      clearedMaps: clearedForRun,
       cosmetic: curProfile.equippedCosmetic,
       lang: curProfile.lang,
       // Map 1 hosts the "city of the day"; later maps have their own city.
@@ -593,8 +609,8 @@ export function App() {
       reduceShake: curProfile.reduceShake,
       autoUpgrade: curProfile.autoUpgrade,
       metaLevels: curProfile.metaLevels,
-      freeMandate: curProfile.freeMandate && effectiveClearedMaps.includes('congress'),
-      startingWeapon: effectiveStarter,
+      freeMandate: curProfile.freeMandate && clearedForRun.includes('congress'),
+      startingWeapon: resolveStarterWeapon(curProfile.selectedStarter, clearedForRun),
       activePacts,
       earnedMedals: [...earnedMedalsRef.current],
       gearPerks: computeArenaGearPerks(curProfile.equippedGear, curProfile.ownedGear),
@@ -604,6 +620,26 @@ export function App() {
     } else {
       pendingStartConfigRef.current = startConfig;
       ensureGame(map.id, 'arena');
+    }
+  };
+
+  /** Seamless 8-Act Campaign launcher: enters Act I Expedition first if Arena isn't unlocked on target map yet. */
+  const startSelectedCampaignMap = (mapIdOverride?: MapId) => {
+    const curProfile = profileRef.current;
+    const targetMapId = mapIdOverride ?? resolveTargetMapId(curProfile.selectedMap);
+    const effectiveCleared = devClearedMaps ?? curProfile.clearedMaps;
+    const arenaReady =
+      isBotOrDevMap ||
+      isArenaUnlocked(targetMapId, {
+        clearedMaps: effectiveCleared,
+        clearedExpeditions: curProfile.clearedExpeditions,
+      });
+    if (!arenaReady) {
+      setSelectedAct('expedition');
+      startExpedition(targetMapId);
+    } else {
+      setSelectedAct('arena');
+      startRun(mapIdOverride);
     }
   };
 
@@ -674,10 +710,10 @@ export function App() {
       dailyNicknameSeed: ((p.dailyNicknameSeed ?? 0) + 1) % 1_000_000,
     }));
   };
-  // The victory card's "Next map" button: once the finished run lands on the summary, start the next map.
+  // The victory card's "Next map" button: once the finished run lands on the summary, start the next map (Act I first if needed).
   const [autoStart, setAutoStart] = useState(0);
   useEffect(() => {
-    if (autoStart > 0) startRun();
+    if (autoStart > 0) startSelectedCampaignMap();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart]);
 
@@ -901,7 +937,7 @@ export function App() {
           onToggleHaptics={toggleHaptics}
           onToggleAutoUpgrade={toggleAutoUpgrade}
           onToggleFreeMandate={toggleFreeMandate}
-          onPlay={startRun}
+          onPlay={() => startRun()}
           onPlayExpedition={() => startExpedition()}
           selectedAct={selectedAct}
           arenaUnlocked={currentMapArenaUnlocked}
@@ -1001,10 +1037,11 @@ export function App() {
           lang={profile.lang}
           summary={expeditionSummary}
           onLaunchActTwo={() => {
+            const mId = expeditionSummary.mapId;
             setExpeditionSummary(null);
-            updateProfile((prev) => ({ ...prev, selectedMap: expeditionSummary.mapId }));
+            updateProfile((prev) => ({ ...prev, selectedMap: mId }));
             setSelectedAct('arena');
-            startRun();
+            startRun(mId);
           }}
           onOpenGear={() => {
             haptics.trigger('tap');
@@ -1156,6 +1193,12 @@ export function App() {
                 const next = getMap(victorySummary.mapId).nextMap;
                 if (!next) return null;
                 const n = getMap(next);
+                const nextLaunchesExpedition =
+                  !isBotOrDevMap &&
+                  !isArenaUnlocked(next, {
+                    clearedMaps: effectiveClearedMaps,
+                    clearedExpeditions: profile.clearedExpeditions,
+                  });
                 return (
                   <button
                     type="button"
@@ -1168,7 +1211,13 @@ export function App() {
                     className="relative w-full rounded-2xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-4 py-3 text-left cursor-pointer animate-cta-pulse"
                   >
                     <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a]">
-                      {profile.lang === 'pt' ? `Próximo: Mapa ${n.order}` : `Next: Map ${n.order}`}
+                      {nextLaunchesExpedition
+                        ? profile.lang === 'pt'
+                          ? `Próximo: Mapa ${n.order} • Ato I (Expedição)`
+                          : `Next: Map ${n.order} • Act I (Expedition)`
+                        : profile.lang === 'pt'
+                          ? `Próximo: Mapa ${n.order}`
+                          : `Next: Map ${n.order}`}
                     </div>
                     <div className="font-display text-xl text-white inline-flex items-center gap-2">
                       {n.mandate[profile.lang]} • {n.cityName}
@@ -1289,13 +1338,32 @@ export function App() {
           previousBestScore={prevBestBeforeRun}
           realDeedsCount={profile.realGoodDeeds.length}
           onSavePlayerName={(name) => updateProfile((p) => ({ ...p, playerName: name }))}
-          onPlayAgain={() => (summary.isDaily ? startDailyRun() : startRun())}
+          onPlayAgain={() => (summary.isDaily ? startDailyRun() : startSelectedCampaignMap())}
+          nextIsExpedition={
+            !summary.isDaily &&
+            !isBotOrDevMap &&
+            !isArenaUnlocked(profile.selectedMap, {
+              clearedMaps: effectiveClearedMaps,
+              clearedExpeditions: profile.clearedExpeditions,
+            })
+          }
           nextMapLabel={(() => {
             if (summary.isDaily) {
               const m = getMap(dailyChallenge.mapId);
               return `${profile.lang === 'pt' ? 'Desafio do Dia' : 'Daily Challenge'} • ${m.cityName} (5:00)`;
             }
             const m = getMap(profile.selectedMap);
+            const nextIsExpedition =
+              !isBotOrDevMap &&
+              !isArenaUnlocked(m.id, {
+                clearedMaps: effectiveClearedMaps,
+                clearedExpeditions: profile.clearedExpeditions,
+              });
+            if (nextIsExpedition) {
+              return profile.lang === 'pt'
+                ? `Mapa ${m.order} • Ato I: Expedição`
+                : `Map ${m.order} • Act I: Expedition`;
+            }
             return `${profile.lang === 'pt' ? 'Mapa' : 'Map'} ${m.order} • ${m.mandate[profile.lang]}`;
           })()}
           dailyResolution={dailyResolution}

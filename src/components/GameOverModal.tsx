@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { ComicModal } from './ComicModal';
-import { Download, RotateCcw, Home, Share2, Trophy, Check, Sparkles, Calendar, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Download, RotateCcw, Home, Share2, Trophy, Check, Sparkles, Calendar, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
 import type { RunSummary } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { leaderboardService, type LeaderboardEntry } from '../services/leaderboard';
@@ -34,6 +34,8 @@ interface GameOverModalProps {
   onBackToTitle: () => void;
   /** The map "Play again" will start (it can differ from the one just played after a clear). */
   nextMapLabel: string;
+  /** True when the primary CTA advances to a newly unlocked map's Act I Expedition. */
+  nextIsExpedition?: boolean;
   /** Daily Challenge resolution & nickname controls when summary.isDaily is true (v6.6). */
   dailyResolution?: DailyRunResolution | null;
   dailyNicknameSeed?: number;
@@ -51,6 +53,7 @@ export function GameOverModal({
   onOpenCivicHub,
   onBackToTitle,
   nextMapLabel,
+  nextIsExpedition = false,
   dailyResolution = null,
   dailyNicknameSeed = 0,
   onRerollDailyNickname,
@@ -519,14 +522,22 @@ export function GameOverModal({
           onClick={onPlayAgain}
           className="flex-1 comic-btn-gold inline-flex items-center justify-center gap-2 rounded-2xl py-3 font-display text-lg cursor-pointer"
         >
-          <RotateCcw className="w-5 h-5 shrink-0" />
+          {!isDaily && nextIsExpedition ? (
+            <ArrowRight className="w-5 h-5 shrink-0" />
+          ) : (
+            <RotateCcw className="w-5 h-5 shrink-0" />
+          )}
           <span className="flex flex-col items-start leading-tight min-w-0">
             <span>
               {isDaily
                 ? lang === 'pt'
                   ? 'Treinar Novamente'
                   : 'Practice Again'
-                : tText(UI_STRINGS.playAgain, lang)}
+                : nextIsExpedition
+                  ? lang === 'pt'
+                    ? 'Nova Jornada'
+                    : 'Next Chapter'
+                  : tText(UI_STRINGS.playAgain, lang)}
             </span>
             <span className="text-[11px] font-black opacity-75 truncate max-w-full">{nextMapLabel}</span>
           </span>
