@@ -41,6 +41,14 @@
   padding-bottom: max(1.45rem, calc(env(safe-area-inset-bottom) + 0.9rem));
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* ===== BRAZILIAN COMIC-SOLARPUNK DESIGN SYSTEM (v4.0) ===== */
 
 /* Sunlit Warm Ivory Graphic-Novel Panel with subtle halftone paper grain & chunky ink border */
