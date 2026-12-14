@@ -91,13 +91,20 @@ export function ChoiceModal({
             className={isFour ? 'w-12 h-12 sm:w-20 sm:h-20 lg:w-24 lg:h-24' : 'w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24'}
           />
           <div className="flex-1 min-w-0">
-            <div
-              className={`${
-                isLaw ? 'comic-ribbon-emerald' : 'comic-ribbon-gold'
-              } rounded-xl px-3 sm:px-3.5 py-0.5 text-xs sm:text-sm lg:text-base font-display tracking-wider uppercase`}
-            >
-              <span>
-                {isLaw ? tText(UI_STRINGS.passLawTitle, lang) : tText(UI_STRINGS.levelUpTitle, lang)}
+            <div className="flex items-center justify-between gap-2">
+              <div
+                className={`${
+                  isLaw ? 'comic-ribbon-emerald' : 'comic-ribbon-gold'
+                } rounded-xl px-3 sm:px-3.5 py-0.5 text-xs sm:text-sm lg:text-base font-display tracking-wider uppercase truncate`}
+              >
+                <span>
+                  {isLaw ? tText(UI_STRINGS.passLawTitle, lang) : tText(UI_STRINGS.levelUpTitle, lang)}
+                </span>
+              </div>
+              {/* Gratitude coin badge moved cleanly to top-right so footer buttons fit in one row */}
+              <span className="comic-stat-box shrink-0 inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs lg:text-sm font-black">
+                <GratitudeCrestIcon className="w-4 h-4 lg:w-5 lg:h-5" />
+                <span className="tabular-nums">{choice.gratitude}</span>
               </span>
             </div>
             <div
@@ -432,30 +439,26 @@ export function ChoiceModal({
         )}
       </div>
 
-      {/* Reroll Comic Footer */}
-      <div className="shrink-0 px-4 sm:px-6 py-3 bg-[#efe0bb] border-t-[3px] border-[#0d261e] flex flex-wrap items-center justify-between gap-2">
-        <span className="comic-stat-box inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs lg:text-sm font-black">
-          <GratitudeCrestIcon className="w-4 h-4 lg:w-5 lg:h-5" />
-          <span className="tabular-nums">{choice.gratitude}</span>
-        </span>
+      {/* Reroll Comic Footer — single clean row: Reroll on left, Auto on right */}
+      <div className="shrink-0 px-3 sm:px-6 py-3 bg-[#efe0bb] border-t-[3px] border-[#0d261e] flex flex-nowrap items-center justify-between gap-2">
         <button
           type="button"
           disabled={!choice.canReroll}
           onClick={onReroll}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs lg:text-sm font-display ${
-choice.canReroll ? 'comic-btn-cream cursor-pointer' : 'comic-btn-disabled'
+          className={`flex-1 sm:flex-initial min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-4 py-1.5 text-[11px] sm:text-sm font-display whitespace-nowrap ${
+            choice.canReroll ? 'comic-btn-cream cursor-pointer' : 'comic-btn-disabled'
           }`}
         >
-          <RefreshCw className="w-4 h-4" />
-          <span>{lang === 'pt' ? 'Sortear novamente' : 'Reroll'}</span>
+          <RefreshCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">{lang === 'pt' ? 'Sortear novamente' : 'Reroll'}</span>
           <KeyCap>R</KeyCap>
           {isFreeReroll ? (
-            <span className="inline-flex items-center rounded-md bg-emerald-200 border border-[#0d261e] px-1.5 py-0.5 text-[11px] font-black text-emerald-950 leading-none">
+            <span className="inline-flex items-center rounded-md bg-emerald-200 border border-[#0d261e] px-1.5 py-0.5 text-[10px] sm:text-[11px] font-black text-emerald-950 leading-none shrink-0">
               {lang === 'pt' ? 'Grátis' : 'Free'}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-0.5 font-black text-amber-800">
-              <GratitudeCrestIcon className="w-4 h-4" />
+            <span className="inline-flex items-center gap-0.5 font-black text-amber-800 shrink-0">
+              <GratitudeCrestIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               {choice.rerollCost}
             </span>
           )}
@@ -465,10 +468,10 @@ choice.canReroll ? 'comic-btn-cream cursor-pointer' : 'comic-btn-disabled'
             type="button"
             onClick={onAutoFromNow}
             title={lang === 'pt' ? 'Escolhe sozinho daqui pra frente (pode desligar no menu de pausa)' : 'Picks for you from now on (turn it off in the pause menu)'}
-            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs lg:text-sm font-display comic-btn-cream cursor-pointer"
+            className="flex-1 sm:flex-initial min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-4 py-1.5 text-[11px] sm:text-sm font-display comic-btn-cream cursor-pointer whitespace-nowrap"
           >
-            <Sparkles className="w-4 h-4 text-amber-600" />
-            <span>{lang === 'pt' ? 'Auto daqui pra frente' : 'Auto from now on'}</span>
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 shrink-0" />
+            <span className="truncate">{lang === 'pt' ? 'Auto daqui pra frente' : 'Auto from now on'}</span>
           </button>
         )}
       </div>
