@@ -30,7 +30,6 @@ import { EncounterSystem, type EncounterCallbacks, type ExpeditionEnemy } from '
 import { CombatSystem } from '../expedition/systems/CombatSystem';
 import { GatheringSystem } from '../expedition/systems/GatheringSystem';
 import { LootSystem } from '../expedition/systems/LootSystem';
-import { PresenceSystem } from '../expedition/systems/PresenceSystem';
 import type {
   ExpeditionHudSnapshot,
   ExpeditionLootToast,
@@ -56,7 +55,6 @@ export class ExpeditionScene extends Phaser.Scene {
   private combat!: CombatSystem;
   private gathering!: GatheringSystem;
   private loot!: LootSystem;
-  private presence!: PresenceSystem;
 
   private unsubs: (() => void)[] = [];
   private resizeHandler?: () => void;
@@ -99,6 +97,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private dashDirY = -1;
   private dashOleAwarded = false;
   private invulnMs = 0;
+  private dazzleMs = 0;
   private castPoseMs = 0;
   private hitStopMs = 0;
   private slowMoMs = 0;
@@ -141,7 +140,6 @@ export class ExpeditionScene extends Phaser.Scene {
     this.combat = new CombatSystem();
     this.gathering = new GatheringSystem(this);
     this.loot = new LootSystem(this);
-    this.presence = new PresenceSystem(this);
 
     this.inputCtrl = new SharedInputController(this, () => this.running && !this.paused && !this.completed && !this.defeated);
 
@@ -309,7 +307,6 @@ export class ExpeditionScene extends Phaser.Scene {
     this.encounters.build(this.expDef, this.mapDef, this.lang);
     this.gathering.build(this.expDef, this.lang);
     this.loot.clear();
-    this.presence.clear();
 
     this.tierTotalMobs = {
       1: this.encounters.countAliveInTier(1),
@@ -341,6 +338,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.dashTimerMs = 0;
     this.dashCdMs = 0;
     this.invulnMs = 800;
+    this.dazzleMs = 0;
     this.castPoseMs = 0;
     this.hitStopMs = 0;
     this.slowMoMs = 0;
@@ -360,7 +358,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.showBanner(`${this.expDef.title[this.lang]} — ${this.expDef.tiers[0].name[this.lang]}`);
     this.emitHud();
 
-    // Fetch Async MMO community state + fellow builder ghosts
+    // Fetch Async MMO community restoration state (shown in top 🌐 pill; no camp clone NPCs)
     void fetchWorldCommunityState(this.expDef.mapId).then((state) => {
       if (!this.running || this.expDef.mapId !== state.mapId) return;
       this.communityState = {
@@ -368,7 +366,6 @@ export class ExpeditionScene extends Phaser.Scene {
         activeBuilders: state.activeBuilders,
         source: state.source,
       };
-      this.presence.setGhosts(state.ghosts, this.lang);
       this.emitHud();
     });
 
@@ -504,11 +501,25 @@ export class ExpeditionScene extends Phaser.Scene {
 
   private makeEncounterCallbacks(): EncounterCallbacks {
     return {
-      onPlayerHit: (rawDmg, _srcPt, _srcEn) => {
+      onPlayerHit: (rawDmg, _srcPt, _srcEn, dazzleMs) => {
         if (this.invulnMs > 0 || this.completed || this.defeated) return;
         const dmg = Math.max(1, rawDmg - this.stats.armor);
         this.hp = Math.max(0, this.hp - dmg);
         this.invulnMs = 620;
+        if (dazzleMs && dazzleMs > 0) {
+          this.dazzleMs = Math.max(this.dazzleMs, dazzleMs);
+          this.fx.spawnRing(this.px, this.py, 72, 0xf5d0fe, 280);
+          this.fx.spawnSparks(this.px, this.py - 12, 0xe879f9, 10, 150);
+          this.fx.spawnText(
+            this.px,
+            this.py - 68,
+            this.lang === 'pt' ? 'OFUSCADO!' : 'DAZZLED!',
+            '#f0abfc',
+            16,
+            -38,
+            780,
+          );
+        }
         if (!this.reduceShake) this.hitStopMs = Math.max(this.hitStopMs, 28);
         safeCameraShake(this, 160, 0.008, this.reduceShake);
         soundEngine.playPlayerHurt();
@@ -622,6 +633,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.hp = this.maxHp;
     this.flaskCharges = EXP_FLASK_MAX_CHARGES;
     this.flaskCdMs = 0;
+    this.dazzleMs = 0;
     this.invulnMs = 1500;
     this.player.setPosition(this.px, this.py);
     this.fx.spawnRing(this.px, this.py, 110, 0x34d399, 450);
@@ -704,6 +716,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (!this.completed) this.timeSec += dtSec;
 
     if (this.invulnMs > 0) this.invulnMs = Math.max(0, this.invulnMs - dtMs);
+    if (this.dazzleMs > 0) this.dazzleMs = Math.max(0, this.dazzleMs - dtMs);
     if (this.dashCdMs > 0) this.dashCdMs = Math.max(0, this.dashCdMs - dtMs);
     if (this.flaskCdMs > 0) this.flaskCdMs = Math.max(0, this.flaskCdMs - dtMs);
     if (this.castPoseMs > 0) this.castPoseMs = Math.max(0, this.castPoseMs - dtMs);
@@ -784,7 +797,8 @@ export class ExpeditionScene extends Phaser.Scene {
       if (!this.completed && this.ladders.tryStartClimb(this.px, this.py, this.currentTier, move.y)) {
         soundEngine.playDash();
       } else {
-        const baseSpeed = 230 * (1 + this.stats.speedPct / 100);
+        const dazzleMult = this.dazzleMs > 0 ? 0.7 : 1;
+        const baseSpeed = 230 * (1 + this.stats.speedPct / 100) * dazzleMult;
         if (this.dashTimerMs > 0) {
           this.dashTimerMs = Math.max(0, this.dashTimerMs - dtMs);
           this.vx = this.dashDirX * 560;
@@ -891,7 +905,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.playerAura.clear();
     const rMeta = RARITY_META[this.stats.highestRarity];
-    this.playerAura.lineStyle(2.5, rMeta.hex, 0.52);
+    this.playerAura.lineStyle(2.5, this.dazzleMs > 0 ? 0xe879f9 : rMeta.hex, this.dazzleMs > 0 ? 0.85 : 0.52);
     this.playerAura.strokeEllipse(this.px, this.py + 20, 52, 24);
     if (this.combat.hasTargetInRange(this.currentTier, this.px, this.py, this.encounters)) {
       this.playerAura.lineStyle(1.5, 0x34d399, 0.22);
@@ -925,7 +939,6 @@ export class ExpeditionScene extends Phaser.Scene {
 
     // 2. Update Expedition Systems
     this.terrain.update(dtSec);
-    this.presence.update(dtSec, this.px, this.py);
 
     if (!this.ladders.climb.active && !this.completed) {
       const callbacks = this.makeEncounterCallbacks();
@@ -1140,7 +1153,6 @@ export class ExpeditionScene extends Phaser.Scene {
     this.encounters?.destroy();
     this.gathering?.destroy();
     this.loot?.destroy();
-    this.presence?.destroy();
     this.fx?.destroy();
   }
 }

@@ -25,6 +25,8 @@ export interface ActiveTelegraph {
   sourceEn: string;
   attackerId: number;
   detonated: boolean;
+  color?: number;
+  dazzleMs?: number;
 }
 
 export interface ExpeditionEnemy {
@@ -76,7 +78,7 @@ export interface EnemyProjectile {
 }
 
 export interface EncounterCallbacks {
-  onPlayerHit: (damage: number, sourcePt: string, sourceEn: string) => void;
+  onPlayerHit: (damage: number, sourcePt: string, sourceEn: string, dazzleMs?: number) => void;
   onPlayerOle: () => void;
   onEnemyDied: (enemy: ExpeditionEnemy) => void;
   onBossPhase2?: (enemy: ExpeditionEnemy) => void;
@@ -450,7 +452,14 @@ export class EncounterSystem {
 
       if (e.stunMs <= 0 && !e.activeTelegraph && dist < aggroRange) {
         e.attackCdMs -= dtMs;
-        const desiredDist = e.kind === 'mercenary' || e.kind === 'influencer' ? 210 : e.isLieutenant ? 120 : 88;
+        const desiredDist =
+          e.kind === 'mercenary'
+            ? 210
+            : e.kind === 'influencer'
+              ? 150
+              : e.isLieutenant
+                ? 120
+                : 88;
 
         if (dist > desiredDist) {
           e.x += (dx / Math.max(1, dist)) * e.speed * dtSec;
@@ -567,12 +576,12 @@ export class EncounterSystem {
           }
         }
 
-        callbacks.onTelegraphBurst(t.x, t.y, t.shape === 'ring' ? t.radius : 68, 0xff2a55);
+        callbacks.onTelegraphBurst(t.x, t.y, t.shape === 'ring' ? t.radius : 76, t.color ?? 0xff2a55);
         if (this.isPointInsideTelegraph(px, py, t)) {
           if (isDashing) {
             callbacks.onPlayerOle();
           } else {
-            callbacks.onPlayerHit(t.damage, t.sourcePt, t.sourceEn);
+            callbacks.onPlayerHit(t.damage, t.sourcePt, t.sourceEn, t.dazzleMs);
           }
         }
         this.telegraphs.splice(i, 1);
@@ -614,14 +623,51 @@ export class EncounterSystem {
     callbacks: EncounterCallbacks,
   ): void {
     if (e.kind === 'influencer') {
-      // Pulses a protective shield onto nearby allies in the same terrace
-      e.attackCdMs = 3600;
-      for (const ally of this.enemies) {
-        if (ally.tierIndex === activeTier && ally.hp > 0 && Math.hypot(ally.x - e.x, ally.y - e.y) <= 230) {
+      const nearbyAllies = this.enemies.filter(
+        (ally) =>
+          ally !== e &&
+          ally.tierIndex === activeTier &&
+          ally.hp > 0 &&
+          Math.hypot(ally.x - e.x, ally.y - e.y) <= 230,
+      );
+      const shouldShield = nearbyAllies.length > 0 && e.patternIdx % 2 === 0;
+      e.patternIdx += 1;
+
+      if (shouldShield) {
+        // Pulses a protective shield onto nearby allies in the same terrace
+        e.attackCdMs = 2600;
+        for (const ally of nearbyAllies) {
           ally.shieldedMs = 3200;
         }
+        e.shieldedMs = 2400;
+        callbacks.onTelegraphBurst(e.x, e.y, 175, 0xc084fc);
+        return;
       }
-      callbacks.onTelegraphBurst(e.x, e.y, 175, 0xc084fc);
+
+      // Ring-Light Flash Cone: dazzling magenta-white cone attack that deals damage + brief dazzle slow!
+      if (dist <= 235) {
+        const t: ActiveTelegraph = {
+          shape: 'cone',
+          x: e.x,
+          y: e.y + 4,
+          angle,
+          radius: 195,
+          spread: Math.PI * 0.62,
+          width: 0,
+          elapsedMs: 0,
+          durationMs: 820,
+          damage: Math.max(12, e.damage),
+          sourcePt: e.namePt,
+          sourceEn: e.nameEn,
+          attackerId: e.id,
+          detonated: false,
+          color: 0xd946ef,
+          dazzleMs: 1300,
+        };
+        e.activeTelegraph = t;
+        this.telegraphs.push(t);
+        e.attackCdMs = 2350;
+      }
       return;
     }
 
@@ -801,8 +847,9 @@ export class EncounterSystem {
 
   private drawTelegraph(t: ActiveTelegraph, progress: number): void {
     const g = this.telegraphGfx;
-    const borderColor = 0xff2a55;
-    const fillAlpha = 0.16 + progress * 0.28;
+    const borderColor = t.color ?? 0xff2a55;
+    const isFlash = t.color === 0xd946ef;
+    const fillAlpha = isFlash ? 0.2 + progress * 0.42 : 0.16 + progress * 0.28;
 
     if (t.shape === 'ring') {
       g.fillStyle(borderColor, 0.12);
@@ -826,14 +873,14 @@ export class EncounterSystem {
       g.fillPath();
 
       // Expanding inner fill showing exact detonation timing
-      g.fillStyle(borderColor, fillAlpha);
+      g.fillStyle(isFlash ? 0xf5d0fe : borderColor, fillAlpha);
       g.beginPath();
       g.moveTo(t.x, t.y);
       g.arc(t.x, t.y, t.radius * progress, a0, a1, false);
       g.closePath();
       g.fillPath();
 
-      g.lineStyle(3, borderColor, 0.95);
+      g.lineStyle(3, isFlash ? 0xf5d0fe : borderColor, 0.96);
       g.beginPath();
       g.moveTo(t.x, t.y);
       g.arc(t.x, t.y, t.radius, a0, a1, false);
