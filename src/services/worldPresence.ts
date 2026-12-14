@@ -2,7 +2,7 @@ import type { MapId } from '../data/maps';
 import type { CosmeticId } from '../data/cosmetics';
 import type { GearRarity } from '../data/gear';
 import type { LocalizedText } from '../i18n/translations';
-import type { WorldCommunityState, WorldPresenceGhost } from '../game/expedition/types';
+import type { ExpeditionTierIndex, WorldCommunityState, WorldPresenceGhost } from '../game/expedition/types';
 import { getExpedition } from '../data/expeditions';
 
 export const BUILDER_EMOTES: LocalizedText[] = [
@@ -90,7 +90,7 @@ export interface WorldPresenceUpdate {
   mapId: MapId;
   playerKey: string;
   nicknameSeed: number;
-  tier: 1 | 2 | 3;
+  tier: ExpeditionTierIndex;
   gearRarity: GearRarity;
   cosmetic: CosmeticId;
   emoteId: number;

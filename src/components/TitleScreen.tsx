@@ -300,7 +300,7 @@ export function TitleScreen({
           <Compass className="w-4 h-4 shrink-0" />
           <span className="min-w-0 flex-1">
             <span className="block text-[9px] font-black uppercase tracking-wider leading-none opacity-80">
-              {lang === 'pt' ? 'ARPG • 3 Terraços' : 'ARPG • 3 Terraces'}
+              {lang === 'pt' ? 'ARPG • 4 Terraços' : 'ARPG • 4 Terraces'}
             </span>
             <span className="block text-[11px] sm:text-xs font-black leading-tight truncate">
               {tText(UI_STRINGS.actOneLabel, lang)} {actOneCleared ? '✓' : ''}

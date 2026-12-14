@@ -3,7 +3,7 @@ import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
 import type { ComputedExpeditionStats } from '../../../data/gear';
 import type { SharedFxPool } from '../../shared/fxPool';
-import type { ExpeditionSkillHud, ExpeditionSkillId } from '../types';
+import type { ExpeditionSkillHud, ExpeditionSkillId, ExpeditionTierIndex } from '../types';
 import type { EncounterCallbacks, EncounterSystem, ExpeditionEnemy } from './EncounterSystem';
 
 const SKILL_META: Record<ExpeditionSkillId, { pt: string; en: string; baseCdMs: number }> = {
@@ -60,7 +60,7 @@ export class CombatSystem {
 
   updateAutoBasic(
     dtMs: number,
-    activeTier: 1 | 2 | 3,
+    activeTier: ExpeditionTierIndex,
     px: number,
     py: number,
     stats: ComputedExpeditionStats,
@@ -122,7 +122,7 @@ export class CombatSystem {
 
   triggerSkill(
     skillId: ExpeditionSkillId,
-    activeTier: 1 | 2 | 3,
+    activeTier: ExpeditionTierIndex,
     px: number,
     py: number,
     aimX: number,
@@ -254,7 +254,7 @@ export class CombatSystem {
   }
 
   /** Helper so ExpeditionScene knows if any enemy is close enough to show auto-attack ring. */
-  hasTargetInRange(activeTier: 1 | 2 | 3, px: number, py: number, encounters: EncounterSystem): ExpeditionEnemy | null {
+  hasTargetInRange(activeTier: ExpeditionTierIndex, px: number, py: number, encounters: EncounterSystem): ExpeditionEnemy | null {
     return encounters.findNearestInTier(activeTier, px, py, 165);
   }
 }

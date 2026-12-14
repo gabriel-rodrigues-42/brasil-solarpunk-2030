@@ -63,6 +63,7 @@ type EventMap = {
   'exp:cmd_start': StartExpeditionConfig;
   'exp:cmd_pause': boolean;
   'exp:cmd_dash': void;
+  'exp:cmd_heal': void;
   'exp:cmd_skill': ExpeditionSkillId;
   'exp:cmd_retry_checkpoint': void;
   'exp:cmd_abort': void;

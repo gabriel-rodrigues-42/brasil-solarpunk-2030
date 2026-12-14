@@ -549,12 +549,12 @@ async function handleWorldState(req: Request, url: URL, db: D1Database): Promise
     activeBuilders,
     ghosts: ghostsRes.results.map((r) => ({
       nickname: r.nickname,
-      tier: Math.max(1, Math.min(3, Math.round(r.tier))),
+      tier: Math.max(1, Math.min(4, Math.round(r.tier))),
       gearRarity: VALID_RARITIES.has(r.gear_rarity) ? r.gear_rarity : 'common',
       cosmetic: VALID_COSMETICS.has(r.cosmetic) ? r.cosmetic : 'default',
       emoteId: Math.max(0, Math.min(12, Math.round(r.emote_id))),
-      x: Math.max(90, Math.min(870, Math.round(r.x))),
-      y: Math.max(160, Math.min(2360, Math.round(r.y))),
+      x: Math.max(90, Math.min(1390, Math.round(r.x))),
+      y: Math.max(140, Math.min(4320, Math.round(r.y))),
     })),
   });
 }
@@ -593,12 +593,12 @@ async function handleWorldPresence(req: Request, db: D1Database): Promise<Respon
 
   const nicknameSeed = sanitizeNicknameSeed(body.nicknameSeed ?? 0);
   const nickname = generateDailyNickname(key, nicknameSeed);
-  const tier = isFiniteIntInRange(body.tier, 1, 3) ? Math.round(body.tier) : 1;
+  const tier = isFiniteIntInRange(body.tier, 1, 4) ? Math.round(body.tier) : 1;
   const gearRarity = VALID_RARITIES.has(str(body.gearRarity, 16)) ? str(body.gearRarity, 16) : 'common';
   const cosmetic = VALID_COSMETICS.has(str(body.cosmetic, 24)) ? str(body.cosmetic, 24) : 'default';
   const emoteId = isFiniteIntInRange(body.emoteId, 0, 12) ? Math.round(body.emoteId) : 0;
-  const x = isFiniteIntInRange(body.x, 80, 880) ? Math.round(body.x) : 480;
-  const y = isFiniteIntInRange(body.y, 150, 2380) ? Math.round(body.y) : 2200;
+  const x = isFiniteIntInRange(body.x, 80, 1400) ? Math.round(body.x) : 740;
+  const y = isFiniteIntInRange(body.y, 120, 4340) ? Math.round(body.y) : 4180;
   const nodesDelta = isFiniteIntInRange(body.nodesDelta, 0, 12) ? Math.round(body.nodesDelta) : 0;
 
   const stmts: D1PreparedStatement[] = [

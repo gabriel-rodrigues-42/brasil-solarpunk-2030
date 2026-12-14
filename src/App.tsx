@@ -991,6 +991,7 @@ export function App() {
           hasNewGear={hasUnseenGearLoot}
           onPause={() => handlePauseToggle(true)}
           onDash={() => gameBus.emit('exp:cmd_dash')}
+          onHeal={() => gameBus.emit('exp:cmd_heal')}
           onSkill={(skillId) => gameBus.emit('exp:cmd_skill', skillId)}
         />
       )}

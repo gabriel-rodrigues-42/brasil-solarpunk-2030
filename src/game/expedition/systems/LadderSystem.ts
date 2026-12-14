@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import type { ExpeditionDef, LadderDef } from '../../../data/expeditions';
 import { EXP_TEX } from '../expeditionAssets';
+import type { ExpeditionTierIndex } from '../types';
 
 interface LadderVisual {
-  fromTier: 1 | 2;
-  toTier: 2 | 3;
+  fromTier: ExpeditionTierIndex;
+  toTier: ExpeditionTierIndex;
   def: LadderDef;
   sprite: Phaser.GameObjects.Image;
   glowGfx: Phaser.GameObjects.Graphics;
@@ -17,8 +18,8 @@ interface LadderVisual {
 
 export interface ClimbState {
   active: boolean;
-  fromTier: 1 | 2 | 3;
-  toTier: 1 | 2 | 3;
+  fromTier: ExpeditionTierIndex;
+  toTier: ExpeditionTierIndex;
   x: number;
   startY: number;
   endY: number;
@@ -26,7 +27,7 @@ export interface ClimbState {
 }
 
 /**
- * Manages climbable 2.5D ladders linking vertical terraces.
+ * Manages climbable 2.5D ladders linking vertical terraces (Tiers 1->2->3->4).
  * Uses custom Solarpunk padlock / golden chevron WebP badges (zero generic emojis!).
  */
 export class LadderSystem {
@@ -37,7 +38,7 @@ export class LadderSystem {
     active: false,
     fromTier: 1,
     toTier: 2,
-    x: 480,
+    x: 740,
     startY: 0,
     endY: 0,
     progress: 0,
@@ -75,7 +76,7 @@ export class LadderSystem {
       const badgeBg = this.scene.add.graphics();
       const badgeIcon = this.scene.add.image(0, 0, EXP_TEX.iconLock).setDisplaySize(18, 18);
       const label = this.scene.add
-        .text(0, 0, lang === 'pt' ? 'Derrote o grupo' : 'Clear pack', {
+        .text(0, 0, lang === 'pt' ? 'Derrote o terraço' : 'Clear terrace', {
           fontFamily: 'Fredoka, system-ui, sans-serif',
           fontSize: '12px',
           fontStyle: '800',
@@ -88,8 +89,8 @@ export class LadderSystem {
         .setDepth(75);
 
       const vis: LadderVisual = {
-        fromTier: tier.index as 1 | 2,
-        toTier: (tier.index + 1) as 2 | 3,
+        fromTier: tier.index,
+        toTier: Math.min(4, tier.index + 1) as ExpeditionTierIndex,
         def: l,
         sprite,
         glowGfx,
@@ -104,7 +105,7 @@ export class LadderSystem {
     }
   }
 
-  unlockLadderFrom(tierIndex: 1 | 2, lang: 'pt' | 'en'): boolean {
+  unlockLadderFrom(tierIndex: ExpeditionTierIndex, lang: 'pt' | 'en'): boolean {
     const lad = this.ladders.find((l) => l.fromTier === tierIndex);
     if (!lad || lad.unlocked) return false;
     lad.unlocked = true;
@@ -115,21 +116,26 @@ export class LadderSystem {
     return true;
   }
 
-  isLadderReady(tierIndex: 1 | 2 | 3): boolean {
-    if (tierIndex === 3) return false;
+  isLadderReady(tierIndex: ExpeditionTierIndex): boolean {
     const lad = this.ladders.find((l) => l.fromTier === tierIndex);
     return Boolean(lad?.unlocked);
   }
 
-  tryStartClimb(px: number, py: number, currentTier: 1 | 2 | 3, moveY: number): boolean {
+  getLadderForTier(tierIndex: ExpeditionTierIndex): { x: number; y: number; unlocked: boolean } | null {
+    const lad = this.ladders.find((l) => l.fromTier === tierIndex);
+    if (!lad) return null;
+    return { x: lad.def.x, y: lad.def.bottomY, unlocked: lad.unlocked };
+  }
+
+  tryStartClimb(px: number, py: number, currentTier: ExpeditionTierIndex, moveY: number): boolean {
     if (this.climb.active) return false;
 
     for (const lad of this.ladders) {
       if (!lad.unlocked) continue;
       if (
         currentTier === lad.fromTier &&
-        Math.abs(px - lad.def.x) <= 48 &&
-        Math.abs(py - lad.def.bottomY) <= 46 &&
+        Math.abs(px - lad.def.x) <= 52 &&
+        Math.abs(py - lad.def.bottomY) <= 50 &&
         moveY < -0.15
       ) {
         this.climb = {
@@ -145,8 +151,8 @@ export class LadderSystem {
       }
       if (
         currentTier === lad.toTier &&
-        Math.abs(px - lad.def.x) <= 48 &&
-        Math.abs(py - lad.def.topY) <= 46 &&
+        Math.abs(px - lad.def.x) <= 52 &&
+        Math.abs(py - lad.def.topY) <= 50 &&
         moveY > 0.2
       ) {
         this.climb = {
@@ -164,7 +170,7 @@ export class LadderSystem {
     return false;
   }
 
-  update(dtSec: number): { x: number; y: number; finishedTier: (1 | 2 | 3) | null } | null {
+  update(dtSec: number): { x: number; y: number; finishedTier: ExpeditionTierIndex | null } | null {
     this.pulse += dtSec;
 
     for (const lad of this.ladders) {
@@ -173,9 +179,9 @@ export class LadderSystem {
       if (lad.unlocked) {
         lad.sprite.clearTint();
         lad.glowGfx.fillStyle(0x34d399, 0.22 + p * 0.22);
-        lad.glowGfx.fillEllipse(lad.def.x, lad.def.bottomY + 4, 78, 34);
+        lad.glowGfx.fillEllipse(lad.def.x, lad.def.bottomY + 4, 82, 36);
         lad.glowGfx.lineStyle(3, 0xfacc15, 0.7 + p * 0.3);
-        lad.glowGfx.strokeEllipse(lad.def.x, lad.def.bottomY + 4, 78, 34);
+        lad.glowGfx.strokeEllipse(lad.def.x, lad.def.bottomY + 4, 82, 36);
 
         const ay = lad.def.bottomY - 24 - p * 18;
         lad.glowGfx.lineStyle(4, 0xfde047, 0.9);

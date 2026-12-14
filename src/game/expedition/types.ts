@@ -6,6 +6,8 @@ import type { Lang } from '../../i18n/translations';
 
 export type GameMode = 'arena' | 'expedition';
 
+export type ExpeditionTierIndex = 1 | 2 | 3 | 4;
+
 export type ExpeditionSkillId = 'solar_arc' | 'transparency_lance' | 'civic_slam';
 
 export interface StartExpeditionConfig {
@@ -40,7 +42,7 @@ export interface ExpeditionLootToast {
 
 export interface WorldPresenceGhost {
   nickname: string;
-  tier: 1 | 2 | 3;
+  tier: ExpeditionTierIndex;
   gearRarity: GearRarity;
   cosmetic: CosmeticId;
   emoteId: number;
@@ -58,11 +60,27 @@ export interface WorldCommunityState {
   source: 'live' | 'offline';
 }
 
+export interface ExpeditionRadarPoint {
+  nx: number;
+  ny: number;
+  kind: 'enemy' | 'elite' | 'boss' | 'node' | 'chest' | 'ladder' | 'camp';
+}
+
+export interface ExpeditionTierOverview {
+  index: ExpeditionTierIndex;
+  name: LocalizedText;
+  cleared: boolean;
+  active: boolean;
+  mobsLeft: number;
+  mobsTotal: number;
+}
+
 export interface ExpeditionHudSnapshot {
   mapId: MapId;
   chapterNum: number;
   title: LocalizedText;
-  tierIndex: 1 | 2 | 3;
+  tierIndex: ExpeditionTierIndex;
+  totalTiers: number;
   tierName: LocalizedText;
   storyBeat: LocalizedText;
   hp: number;
@@ -71,21 +89,31 @@ export interface ExpeditionHudSnapshot {
   xp: number;
   xpToNext: number;
   powerScore: number;
+  timeSec: number;
   shardsEarned: number;
   gratitudeEarned: number;
   mobsLeftInTier: number;
   mobsTotalInTier: number;
   nodesGathered: number;
   nodesTotal: number;
+  chestsOpened: number;
+  chestsTotal: number;
   ladderReady: boolean;
   climbing: boolean;
   dashCooldownRatio: number;
+  flask: {
+    charges: number;
+    maxCharges: number;
+    cooldownRatio: number; // 0 = ready, 1 = just used
+    healUseful: boolean;
+  };
   skills: ExpeditionSkillHud[];
   lieutenant: {
     name: LocalizedText;
     subtitle: LocalizedText;
     hp: number;
     maxHp: number;
+    phase2?: boolean;
   } | null;
   bannerText: string | null;
   lootToasts: ExpeditionLootToast[];
@@ -94,7 +122,13 @@ export interface ExpeditionHudSnapshot {
     activeBuilders: number;
     source: 'live' | 'offline';
   };
-  checkpointTier: 1 | 2 | 3;
+  checkpointTier: ExpeditionTierIndex;
+  radar: {
+    playerNx: number;
+    playerNy: number;
+    points: ExpeditionRadarPoint[];
+    tiers: ExpeditionTierOverview[];
+  };
 }
 
 export interface ExpeditionSummary {
