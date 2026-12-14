@@ -20,7 +20,11 @@ export function ComicModal({ panelClassName, overlayClassName = 'p-4', children 
   const zCls = tokens.filter((t) => /^z-/.test(t)).join(' ');
   const padCls = tokens.filter((t) => !/^z-/.test(t)).join(' ');
   return (
-    <div className={`fixed inset-0 app-viewport z-40 bg-[#071812]/80 backdrop-blur-sm overflow-hidden ${zCls}`}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      className={`fixed inset-0 app-viewport z-40 bg-[#071812]/80 backdrop-blur-sm overflow-hidden ${zCls}`}
+    >
       <UiScale className={`flex items-center justify-center ${padCls} max-sm:!p-0`}>
         <div
           className={`animate-modal-pop w-full max-h-full rounded-3xl comic-panel overflow-hidden ${panelClassName} max-sm:!max-w-none max-sm:!h-full max-sm:!max-h-none max-sm:!rounded-none max-sm:!border-x-0 max-sm:flex max-sm:flex-col max-sm:overflow-y-auto safe-top safe-bottom`}

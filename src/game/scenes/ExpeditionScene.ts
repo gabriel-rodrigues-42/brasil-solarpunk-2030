@@ -55,6 +55,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private combat!: CombatSystem;
   private gathering!: GatheringSystem;
   private loot!: LootSystem;
+  private encounterCallbacks!: EncounterCallbacks;
 
   private unsubs: (() => void)[] = [];
   private resizeHandler?: () => void;
@@ -142,6 +143,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.combat = new CombatSystem();
     this.gathering = new GatheringSystem(this);
     this.loot = new LootSystem(this);
+    this.encounterCallbacks = this.makeEncounterCallbacks();
 
     this.inputCtrl = new SharedInputController(this, () => this.running && !this.paused && !this.completed && !this.defeated);
 
@@ -498,7 +500,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.stats,
       this.encounters,
       this.fx,
-      this.makeEncounterCallbacks(),
+      this.encounterCallbacks,
       ({ healPct, hitStopMs, shake, flipLeft }) => {
         this.castPoseMs = 260;
         this.player.setFlipX(flipLeft);
@@ -583,10 +585,10 @@ export class ExpeditionScene extends Phaser.Scene {
 
         this.awardXp(enemy.isLieutenant ? 180 : enemy.isElite ? 68 : 26);
 
-        // Drop glowing rarity loot pillars!
+        // Drop glowing rarity loot pillars (vacuumed straight into Gabriel on boss defeat!)
         if (enemy.isLieutenant && enemy.lieutenantDef) {
           this.loot.spawnGearPillar(enemy.x, enemy.y, enemy.lieutenantDef.guaranteedDropId, this.lang);
-          this.loot.spawnShardPillar(enemy.x + 36, enemy.y + 12, this.expDef.clearReward.solarShards, this.expDef.clearReward.metaGratitude, this.lang);
+          this.loot.spawnShardPillar(enemy.x + 36, enemy.y + 12, 12, 18, this.lang);
         } else {
           const pool = getLootPoolForMap(this.expDef.mapId);
           const unowned = pool.filter((g) => !this.ownedGear.some((o) => o.id === g.id) && !this.lootedGearIds.includes(g.id));
@@ -670,16 +672,15 @@ export class ExpeditionScene extends Phaser.Scene {
     if (victory) {
       lootSet.add(this.expDef.clearReward.guaranteedGearId);
     }
-    const bonusShards = victory ? this.expDef.clearReward.solarShards : 0;
-    const bonusGrat = victory ? this.expDef.clearReward.metaGratitude : 0;
+    // Clear bonus shards & gratitude are credited + added once in App.tsx (exact wallet parity!)
     return {
       mapId: this.expDef.mapId,
       victory,
       timeSec: Math.round(this.timeSec),
       mobsDefeated: this.mobsDefeated,
       nodesGathered: this.gathering.counts.gathered,
-      shardsEarned: this.shardsEarned + bonusShards,
-      metaGratitudeEarned: this.gratitudeEarned + bonusGrat,
+      shardsEarned: this.shardsEarned,
+      metaGratitudeEarned: this.gratitudeEarned,
       xpEarned: this.xpEarned,
       newHeroLevel: this.heroLevel,
       newHeroXp: this.heroXp,
@@ -958,7 +959,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.terrain.update(dtSec);
 
     if (!this.ladders.climb.active && !this.completed) {
-      const callbacks = this.makeEncounterCallbacks();
+      const callbacks = this.encounterCallbacks;
       this.combat.updateAutoBasic(
         dtMs,
         this.currentTier,

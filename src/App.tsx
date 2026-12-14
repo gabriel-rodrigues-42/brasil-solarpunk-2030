@@ -26,6 +26,7 @@ import {
   getGearUpgradeCost,
   type GearSlot,
 } from './data/gear';
+import { getExpedition } from './data/expeditions';
 import type { ExpeditionSummary, GameMode, StartExpeditionConfig } from './game/expedition/types';
 import { clearExpeditionHudSnapshot } from './game/expeditionHudStore';
 import { HeroPortraitBadge } from './components/GameIcons';
@@ -380,6 +381,9 @@ export function App() {
       }),
       gameBus.on('exp:complete', (res) => {
         const firstClear = !profileRef.current.clearedExpeditions.includes(res.mapId);
+        const expDef = getExpedition(res.mapId);
+        const bonusShards = firstClear ? expDef.clearReward.solarShards : Math.round(expDef.clearReward.solarShards * 0.5);
+        const bonusGrat = firstClear ? expDef.clearReward.metaGratitude : Math.round(expDef.clearReward.metaGratitude * 0.5);
         updateProfile((prev) => {
           const clearedExpeditions = prev.clearedExpeditions.includes(res.mapId)
             ? prev.clearedExpeditions
@@ -392,15 +396,20 @@ export function App() {
             ...prev,
             clearedExpeditions,
             ownedGear: addedGear.length > 0 ? [...prev.ownedGear, ...addedGear] : prev.ownedGear,
-            solarShards: prev.solarShards + (firstClear ? 16 : 8),
-            metaGratitude: prev.metaGratitude + (firstClear ? 35 : 15),
+            solarShards: prev.solarShards + bonusShards,
+            metaGratitude: prev.metaGratitude + bonusGrat,
             expeditionLevel: Math.max(prev.expeditionLevel, res.newHeroLevel),
             expeditionXp: res.newHeroXp,
           };
         });
         setSelectedAct('arena');
         setPaused(false);
-        setExpeditionSummary({ ...res, firstClear });
+        setExpeditionSummary({
+          ...res,
+          firstClear,
+          shardsEarned: res.shardsEarned + bonusShards,
+          metaGratitudeEarned: res.metaGratitudeEarned + bonusGrat,
+        });
       }),
       gameBus.on('exp:defeat', (res) => {
         updateProfile((prev) => ({
@@ -937,7 +946,7 @@ export function App() {
           onToggleHaptics={toggleHaptics}
           onToggleAutoUpgrade={toggleAutoUpgrade}
           onToggleFreeMandate={toggleFreeMandate}
-          onPlay={() => startRun()}
+          onPlay={() => startSelectedCampaignMap()}
           onPlayExpedition={() => startExpedition()}
           selectedAct={selectedAct}
           arenaUnlocked={currentMapArenaUnlocked}

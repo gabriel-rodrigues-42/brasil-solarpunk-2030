@@ -146,8 +146,8 @@ export class CombatSystem {
       fx.spawnRing(px, py, 140, 0xfde047, 220);
       soundEngine.playExplosion();
       haptics.trigger('crit');
-      onSkillFeedback({ hitStopMs: 42, shake: 0.006, flipLeft });
 
+      let hits = 0;
       for (const e of [...encounters.enemies]) {
         if (e.tierIndex !== activeTier || e.hp <= 0) continue;
         const dx = e.x - px;
@@ -167,10 +167,12 @@ export class CombatSystem {
           callbacks,
         );
         if (dealt > 0) {
+          hits += 1;
           fx.spawnText(e.x, e.y - 40, isCrit ? `${dealt}!` : `${dealt}`, '#fde047', isCrit ? 24 : 19);
           fx.spawnSparks(e.x, e.y - 10, 0xfacc15, 9, 175);
         }
       }
+      onSkillFeedback({ hitStopMs: hits > 0 ? 42 : 0, shake: hits > 0 ? 0.006 : 0, flipLeft });
       return true;
     }
 
@@ -181,8 +183,8 @@ export class CombatSystem {
       fx.spawnBeam(px, py - 8, ex, ey - 8, 0x38bdf8, 22, 310);
       soundEngine.playRicochet();
       haptics.trigger('dash');
-      onSkillFeedback({ hitStopMs: 36, shake: 0.005, flipLeft });
 
+      let hits = 0;
       const cos = Math.cos(-ang);
       const sin = Math.sin(-ang);
       for (const e of [...encounters.enemies]) {
@@ -206,11 +208,13 @@ export class CombatSystem {
           callbacks,
         );
         if (dealt > 0) {
+          hits += 1;
           fx.spawnText(e.x, e.y - 44, `${dealt}${isCrit ? '!' : ''}`, '#38bdf8', isCrit ? 24 : 19);
           fx.spawnText(e.x, e.y - 64, 'EXPOSED +30%', '#bae6fd', 12, -32, 850);
           fx.spawnSparks(e.x, e.y - 10, 0x38bdf8, 10, 185);
         }
       }
+      onSkillFeedback({ hitStopMs: hits > 0 ? 36 : 0, shake: hits > 0 ? 0.005 : 0, flipLeft });
       return true;
     }
 
@@ -220,8 +224,8 @@ export class CombatSystem {
     fx.spawnSparks(px, py, 0xfde047, 14, 210);
     soundEngine.playLawPassed();
     haptics.trigger('law');
-    onSkillFeedback({ healPct: 0.12, hitStopMs: 55, shake: 0.0085, flipLeft });
 
+    let hits = 0;
     for (const e of [...encounters.enemies]) {
       if (e.tierIndex !== activeTier || e.hp <= 0) continue;
       const dx = e.x - px;
@@ -244,12 +248,14 @@ export class CombatSystem {
         callbacks,
       );
       if (dealt > 0) {
+        hits += 1;
         fx.spawnText(e.x, e.y - 44, `${dealt}!`, '#4ade80', isCrit ? 25 : 20);
         if (!e.isLieutenant) {
           fx.spawnText(e.x, e.y - 66, 'STUN!', '#fde047', 13, -30, 800);
         }
       }
     }
+    onSkillFeedback({ healPct: 0.12, hitStopMs: hits > 0 ? 55 : 0, shake: hits > 0 ? 0.0085 : 0, flipLeft });
     return true;
   }
 
