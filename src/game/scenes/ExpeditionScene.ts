@@ -10,6 +10,11 @@ import {
   type EquippedGearMap,
   type OwnedGearItem,
 } from '../../data/gear';
+import {
+  EXPEDITION_BLESSINGS_BY_ID,
+  pickRandomBlessings,
+  type ExpeditionBlessingId,
+} from '../../data/expeditionBlessings';
 import { COSMETICS_BY_ID, type CosmeticId } from '../../data/cosmetics';
 import type { Lang } from '../../i18n/translations';
 import { soundEngine } from '../../services/audio';
@@ -30,6 +35,7 @@ import { EncounterSystem, type EncounterCallbacks, type ExpeditionEnemy } from '
 import { CombatSystem } from '../expedition/systems/CombatSystem';
 import { GatheringSystem } from '../expedition/systems/GatheringSystem';
 import { LootSystem } from '../expedition/systems/LootSystem';
+import { BiomeHazardSystem, type BiomeHazardCallbacks } from '../expedition/systems/BiomeHazardSystem';
 import type {
   ExpeditionHudSnapshot,
   ExpeditionLootToast,
@@ -55,7 +61,10 @@ export class ExpeditionScene extends Phaser.Scene {
   private combat!: CombatSystem;
   private gathering!: GatheringSystem;
   private loot!: LootSystem;
+  private hazards!: BiomeHazardSystem;
   private encounterCallbacks!: EncounterCallbacks;
+  private hazardCallbacks!: BiomeHazardCallbacks;
+  private pointerMoveHandler?: (pointer: Phaser.Input.Pointer) => void;
 
   private unsubs: (() => void)[] = [];
   private resizeHandler?: () => void;
@@ -77,6 +86,12 @@ export class ExpeditionScene extends Phaser.Scene {
 
   private playerKey = '';
   private nicknameSeed = 0;
+  private heroic = false;
+  private activeBlessings = new Set<ExpeditionBlessingId>();
+  private offeredBlessingTiers = new Set<ExpeditionTierIndex>();
+  private civicShieldReady = false;
+  private hasRecentMouseMove = false;
+  private lastMouseMoveMs = -10_000;
 
   // Player visuals & physics
   private player!: Phaser.GameObjects.Sprite;
@@ -143,7 +158,19 @@ export class ExpeditionScene extends Phaser.Scene {
     this.combat = new CombatSystem();
     this.gathering = new GatheringSystem(this);
     this.loot = new LootSystem(this);
+    this.hazards = new BiomeHazardSystem(this);
     this.encounterCallbacks = this.makeEncounterCallbacks();
+    this.hazardCallbacks = this.makeHazardCallbacks();
+
+    this.pointerMoveHandler = (pointer: Phaser.Input.Pointer) => {
+      const ev = pointer.event as PointerEvent | MouseEvent | undefined;
+      const isMouse = ev && 'pointerType' in ev ? ev.pointerType === 'mouse' : !this.sys.game.device.input.touch;
+      if (isMouse) {
+        this.hasRecentMouseMove = true;
+        this.lastMouseMoveMs = this.time.now;
+      }
+    };
+    this.input.on('pointermove', this.pointerMoveHandler);
 
     this.inputCtrl = new SharedInputController(this, () => this.running && !this.paused && !this.completed && !this.defeated);
 
@@ -210,9 +237,9 @@ export class ExpeditionScene extends Phaser.Scene {
     if (!kb) return;
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE).on('down', () => this.tryDash());
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT).on('down', () => this.tryDash());
-    kb.addKey(Phaser.Input.Keyboard.KeyCodes.ONE).on('down', () => this.trySkill('solar_arc'));
-    kb.addKey(Phaser.Input.Keyboard.KeyCodes.TWO).on('down', () => this.trySkill('transparency_lance'));
-    kb.addKey(Phaser.Input.Keyboard.KeyCodes.THREE).on('down', () => this.trySkill('civic_slam'));
+    kb.addKey(Phaser.Input.Keyboard.KeyCodes.ONE).on('down', () => this.trySkill('solar_arc', true));
+    kb.addKey(Phaser.Input.Keyboard.KeyCodes.TWO).on('down', () => this.trySkill('transparency_lance', true));
+    kb.addKey(Phaser.Input.Keyboard.KeyCodes.THREE).on('down', () => this.trySkill('civic_slam', true));
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR).on('down', () => this.tryHeal());
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.Q).on('down', () => this.tryHeal());
   }
@@ -231,7 +258,7 @@ export class ExpeditionScene extends Phaser.Scene {
       }),
       gameBus.on('exp:cmd_dash', () => this.tryDash()),
       gameBus.on('exp:cmd_heal', () => this.tryHeal()),
-      gameBus.on('exp:cmd_skill', (skillId) => this.trySkill(skillId)),
+      gameBus.on('exp:cmd_skill', (skillId) => this.trySkill(skillId, false)),
       gameBus.on('exp:cmd_retry_checkpoint', () => this.respawnAtCheckpoint()),
       gameBus.on('exp:cmd_abort', () => {
         if (!this.running) return;
@@ -241,7 +268,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.equippedGear = { ...equippedGear };
         this.ownedGear = [...ownedGear];
         const prevMax = this.maxHp;
-        this.stats = computeExpeditionStats(this.equippedGear, this.ownedGear, this.heroLevel);
+        this.recomputeStats();
         this.maxHp = this.stats.maxHp;
         this.hp = Math.min(this.maxHp, this.hp + Math.max(0, this.maxHp - prevMax));
         if (this.running) {
@@ -251,6 +278,9 @@ export class ExpeditionScene extends Phaser.Scene {
           soundEngine.playGratitudeBurst();
           this.emitHud();
         }
+      }),
+      gameBus.on('exp:cmd_pick_blessing', (blessingId) => {
+        this.applyBlessing(blessingId);
       }),
       gameBus.on('cmd:set_cosmetic', (c) => {
         this.cosmetic = c;
@@ -294,8 +324,12 @@ export class ExpeditionScene extends Phaser.Scene {
     this.heroXp = Math.max(0, cfg.heroXp);
     this.playerKey = cfg.playerKey;
     this.nicknameSeed = cfg.nicknameSeed;
+    this.heroic = Boolean(cfg.heroic);
+    this.activeBlessings.clear();
+    this.offeredBlessingTiers.clear();
+    this.civicShieldReady = false;
 
-    this.stats = computeExpeditionStats(this.equippedGear, this.ownedGear, this.heroLevel);
+    this.recomputeStats();
 
     // Load expedition sprites + bespoke biome floor/cliff + full map art (all 5 enemies & lieutenant boss)
     this.assetQueue.enqueue([...EXPEDITION_SHARED_ART, ...getExpeditionBiomeArt(cfg.mapId)], () => {
@@ -318,8 +352,9 @@ export class ExpeditionScene extends Phaser.Scene {
     this.fx.clear();
     this.combat.reset();
     this.terrain.build(this.expDef, this.mapDef);
+    this.hazards.build(this.expDef);
     this.ladders.build(this.expDef, this.lang);
-    this.encounters.build(this.expDef, this.mapDef, this.lang);
+    this.encounters.build(this.expDef, this.mapDef, this.lang, this.heroic);
     this.gathering.build(this.expDef, this.lang);
     this.loot.clear();
 
@@ -400,6 +435,88 @@ export class ExpeditionScene extends Phaser.Scene {
     });
   }
 
+  private recomputeStats(): void {
+    const base = computeExpeditionStats(this.equippedGear, this.ownedGear, this.heroLevel);
+    const hasteBonus = this.activeBlessings.has('ember_haste') ? 22 : 0;
+    const speedBonus = this.activeBlessings.has('ember_haste') ? 14 : 0;
+    const critBonus = this.activeBlessings.has('prism_crit') ? 18 : 0;
+    const hpBonus = this.activeBlessings.has('solar_vanguard') ? 45 : 0;
+    const armorBonus = this.activeBlessings.has('solar_vanguard') ? 4 : 0;
+    this.stats = {
+      ...base,
+      maxHp: base.maxHp + hpBonus,
+      armor: base.armor + armorBonus,
+      critPct: Math.min(80, base.critPct + critBonus),
+      hastePct: base.hastePct + hasteBonus,
+      speedPct: base.speedPct + speedBonus,
+    };
+  }
+
+  private applyBlessing(blessingId: ExpeditionBlessingId): void {
+    if (!this.running) return;
+    const prevMax = this.maxHp;
+    this.activeBlessings.add(blessingId);
+    this.recomputeStats();
+    this.maxHp = this.stats.maxHp;
+    const maxDelta = Math.max(0, this.maxHp - prevMax);
+    if (blessingId === 'solar_vanguard') {
+      this.hp = Math.min(this.maxHp, this.hp + Math.max(45, maxDelta));
+      this.civicShieldReady = true;
+    } else if (blessingId === 'civic_flask') {
+      const healAmt = Math.round(this.maxHp * 0.35);
+      this.hp = Math.min(this.maxHp, this.hp + healAmt);
+      this.flaskCharges = Math.min(EXP_FLASK_MAX_CHARGES, this.flaskCharges + 1);
+    } else if (maxDelta > 0) {
+      this.hp = Math.min(this.maxHp, this.hp + maxDelta);
+    }
+
+    const def = EXPEDITION_BLESSINGS_BY_ID[blessingId];
+    this.paused = false;
+    soundEngine.startMusic();
+    soundEngine.playLawPassed();
+    haptics.trigger('law');
+    this.fx.spawnRing(this.px, this.py, 118, 0xfacc15, 420);
+    this.fx.spawnSparks(this.px, this.py - 10, 0xfde047, 14, 195);
+    if (def) {
+      this.fx.spawnText(this.px, this.py - 70, def.name[this.lang], '#fde047', 19, -40, 1100);
+    }
+    this.emitHud();
+  }
+
+  private makeHazardCallbacks(): BiomeHazardCallbacks {
+    return {
+      onPlayerHit: (dmg, srcPt, srcEn) => {
+        this.encounterCallbacks.onPlayerHit(dmg, srcPt, srcEn);
+      },
+      onPlayerOle: () => this.triggerOle(),
+      onWindBoost: () => {
+        soundEngine.playDash();
+        this.fx.spawnRing(this.px, this.py, 68, 0x34d399, 260);
+        this.fx.spawnSparks(this.px, this.py + 8, 0x6ee7b7, 8, 150);
+        this.fx.spawnText(
+          this.px,
+          this.py - 56,
+          this.lang === 'pt' ? 'VENTO SOLAR +30%' : 'SOLAR WIND +30%',
+          '#6ee7b7',
+          15,
+          -44,
+          760,
+        );
+      },
+      onVentErupt: (x, y, r) => {
+        this.fx.spawnRing(x, y, r * 1.12, 0xf97316, 300);
+        this.fx.spawnSparks(x, y, 0xfacc15, 10, 175);
+      },
+      onDamageEnemy: (e, dmg) => {
+        const dealt = this.encounters.damageEnemy(e, dmg, { knockX: 0, knockY: -90 }, this.encounterCallbacks);
+        if (dealt > 0) {
+          this.fx.spawnText(e.x, e.y - 36, `${dealt}!`, '#fb923c', 18);
+          this.fx.spawnSparks(e.x, e.y - 8, 0xf97316, 7, 150);
+        }
+      },
+    };
+  }
+
   private xpForNextLevel(level: number): number {
     return 90 + (level - 1) * 45;
   }
@@ -411,7 +528,7 @@ export class ExpeditionScene extends Phaser.Scene {
     while (this.heroXp >= needed && this.heroLevel < 50) {
       this.heroXp -= needed;
       this.heroLevel += 1;
-      this.stats = computeExpeditionStats(this.equippedGear, this.ownedGear, this.heroLevel);
+      this.recomputeStats();
       this.maxHp = this.stats.maxHp;
       this.hp = this.maxHp;
       this.playerLabel.setText(`Gabriel • Lv.${this.heroLevel}`);
@@ -451,8 +568,11 @@ export class ExpeditionScene extends Phaser.Scene {
     this.fx.spawnRing(this.px, this.py, 54, cos?.trailColor ?? 0x34d399, 230);
     this.fx.spawnSparks(this.px, this.py + 8, cos?.trailColor ?? 0x34d399, 6, 120);
 
-    // Check immediate OLÉ! dodge inside a charging crimson telegraph
-    if (this.encounters.checkDashOle(this.px, this.py)) {
+    // Check immediate OLÉ! dodge inside a charging crimson telegraph or biome hazard beam/vent
+    if (
+      this.encounters.checkDashOle(this.px, this.py) ||
+      this.hazards.checkDashOle(this.px, this.py, this.currentTier)
+    ) {
       this.triggerOle();
     }
   }
@@ -460,12 +580,35 @@ export class ExpeditionScene extends Phaser.Scene {
   private triggerOle(): void {
     if (this.dashOleAwarded) return;
     this.dashOleAwarded = true;
+    const hasOleMaster = this.activeBlessings.has('ole_master');
     this.slowMoMs = 140;
-    this.combat.refundCooldowns(0.25);
-    this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.06));
-    this.fx.spawnRing(this.px, this.py, 72, 0xfde047, 290);
-    this.fx.spawnSparks(this.px, this.py, 0xfde047, 10, 175);
-    this.fx.spawnText(this.px, this.py - 56, 'OLÉ! -25% CD', '#fde047', 22, -52, 950);
+    this.combat.refundCooldowns(hasOleMaster ? 0.45 : 0.25);
+    this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * (hasOleMaster ? 0.12 : 0.06)));
+    this.fx.spawnRing(this.px, this.py, hasOleMaster ? 128 : 72, 0xfde047, 290);
+    this.fx.spawnSparks(this.px, this.py, 0xfde047, hasOleMaster ? 16 : 10, 175);
+    this.fx.spawnText(
+      this.px,
+      this.py - 56,
+      hasOleMaster ? 'OLÉ! -45% CD' : 'OLÉ! -25% CD',
+      '#fde047',
+      22,
+      -52,
+      950,
+    );
+    if (hasOleMaster) {
+      for (const e of [...this.encounters.enemies]) {
+        if (e.tierIndex !== this.currentTier || e.hp <= 0) continue;
+        if (Math.hypot(e.x - this.px, e.y - this.py) <= 190 + e.radius) {
+          const dealt = this.encounters.damageEnemy(
+            e,
+            Math.round(this.stats.atk * 1.25),
+            { knockX: (e.x - this.px) * 1.4, knockY: (e.y - this.py) * 1.4 },
+            this.encounterCallbacks,
+          );
+          if (dealt > 0) this.fx.spawnText(e.x, e.y - 34, `${dealt}!`, '#fde047', 19);
+        }
+      }
+    }
     soundEngine.playRicochet();
     soundEngine.playGratitudeBurst();
     haptics.trigger('crit');
@@ -488,8 +631,17 @@ export class ExpeditionScene extends Phaser.Scene {
     this.emitHud();
   }
 
-  private trySkill(skillId: ExpeditionSkillId): void {
+  private getDesktopPointerAim(): { x: number; y: number } | null {
+    if (!this.hasRecentMouseMove || this.time.now - this.lastMouseMoveMs > 4500) return null;
+    const ptr = this.input.activePointer;
+    if (!ptr || !this.cameras?.main) return null;
+    const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
+    return Number.isFinite(wp.x) && Number.isFinite(wp.y) ? { x: wp.x, y: wp.y } : null;
+  }
+
+  private trySkill(skillId: ExpeditionSkillId, usePointerAim = false): void {
     if (!this.running || this.paused || this.completed || this.defeated || this.ladders.climb.active) return;
+    const pointerAim = usePointerAim ? this.getDesktopPointerAim() : null;
     const fired = this.combat.triggerSkill(
       skillId,
       this.currentTier,
@@ -501,7 +653,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.encounters,
       this.fx,
       this.encounterCallbacks,
-      ({ healPct, hitStopMs, shake, flipLeft }) => {
+      ({ healPct, hitStopMs, shake, flipLeft, grantFlaskCharge }) => {
         this.castPoseMs = 260;
         this.player.setFlipX(flipLeft);
         if (healPct) {
@@ -509,9 +661,21 @@ export class ExpeditionScene extends Phaser.Scene {
           this.hp = Math.min(this.maxHp, this.hp + healed);
           this.fx.spawnText(this.px, this.py - 46, `+${healed} HP`, '#4ade80', 17);
         }
+        if (grantFlaskCharge && this.flaskCharges < EXP_FLASK_MAX_CHARGES) {
+          this.flaskCharges = Math.min(EXP_FLASK_MAX_CHARGES, this.flaskCharges + 1);
+          this.fx.spawnText(
+            this.px,
+            this.py - 68,
+            this.lang === 'pt' ? '+1 FRASCO!' : '+1 FLASK!',
+            '#4ade80',
+            16,
+          );
+        }
         if (hitStopMs && !this.reduceShake) this.hitStopMs = Math.max(this.hitStopMs, hitStopMs);
         if (shake) safeCameraShake(this, 130, shake, this.reduceShake);
       },
+      this.activeBlessings,
+      pointerAim,
     );
     if (fired) this.emitHud();
   }
@@ -520,6 +684,24 @@ export class ExpeditionScene extends Phaser.Scene {
     return {
       onPlayerHit: (rawDmg, _srcPt, _srcEn, dazzleMs) => {
         if (this.invulnMs > 0 || this.completed || this.defeated) return;
+        if (this.civicShieldReady) {
+          this.civicShieldReady = false;
+          this.invulnMs = 650;
+          this.fx.spawnRing(this.px, this.py, 94, 0x38bdf8, 320);
+          this.fx.spawnSparks(this.px, this.py - 10, 0x7dd3fc, 12, 170);
+          this.fx.spawnText(
+            this.px,
+            this.py - 62,
+            this.lang === 'pt' ? 'ESCUDO CÍVICO!' : 'CIVIC SHIELD!',
+            '#7dd3fc',
+            18,
+            -42,
+            880,
+          );
+          soundEngine.playRicochet();
+          haptics.trigger('dash');
+          return;
+        }
         const dmg = Math.max(1, rawDmg - this.stats.armor);
         this.hp = Math.max(0, this.hp - dmg);
         this.invulnMs = 620;
@@ -585,22 +767,39 @@ export class ExpeditionScene extends Phaser.Scene {
 
         this.awardXp(enemy.isLieutenant ? 180 : enemy.isElite ? 68 : 26);
 
+        // Mutirão Impact blessing: felling Elites emits a radial shockwave + heals +15% HP
+        if (enemy.isElite && this.activeBlessings.has('civic_flask')) {
+          const eliteHeal = Math.round(this.maxHp * 0.15);
+          this.hp = Math.min(this.maxHp, this.hp + eliteHeal);
+          this.fx.spawnRing(enemy.x, enemy.y, 175, 0x4ade80, 340);
+          this.fx.spawnText(this.px, this.py - 52, `+${eliteHeal} HP`, '#4ade80', 17);
+          for (const other of [...this.encounters.enemies]) {
+            if (other === enemy || other.tierIndex !== enemy.tierIndex || other.hp <= 0) continue;
+            if (Math.hypot(other.x - enemy.x, other.y - enemy.y) <= 185 + other.radius) {
+              this.encounters.damageEnemy(other, Math.round(this.stats.atk * 1.4), { stunMs: 700 }, this.encounterCallbacks);
+            }
+          }
+        }
+
+        const shardMult = this.heroic ? 2 : 1;
+
         // Drop glowing rarity loot pillars (vacuumed straight into Gabriel on boss defeat!)
         if (enemy.isLieutenant && enemy.lieutenantDef) {
           this.loot.spawnGearPillar(enemy.x, enemy.y, enemy.lieutenantDef.guaranteedDropId, this.lang);
-          this.loot.spawnShardPillar(enemy.x + 36, enemy.y + 12, 12, 18, this.lang);
+          this.loot.spawnShardPillar(enemy.x + 36, enemy.y + 12, 12 * shardMult, 18, this.lang);
         } else {
           const pool = getLootPoolForMap(this.expDef.mapId);
           const unowned = pool.filter((g) => !this.ownedGear.some((o) => o.id === g.id) && !this.lootedGearIds.includes(g.id));
-          const dropChance = enemy.isElite ? 0.65 : 0.22;
-          if (unowned.length > 0 && randFloat(0, 1) < dropChance) {
-            const pick = unowned[randInt(0, unowned.length - 1)];
+          const dropChance = enemy.isElite ? (this.heroic ? 0.85 : 0.65) : (this.heroic ? 0.34 : 0.22);
+          if (randFloat(0, 1) < dropChance && (unowned.length > 0 || (this.heroic && pool.length > 0))) {
+            const srcPool = unowned.length > 0 ? unowned : pool;
+            const pick = srcPool[randInt(0, srcPool.length - 1)];
             this.loot.spawnGearPillar(enemy.x, enemy.y, pick.id, this.lang);
           } else {
             this.loot.spawnShardPillar(
               enemy.x,
               enemy.y,
-              enemy.isElite ? randInt(10, 16) : randInt(3, 6),
+              (enemy.isElite ? randInt(10, 16) : randInt(3, 6)) * shardMult,
               enemy.isElite ? randInt(10, 15) : randInt(3, 6),
               this.lang,
             );
@@ -654,6 +853,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.flaskCdMs = 0;
     this.dazzleMs = 0;
     this.invulnMs = 1500;
+    this.civicShieldReady = this.activeBlessings.has('solar_vanguard');
     this.player.setPosition(this.px, this.py);
     this.fx.spawnRing(this.px, this.py, 110, 0x34d399, 450);
     this.fx.spawnText(
@@ -687,6 +887,7 @@ export class ExpeditionScene extends Phaser.Scene {
       lootedGearIds: [...lootSet],
       firstClear: false, // Filled by App.tsx against PlayerProfile
       unlockedArena: victory,
+      heroic: this.heroic,
     };
   }
 
@@ -804,6 +1005,18 @@ export class ExpeditionScene extends Phaser.Scene {
               x: this.px,
               y: this.py,
             });
+            if (this.activeBlessings.has('solar_vanguard')) {
+              this.civicShieldReady = true;
+            }
+            if ((this.currentTier === 2 || this.currentTier === 3) && !this.offeredBlessingTiers.has(this.currentTier)) {
+              this.offeredBlessingTiers.add(this.currentTier);
+              const options = pickRandomBlessings(this.activeBlessings, 3);
+              if (options.length > 0) {
+                this.paused = true;
+                this.inputCtrl.reset();
+                gameBus.emit('exp:modal_blessing', { tierIndex: this.currentTier, options });
+              }
+            }
           }
           this.emitHud();
         }
@@ -816,7 +1029,8 @@ export class ExpeditionScene extends Phaser.Scene {
         soundEngine.playDash();
       } else {
         const dazzleMult = this.dazzleMs > 0 ? 0.7 : 1;
-        const baseSpeed = 230 * (1 + this.stats.speedPct / 100) * dazzleMult;
+        const hazardSpeedMult = this.hazards.getSpeedMult(this.px, this.py, this.currentTier, true);
+        const baseSpeed = 230 * (1 + this.stats.speedPct / 100) * dazzleMult * hazardSpeedMult;
         if (this.dashTimerMs > 0) {
           this.dashTimerMs = Math.max(0, this.dashTimerMs - dtMs);
           this.vx = this.dashDirX * 560;
@@ -923,8 +1137,13 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.playerAura.clear();
     const rMeta = RARITY_META[this.stats.highestRarity];
-    this.playerAura.lineStyle(2.5, this.dazzleMs > 0 ? 0xe879f9 : rMeta.hex, this.dazzleMs > 0 ? 0.85 : 0.52);
+    const auraColor = this.dazzleMs > 0 ? 0xe879f9 : this.hazards.hasWindBoost() ? 0x34d399 : rMeta.hex;
+    this.playerAura.lineStyle(2.5, auraColor, this.dazzleMs > 0 || this.hazards.hasWindBoost() ? 0.85 : 0.52);
     this.playerAura.strokeEllipse(this.px, this.py + 20, 52, 24);
+    if (this.civicShieldReady) {
+      this.playerAura.lineStyle(2.5, 0x38bdf8, 0.75);
+      this.playerAura.strokeCircle(this.px, this.py - 10, 40);
+    }
     if (this.combat.hasTargetInRange(this.currentTier, this.px, this.py, this.encounters)) {
       this.playerAura.lineStyle(1.5, 0x34d399, 0.22);
       this.playerAura.strokeCircle(this.px, this.py, 158);
@@ -974,6 +1193,16 @@ export class ExpeditionScene extends Phaser.Scene {
           this.player.setFlipX(flipLeft);
         },
       );
+      this.hazards.update(
+        dtSec,
+        dtMs,
+        this.currentTier,
+        this.px,
+        this.py,
+        this.dashTimerMs > 0,
+        this.encounters.enemies,
+        this.hazardCallbacks,
+      );
       this.encounters.update(
         dtSec,
         dtMs,
@@ -984,15 +1213,17 @@ export class ExpeditionScene extends Phaser.Scene {
         this.dashTimerMs > 0,
         callbacks,
         this.terrain.colliders,
+        (ex, ey) => this.hazards.getSpeedMult(ex, ey, this.currentTier, false),
       );
       this.gathering.update(dtSec, this.px, this.py, this.stats.gatherPct, this.lang, (ev) => {
-        this.shardsEarned += ev.node.shards;
+        const shardGain = ev.node.shards * (this.heroic ? 2 : 1);
+        this.shardsEarned += shardGain;
         this.gratitudeEarned += ev.node.gratitude;
         this.awardXp(ev.node.xp);
         const isChest = Boolean(ev.node.isChest);
         this.fx.spawnRing(ev.x, ev.y, isChest ? 96 : 74, isChest ? 0xfacc15 : 0x4ade80, 360);
         this.fx.spawnSparks(ev.x, ev.y, 0xfde047, isChest ? 18 : 12, isChest ? 210 : 175);
-        this.fx.spawnText(ev.x, ev.y - 46, `+${ev.node.shards}  +${ev.node.gratitude}`, isChest ? '#fde047' : '#4ade80', 17);
+        this.fx.spawnText(ev.x, ev.y - 46, `+${shardGain}  +${ev.node.gratitude}`, isChest ? '#fde047' : '#4ade80', 17);
         soundEngine.playGratitudeBurst();
         haptics.trigger(isChest ? 'law' : 'gratitude');
 
@@ -1011,15 +1242,15 @@ export class ExpeditionScene extends Phaser.Scene {
           rarity: isChest ? 'epic' : 'common',
           label: ev.node.name,
           isNew: false,
-          shards: ev.node.shards,
+          shards: shardGain,
         });
-        gameBus.emit('exp:loot_picked', { gearId: null, shards: ev.node.shards, gratitude: ev.node.gratitude });
+        gameBus.emit('exp:loot_picked', { gearId: null, shards: shardGain, gratitude: ev.node.gratitude });
         this.emitHud();
       });
     }
 
     this.loot.update(dtSec, this.px, this.py, (ev) => {
-      this.shardsEarned += ev.shards;
+      let totalShards = ev.shards;
       this.gratitudeEarned += ev.gratitude;
       soundEngine.playGratitudeBurst();
       haptics.trigger('gratitude');
@@ -1028,14 +1259,44 @@ export class ExpeditionScene extends Phaser.Scene {
         const isNew = !this.ownedGear.some((o) => o.id === ev.gearId) && !this.lootedGearIds.includes(ev.gearId);
         this.lootedGearIds.push(ev.gearId);
         if (def) {
-          this.fx.spawnRing(ev.x, ev.y, 88, RARITY_META[def.rarity].hex, 360);
-          this.fx.spawnText(ev.x, ev.y - 54, def.name[this.lang], RARITY_META[def.rarity].color, 18);
-          this.pushLootToast({ gearId: def.id, rarity: def.rarity, label: def.name, isNew });
+          if (isNew) {
+            this.fx.spawnRing(ev.x, ev.y, 88, RARITY_META[def.rarity].hex, 360);
+            this.fx.spawnText(ev.x, ev.y - 54, def.name[this.lang], RARITY_META[def.rarity].color, 18);
+            this.pushLootToast({ gearId: def.id, rarity: def.rarity, label: def.name, isNew: true });
+          } else {
+            // Auto-dismantle duplicate gear into a celebratory Solar Shard burst!
+            const dismantleShards = 20 * (this.heroic ? 2 : 1);
+            totalShards += dismantleShards;
+            this.fx.spawnRing(ev.x, ev.y, 98, 0x38bdf8, 380);
+            this.fx.spawnSparks(ev.x, ev.y - 10, 0x7dd3fc, 14, 185);
+            this.fx.spawnText(
+              ev.x,
+              ev.y - 56,
+              this.lang === 'pt'
+                ? `DUPLICADO → +${dismantleShards} Frag.!`
+                : `DUPLICATE → +${dismantleShards} Shards!`,
+              '#7dd3fc',
+              17,
+              -44,
+              1050,
+            );
+            this.pushLootToast({
+              gearId: def.id,
+              rarity: def.rarity,
+              label: {
+                pt: `${def.name.pt} → Desmontado`,
+                en: `${def.name.en} → Dismantled`,
+              },
+              isNew: false,
+              shards: dismantleShards,
+            });
+          }
         }
       } else {
-        this.fx.spawnText(ev.x, ev.y - 38, `+${ev.shards}`, '#38bdf8', 16);
+        this.fx.spawnText(ev.x, ev.y - 38, `+${totalShards}`, '#38bdf8', 16);
       }
-      gameBus.emit('exp:loot_picked', { gearId: ev.gearId, shards: ev.shards, gratitude: ev.gratitude });
+      this.shardsEarned += totalShards;
+      gameBus.emit('exp:loot_picked', { gearId: ev.gearId, shards: totalShards, gratitude: ev.gratitude });
       this.emitHud();
     });
 
@@ -1158,7 +1419,7 @@ export class ExpeditionScene extends Phaser.Scene {
         cooldownRatio: Math.max(0, Math.min(1, this.flaskCdMs / EXP_FLASK_CD_MS)),
         healUseful: this.hp < this.maxHp,
       },
-      skills: this.combat.getSkillHud(this.stats.hastePct),
+      skills: this.combat.getSkillHud(this.stats.hastePct, this.activeBlessings),
       lieutenant: lt && lt.lieutenantDef
         ? {
             name: lt.lieutenantDef.name,
@@ -1172,6 +1433,9 @@ export class ExpeditionScene extends Phaser.Scene {
       lootToasts: this.lootToasts.map(({ ms: _ms, ...rest }) => rest),
       community: this.communityState,
       checkpointTier: this.checkpointTier,
+      heroic: this.heroic,
+      blessingsCount: this.activeBlessings.size,
+      windBoostActive: this.hazards.hasWindBoost(),
       radar: {
         playerNx: Math.max(0, Math.min(1, this.px / w)),
         playerNy: Math.max(0, Math.min(1, this.py / h)),
@@ -1198,6 +1462,11 @@ export class ExpeditionScene extends Phaser.Scene {
     soundEngine.stopMusic();
     this.unsubs.forEach((u) => u());
     this.unsubs = [];
+    if (this.pointerMoveHandler) {
+      this.input.off('pointermove', this.pointerMoveHandler);
+      this.pointerMoveHandler = undefined;
+    }
+    this.hazards?.destroy();
     if (this.resizeHandler) this.scale.off('resize', this.resizeHandler);
     this.inputCtrl?.destroy();
     this.terrain?.destroy();

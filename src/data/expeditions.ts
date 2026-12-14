@@ -44,6 +44,20 @@ export interface TerraceLandmarkDef {
   colR: number;
 }
 
+/**
+ * Per-biome interactive terrain hazard definition.
+ * All hazard coordinates `(x, y)` represent the hazard center in world space.
+ */
+export type BiomeHazardDef =
+  /** Goiânia sunlit speed-bloom wind pad: grants +30% sprint/haste burst for 2.5s. */
+  | { kind: 'wind_pad'; x: number; y: number; r: number }
+  /** Maré Alta shallow tidal water channel spanning horizontally with a dry wooden footbridge gap at `bridgeX ± bridgeW/2`. */
+  | { kind: 'tidal_water'; x: number; y: number; w: number; h: number; bridgeX?: number; bridgeW?: number }
+  /** Serra do Fogo volcanic ember vent: dormant 3.2s -> 1.0s warning ring -> 0.45s eruption damaging player & enemies. */
+  | { kind: 'ember_vent'; x: number; y: number; r: number; phaseOffsetSec?: number }
+  /** Brasília modernist security pylon with a sweeping crimson laser beam that can be dashed through for OLÉ. */
+  | { kind: 'laser_pillar'; x: number; y: number; length: number; rotSpeed: number; startAngle?: number };
+
 export interface LadderDef {
   id: string;
   x: number;
@@ -66,6 +80,8 @@ export interface ExpeditionTierDef {
   ladderUp?: LadderDef;
   /** Interior cover islands forming left/center/right tactical lanes. */
   landmarks: TerraceLandmarkDef[];
+  /** Biome-specific environmental hazards on this terrace. */
+  hazards: BiomeHazardDef[];
   nodes: ResourceNodeDef[];
   mobs: ExpeditionMobSpawn[];
   lieutenant?: ExpeditionLieutenantDef;
@@ -106,15 +122,51 @@ export const EXPEDITION_WORLD_H = 4400;
 // Tier 3 (upper-mid): y 1120 .. 2080  (cliff wall  970 .. 1120)
 // Tier 4 (summit):    y  150 ..  970
 
-function makeCourtyardLandmarks(yMin: number, yMax: number, flip = false): TerraceLandmarkDef[] {
-  const midY = Math.round((yMin + yMax) / 2);
-  const lowY = Math.round(yMax - (yMax - yMin) * 0.30);
-  const highY = Math.round(yMin + (yMax - yMin) * 0.28);
+/** Goiânia: diagonal solar plaza groves opening sweeping diagonal sprint corridors. */
+function makeGoianiaLandmarks(yMin: number, yMax: number, flip = false): TerraceLandmarkDef[] {
+  const span = yMax - yMin;
+  return flip
+    ? [
+        { x: 1130, y: Math.round(yMax - span * 0.24), kind: 'treeB', colR: 42 },
+        { x: 940, y: Math.round(yMax - span * 0.44), kind: 'bldgB', colR: 50 },
+        { x: 520, y: Math.round(yMin + span * 0.42), kind: 'treeA', colR: 42 },
+        { x: 360, y: Math.round(yMin + span * 0.22), kind: 'bldgA', colR: 50 },
+      ]
+    : [
+        { x: 350, y: Math.round(yMax - span * 0.24), kind: 'treeA', colR: 42 },
+        { x: 540, y: Math.round(yMax - span * 0.44), kind: 'bldgA', colR: 50 },
+        { x: 960, y: Math.round(yMin + span * 0.42), kind: 'treeB', colR: 42 },
+        { x: 1120, y: Math.round(yMin + span * 0.22), kind: 'bldgB', colR: 50 },
+      ];
+}
+
+/** Maré Alta: staggered stilt pier houses & mangrove pockets perched on dry banks flanking tidal channels. */
+function makeRiverLandmarks(yMin: number, yMax: number, flip = false): TerraceLandmarkDef[] {
   return [
-    { x: flip ? 450 : 410, y: lowY, kind: flip ? 'treeA' : 'bldgA', colR: flip ? 42 : 52 },
-    { x: flip ? 1050 : 1070, y: lowY - 20, kind: flip ? 'bldgB' : 'treeB', colR: flip ? 52 : 42 },
-    { x: flip ? 415 : 455, y: highY, kind: flip ? 'bldgA' : 'treeA', colR: flip ? 52 : 42 },
-    { x: flip ? 1065 : 1025, y: midY - 40, kind: flip ? 'treeB' : 'bldgB', colR: flip ? 42 : 52 },
+    { x: flip ? 385 : 1095, y: yMax - 195, kind: 'bldgA', colR: 50 },
+    { x: flip ? 1085 : 395, y: yMax - 205, kind: 'treeA', colR: 42 },
+    { x: flip ? 1010 : 470, y: yMin + 388, kind: 'bldgB', colR: 50 },
+    { x: flip ? 415 : 1065, y: yMin + 108, kind: 'treeB', colR: 42 },
+  ];
+}
+
+/** Serra do Fogo: asymmetric canyon rock/tree choke pockets funneling fights around volcanic ember vents. */
+function makeFireLandmarks(yMin: number, yMax: number, flip = false): TerraceLandmarkDef[] {
+  return [
+    { x: flip ? 505 : 465, y: yMax - 255, kind: 'treeA', colR: 44 },
+    { x: flip ? 1015 : 975, y: yMax - 275, kind: 'bldgA', colR: 50 },
+    { x: flip ? 375 : 1045, y: yMin + 415, kind: 'bldgB', colR: 50 },
+    { x: flip ? 995 : 485, y: yMin + 240, kind: 'treeB', colR: 44 },
+  ];
+}
+
+/** Brasília: symmetrical-flank modernist pavilions framing ceremonial reflecting lanes. */
+function makeCongressLandmarks(yMin: number, yMax: number, flip = false): TerraceLandmarkDef[] {
+  return [
+    { x: 375, y: yMax - 255, kind: 'bldgA', colR: 50 },
+    { x: 1105, y: yMax - 255, kind: 'bldgB', colR: 50 },
+    { x: 375, y: yMin + 255, kind: flip ? 'treeA' : 'bldgB', colR: flip ? 42 : 50 },
+    { x: 1105, y: yMin + 255, kind: flip ? 'treeB' : 'bldgA', colR: flip ? 42 : 50 },
   ];
 }
 
@@ -155,7 +207,12 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 4300,
         campPos: { x: 740, y: 4175 },
         ladderUp: { id: 'goi_lad_1', x: 860, bottomY: 3350, topY: 3175 },
-        landmarks: makeCourtyardLandmarks(3340, 4300, false),
+        landmarks: makeGoianiaLandmarks(3340, 4300, false),
+        hazards: [
+          { kind: 'wind_pad', x: 740, y: 4005, r: 52 },
+          { kind: 'wind_pad', x: 365, y: 3625, r: 52 },
+          { kind: 'wind_pad', x: 1095, y: 3930, r: 52 },
+        ],
         nodes: [
           { id: 'goi_n1', name: { pt: 'Semente de Ipê Solar', en: 'Solar Ipê Seed Pod' }, x: 235, y: 3965, shards: 7, xp: 35, gratitude: 12 },
           { id: 'goi_n2', name: { pt: 'Painel de Bairro', en: 'Neighborhood Solar Cell' }, x: 1245, y: 3760, shards: 8, xp: 40, gratitude: 14 },
@@ -182,7 +239,12 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 3190,
         campPos: { x: 975, y: 3095 },
         ladderUp: { id: 'goi_lad_2', x: 600, bottomY: 2240, topY: 2065 },
-        landmarks: makeCourtyardLandmarks(2230, 3190, true),
+        landmarks: makeGoianiaLandmarks(2230, 3190, true),
+        hazards: [
+          { kind: 'wind_pad', x: 420, y: 2945, r: 52 },
+          { kind: 'wind_pad', x: 740, y: 2690, r: 52 },
+          { kind: 'wind_pad', x: 1070, y: 2435, r: 52 },
+        ],
         nodes: [
           { id: 'goi_n3', name: { pt: 'Semente de Ipê Solar', en: 'Solar Ipê Seed Pod' }, x: 230, y: 2880, shards: 9, xp: 45, gratitude: 15 },
           { id: 'goi_n4', name: { pt: 'Terminal Cívico', en: 'Civic Data Node' }, x: 1250, y: 2610, shards: 10, xp: 50, gratitude: 16 },
@@ -210,7 +272,12 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 2080,
         campPos: { x: 485, y: 1985 },
         ladderUp: { id: 'goi_lad_3', x: 740, bottomY: 1130, topY: 955 },
-        landmarks: makeCourtyardLandmarks(1120, 2080, false),
+        landmarks: makeGoianiaLandmarks(1120, 2080, false),
+        hazards: [
+          { kind: 'wind_pad', x: 960, y: 1875, r: 52 },
+          { kind: 'wind_pad', x: 445, y: 1410, r: 52 },
+          { kind: 'wind_pad', x: 985, y: 1225, r: 52 },
+        ],
         nodes: [
           { id: 'goi_n5', name: { pt: 'Painel Comunitário', en: 'Community Solar Panel' }, x: 1240, y: 1795, shards: 11, xp: 55, gratitude: 18 },
           { id: 'goi_n6', name: { pt: 'Terminal Cívico', en: 'Civic Data Node' }, x: 240, y: 1510, shards: 12, xp: 60, gratitude: 18 },
@@ -238,8 +305,13 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 970,
         campPos: { x: 625, y: 880 },
         landmarks: [
-          { x: 350, y: 615, kind: 'treeA', colR: 42 },
-          { x: 1130, y: 615, kind: 'treeB', colR: 42 },
+          { x: 340, y: 635, kind: 'treeA', colR: 42 },
+          { x: 1140, y: 545, kind: 'treeB', colR: 42 },
+        ],
+        hazards: [
+          { kind: 'wind_pad', x: 910, y: 805, r: 52 },
+          { kind: 'wind_pad', x: 350, y: 420, r: 52 },
+          { kind: 'wind_pad', x: 1130, y: 365, r: 52 },
         ],
         nodes: [
           { id: 'goi_n7', name: { pt: 'Flor de Ipê Radiante', en: 'Radiant Ipê Bloom' }, x: 1245, y: 740, shards: 14, xp: 75, gratitude: 24 },
@@ -307,7 +379,11 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 4300,
         campPos: { x: 740, y: 4175 },
         ladderUp: { id: 'riv_lad_1', x: 610, bottomY: 3350, topY: 3175 },
-        landmarks: makeCourtyardLandmarks(3340, 4300, true),
+        landmarks: makeRiverLandmarks(3340, 4300, true),
+        hazards: [
+          { kind: 'tidal_water', x: 740, y: 3870, w: 1320, h: 88, bridgeX: 520, bridgeW: 156 },
+          { kind: 'tidal_water', x: 740, y: 3585, w: 1320, h: 88, bridgeX: 940, bridgeW: 156 },
+        ],
         nodes: [
           { id: 'riv_n1', name: { pt: 'Muda de Mangue', en: 'Mangrove Sapling' }, x: 1245, y: 3960, shards: 10, xp: 45, gratitude: 14 },
           { id: 'riv_n2', name: { pt: 'Filtro de Igarapé', en: 'Creek Water Filter' }, x: 235, y: 3755, shards: 11, xp: 50, gratitude: 16 },
@@ -334,7 +410,11 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 3190,
         campPos: { x: 495, y: 3095 },
         ladderUp: { id: 'riv_lad_2', x: 880, bottomY: 2240, topY: 2065 },
-        landmarks: makeCourtyardLandmarks(2230, 3190, false),
+        landmarks: makeRiverLandmarks(2230, 3190, false),
+        hazards: [
+          { kind: 'tidal_water', x: 740, y: 2760, w: 1320, h: 88, bridgeX: 950, bridgeW: 154 },
+          { kind: 'tidal_water', x: 740, y: 2475, w: 1320, h: 88, bridgeX: 510, bridgeW: 154 },
+        ],
         nodes: [
           { id: 'riv_n3', name: { pt: 'Muda de Mangue', en: 'Mangrove Sapling' }, x: 1245, y: 2875, shards: 12, xp: 55, gratitude: 18 },
           { id: 'riv_n4', name: { pt: 'Caixa d’Água Solar', en: 'Solar Water Tank' }, x: 235, y: 2605, shards: 13, xp: 60, gratitude: 18 },
@@ -362,7 +442,11 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 2080,
         campPos: { x: 995, y: 1985 },
         ladderUp: { id: 'riv_lad_3', x: 740, bottomY: 1130, topY: 955 },
-        landmarks: makeCourtyardLandmarks(1120, 2080, true),
+        landmarks: makeRiverLandmarks(1120, 2080, true),
+        hazards: [
+          { kind: 'tidal_water', x: 740, y: 1650, w: 1320, h: 88, bridgeX: 500, bridgeW: 150 },
+          { kind: 'tidal_water', x: 740, y: 1365, w: 1320, h: 88, bridgeX: 960, bridgeW: 150 },
+        ],
         nodes: [
           { id: 'riv_n5', name: { pt: 'Filtro de Igarapé', en: 'Creek Water Filter' }, x: 240, y: 1790, shards: 14, xp: 65, gratitude: 20 },
           { id: 'riv_n6', name: { pt: 'Turbina de Maré', en: 'Tidal Micro-Turbine' }, x: 1245, y: 1515, shards: 15, xp: 70, gratitude: 22 },
@@ -390,8 +474,13 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 970,
         campPos: { x: 855, y: 880 },
         landmarks: [
-          { x: 350, y: 615, kind: 'treeB', colR: 42 },
-          { x: 1130, y: 615, kind: 'treeA', colR: 42 },
+          { x: 355, y: 625, kind: 'bldgA', colR: 48 },
+          { x: 1125, y: 615, kind: 'bldgB', colR: 48 },
+        ],
+        hazards: [
+          { kind: 'tidal_water', x: 740, y: 500, w: 1320, h: 84, bridgeX: 740, bridgeW: 210 },
+          { kind: 'tidal_water', x: 315, y: 315, w: 380, h: 110, bridgeX: 315, bridgeW: 110 },
+          { kind: 'tidal_water', x: 1165, y: 315, w: 380, h: 110, bridgeX: 1165, bridgeW: 110 },
         ],
         nodes: [
           { id: 'riv_n7', name: { pt: 'Açaí Solar Silvestre', en: 'Wild Solar Açaí' }, x: 235, y: 740, shards: 17, xp: 85, gratitude: 26 },
@@ -459,7 +548,12 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 4300,
         campPos: { x: 740, y: 4175 },
         ladderUp: { id: 'fir_lad_1', x: 870, bottomY: 3350, topY: 3175 },
-        landmarks: makeCourtyardLandmarks(3340, 4300, false),
+        landmarks: makeFireLandmarks(3340, 4300, false),
+        hazards: [
+          { kind: 'ember_vent', x: 740, y: 4015, r: 68, phaseOffsetSec: 0 },
+          { kind: 'ember_vent', x: 430, y: 3775, r: 70, phaseOffsetSec: 1.5 },
+          { kind: 'ember_vent', x: 1020, y: 3500, r: 68, phaseOffsetSec: 3.0 },
+        ],
         nodes: [
           { id: 'fir_n1', name: { pt: 'Kit Brigadista', en: 'Firebreak Kit' }, x: 235, y: 3960, shards: 13, xp: 60, gratitude: 18 },
           { id: 'fir_n2', name: { pt: 'Sensor de Mata', en: 'Canopy Sensor' }, x: 1245, y: 3750, shards: 14, xp: 65, gratitude: 20 },
@@ -486,7 +580,13 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 3190,
         campPos: { x: 985, y: 3095 },
         ladderUp: { id: 'fir_lad_2', x: 600, bottomY: 2240, topY: 2065 },
-        landmarks: makeCourtyardLandmarks(2230, 3190, true),
+        landmarks: makeFireLandmarks(2230, 3190, true),
+        hazards: [
+          { kind: 'ember_vent', x: 740, y: 2925, r: 70, phaseOffsetSec: 0.4 },
+          { kind: 'ember_vent', x: 585, y: 2645, r: 68, phaseOffsetSec: 1.9 },
+          { kind: 'ember_vent', x: 1020, y: 2620, r: 70, phaseOffsetSec: 3.3 },
+          { kind: 'ember_vent', x: 790, y: 2370, r: 66, phaseOffsetSec: 1.1 },
+        ],
         nodes: [
           { id: 'fir_n3', name: { pt: 'Kit Brigadista', en: 'Firebreak Kit' }, x: 235, y: 2875, shards: 15, xp: 70, gratitude: 22 },
           { id: 'fir_n4', name: { pt: 'Semente da Amazônia', en: 'Amazon Seed Capsule' }, x: 1245, y: 2610, shards: 16, xp: 75, gratitude: 22 },
@@ -514,7 +614,12 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 2080,
         campPos: { x: 485, y: 1985 },
         ladderUp: { id: 'fir_lad_3', x: 740, bottomY: 1130, topY: 955 },
-        landmarks: makeCourtyardLandmarks(1120, 2080, false),
+        landmarks: makeFireLandmarks(1120, 2080, false),
+        hazards: [
+          { kind: 'ember_vent', x: 740, y: 1845, r: 70, phaseOffsetSec: 0.2 },
+          { kind: 'ember_vent', x: 450, y: 1580, r: 70, phaseOffsetSec: 1.7 },
+          { kind: 'ember_vent', x: 965, y: 1345, r: 68, phaseOffsetSec: 3.1 },
+        ],
         nodes: [
           { id: 'fir_n5', name: { pt: 'Sensor de Mata', en: 'Canopy Sensor' }, x: 1245, y: 1795, shards: 17, xp: 80, gratitude: 24 },
           { id: 'fir_n6', name: { pt: 'Semente da Amazônia', en: 'Amazon Seed Capsule' }, x: 240, y: 1510, shards: 18, xp: 85, gratitude: 26 },
@@ -542,8 +647,13 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 970,
         campPos: { x: 625, y: 880 },
         landmarks: [
-          { x: 350, y: 615, kind: 'treeA', colR: 42 },
-          { x: 1130, y: 615, kind: 'treeB', colR: 42 },
+          { x: 350, y: 580, kind: 'treeA', colR: 44 },
+          { x: 1130, y: 580, kind: 'treeB', colR: 44 },
+        ],
+        hazards: [
+          { kind: 'ember_vent', x: 485, y: 435, r: 68, phaseOffsetSec: 0 },
+          { kind: 'ember_vent', x: 995, y: 435, r: 68, phaseOffsetSec: 1.8 },
+          { kind: 'ember_vent', x: 740, y: 740, r: 70, phaseOffsetSec: 3.2 },
         ],
         nodes: [
           { id: 'fir_n7', name: { pt: 'Cristal de Chuva Solar', en: 'Solar Rain Crystal' }, x: 1245, y: 740, shards: 20, xp: 100, gratitude: 30 },
@@ -611,7 +721,12 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 4300,
         campPos: { x: 740, y: 4175 },
         ladderUp: { id: 'con_lad_1', x: 740, bottomY: 3350, topY: 3175 },
-        landmarks: makeCourtyardLandmarks(3340, 4300, false),
+        landmarks: makeCongressLandmarks(3340, 4300, false),
+        hazards: [
+          { kind: 'laser_pillar', x: 740, y: 3825, length: 165, rotSpeed: 0.72, startAngle: 0 },
+          { kind: 'laser_pillar', x: 560, y: 3555, length: 145, rotSpeed: -0.78, startAngle: 1.57 },
+          { kind: 'laser_pillar', x: 960, y: 3555, length: 145, rotSpeed: 0.78, startAngle: 3.14 },
+        ],
         nodes: [
           { id: 'con_n1', name: { pt: 'Dossiê Aberto', en: 'Open-Budget Dossier' }, x: 235, y: 3960, shards: 16, xp: 75, gratitude: 22 },
           { id: 'con_n2', name: { pt: 'Petição Popular', en: "People's Petition" }, x: 1245, y: 3755, shards: 18, xp: 80, gratitude: 24 },
@@ -638,7 +753,12 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 3190,
         campPos: { x: 855, y: 3095 },
         ladderUp: { id: 'con_lad_2', x: 860, bottomY: 2240, topY: 2065 },
-        landmarks: makeCourtyardLandmarks(2230, 3190, true),
+        landmarks: makeCongressLandmarks(2230, 3190, true),
+        hazards: [
+          { kind: 'laser_pillar', x: 575, y: 2745, length: 155, rotSpeed: 0.78, startAngle: 0.4 },
+          { kind: 'laser_pillar', x: 905, y: 2745, length: 155, rotSpeed: -0.78, startAngle: 2.6 },
+          { kind: 'laser_pillar', x: 645, y: 2445, length: 150, rotSpeed: 0.85, startAngle: 1.2 },
+        ],
         nodes: [
           { id: 'con_n3', name: { pt: 'Dossiê Aberto', en: 'Open-Budget Dossier' }, x: 235, y: 2875, shards: 18, xp: 85, gratitude: 25 },
           { id: 'con_n4', name: { pt: 'Terminal Transparência', en: 'Transparency Terminal' }, x: 1245, y: 2610, shards: 20, xp: 90, gratitude: 26 },
@@ -666,7 +786,12 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         yMax: 2080,
         campPos: { x: 975, y: 1985 },
         ladderUp: { id: 'con_lad_3', x: 740, bottomY: 1130, topY: 955 },
-        landmarks: makeCourtyardLandmarks(1120, 2080, false),
+        landmarks: makeCongressLandmarks(1120, 2080, false),
+        hazards: [
+          { kind: 'laser_pillar', x: 740, y: 1635, length: 170, rotSpeed: 0.82, startAngle: 0 },
+          { kind: 'laser_pillar', x: 555, y: 1365, length: 150, rotSpeed: -0.88, startAngle: 0.9 },
+          { kind: 'laser_pillar', x: 945, y: 1365, length: 150, rotSpeed: 0.88, startAngle: 2.4 },
+        ],
         nodes: [
           { id: 'con_n5', name: { pt: 'Terminal Transparência', en: 'Transparency Terminal' }, x: 1245, y: 1795, shards: 22, xp: 95, gratitude: 28 },
           { id: 'con_n6', name: { pt: 'Petição Popular', en: "People's Petition" }, x: 240, y: 1510, shards: 22, xp: 100, gratitude: 30 },
@@ -696,6 +821,11 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         landmarks: [
           { x: 350, y: 615, kind: 'bldgA', colR: 50 },
           { x: 1130, y: 615, kind: 'bldgB', colR: 50 },
+        ],
+        hazards: [
+          { kind: 'laser_pillar', x: 485, y: 455, length: 150, rotSpeed: 0.82, startAngle: 0.3 },
+          { kind: 'laser_pillar', x: 995, y: 455, length: 150, rotSpeed: -0.82, startAngle: 2.8 },
+          { kind: 'laser_pillar', x: 895, y: 745, length: 130, rotSpeed: 0.75, startAngle: 1.5 },
         ],
         nodes: [
           { id: 'con_n7', name: { pt: 'Constituição Solar', en: 'Solar Charter Node' }, x: 1245, y: 740, shards: 26, xp: 120, gratitude: 36 },

@@ -48,15 +48,15 @@ export class LadderSystem {
 
   private redrawBadge(lad: LadderVisual): void {
     const textW = lad.label.width;
-    const totalW = textW + 38;
-    const h = 26;
+    const totalW = textW + 34;
+    const h = 24;
     lad.badgeBg.clear();
-    lad.badgeBg.fillStyle(0x051410, 0.9);
-    lad.badgeBg.fillRoundedRect(-totalW / 2, -h / 2, totalW, h, 9);
+    lad.badgeBg.fillStyle(0x051410, 0.92);
+    lad.badgeBg.fillRoundedRect(-totalW / 2, -h / 2, totalW, h, 8);
     lad.badgeBg.lineStyle(2, lad.unlocked ? 0xfacc15 : 0xf43f5e, 0.95);
-    lad.badgeBg.strokeRoundedRect(-totalW / 2, -h / 2, totalW, h, 9);
-    lad.badgeIcon.setPosition(-totalW / 2 + 15, 0);
-    lad.label.setPosition(-totalW / 2 + 28, 0);
+    lad.badgeBg.strokeRoundedRect(-totalW / 2, -h / 2, totalW, h, 8);
+    lad.badgeIcon.setPosition(-totalW / 2 + 13, 0);
+    lad.label.setPosition(-totalW / 2 + 24, 0);
   }
 
   build(exp: ExpeditionDef, lang: 'pt' | 'en'): void {
@@ -74,18 +74,18 @@ export class LadderSystem {
 
       const glowGfx = this.scene.add.graphics().setDepth(9);
       const badgeBg = this.scene.add.graphics();
-      const badgeIcon = this.scene.add.image(0, 0, EXP_TEX.iconLock).setDisplaySize(18, 18);
+      const badgeIcon = this.scene.add.image(0, 0, EXP_TEX.iconLock).setDisplaySize(16, 16);
       const label = this.scene.add
         .text(0, 0, lang === 'pt' ? 'Derrote o terraço' : 'Clear terrace', {
           fontFamily: 'Fredoka, system-ui, sans-serif',
-          fontSize: '12px',
+          fontSize: '11px',
           fontStyle: '800',
           color: '#fde68a',
         })
         .setOrigin(0, 0.5);
 
       const badgeContainer = this.scene.add
-        .container(l.x, l.bottomY + 30, [badgeBg, badgeIcon, label])
+        .container(l.x, l.bottomY - 18, [badgeBg, badgeIcon, label])
         .setDepth(75);
 
       const vis: LadderVisual = {
@@ -109,7 +109,7 @@ export class LadderSystem {
     const lad = this.ladders.find((l) => l.fromTier === tierIndex);
     if (!lad || lad.unlocked) return false;
     lad.unlocked = true;
-    lad.badgeIcon.setTexture(EXP_TEX.iconLadderUp).setDisplaySize(18, 18);
+    lad.badgeIcon.setTexture(EXP_TEX.iconLadderUp).setDisplaySize(16, 16);
     lad.label.setText(lang === 'pt' ? 'SUBIR ESCADA' : 'CLIMB LADDER');
     lad.label.setColor('#4ade80');
     this.redrawBadge(lad);

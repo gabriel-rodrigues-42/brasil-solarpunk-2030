@@ -2,6 +2,7 @@ import type { LocalizedText } from '../../i18n/translations';
 import type { MapId } from '../../data/maps';
 import type { CosmeticId } from '../../data/cosmetics';
 import type { EquippedGearMap, GearRarity, OwnedGearItem } from '../../data/gear';
+import type { ExpeditionBlessingDef } from '../../data/expeditionBlessings';
 import type { Lang } from '../../i18n/translations';
 
 export type GameMode = 'arena' | 'expedition';
@@ -21,6 +22,12 @@ export interface StartExpeditionConfig {
   heroXp: number;
   playerKey: string;
   nicknameSeed: number;
+  heroic?: boolean;
+}
+
+export interface ExpeditionBlessingModalPayload {
+  tierIndex: ExpeditionTierIndex;
+  options: ExpeditionBlessingDef[];
 }
 
 export interface ExpeditionSkillHud {
@@ -123,6 +130,9 @@ export interface ExpeditionHudSnapshot {
     source: 'live' | 'offline';
   };
   checkpointTier: ExpeditionTierIndex;
+  heroic?: boolean;
+  blessingsCount?: number;
+  windBoostActive?: boolean;
   radar: {
     playerNx: number;
     playerNy: number;
@@ -145,4 +155,5 @@ export interface ExpeditionSummary {
   lootedGearIds: string[];
   firstClear: boolean;
   unlockedArena: boolean;
+  heroic?: boolean;
 }

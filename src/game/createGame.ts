@@ -101,13 +101,6 @@ export function createSolarpunkGame(
   window.visualViewport?.addEventListener('resize', onResize);
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => onResize()) : null;
   ro?.observe(parent);
-  const origDestroy = game.destroy.bind(game);
-  game.destroy = (removeCanvas: boolean, noReturn?: boolean) => {
-    window.removeEventListener('resize', onResize);
-    window.visualViewport?.removeEventListener('resize', onResize);
-    ro?.disconnect();
-    origDestroy(removeCanvas, noReturn);
-  };
 
   const isField = (t: EventTarget | null) =>
     t instanceof HTMLElement && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable);
@@ -123,12 +116,24 @@ export function createSolarpunkGame(
       }
     }
   };
-  document.addEventListener('focusin', (e) => {
+  const onFocusIn = (e: FocusEvent) => {
     if (isField(e.target)) setGameKeys(false);
-  });
-  document.addEventListener('focusout', (e) => {
+  };
+  const onFocusOut = (e: FocusEvent) => {
     if (isField(e.target)) setGameKeys(true);
-  });
+  };
+  document.addEventListener('focusin', onFocusIn);
+  document.addEventListener('focusout', onFocusOut);
+
+  const origDestroy = game.destroy.bind(game);
+  game.destroy = (removeCanvas: boolean, noReturn?: boolean) => {
+    window.removeEventListener('resize', onResize);
+    window.visualViewport?.removeEventListener('resize', onResize);
+    document.removeEventListener('focusin', onFocusIn);
+    document.removeEventListener('focusout', onFocusOut);
+    ro?.disconnect();
+    origDestroy(removeCanvas, noReturn);
+  };
 
   return game;
 }

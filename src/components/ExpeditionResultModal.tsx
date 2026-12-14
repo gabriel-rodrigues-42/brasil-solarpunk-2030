@@ -1,4 +1,4 @@
-import { ArrowRight, Home, RotateCcw, Sparkles, Trophy, Unlock } from 'lucide-react';
+import { ArrowRight, Flame, Home, RotateCcw, Sparkles, Trophy, Unlock } from 'lucide-react';
 import { getExpedition } from '../data/expeditions';
 import { GEAR_BY_ID, GEAR_SLOT_ICON_URL, RARITY_META, type GearRarity } from '../data/gear';
 import { getMap } from '../data/maps';
@@ -87,6 +87,12 @@ export function ExpeditionResultModal({
                 )}
                 <span className="truncate">{exp.title[lang]}</span>
               </span>
+              {summary.heroic && (
+                <span className="inline-flex items-center gap-1 rounded-lg border-2 border-[#0d261e] bg-rose-700 px-2 py-0.5 text-[11px] font-black text-[#fde047]">
+                  <Flame className="w-3.5 h-3.5 shrink-0" />
+                  <span>{lang === 'pt' ? 'HERÓICO • 2×' : 'HEROIC • 2×'}</span>
+                </span>
+              )}
             </div>
 
             <div

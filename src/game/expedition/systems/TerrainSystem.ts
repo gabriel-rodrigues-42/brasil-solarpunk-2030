@@ -110,15 +110,58 @@ export class TerrainSystem {
     }
     this.objects.push(groundStone);
 
-    // 2. Soft grassy canyon borders & sunlit courtyard garden trails
+    // 2. Organic scalloped canyon foliage/stone rim borders & sunlit courtyard garden trails
     const pathGfx = this.scene.add.graphics().setDepth(2);
 
-    pathGfx.fillStyle(0x0b261c, 0.42);
-    pathGfx.fillRect(-padX, 0, 82 + padX, h);
-    pathGfx.fillRect(w - 82, 0, 82 + padX, h);
-    pathGfx.lineStyle(4, exp.palette.accentColor, 0.28);
-    pathGfx.lineBetween(82, 0, 82, h);
-    pathGfx.lineBetween(w - 82, 0, w - 82, h);
+    // Deep lush outer canopy backdrop well outside the scalloped edge (for 1920x1080+ ultrawide)
+    const outerInset = 34;
+    pathGfx.fillStyle(0x071c14, 0.72);
+    pathGfx.fillRect(-padX, 0, outerInset + padX, h);
+    pathGfx.fillRect(w - outerInset, 0, outerInset + padX, h);
+
+    // Soft multi-layered dark-emerald canopy/moss verge + warm sunlit stone edging
+    // (organic overlapping scalloped ellipses along full vertical height — no straight gutter lines!)
+    for (let y = -20; y <= h + 40; y += 44) {
+      const waveL = Math.sin(y * 0.015) * 12 + Math.cos(y * 0.039) * 6;
+      const waveR = Math.sin(y * 0.017 + 1.9) * 12 + Math.cos(y * 0.043 + 0.8) * 6;
+      const sizeModL = Math.sin(y * 0.029) * 10;
+      const sizeModR = Math.cos(y * 0.031) * 10;
+
+      // Layer A: Subtle warm sunlit stone rim edging along playable courtyard lip
+      pathGfx.fillStyle(0x162921, 0.28);
+      pathGfx.fillEllipse(84 + waveL * 0.75, y + 6, 46 + sizeModL * 0.4, 58 + sizeModL * 0.5);
+      pathGfx.fillEllipse(w - 84 + waveR * 0.75, y + 6, 46 + sizeModR * 0.4, 58 + sizeModR * 0.5);
+
+      pathGfx.fillStyle(0xfef3c7, 0.22);
+      pathGfx.fillEllipse(82 + waveL * 0.75, y, 36 + sizeModL * 0.35, 50 + sizeModL * 0.4);
+      pathGfx.fillEllipse(w - 82 + waveR * 0.75, y, 36 + sizeModR * 0.35, 50 + sizeModR * 0.4);
+
+      // Layer B: Dark-emerald moss verge outside x < 86 and x > w - 86
+      pathGfx.fillStyle(0x0b2e20, 0.68);
+      pathGfx.fillEllipse(44 + waveL, y + 8, 92 + sizeModL, 74 + sizeModL * 0.6);
+      pathGfx.fillEllipse(w - 44 + waveR, y + 8, 92 + sizeModR, 74 + sizeModR * 0.6);
+
+      // Layer C: Layered emerald canopy scallops & subtle sunlit leaf tufts
+      pathGfx.fillStyle(0x114530, 0.56);
+      pathGfx.fillEllipse(24 + waveL * 0.85, y - 4, 86 + sizeModL * 0.7, 68 + sizeModL * 0.5);
+      pathGfx.fillEllipse(w - 24 + waveR * 0.85, y - 4, 86 + sizeModR * 0.7, 68 + sizeModR * 0.5);
+
+      if (Math.round(y / 44) % 2 === 0) {
+        pathGfx.fillStyle(exp.palette.accentColor, 0.14);
+        pathGfx.fillEllipse(66 + waveL * 0.7, y - 6, 30, 42);
+        pathGfx.fillEllipse(w - 66 + waveR * 0.7, y + 6, 30, 42);
+      }
+
+      // Outer ultrawide canopy depth puffs so wide viewports look lush and organic
+      if (Math.round(y / 44) % 3 === 0) {
+        pathGfx.fillStyle(0x0d3625, 0.42);
+        pathGfx.fillEllipse(-58 + waveL * 1.4, y + 12, 148, 108);
+        pathGfx.fillEllipse(w + 58 + waveR * 1.4, y - 12, 148, 108);
+        pathGfx.fillStyle(0x092419, 0.48);
+        pathGfx.fillEllipse(-175 + waveL * 1.8, y - 8, 190, 128);
+        pathGfx.fillEllipse(w + 175 + waveR * 1.8, y + 8, 190, 128);
+      }
+    }
 
     for (const tier of exp.tiers) {
       const startY = tier.campPos.y;
@@ -204,6 +247,12 @@ export class TerrainSystem {
         ring,
         active: tier.index === 1,
       });
+      // Register solid pylon hubs for rotating Brasília security lasers so Gabriel cannot stand inside the emitter
+      for (const h of tier.hazards) {
+        if (h.kind === 'laser_pillar') {
+          this.colliders.push({ x: h.x, y: h.y, r: 18 });
+        }
+      }
     }
 
     // 6. Warm atmospheric tint layer (fixed to screen)

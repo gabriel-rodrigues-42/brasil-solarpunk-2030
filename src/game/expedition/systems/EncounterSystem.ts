@@ -95,9 +95,9 @@ const KIND_ANIM: Record<Exclude<EnemyKind, 'camp'>, string> = {
 };
 
 /**
- * Manages 1-vs-few tactical encounters across all 3 terraces:
+ * Manages 1-vs-few tactical encounters across all 4 terraces:
  * overhead nameplates + HP bars, crimson telegraphed ground AoEs (cones, lines, rings),
- * Influencer shield aura, Enforcer frontal guard, and Tier 3 Lieutenant multi-pattern combat.
+ * Influencer shield aura & flash cone, Enforcer frontal guard, Elite Captains, and Tier 4 Summit Lieutenant.
  */
 export class EncounterSystem {
   enemies: ExpeditionEnemy[] = [];
@@ -105,6 +105,7 @@ export class EncounterSystem {
   private telegraphs: ActiveTelegraph[] = [];
   private telegraphGfx: Phaser.GameObjects.Graphics;
   private nextId = 1;
+  private heroic = false;
 
   constructor(private readonly scene: Phaser.Scene) {
     this.telegraphGfx = scene.add.graphics().setDepth(6);
@@ -115,8 +116,11 @@ export class EncounterSystem {
     return skinned && this.scene.textures.exists(skinned) ? skinned : baseKey;
   }
 
-  build(exp: ExpeditionDef, mapDef: MapDef, lang: Lang): void {
+  build(exp: ExpeditionDef, mapDef: MapDef, lang: Lang, heroic = false): void {
     this.clear();
+    this.heroic = heroic;
+    const hpScale = heroic ? 1.35 : 1;
+    const dmgScale = heroic ? 1.15 : 1;
 
     for (const tier of exp.tiers) {
       // Standard 1-vs-few mobs + Elite Captains guarding ladders/chests
@@ -125,7 +129,7 @@ export class EncounterSystem {
         const tex = this.resolveEnemyTexture(mapDef, def.textureKey);
         const nameObj = mapDef.enemyNames?.[m.kind] ?? def.name;
         const isElite = Boolean(m.isElite);
-        const hp = Math.round(def.baseHp * 2.2 * (m.hpMult ?? 1) * (isElite ? 1.85 : 1));
+        const hp = Math.round(def.baseHp * 2.2 * (m.hpMult ?? 1) * (isElite ? 1.85 : 1) * hpScale);
         const baseScale = m.kind === 'enforcer' ? 0.44 : 0.38;
         this.spawnEnemy({
           tierIndex: tier.index,
@@ -140,8 +144,8 @@ export class EncounterSystem {
           scale: baseScale * (isElite ? 1.2 : 1),
           radius: def.radius + (isElite ? 11 : 7),
           hp,
-          speed: def.baseSpeed * (isElite ? 1.12 : 1.05),
-          damage: Math.round(def.contactDamage * 1.15 * (isElite ? 1.22 : 1)),
+          speed: def.baseSpeed * (isElite ? 1.12 : 1.05) * (heroic ? 1.06 : 1),
+          damage: Math.round(def.contactDamage * 1.15 * (isElite ? 1.22 : 1) * dmgScale),
           baseTint: tex === def.textureKey ? mapDef.fallbackTint : null,
           lang,
         });
@@ -164,9 +168,9 @@ export class EncounterSystem {
           y: lt.y,
           scale: 0.5,
           radius: 38,
-          hp: lt.maxHp,
-          speed: lt.speed,
-          damage: lt.damage,
+          hp: Math.round(lt.maxHp * hpScale),
+          speed: Math.round(lt.speed * (heroic ? 1.06 : 1)),
+          damage: Math.round(lt.damage * dmgScale),
           baseTint: tex === TEXTURE_KEYS.enemyBoss ? lt.tint ?? null : null,
           lang,
         });
@@ -409,6 +413,7 @@ export class EncounterSystem {
     isDashing: boolean,
     callbacks: EncounterCallbacks,
     colliders: readonly WorldCollider[] = [],
+    getEnemySpeedMult?: (x: number, y: number) => number,
   ): void {
     const tierDef = exp.tiers[activeTier - 1];
 
@@ -467,12 +472,13 @@ export class EncounterSystem {
                 ? 120
                 : 88;
 
+        const terrainSpeedMult = getEnemySpeedMult ? getEnemySpeedMult(e.x, e.y) : 1;
         if (dist > desiredDist) {
-          e.x += (dx / Math.max(1, dist)) * e.speed * dtSec;
-          e.y += (dy / Math.max(1, dist)) * e.speed * dtSec;
+          e.x += (dx / Math.max(1, dist)) * e.speed * terrainSpeedMult * dtSec;
+          e.y += (dy / Math.max(1, dist)) * e.speed * terrainSpeedMult * dtSec;
         } else if (e.kind === 'mercenary' && dist < 130) {
-          e.x -= (dx / Math.max(1, dist)) * e.speed * 0.55 * dtSec;
-          e.y -= (dy / Math.max(1, dist)) * e.speed * 0.55 * dtSec;
+          e.x -= (dx / Math.max(1, dist)) * e.speed * terrainSpeedMult * 0.55 * dtSec;
+          e.y -= (dy / Math.max(1, dist)) * e.speed * terrainSpeedMult * 0.55 * dtSec;
         }
 
         // Start telegraphed attack when ready
@@ -628,6 +634,7 @@ export class EncounterSystem {
     activeTier: ExpeditionTierIndex,
     callbacks: EncounterCallbacks,
   ): void {
+    const hMult = this.heroic ? 0.85 : 1;
     if (e.kind === 'influencer') {
       const nearbyAllies = this.enemies.filter(
         (ally) =>
@@ -641,7 +648,7 @@ export class EncounterSystem {
 
       if (shouldShield) {
         // Pulses a protective shield onto nearby allies in the same terrace
-        e.attackCdMs = 2600;
+        e.attackCdMs = Math.round(2600 * hMult);
         for (const ally of nearbyAllies) {
           ally.shieldedMs = 3200;
         }
@@ -661,7 +668,7 @@ export class EncounterSystem {
           spread: Math.PI * 0.62,
           width: 0,
           elapsedMs: 0,
-          durationMs: 820,
+          durationMs: Math.round(820 * hMult),
           damage: Math.max(12, e.damage),
           sourcePt: e.namePt,
           sourceEn: e.nameEn,
@@ -672,13 +679,13 @@ export class EncounterSystem {
         };
         e.activeTelegraph = t;
         this.telegraphs.push(t);
-        e.attackCdMs = 2350;
+        e.attackCdMs = Math.round(2350 * hMult);
       }
       return;
     }
 
     if (e.isLieutenant) {
-      const cdMult = e.phase2 ? 0.78 : 1;
+      const cdMult = (e.phase2 ? 0.78 : 1) * hMult;
       e.patternIdx = (e.patternIdx + 1) % 3;
       if (e.patternIdx === 0) {
         const t: ActiveTelegraph = {
@@ -744,7 +751,7 @@ export class EncounterSystem {
           spread: 0,
           width: 0,
           elapsedMs: 0,
-          durationMs: 920,
+          durationMs: Math.round(920 * hMult),
           damage: Math.round(e.damage * 1.15),
           sourcePt: e.namePt,
           sourceEn: e.nameEn,
@@ -753,7 +760,7 @@ export class EncounterSystem {
         };
         e.activeTelegraph = t;
         this.telegraphs.push(t);
-        e.attackCdMs = 2250;
+        e.attackCdMs = Math.round(2250 * hMult);
         return;
       }
     }
@@ -768,7 +775,7 @@ export class EncounterSystem {
         spread: 0,
         width: 24,
         elapsedMs: 0,
-        durationMs: 720,
+        durationMs: Math.round(720 * hMult),
         damage: e.damage,
         sourcePt: e.namePt,
         sourceEn: e.nameEn,
@@ -777,7 +784,7 @@ export class EncounterSystem {
       };
       e.activeTelegraph = t;
       this.telegraphs.push(t);
-      e.attackCdMs = 2400;
+      e.attackCdMs = Math.round(2400 * hMult);
       return;
     }
 
@@ -791,7 +798,7 @@ export class EncounterSystem {
         spread: 0,
         width: 44,
         elapsedMs: 0,
-        durationMs: 760,
+        durationMs: Math.round(760 * hMult),
         damage: e.damage,
         sourcePt: e.namePt,
         sourceEn: e.nameEn,
@@ -800,7 +807,7 @@ export class EncounterSystem {
       };
       e.activeTelegraph = t;
       this.telegraphs.push(t);
-      e.attackCdMs = 2200;
+      e.attackCdMs = Math.round(2200 * hMult);
       return;
     }
 
@@ -815,7 +822,7 @@ export class EncounterSystem {
         spread: e.kind === 'enforcer' ? Math.PI * 0.65 : Math.PI * 0.55,
         width: 0,
         elapsedMs: 0,
-        durationMs: e.kind === 'enforcer' ? 920 : 780,
+        durationMs: Math.round((e.kind === 'enforcer' ? 920 : 780) * hMult),
         damage: e.damage,
         sourcePt: e.namePt,
         sourceEn: e.nameEn,
@@ -824,7 +831,7 @@ export class EncounterSystem {
       };
       e.activeTelegraph = t;
       this.telegraphs.push(t);
-      e.attackCdMs = e.kind === 'enforcer' ? 2350 : 1950;
+      e.attackCdMs = Math.round((e.kind === 'enforcer' ? 2350 : 1950) * hMult);
     }
   }
 

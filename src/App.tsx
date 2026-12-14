@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { KeyCap, isTypingTarget } from './components/KeyCap';
 import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
-import { Trophy, ArrowRight } from 'lucide-react';
+import { Trophy, ArrowRight, Gift } from 'lucide-react';
 import { MAP_REWARDS, STARTER_WEAPONS, isStarterWeaponId, resolveStarterWeapon, type RewardChip, type StarterWeaponId } from './data/rewards';
 import { useUiScale, type UiSize } from './services/uiScale';
 import { gameBus } from './game/eventBus';
@@ -27,7 +27,12 @@ import {
   type GearSlot,
 } from './data/gear';
 import { getExpedition } from './data/expeditions';
-import type { ExpeditionSummary, GameMode, StartExpeditionConfig } from './game/expedition/types';
+import type {
+  ExpeditionBlessingModalPayload,
+  ExpeditionSummary,
+  GameMode,
+  StartExpeditionConfig,
+} from './game/expedition/types';
 import { clearExpeditionHudSnapshot } from './game/expeditionHudStore';
 import { HeroPortraitBadge } from './components/GameIcons';
 import { LAWS_BY_ID, type LawId } from './data/laws';
@@ -73,6 +78,9 @@ const GearShowcaseModal = lazy(() =>
 );
 const ExpeditionResultModal = lazy(() =>
   import('./components/ExpeditionResultModal').then((m) => ({ default: m.ExpeditionResultModal })),
+);
+const ExpeditionBlessingModal = lazy(() =>
+  import('./components/ExpeditionBlessingModal').then((m) => ({ default: m.ExpeditionBlessingModal })),
 );
 
 type ScreenState = 'title' | 'playing' | 'gameover';
@@ -171,6 +179,8 @@ export function App() {
   const [gearModalOpen, setGearModalOpen] = useState(false);
   const [hasUnseenGearLoot, setHasUnseenGearLoot] = useState(false);
   const [expeditionSummary, setExpeditionSummary] = useState<ExpeditionSummary | null>(null);
+  const [expBlessingModal, setExpBlessingModal] = useState<ExpeditionBlessingModalPayload | null>(null);
+  const [heroicExpedition, setHeroicExpedition] = useState(false);
 
   // Daily Challenge day key (rolls over at midnight America/Sao_Paulo; dev `?dailyDay=YYYY-MM-DD` override)
   const devDailyDay = useMemo(() => {
@@ -379,10 +389,15 @@ export function App() {
           };
         });
       }),
+      gameBus.on('exp:modal_blessing', (payload) => {
+        setExpBlessingModal(payload);
+      }),
       gameBus.on('exp:complete', (res) => {
         const firstClear = !profileRef.current.clearedExpeditions.includes(res.mapId);
         const expDef = getExpedition(res.mapId);
-        const bonusShards = firstClear ? expDef.clearReward.solarShards : Math.round(expDef.clearReward.solarShards * 0.5);
+        const heroicMult = res.heroic ? 2 : 1;
+        const bonusShards =
+          (firstClear ? expDef.clearReward.solarShards : Math.round(expDef.clearReward.solarShards * 0.5)) * heroicMult;
         const bonusGrat = firstClear ? expDef.clearReward.metaGratitude : Math.round(expDef.clearReward.metaGratitude * 0.5);
         updateProfile((prev) => {
           const clearedExpeditions = prev.clearedExpeditions.includes(res.mapId)
@@ -403,6 +418,7 @@ export function App() {
           };
         });
         setSelectedAct('arena');
+        setExpBlessingModal(null);
         setPaused(false);
         setExpeditionSummary({
           ...res,
@@ -417,6 +433,7 @@ export function App() {
           expeditionLevel: Math.max(prev.expeditionLevel, res.newHeroLevel),
           expeditionXp: res.newHeroXp,
         }));
+        setExpBlessingModal(null);
         setPaused(false);
         setExpeditionSummary(res);
       }),
@@ -518,6 +535,7 @@ export function App() {
         relicModal ||
         victorySummary ||
         expeditionSummary ||
+        expBlessingModal ||
         gearModalOpen ||
         civicHubOpen ||
         howToPlayOpen
@@ -536,7 +554,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, choice, relicModal, victorySummary, expeditionSummary, gearModalOpen, civicHubOpen, howToPlayOpen, activeGameMode]);
+  }, [screen, choice, relicModal, victorySummary, expeditionSummary, expBlessingModal, gearModalOpen, civicHubOpen, howToPlayOpen, activeGameMode]);
 
   const effectiveClearedMaps = devClearedMaps ?? profile.clearedMaps;
   const effectiveStarter = resolveStarterWeapon(profile.selectedStarter, effectiveClearedMaps);
@@ -552,6 +570,7 @@ export function App() {
     setRelicModal(null);
     setVictorySummary(null);
     setExpeditionSummary(null);
+    setExpBlessingModal(null);
     setHasUnseenGearLoot(false);
     setSummary(null);
     setPaused(false);
@@ -560,6 +579,10 @@ export function App() {
 
     const curProfile = profileRef.current;
     const mapId = overrideMapId ?? resolveTargetMapId(curProfile.selectedMap);
+    const canHeroic = isArenaUnlocked(mapId, {
+      clearedMaps: devClearedMaps ?? curProfile.clearedMaps,
+      clearedExpeditions: curProfile.clearedExpeditions,
+    });
     const expCfg: StartExpeditionConfig = {
       mapId,
       lang: curProfile.lang,
@@ -571,6 +594,7 @@ export function App() {
       heroXp: curProfile.expeditionXp,
       playerKey: getPlayerKey(),
       nicknameSeed: curProfile.dailyNicknameSeed,
+      heroic: heroicExpedition && canHeroic,
     };
 
     if (sceneReadyRef.current && activePhaserModeRef.current === 'expedition') {
@@ -592,6 +616,7 @@ export function App() {
     setRelicModal(null);
     setVictorySummary(null);
     setExpeditionSummary(null);
+    setExpBlessingModal(null);
     setHasUnseenGearLoot(false);
     setSummary(null);
     setDailyResolution(null);
@@ -665,6 +690,7 @@ export function App() {
     setDailyResolution(null);
     setDailyLeaderboardOpen(false);
     setExpeditionSummary(null);
+    setExpBlessingModal(null);
     setPaused(false);
     setActiveGameMode('arena');
     setScreen('playing');
@@ -950,6 +976,12 @@ export function App() {
           onPlayExpedition={() => startExpedition()}
           selectedAct={selectedAct}
           arenaUnlocked={currentMapArenaUnlocked}
+          heroicExpedition={heroicExpedition && currentMapArenaUnlocked}
+          onToggleHeroicExpedition={() => {
+            soundEngine.playUiClick();
+            haptics.trigger('tap');
+            setHeroicExpedition((v) => !v);
+          }}
           onSelectAct={(act) => {
             soundEngine.playUiClick();
             haptics.trigger('tap');
@@ -1038,6 +1070,18 @@ export function App() {
           onDash={() => gameBus.emit('exp:cmd_dash')}
           onHeal={() => gameBus.emit('exp:cmd_heal')}
           onSkill={(skillId) => gameBus.emit('exp:cmd_skill', skillId)}
+        />
+      )}
+
+      {screen === 'playing' && activeGameMode === 'expedition' && expBlessingModal && (
+        <ExpeditionBlessingModal
+          lang={profile.lang}
+          tierIndex={expBlessingModal.tierIndex}
+          options={expBlessingModal.options}
+          onPick={(blessingId) => {
+            setExpBlessingModal(null);
+            gameBus.emit('exp:cmd_pick_blessing', blessingId);
+          }}
         />
       )}
 
@@ -1174,8 +1218,9 @@ export function App() {
             )}
             {victoryRewards.length > 0 && (
               <div className="rounded-2xl border-[3px] border-[#0d261e] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] shadow-[0_3px_0_#0d261e] p-3">
-                <div className="text-center text-[11px] font-black uppercase tracking-widest text-amber-900 mb-2">
-                  {profile.lang === 'pt' ? '🎁 Recompensas desbloqueadas' : '🎁 Rewards unlocked'}
+                <div className="text-center text-[11px] font-black uppercase tracking-widest text-amber-900 mb-2 inline-flex w-full items-center justify-center gap-1.5">
+                  <Gift className="w-3.5 h-3.5 shrink-0" />
+                  <span>{profile.lang === 'pt' ? 'Recompensas desbloqueadas' : 'Rewards unlocked'}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {victoryRewards.map((chip, i) => (
@@ -1283,7 +1328,7 @@ export function App() {
         </ComicModal>
       )}
 
-      {screen === 'playing' && paused && !choice && !relicModal && !victorySummary && !expeditionSummary && !gearModalOpen && (
+      {screen === 'playing' && paused && !choice && !relicModal && !victorySummary && !expeditionSummary && !expBlessingModal && !gearModalOpen && (
         <PauseModal
           gameMode={activeGameMode}
           lang={profile.lang}
@@ -1322,6 +1367,7 @@ export function App() {
             if (activeGameMode === 'expedition') gameBus.emit('exp:cmd_pause', true);
             else gameBus.emit('cmd:pause', true);
             setHasUnseenGearLoot(false);
+            setExpBlessingModal(null);
             setPaused(false);
             setScreen('title');
           }}

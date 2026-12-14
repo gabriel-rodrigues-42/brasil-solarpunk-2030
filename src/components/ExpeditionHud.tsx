@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Globe, Map as MapIcon, ShieldAlert, Sparkles, X, Zap } from 'lucide-react';
+import { Check, Flame, Globe, Map as MapIcon, ShieldAlert, Sparkles, X, Zap } from 'lucide-react';
 import { RARITY_META } from '../data/gear';
 import type { Lang } from '../i18n/translations';
 import { assetUrl } from '../services/assetUrl';
@@ -95,6 +95,9 @@ export function ExpeditionHud({
   }, []);
 
   if (!hud) return null;
+
+  const isHeroic = Boolean(hud.heroic);
+  const blessingsCount = hud.blessingsCount ?? 0;
 
   const xpPct = Math.max(0, Math.min(100, (hud.xp / Math.max(1, hud.xpToNext)) * 100));
   const dashReady = hud.dashCooldownRatio <= 0.01;
@@ -281,7 +284,7 @@ export function ExpeditionHud({
                   </>
                 }
                 subRow={
-                  <div className="flex items-center gap-1.5 text-[11px] sm:text-xs lg:text-sm">
+                  <div className="flex items-center flex-wrap gap-1 sm:gap-1.5 text-[11px] sm:text-xs lg:text-sm">
                     <span className="whitespace-nowrap text-lime-200">
                       T{hud.tierIndex}/{hud.totalTiers}
                     </span>
@@ -298,6 +301,28 @@ export function ExpeditionHud({
                       )}
                     </span>
                     <span className="whitespace-nowrap text-emerald-200">{formatTime(hud.timeSec)}</span>
+                    {isHeroic && (
+                      <span
+                        className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-[#881337] to-[#9f1239] border border-[#facc15] px-1.5 py-[1px] text-[9.5px] font-black tracking-wide text-[#fef08a] [text-shadow:none] shrink-0"
+                        title={
+                          lang === 'pt'
+                            ? 'Modo Heróico ativo (+35% ameaça • 2× Fragmentos)'
+                            : 'Heroic Mode active (+35% threat • 2× Shards)'
+                        }
+                      >
+                        <Flame className="w-2.5 h-2.5 text-[#facc15]" />
+                        <span>{lang === 'pt' ? 'HERÓICO • 2×' : 'HEROIC • 2×'}</span>
+                      </span>
+                    )}
+                    {blessingsCount > 0 && (
+                      <span
+                        className="inline-flex items-center gap-0.5 rounded-full bg-[#451a03]/90 border border-[#facc15]/80 px-1.5 py-[1px] text-[9.5px] font-black text-[#fde047] [text-shadow:none] shrink-0 tabular-nums"
+                        title={lang === 'pt' ? 'Bênçãos Solares ativas' : 'Active Solar Blessings'}
+                      >
+                        <Sparkles className="w-2.5 h-2.5 text-[#facc15]" />
+                        <span>{blessingsCount}</span>
+                      </span>
+                    )}
                     <span
                       className="ml-auto inline-flex items-center gap-0.5 rounded-full bg-[#0b2019]/85 border border-[#34d399]/50 px-1.5 py-[1px] text-[10px] font-bold text-[#a7f3d0] [text-shadow:none] shrink-0"
                       title={
@@ -347,7 +372,7 @@ export function ExpeditionHud({
           )}
 
           {hud.bannerText && (
-            <div className="mx-auto max-w-md rounded-full bg-[#064e3b]/95 border-2 border-[#facc15] shadow-[0_3px_0_#0d261e] px-3.5 py-1 text-center text-xs font-extrabold text-[#fef9c3]">
+            <div className="mx-auto max-w-sm rounded-full bg-[#064e3b]/95 border-2 border-[#facc15] shadow-[0_2px_0_#0d261e] px-3 py-0.5 text-center text-[11px] font-extrabold text-[#fef9c3] leading-tight">
               {hud.bannerText}
             </div>
           )}
@@ -388,7 +413,7 @@ export function ExpeditionHud({
                         {lang === 'pt' ? 'NOVO' : 'NEW'}
                       </span>
                     )}
-                    {t.shards && !t.gearId && (
+                    {t.shards && t.shards > 0 && (
                       <span className="text-[#38bdf8] tabular-nums">+{t.shards}</span>
                     )}
                     <Sparkles className="w-3 h-3 opacity-80" />

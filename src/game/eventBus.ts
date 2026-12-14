@@ -13,12 +13,14 @@ import type { MedalId } from '../data/medals';
 import type { RelicId } from '../data/relics';
 import type { Lang } from '../i18n/translations';
 import type {
+  ExpeditionBlessingModalPayload,
   ExpeditionHudSnapshot,
   ExpeditionSkillId,
   ExpeditionSummary,
   GameMode,
   StartExpeditionConfig,
 } from './expedition/types';
+import type { ExpeditionBlessingId } from '../data/expeditionBlessings';
 import type { EquippedGearMap, OwnedGearItem } from '../data/gear';
 
 type EventMap = {
@@ -37,6 +39,7 @@ type EventMap = {
   'exp:complete': ExpeditionSummary;
   'exp:defeat': ExpeditionSummary;
   'exp:loot_picked': { gearId: string | null; shards: number; gratitude: number };
+  'exp:modal_blessing': ExpeditionBlessingModalPayload | null;
 
   // React -> Phaser (Arena Act II)
   'cmd:start': StartRunConfig;
@@ -68,6 +71,7 @@ type EventMap = {
   'exp:cmd_retry_checkpoint': void;
   'exp:cmd_abort': void;
   'exp:cmd_gear_updated': { equippedGear: EquippedGearMap; ownedGear: OwnedGearItem[] };
+  'exp:cmd_pick_blessing': ExpeditionBlessingId;
 };
 
 type Listener<T> = (payload: T) => void;

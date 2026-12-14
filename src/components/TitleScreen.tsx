@@ -17,6 +17,7 @@ import {
   Backpack,
   Compass,
   Lock,
+  Flame,
 } from 'lucide-react';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
@@ -51,6 +52,8 @@ interface TitleScreenProps {
   selectedAct: GameMode;
   arenaUnlocked: boolean;
   onSelectAct: (act: GameMode) => void;
+  heroicExpedition?: boolean;
+  onToggleHeroicExpedition?: () => void;
   onOpenGear: () => void;
   onOpenCivicHub: () => void;
   onOpenHowToPlay: () => void;
@@ -128,6 +131,8 @@ export function TitleScreen({
   selectedAct,
   arenaUnlocked,
   onSelectAct,
+  heroicExpedition = false,
+  onToggleHeroicExpedition,
   onOpenGear,
   onOpenCivicHub,
   onOpenHowToPlay,
@@ -354,6 +359,36 @@ export function TitleScreen({
         <span>{selectedAct === 'expedition' ? tText(UI_STRINGS.playExpedition, lang) : tText(UI_STRINGS.play, lang)}</span>
         <KeyCap className="ml-1">Enter</KeyCap>
       </button>
+
+      {selectedAct === 'expedition' && arenaUnlocked && onToggleHeroicExpedition && (
+        <button
+          type="button"
+          data-heroic-toggle
+          aria-pressed={heroicExpedition}
+          onClick={onToggleHeroicExpedition}
+          className={`w-full rounded-xl border-2 border-[#0d261e] px-3 py-1.5 text-[11px] sm:text-xs font-black tracking-wide inline-flex items-center justify-center gap-1.5 cursor-pointer transition shadow-[0_2px_0_#0d261e] active:translate-y-0.5 ${
+            heroicExpedition
+              ? 'bg-gradient-to-r from-[#881337] via-[#9f1239] to-[#b45309] text-[#fef08a]'
+              : 'bg-[#fffaf0]/95 text-[#1d4537] hover:bg-[#fef3c7]'
+          }`}
+        >
+          <Flame
+            className={`w-3.5 h-3.5 shrink-0 ${
+              heroicExpedition ? 'text-[#facc15] fill-[#facc15]/30' : 'text-rose-600'
+            }`}
+            aria-hidden
+          />
+          <span className="truncate">
+            {heroicExpedition
+              ? lang === 'pt'
+                ? 'MODO HERÓICO ATIVO • +35% Ameaça • 2× Frag.'
+                : 'HEROIC MODE ON • +35% Threat • 2× Shards'
+              : lang === 'pt'
+                ? 'Modo Normal • Ativar Heróico (2× Frag.)'
+                : 'Normal Mode • Enable Heroic (2× Shards)'}
+          </span>
+        </button>
+      )}
 
       <div className="flex items-stretch gap-2 h-11">
         <button
@@ -683,9 +718,13 @@ export function TitleScreen({
 
             <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-[#2b5848]">
               <span>
-                {lang === 'pt'
-                  ? 'WASD / Setas: Mover • Espaço: Dash • 1/2/3: Loja • M: Mapa • Esc: Pausa'
-                  : 'WASD / Arrows: Move • Space: Dash • 1/2/3: Shop • M: Map • Esc: Pause'}
+                {selectedAct === 'expedition'
+                  ? lang === 'pt'
+                    ? 'WASD/Setas: Mover • Espaço: Dash • 1/2/3: Habilidades • 4: Vida • M: Mapa'
+                    : 'WASD/Arrows: Move • Space: Dash • 1/2/3: Skills • 4: Heal • M: Map'
+                  : lang === 'pt'
+                    ? 'WASD / Setas: Mover • Espaço: Dash • 1/2/3: Loja • M: Mapa • Esc: Pausa'
+                    : 'WASD / Arrows: Move • Space: Dash • 1/2/3: Shop • M: Map • Esc: Pause'}
               </span>
             </div>
           </div>

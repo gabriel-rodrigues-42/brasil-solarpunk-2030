@@ -6,6 +6,14 @@ import type { SharedFxPool } from '../../shared/fxPool';
 import type { ExpeditionSkillHud, ExpeditionSkillId, ExpeditionTierIndex } from '../types';
 import type { EncounterCallbacks, EncounterSystem, ExpeditionEnemy } from './EncounterSystem';
 
+export type BlessingKey =
+  | 'solar_cleave'
+  | 'prism_crit'
+  | 'civic_flask'
+  | 'ole_master'
+  | 'ember_haste'
+  | 'solar_vanguard';
+
 const SKILL_META: Record<ExpeditionSkillId, { pt: string; en: string; baseCdMs: number }> = {
   solar_arc: { pt: 'Corte Solar', en: 'Solar Arc', baseCdMs: 4000 },
   transparency_lance: { pt: 'Lança Clara', en: 'Clear Lance', baseCdMs: 6000 },
@@ -38,7 +46,7 @@ export class CombatSystem {
     }
   }
 
-  getSkillHud(hastePct: number): ExpeditionSkillHud[] {
+  getSkillHud(hastePct: number, _blessings?: ReadonlySet<string>): ExpeditionSkillHud[] {
     const hasteMult = 1 / (1 + Math.max(0, hastePct) / 100);
     return SKILL_ORDER.map((id) => {
       const max = Math.round(SKILL_META[id].baseCdMs * hasteMult);
@@ -131,19 +139,37 @@ export class CombatSystem {
     encounters: EncounterSystem,
     fx: SharedFxPool,
     callbacks: EncounterCallbacks,
-    onSkillFeedback: (opts: { healPct?: number; hitStopMs?: number; shake?: number; flipLeft: boolean }) => void,
+    onSkillFeedback: (opts: {
+      healPct?: number;
+      hitStopMs?: number;
+      shake?: number;
+      flipLeft: boolean;
+      grantFlaskCharge?: boolean;
+    }) => void,
+    blessings?: ReadonlySet<string>,
+    pointerAim?: { x: number; y: number } | null,
   ): boolean {
     if (this.skillCds[skillId] > 0) return false;
     const hasteMult = 1 / (1 + Math.max(0, stats.hastePct) / 100);
     this.skillCds[skillId] = Math.round(SKILL_META[skillId].baseCdMs * hasteMult);
 
-    const nearest = encounters.findNearestInTier(activeTier, px, py, 440);
-    const ang = nearest ? Math.atan2(nearest.y - py, nearest.x - px) : Math.atan2(aimY, aimX);
+    let ang: number;
+    if (pointerAim) {
+      ang = Math.atan2(pointerAim.y - py, pointerAim.x - px);
+    } else {
+      const nearest = encounters.findNearestInTier(activeTier, px, py, 440);
+      ang = nearest ? Math.atan2(nearest.y - py, nearest.x - px) : Math.atan2(aimY, aimX);
+    }
     const flipLeft = Math.cos(ang) < 0;
 
     if (skillId === 'solar_arc') {
-      fx.spawnSlashArc(px, py, ang, 152, Math.PI * 0.92, 0xfacc15, 16, 260);
-      fx.spawnRing(px, py, 140, 0xfde047, 220);
+      const hasSolarCleave = Boolean(blessings?.has('solar_cleave'));
+      const arcVfxRadius = hasSolarCleave ? 205 : 152;
+      const arcHitRadius = hasSolarCleave ? 226 : 168;
+      const arcDmgMult = hasSolarCleave ? 2.34 : 1.95;
+
+      fx.spawnSlashArc(px, py, ang, arcVfxRadius, Math.PI * 0.92, 0xfacc15, 16, 260);
+      fx.spawnRing(px, py, hasSolarCleave ? 190 : 140, 0xfde047, 220);
       soundEngine.playExplosion();
       haptics.trigger('crit');
 
@@ -153,13 +179,13 @@ export class CombatSystem {
         const dx = e.x - px;
         const dy = e.y - py;
         const d = Math.hypot(dx, dy);
-        if (d > 168 + e.radius) continue;
+        if (d > arcHitRadius + e.radius) continue;
         let diff = Math.atan2(dy, dx) - ang;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         if (Math.abs(diff) > Math.PI * 0.52) continue;
 
-        const { dmg, isCrit } = this.rollCrit(stats.atk * 1.95, stats.critPct + 12);
+        const { dmg, isCrit } = this.rollCrit(stats.atk * arcDmgMult, stats.critPct + 12);
         const dealt = encounters.damageEnemy(
           e,
           dmg,
@@ -177,6 +203,10 @@ export class CombatSystem {
     }
 
     if (skillId === 'transparency_lance') {
+      const hasPrismCrit = Boolean(blessings?.has('prism_crit'));
+      const lanceDmgMult = hasPrismCrit ? 2.48 : 2.15;
+      const lanceCritBonus = hasPrismCrit ? 35 : 10;
+
       const len = 340;
       const ex = px + Math.cos(ang) * len;
       const ey = py + Math.sin(ang) * len;
@@ -195,7 +225,7 @@ export class CombatSystem {
         const ly = dx * sin + dy * cos;
         if (lx < -12 || lx > len + e.radius || Math.abs(ly) > 36 + e.radius) continue;
 
-        const { dmg, isCrit } = this.rollCrit(stats.atk * 2.15, stats.critPct + 10);
+        const { dmg, isCrit } = this.rollCrit(stats.atk * lanceDmgMult, stats.critPct + lanceCritBonus);
         const dealt = encounters.damageEnemy(
           e,
           dmg,
@@ -219,8 +249,11 @@ export class CombatSystem {
     }
 
     // civic_slam: 360° stun shockwave + telegraph interrupt + 12% Max HP heal
-    fx.spawnRing(px, py, 185, 0x34d399, 360);
-    fx.spawnRing(px, py, 125, 0xfacc15, 260);
+    const hasCivicFlask = Boolean(blessings?.has('civic_flask'));
+    const slamRadius = hasCivicFlask ? 230 : 185;
+
+    fx.spawnRing(px, py, slamRadius, 0x34d399, 360);
+    fx.spawnRing(px, py, hasCivicFlask ? 155 : 125, 0xfacc15, 260);
     fx.spawnSparks(px, py, 0xfde047, 14, 210);
     soundEngine.playLawPassed();
     haptics.trigger('law');
@@ -231,7 +264,7 @@ export class CombatSystem {
       const dx = e.x - px;
       const dy = e.y - py;
       const d = Math.hypot(dx, dy);
-      if (d > 185 + e.radius) continue;
+      if (d > slamRadius + e.radius) continue;
       const nx = d > 0.1 ? dx / d : 1;
       const ny = d > 0.1 ? dy / d : 0;
 
@@ -255,7 +288,13 @@ export class CombatSystem {
         }
       }
     }
-    onSkillFeedback({ healPct: 0.12, hitStopMs: hits > 0 ? 55 : 0, shake: hits > 0 ? 0.0085 : 0, flipLeft });
+    onSkillFeedback({
+      healPct: 0.12,
+      hitStopMs: hits > 0 ? 55 : 0,
+      shake: hits > 0 ? 0.0085 : 0,
+      flipLeft,
+      ...(hasCivicFlask ? { grantFlaskCharge: true } : {}),
+    });
     return true;
   }
 

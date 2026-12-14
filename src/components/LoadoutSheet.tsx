@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Lock, Play } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Infinity as InfinityIcon, Lock, Play, Skull, Swords, Wind } from 'lucide-react';
 import { ComicSheet } from './ComicSheet';
 import { WeaponEmblem } from './GameIcons';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
@@ -149,7 +149,7 @@ export function LoadoutSheet({
         >
           <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider leading-none">
             <span className="inline-flex items-center gap-1 text-rose-800">
-              <span aria-hidden>⚔️</span>
+              <Swords className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{tText(UI_STRINGS.hardMandate, lang)}</span>
             </span>
             <span
@@ -181,9 +181,9 @@ export function LoadoutSheet({
                       : 'border-[#0d261e]/45 bg-[#f4ebd4] text-[#1e3d31] hover:bg-[#fef3c7]'
                   }`}
                 >
-                  <span aria-hidden className="text-xs leading-none shrink-0">
-                    {pact.icon}
-                  </span>
+                  {pact.id === 'fast_enemies' && <Wind className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                  {pact.id === 'tough_bosses' && <Skull className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                  {pact.id === 'no_revive_hazards' && <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
                   <span>{tText(pact.shortLabel, lang)}</span>
                 </button>
               );
@@ -271,7 +271,7 @@ export function LoadoutSheet({
             profile.freeMandate ? 'bg-violet-300 text-[#0d261e]' : 'bg-[#fffaf0] text-[#0d261e]/80'
           }`}
         >
-          <span aria-hidden>♾</span>
+          <InfinityIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
           {tText(UI_STRINGS.freeMandate, lang)}
           <span className="rounded-md bg-[#0d261e] px-1.5 text-[10px] font-black text-[#fde047]">
             {profile.freeMandate ? 'ON' : 'OFF'}

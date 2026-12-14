@@ -475,6 +475,12 @@ export function computeExpeditionStats(
   };
 }
 
+/** Single source of truth for gear item power score used by both Hero Stats and Gear Showcase deltas. */
+export function computeGearItemPower(def: GearItemDef, level: number): number {
+  const s = scaledItemStats(def, level);
+  return Math.round(s.atk * 4 + s.maxHp * 0.65 + s.armor * 8 + s.critPct * 3 + s.hastePct * 2.5 + s.speedPct * 2);
+}
+
 /**
  * Computes bounded Act II Arena Mandate perks from equipped gear.
  * Always capped by ARENA_PERK_CAPS so roguelite balance stays tight; zeroed out in Daily Challenge.
