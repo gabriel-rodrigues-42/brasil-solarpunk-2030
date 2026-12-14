@@ -36,6 +36,7 @@ export class LootSystem {
   private time = 0;
   private vacuumActive = false;
   private vacuumElapsedSec = 0;
+  private gfxDirty = false;
 
   constructor(private readonly scene: Phaser.Scene) {
     this.gfx = scene.add.graphics().setDepth(66);
@@ -122,7 +123,17 @@ export class LootSystem {
     if (this.vacuumActive) {
       this.vacuumElapsedSec += dtSec;
     }
+
+    if (this.pillars.length === 0) {
+      if (this.gfxDirty) {
+        this.gfx.clear();
+        this.gfxDirty = false;
+      }
+      return;
+    }
+
     this.gfx.clear();
+    let drewAny = false;
 
     for (let i = this.pillars.length - 1; i >= 0; i--) {
       const p = this.pillars[i];
@@ -193,7 +204,9 @@ export class LootSystem {
       this.gfx.fillCircle(p.x, p.y - 6 + Math.sin(this.time * 4 + p.id) * 3, p.gearId ? 4 : 2.5);
 
       p.pill.setPosition(p.x, p.y - (p.gearId ? 56 : 44) + Math.sin(this.time * 3 + p.id) * 3);
+      drewAny = true;
     }
+    this.gfxDirty = drewAny;
   }
 
   clear(): void {
@@ -201,7 +214,10 @@ export class LootSystem {
     this.pillars = [];
     this.vacuumActive = false;
     this.vacuumElapsedSec = 0;
-    this.gfx.clear();
+    if (this.gfxDirty) {
+      this.gfx.clear();
+      this.gfxDirty = false;
+    }
   }
 
   destroy(): void {

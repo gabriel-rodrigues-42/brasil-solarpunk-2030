@@ -69,7 +69,7 @@ export function HeroAvatarXpRing({
   const clampedXp = Math.max(0, Math.min(100, xpPct));
   return (
     <div
-      className="relative shrink-0 w-[62px] h-[62px] sm:w-[74px] sm:h-[74px] lg:w-[86px] lg:h-[86px]"
+      className="relative shrink-0 w-13 h-13 sm:w-16 sm:h-16 lg:w-[86px] lg:h-[86px] short-landscape:w-11 short-landscape:h-11"
       title={title}
     >
       <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 64 64" aria-hidden>
@@ -95,7 +95,7 @@ export function HeroAvatarXpRing({
       </svg>
       <span
         aria-hidden
-        className="absolute inset-0 rounded-full animate-[spin_6s_linear_infinite]"
+        className="absolute inset-0 rounded-full animate-hud-spin hidden sm:block short-landscape:hidden"
         style={{
           background:
             'conic-gradient(from 0deg, transparent 0deg 330deg, rgba(255,255,255,0.75) 345deg, transparent 360deg)',
@@ -105,7 +105,7 @@ export function HeroAvatarXpRing({
         }}
       />
       <div
-        className={`absolute inset-[7px] rounded-full overflow-hidden bg-gradient-to-b from-emerald-200 to-emerald-500 border-2 ${
+        className={`absolute inset-[6px] sm:inset-[7px] short-landscape:inset-[5px] rounded-full overflow-hidden bg-gradient-to-b from-emerald-200 to-emerald-500 border-2 ${
           shielded
             ? 'border-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.95)]'
             : 'border-[#0d261e]'
@@ -118,7 +118,7 @@ export function HeroAvatarXpRing({
           className="w-full h-full object-cover object-top scale-110 translate-y-1"
         />
       </div>
-      <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-md bg-[#0d261e] border-2 border-sky-300 px-1.5 text-[10px] sm:text-xs font-black text-[#fde047] leading-tight tabular-nums">
+      <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-md bg-[#0d261e] border-2 short-landscape:border border-sky-300 px-1.5 short-landscape:px-1 text-[10px] sm:text-xs short-landscape:text-[9px] font-black text-[#fde047] leading-tight tabular-nums">
         {level}
       </span>
       {topLeftBadge}
@@ -155,24 +155,24 @@ export function UnifiedHpCluster({
 
   return (
     <div
-      className={`flex-1 min-w-0 pt-0.5 flex flex-col gap-1 font-black tabular-nums text-white leading-none ${backdropClass} [text-shadow:0_2px_0_#0d261e,0_0_6px_rgba(13,38,30,0.92)]`}
+      className={`flex-1 min-w-0 pt-0.5 short-landscape:pt-0 flex flex-col gap-1 short-landscape:gap-0.5 font-black tabular-nums text-white leading-none ${backdropClass} [text-shadow:0_2px_0_#0d261e,0_0_6px_rgba(13,38,30,0.92)]`}
     >
-      <div className="flex items-center gap-1.5 text-sm sm:text-base lg:text-lg">
+      <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 text-xs sm:text-base lg:text-lg short-landscape:text-[10px]">
         <img
           src={ICON_HEART_SRC}
           alt=""
-          className="w-4 h-4 sm:w-5 sm:h-5 object-contain shrink-0 drop-shadow-[0_1.5px_0_#0d261e]"
+          className="w-3.5 h-3.5 sm:w-5 sm:h-5 short-landscape:w-3.5 short-landscape:h-3.5 object-contain shrink-0 drop-shadow-[0_1.5px_0_#0d261e]"
         />
-        <span className="whitespace-nowrap">
+        <span className="whitespace-nowrap shrink-0">
           {hp}/{maxHp}
         </span>
-        <div className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap">
+        <div className="ml-auto inline-flex items-center gap-1 sm:gap-1.5 min-w-0 truncate">
           {rightHeader}
         </div>
       </div>
 
       <div
-        className={`relative w-full h-4 sm:h-5 bg-[#0d261e] rounded-full overflow-hidden shadow-[0_2px_0_#0d261e] ${
+        className={`relative w-full h-3.5 sm:h-4 lg:h-5 short-landscape:h-3 bg-[#0d261e] rounded-full overflow-hidden shadow-[0_2px_0_#0d261e] ${
           shielded
             ? 'border-[2px] border-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]'
             : 'border-[1.5px] border-[#0d261e]'
@@ -187,7 +187,7 @@ export function UnifiedHpCluster({
         )}
       </div>
 
-      {subRow}
+      <div className="min-w-0 short-landscape:text-[10px]">{subRow}</div>
     </div>
   );
 }
@@ -206,7 +206,7 @@ export function UnifiedPauseButton({
       type="button"
       onClick={onPause}
       aria-label={lang === 'pt' ? 'Pausar' : 'Pause'}
-      className="pointer-events-auto relative comic-btn-cream shrink-0 rounded-full w-10 h-10 lg:w-11 lg:h-11 flex items-center justify-center cursor-pointer"
+      className="pointer-events-auto relative comic-btn-cream shrink-0 rounded-full w-11 h-11 min-w-[44px] min-h-[44px] short-landscape:w-10 short-landscape:h-10 short-landscape:min-w-[40px] short-landscape:min-h-[40px] flex items-center justify-center cursor-pointer"
     >
       <Pause className="w-4 h-4 lg:w-5 lg:h-5 text-[#0d261e] fill-[#0d261e]" />
       {hasNewBadge && (

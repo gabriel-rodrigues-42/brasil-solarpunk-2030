@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { getExpedition, type ExpeditionDef } from '../../data/expeditions';
-import { getMap, type MapDef } from '../../data/maps';
+import { ENEMIES } from '../../data/enemies';
+import { getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import {
   GEAR_BY_ID,
   RARITY_META,
@@ -23,18 +24,19 @@ import { randFloat, randInt } from '../../services/seed';
 import { fetchWorldCommunityState, publishWorldPresence } from '../../services/worldPresence';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
-import { skinAnimKey } from '../arena/mapArt';
+import { registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
+import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../map1Atlas';
 import { computePortraitZoom, safeCameraShake } from '../shared/camera';
 import { SharedInputController } from '../shared/joystick';
 import { SharedFxPool } from '../shared/fxPool';
-import { SerializedAssetQueue, applyHeroCosmeticSheet, ensureMapAssetsLoaded } from '../shared/mapLoader';
+import { SerializedAssetQueue, applyHeroCosmeticSheet } from '../shared/mapLoader';
 import { EXPEDITION_SHARED_ART, ensureExpeditionFallbackTextures, getExpeditionBiomeArt } from '../expedition/expeditionAssets';
 import { TerrainSystem } from '../expedition/systems/TerrainSystem';
 import { LadderSystem } from '../expedition/systems/LadderSystem';
 import { EncounterSystem, type EncounterCallbacks, type ExpeditionEnemy } from '../expedition/systems/EncounterSystem';
 import { CombatSystem } from '../expedition/systems/CombatSystem';
-import { GatheringSystem } from '../expedition/systems/GatheringSystem';
-import { LootSystem } from '../expedition/systems/LootSystem';
+import { GatheringSystem, type GatherCompleteEvent } from '../expedition/systems/GatheringSystem';
+import { LootSystem, type LootCollectedEvent } from '../expedition/systems/LootSystem';
 import { BiomeHazardSystem, type BiomeHazardCallbacks } from '../expedition/systems/BiomeHazardSystem';
 import type {
   ExpeditionHudSnapshot,
@@ -64,6 +66,10 @@ export class ExpeditionScene extends Phaser.Scene {
   private hazards!: BiomeHazardSystem;
   private encounterCallbacks!: EncounterCallbacks;
   private hazardCallbacks!: BiomeHazardCallbacks;
+  private getEnemySpeedMult!: (ex: number, ey: number) => number;
+  private onAutoBasicCast!: (flipLeft: boolean) => void;
+  private onGatherComplete!: (ev: GatherCompleteEvent) => void;
+  private onLootCollected!: (ev: LootCollectedEvent) => void;
   private pointerMoveHandler?: (pointer: Phaser.Input.Pointer) => void;
 
   private unsubs: (() => void)[] = [];
@@ -97,6 +103,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   private playerShadow!: Phaser.GameObjects.Image;
   private playerAura!: Phaser.GameObjects.Graphics;
+  private playerAuraKey = '';
   private playerLabel!: Phaser.GameObjects.Text;
   private px = 480;
   private py = 2240;
@@ -161,6 +168,13 @@ export class ExpeditionScene extends Phaser.Scene {
     this.hazards = new BiomeHazardSystem(this);
     this.encounterCallbacks = this.makeEncounterCallbacks();
     this.hazardCallbacks = this.makeHazardCallbacks();
+    this.getEnemySpeedMult = (ex, ey) => this.hazards.getSpeedMult(ex, ey, this.currentTier, false);
+    this.onAutoBasicCast = (flipLeft) => {
+      this.castPoseMs = 170;
+      this.player.setFlipX(flipLeft);
+    };
+    this.onGatherComplete = (ev) => this.handleGatherComplete(ev);
+    this.onLootCollected = (ev) => this.handleLootCollected(ev);
 
     this.pointerMoveHandler = (pointer: Phaser.Input.Pointer) => {
       const ev = pointer.event as PointerEvent | MouseEvent | undefined;
@@ -309,6 +323,35 @@ export class ExpeditionScene extends Phaser.Scene {
     });
   }
 
+  /** Returns only the map art entries actually rendered in this Expedition chapter (scenery, enemies, lieutenant). */
+  private collectChapterMapArt(): MapArtFile[] {
+    const needed = new Set<string>();
+    const addResolved = (baseKey: string) => {
+      const key = this.mapDef.skins[baseKey] ?? baseKey;
+      if (MAP1_ATLAS_FRAMES.has(key)) needed.add(MAP1_ATLAS_KEY);
+      else needed.add(key);
+    };
+
+    // Flanking + interior landmark scenery used by TerrainSystem
+    addResolved(TEXTURE_KEYS.treeIpeYellow);
+    addResolved(TEXTURE_KEYS.treeIpePink);
+    addResolved(TEXTURE_KEYS.buildingSolarA);
+    addResolved(TEXTURE_KEYS.buildingSolarB);
+
+    // Mobs + Tier 4 Summit Lieutenant spawned by EncounterSystem
+    for (const tier of this.expDef.tiers) {
+      for (const mob of tier.mobs) {
+        addResolved(ENEMIES[mob.kind].textureKey);
+      }
+      if (tier.lieutenant) {
+        needed.add(tier.lieutenant.textureKey);
+      }
+    }
+
+    const allMapArt = [...this.mapDef.art, ...(this.mapDef.deferredArt ?? [])];
+    return allMapArt.filter((f) => needed.has(f.key));
+  }
+
   private startExpedition(cfg: StartExpeditionConfig): void {
     this.victoryDelayTimer?.remove(false);
     this.victoryDelayTimer = null;
@@ -331,12 +374,17 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.recomputeStats();
 
-    // Load expedition sprites + bespoke biome floor/cliff + full map art (all 5 enemies & lieutenant boss)
-    this.assetQueue.enqueue([...EXPEDITION_SHARED_ART, ...getExpeditionBiomeArt(cfg.mapId)], () => {
-      ensureExpeditionFallbackTextures(this);
-      ensureMapAssetsLoaded(this, this.assetQueue, this.mapDef, true, () => {
-        this.beginChapter();
-      });
+    // Load ONLY expedition shared UI/props + this chapter's biome floor/cliff + chapter-used scenery/enemies/lieutenant.
+    const chapterFiles = [
+      ...EXPEDITION_SHARED_ART,
+      ...getExpeditionBiomeArt(cfg.mapId),
+      ...this.collectChapterMapArt(),
+    ];
+    this.assetQueue.enqueue(chapterFiles, () => {
+      ensureExpeditionFallbackTextures(this, cfg.mapId);
+      registerLoadedBaseAnimations(this);
+      registerSkinAnimations(this, this.mapDef);
+      this.beginChapter();
     });
   }
 
@@ -400,8 +448,10 @@ export class ExpeditionScene extends Phaser.Scene {
     this.victoryStageMs = 0;
 
     this.applyHeroOutfit();
+    this.playerAuraKey = '';
     this.player.setPosition(this.px, this.py).setVisible(true).setAlpha(1).setScale(this.playerBaseScale).setRotation(0);
     this.playerShadow.setPosition(this.px, this.py + 26);
+    this.playerAura.setPosition(this.px, this.py);
     this.playerLabel.setText(`Gabriel • Lv.${this.heroLevel}`).setPosition(this.px, this.py - 88);
 
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
@@ -915,6 +965,96 @@ export class ExpeditionScene extends Phaser.Scene {
     gameBus.emit(victory ? 'exp:complete' : 'exp:defeat', this.buildSummary(victory));
   }
 
+  private playHeroAnim(key: string): void {
+    if (this.player.anims.currentAnim?.key !== key) {
+      this.player.play(key, true);
+    }
+  }
+
+  private handleGatherComplete(ev: GatherCompleteEvent): void {
+    const shardGain = ev.node.shards * (this.heroic ? 2 : 1);
+    this.shardsEarned += shardGain;
+    this.gratitudeEarned += ev.node.gratitude;
+    this.awardXp(ev.node.xp);
+    const isChest = Boolean(ev.node.isChest);
+    this.fx.spawnRing(ev.x, ev.y, isChest ? 96 : 74, isChest ? 0xfacc15 : 0x4ade80, 360);
+    this.fx.spawnSparks(ev.x, ev.y, 0xfde047, isChest ? 18 : 12, isChest ? 210 : 175);
+    this.fx.spawnText(ev.x, ev.y - 46, `+${shardGain}  +${ev.node.gratitude}`, isChest ? '#fde047' : '#4ade80', 17);
+    soundEngine.playGratitudeBurst();
+    haptics.trigger(isChest ? 'law' : 'gratitude');
+
+    // Hidden Solar Chests guarantee a bonus Gear pillar!
+    if (isChest) {
+      const pool = getLootPoolForMap(this.expDef.mapId);
+      const unowned = pool.filter((g) => !this.ownedGear.some((o) => o.id === g.id) && !this.lootedGearIds.includes(g.id));
+      const pick = unowned.length > 0 ? unowned[randInt(0, unowned.length - 1)] : pool[randInt(0, pool.length - 1)];
+      if (pick) {
+        this.loot.spawnGearPillar(ev.x + 28, ev.y + 18, pick.id, this.lang);
+      }
+    }
+
+    this.pushLootToast({
+      gearId: null,
+      rarity: isChest ? 'epic' : 'common',
+      label: ev.node.name,
+      isNew: false,
+      shards: shardGain,
+    });
+    gameBus.emit('exp:loot_picked', { gearId: null, shards: shardGain, gratitude: ev.node.gratitude });
+    this.emitHud();
+  }
+
+  private handleLootCollected(ev: LootCollectedEvent): void {
+    let totalShards = ev.shards;
+    this.gratitudeEarned += ev.gratitude;
+    soundEngine.playGratitudeBurst();
+    haptics.trigger('gratitude');
+    if (ev.gearId) {
+      const def = GEAR_BY_ID[ev.gearId];
+      const isNew = !this.ownedGear.some((o) => o.id === ev.gearId) && !this.lootedGearIds.includes(ev.gearId);
+      this.lootedGearIds.push(ev.gearId);
+      if (def) {
+        if (isNew) {
+          this.fx.spawnRing(ev.x, ev.y, 88, RARITY_META[def.rarity].hex, 360);
+          this.fx.spawnText(ev.x, ev.y - 54, def.name[this.lang], RARITY_META[def.rarity].color, 18);
+          this.pushLootToast({ gearId: def.id, rarity: def.rarity, label: def.name, isNew: true });
+        } else {
+          // Auto-dismantle duplicate gear into a celebratory Solar Shard burst!
+          const dismantleShards = 20 * (this.heroic ? 2 : 1);
+          totalShards += dismantleShards;
+          this.fx.spawnRing(ev.x, ev.y, 98, 0x38bdf8, 380);
+          this.fx.spawnSparks(ev.x, ev.y - 10, 0x7dd3fc, 14, 185);
+          this.fx.spawnText(
+            ev.x,
+            ev.y - 56,
+            this.lang === 'pt'
+              ? `DUPLICADO → +${dismantleShards} Frag.!`
+              : `DUPLICATE → +${dismantleShards} Shards!`,
+            '#7dd3fc',
+            17,
+            -44,
+            1050,
+          );
+          this.pushLootToast({
+            gearId: def.id,
+            rarity: def.rarity,
+            label: {
+              pt: `${def.name.pt} → Desmontado`,
+              en: `${def.name.en} → Dismantled`,
+            },
+            isNew: false,
+            shards: dismantleShards,
+          });
+        }
+      }
+    } else {
+      this.fx.spawnText(ev.x, ev.y - 38, `+${totalShards}`, '#38bdf8', 16);
+    }
+    this.shardsEarned += totalShards;
+    gameBus.emit('exp:loot_picked', { gearId: ev.gearId, shards: totalShards, gratitude: ev.gratitude });
+    this.emitHud();
+  }
+
   update(_time: number, delta: number): void {
     if (!this.running || this.paused || this.defeated) return;
     const rawDtMs = Math.min(50, delta);
@@ -958,11 +1098,6 @@ export class ExpeditionScene extends Phaser.Scene {
 
     const use4FrameWalk =
       this.playerTexture === TEXTURE_KEYS.player && this.anims.exists('gabriel_walk_side');
-    const playHeroAnim = (key: string) => {
-      if (this.player.anims.currentAnim?.key !== key) {
-        this.player.play(key, true);
-      }
-    };
 
     let speedMag = 0;
     if (this.ladders.climb.active) {
@@ -973,7 +1108,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.vx = 0;
         this.vy = -180;
         speedMag = 180;
-        playHeroAnim(use4FrameWalk ? 'gabriel_walk_up' : this.playerAnim('gabriel_run_up'));
+        this.playHeroAnim(use4FrameWalk ? 'gabriel_walk_up' : this.playerAnim('gabriel_run_up'));
         if (climbRes.finishedTier !== null) {
           this.currentTier = climbRes.finishedTier;
           if (this.currentTier > this.checkpointTier) {
@@ -1037,7 +1172,7 @@ export class ExpeditionScene extends Phaser.Scene {
           this.vy = this.dashDirY * 560;
           this.px += this.vx * dtSec;
           this.py += this.vy * dtSec;
-          playHeroAnim(this.playerAnim('gabriel_dash'));
+          this.playHeroAnim(this.playerAnim('gabriel_dash'));
           if (Math.abs(this.dashDirX) > 0.15) this.player.setFlipX(this.dashDirX < 0);
         } else {
           // Smooth acceleration/deceleration so movement has weight instead of stiff sliding
@@ -1054,21 +1189,21 @@ export class ExpeditionScene extends Phaser.Scene {
           const runningSouth = speedMag > 26 && this.vy > 32 && Math.abs(this.vy) > Math.abs(this.vx) * 0.72;
 
           if (this.castPoseMs > 0 && speedMag < 75) {
-            playHeroAnim(this.playerAnim('gabriel_cast'));
+            this.playHeroAnim(this.playerAnim('gabriel_cast'));
           } else if (speedMag > 24) {
             if (use4FrameWalk) {
               const walkAnim = runningNorth ? 'gabriel_walk_up' : runningSouth ? 'gabriel_walk_down' : 'gabriel_walk_side';
-              playHeroAnim(walkAnim);
+              this.playHeroAnim(walkAnim);
             } else {
-              playHeroAnim(this.playerAnim(runningNorth ? 'gabriel_run_up' : 'gabriel_run_side'));
+              this.playHeroAnim(this.playerAnim(runningNorth ? 'gabriel_run_up' : 'gabriel_run_side'));
             }
             if (!runningNorth && !runningSouth && Math.abs(this.vx) > 16) {
               this.player.setFlipX(this.vx < 0);
             }
           } else if (this.castPoseMs > 0) {
-            playHeroAnim(this.playerAnim('gabriel_cast'));
+            this.playHeroAnim(this.playerAnim('gabriel_cast'));
           } else {
-            playHeroAnim(this.playerAnim('gabriel_idle'));
+            this.playHeroAnim(this.playerAnim('gabriel_idle'));
           }
         }
 
@@ -1135,19 +1270,28 @@ export class ExpeditionScene extends Phaser.Scene {
     this.playerShadow.setPosition(this.px, this.py + 26);
     this.playerLabel.setPosition(this.px, this.py - 88);
 
-    this.playerAura.clear();
     const rMeta = RARITY_META[this.stats.highestRarity];
-    const auraColor = this.dazzleMs > 0 ? 0xe879f9 : this.hazards.hasWindBoost() ? 0x34d399 : rMeta.hex;
-    this.playerAura.lineStyle(2.5, auraColor, this.dazzleMs > 0 || this.hazards.hasWindBoost() ? 0.85 : 0.52);
-    this.playerAura.strokeEllipse(this.px, this.py + 20, 52, 24);
-    if (this.civicShieldReady) {
-      this.playerAura.lineStyle(2.5, 0x38bdf8, 0.75);
-      this.playerAura.strokeCircle(this.px, this.py - 10, 40);
+    const windBoost = this.hazards.hasWindBoost();
+    const dazzled = this.dazzleMs > 0;
+    const auraColor = dazzled ? 0xe879f9 : windBoost ? 0x34d399 : rMeta.hex;
+    const auraAlpha = dazzled || windBoost ? 0.85 : 0.52;
+    const hasTarget = this.combat.hasTargetInRange(this.currentTier, this.px, this.py, this.encounters);
+    const auraKey = `${auraColor}|${auraAlpha}|${this.civicShieldReady}|${hasTarget}`;
+    if (auraKey !== this.playerAuraKey) {
+      this.playerAuraKey = auraKey;
+      this.playerAura.clear();
+      this.playerAura.lineStyle(2.5, auraColor, auraAlpha);
+      this.playerAura.strokeEllipse(0, 20, 52, 24);
+      if (this.civicShieldReady) {
+        this.playerAura.lineStyle(2.5, 0x38bdf8, 0.75);
+        this.playerAura.strokeCircle(0, -10, 40);
+      }
+      if (hasTarget) {
+        this.playerAura.lineStyle(1.5, 0x34d399, 0.22);
+        this.playerAura.strokeCircle(0, 0, 158);
+      }
     }
-    if (this.combat.hasTargetInRange(this.currentTier, this.px, this.py, this.encounters)) {
-      this.playerAura.lineStyle(1.5, 0x34d399, 0.22);
-      this.playerAura.strokeCircle(this.px, this.py, 158);
-    }
+    this.playerAura.setPosition(this.px, this.py);
 
     // Gentle HP regen + Solar Flask refill when standing by an activated Camp Checkpoint
     if (this.terrain.isNearActiveCamp(this.px, this.py)) {
@@ -1188,10 +1332,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.encounters,
         this.fx,
         callbacks,
-        (flipLeft) => {
-          this.castPoseMs = 170;
-          this.player.setFlipX(flipLeft);
-        },
+        this.onAutoBasicCast,
       );
       this.hazards.update(
         dtSec,
@@ -1213,92 +1354,12 @@ export class ExpeditionScene extends Phaser.Scene {
         this.dashTimerMs > 0,
         callbacks,
         this.terrain.colliders,
-        (ex, ey) => this.hazards.getSpeedMult(ex, ey, this.currentTier, false),
+        this.getEnemySpeedMult,
       );
-      this.gathering.update(dtSec, this.px, this.py, this.stats.gatherPct, this.lang, (ev) => {
-        const shardGain = ev.node.shards * (this.heroic ? 2 : 1);
-        this.shardsEarned += shardGain;
-        this.gratitudeEarned += ev.node.gratitude;
-        this.awardXp(ev.node.xp);
-        const isChest = Boolean(ev.node.isChest);
-        this.fx.spawnRing(ev.x, ev.y, isChest ? 96 : 74, isChest ? 0xfacc15 : 0x4ade80, 360);
-        this.fx.spawnSparks(ev.x, ev.y, 0xfde047, isChest ? 18 : 12, isChest ? 210 : 175);
-        this.fx.spawnText(ev.x, ev.y - 46, `+${shardGain}  +${ev.node.gratitude}`, isChest ? '#fde047' : '#4ade80', 17);
-        soundEngine.playGratitudeBurst();
-        haptics.trigger(isChest ? 'law' : 'gratitude');
-
-        // Hidden Solar Chests guarantee a bonus Gear pillar!
-        if (isChest) {
-          const pool = getLootPoolForMap(this.expDef.mapId);
-          const unowned = pool.filter((g) => !this.ownedGear.some((o) => o.id === g.id) && !this.lootedGearIds.includes(g.id));
-          const pick = unowned.length > 0 ? unowned[randInt(0, unowned.length - 1)] : pool[randInt(0, pool.length - 1)];
-          if (pick) {
-            this.loot.spawnGearPillar(ev.x + 28, ev.y + 18, pick.id, this.lang);
-          }
-        }
-
-        this.pushLootToast({
-          gearId: null,
-          rarity: isChest ? 'epic' : 'common',
-          label: ev.node.name,
-          isNew: false,
-          shards: shardGain,
-        });
-        gameBus.emit('exp:loot_picked', { gearId: null, shards: shardGain, gratitude: ev.node.gratitude });
-        this.emitHud();
-      });
+      this.gathering.update(dtSec, this.px, this.py, this.stats.gatherPct, this.lang, this.onGatherComplete);
     }
 
-    this.loot.update(dtSec, this.px, this.py, (ev) => {
-      let totalShards = ev.shards;
-      this.gratitudeEarned += ev.gratitude;
-      soundEngine.playGratitudeBurst();
-      haptics.trigger('gratitude');
-      if (ev.gearId) {
-        const def = GEAR_BY_ID[ev.gearId];
-        const isNew = !this.ownedGear.some((o) => o.id === ev.gearId) && !this.lootedGearIds.includes(ev.gearId);
-        this.lootedGearIds.push(ev.gearId);
-        if (def) {
-          if (isNew) {
-            this.fx.spawnRing(ev.x, ev.y, 88, RARITY_META[def.rarity].hex, 360);
-            this.fx.spawnText(ev.x, ev.y - 54, def.name[this.lang], RARITY_META[def.rarity].color, 18);
-            this.pushLootToast({ gearId: def.id, rarity: def.rarity, label: def.name, isNew: true });
-          } else {
-            // Auto-dismantle duplicate gear into a celebratory Solar Shard burst!
-            const dismantleShards = 20 * (this.heroic ? 2 : 1);
-            totalShards += dismantleShards;
-            this.fx.spawnRing(ev.x, ev.y, 98, 0x38bdf8, 380);
-            this.fx.spawnSparks(ev.x, ev.y - 10, 0x7dd3fc, 14, 185);
-            this.fx.spawnText(
-              ev.x,
-              ev.y - 56,
-              this.lang === 'pt'
-                ? `DUPLICADO → +${dismantleShards} Frag.!`
-                : `DUPLICATE → +${dismantleShards} Shards!`,
-              '#7dd3fc',
-              17,
-              -44,
-              1050,
-            );
-            this.pushLootToast({
-              gearId: def.id,
-              rarity: def.rarity,
-              label: {
-                pt: `${def.name.pt} → Desmontado`,
-                en: `${def.name.en} → Dismantled`,
-              },
-              isNew: false,
-              shards: dismantleShards,
-            });
-          }
-        }
-      } else {
-        this.fx.spawnText(ev.x, ev.y - 38, `+${totalShards}`, '#38bdf8', 16);
-      }
-      this.shardsEarned += totalShards;
-      gameBus.emit('exp:loot_picked', { gearId: ev.gearId, shards: totalShards, gratitude: ev.gratitude });
-      this.emitHud();
-    });
+    this.loot.update(dtSec, this.px, this.py, this.onLootCollected);
 
     this.fx.update(dtSec, dtMs);
 

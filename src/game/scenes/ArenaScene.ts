@@ -5,6 +5,7 @@ import type { AutoUpgradeToast, DistrictId, HudAlert, HudSnapshot, StartRunConfi
 import { MAPS, BASE_ALLY_ART, EVENT_ART, SHARED_REWARD_ART, CANETA_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
 import { registerAllyAnimations, registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
+import { computePortraitZoom } from '../shared/camera';
 import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../map1Atlas';
 import { enqueueMapArt } from './BootScene';
 import { WEAPONS_BY_ID, type WeaponId } from '../../data/weapons';
@@ -453,10 +454,7 @@ export class ArenaScene extends Phaser.Scene {
 
   updateCameraZoom() {
     if (!this.cameras?.main) return;
-    // Keeps mobile zoomed-in AND guarantees >=480 world px width on portrait phones so FOV is fair!
-    const byHeight = this.scale.height / TARGET_WORLD_HEIGHT;
-    const byWidth = this.scale.width / MIN_WORLD_WIDTH;
-    const zoom = Phaser.Math.Clamp(Math.min(byHeight, byWidth), 0.65, 2.2);
+    const zoom = computePortraitZoom(this.scale.width, this.scale.height, TARGET_WORLD_HEIGHT, MIN_WORLD_WIDTH);
     this.cameras.main.setZoom(zoom);
     this.oleFlashRect?.setSize(this.scale.width, this.scale.height);
   }
@@ -1244,9 +1242,9 @@ export class ArenaScene extends Phaser.Scene {
       this.vignetteTimerMs -= dtMs;
       if (this.vignetteTimerMs <= 0) this.vignetteText = null;
     }
-    if (this.alerts.length) {
-      for (const a of this.alerts) a.ms -= dtMs;
-      this.alerts = this.alerts.filter((a) => a.ms > 0);
+    for (let i = this.alerts.length - 1; i >= 0; i--) {
+      this.alerts[i].ms -= dtMs;
+      if (this.alerts[i].ms <= 0) this.alerts.splice(i, 1);
     }
     if (this.autoUpgradeToastMs > 0) {
       this.autoUpgradeToastMs -= dtMs;

@@ -64,14 +64,26 @@ export function ExpeditionResultModal({
   const secs = String(summary.timeSec % 60).padStart(2, '0');
 
   return (
-    <ComicModal overlayClassName="p-3.5" panelClassName="max-w-lg flex flex-col">
+    <ComicModal
+      overlayClassName="p-3.5"
+      panelClassName="max-w-lg flex flex-col"
+      ariaLabel={
+        summary.victory
+          ? lang === 'pt'
+            ? 'Expedição Concluída'
+            : 'Expedition Complete'
+          : lang === 'pt'
+            ? 'Você caiu na trilha'
+            : 'Fallen on the Trail'
+      }
+    >
       {/* Scrollable Sunlit Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
         {/* Header Row: Portrait + Chapter Pill + Ribbon + Narrative Speech Bubble */}
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 short-landscape:items-center">
           <HeroPortraitBadge
             mood={summary.victory ? 'victory' : 'resolute'}
-            className="w-16 h-16 sm:w-20 sm:h-20"
+            className="w-16 h-16 sm:w-20 sm:h-20 short-landscape:w-12 short-landscape:h-12"
           />
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
@@ -119,8 +131,8 @@ export function ExpeditionResultModal({
           </div>
         </div>
 
-        {/* 4-Column Comic Stat Stamps (Zero OS Emojis) */}
-        <div className="grid grid-cols-4 gap-2 text-center">
+        {/* 4-Column Comic Stat Stamps (2x2 on narrow portrait phones, 4-col on sm+ and short-landscape) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 short-landscape:grid-cols-4 gap-2 text-center">
           <div className="comic-stat-box rounded-2xl py-2.5 px-1">
             <div className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
               {lang === 'pt' ? 'Tempo' : 'Time'}
@@ -211,52 +223,52 @@ export function ExpeditionResultModal({
       </div>
 
       {/* Pinned Bottom Footer */}
-      <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 sm:px-5 pt-3 pb-3 flex flex-col gap-2">
+      <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 sm:px-5 pt-3 pb-3 short-landscape:px-3 short-landscape:py-2 flex flex-col gap-2 short-landscape:flex-row short-landscape:items-stretch">
         {summary.victory ? (
           <button
             type="button"
             onClick={onLaunchActTwo}
-            className="w-full min-h-[52px] comic-btn-gold rounded-2xl py-3 px-4 font-display text-lg sm:text-xl inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full short-landscape:w-auto short-landscape:flex-[1.6] min-h-[52px] short-landscape:min-h-[42px] comic-btn-gold rounded-2xl py-3 short-landscape:py-2 px-4 short-landscape:px-3 font-display text-lg sm:text-xl short-landscape:text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>
+            <span className="truncate">
               {lang === 'pt' ? `Jogar Ato II: ${map.mandate.pt}` : `Play Act II: ${map.mandate.en}`}
             </span>
-            <ArrowRight className="w-5 h-5 shrink-0" />
+            <ArrowRight className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 shrink-0" />
           </button>
         ) : (
           <button
             type="button"
             onClick={onRetryCheckpoint}
-            className="w-full min-h-[52px] comic-btn-gold rounded-2xl py-3 px-4 font-display text-lg sm:text-xl inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full short-landscape:w-auto short-landscape:flex-[1.6] min-h-[52px] short-landscape:min-h-[42px] comic-btn-gold rounded-2xl py-3 short-landscape:py-2 px-4 short-landscape:px-3 font-display text-lg sm:text-xl short-landscape:text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
           >
-            <RotateCcw className="w-5 h-5 shrink-0" />
-            <span>{lang === 'pt' ? 'Voltar ao Acampamento' : 'Respawn at Checkpoint'}</span>
+            <RotateCcw className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 shrink-0" />
+            <span className="truncate">{lang === 'pt' ? 'Voltar ao Acampamento' : 'Respawn at Checkpoint'}</span>
           </button>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 short-landscape:contents">
           <button
             type="button"
             onClick={onOpenGear}
-            className="min-h-[46px] comic-btn-cream rounded-2xl py-2.5 px-3 font-display text-sm sm:text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="min-h-[46px] short-landscape:min-h-[42px] short-landscape:flex-1 comic-btn-cream rounded-2xl py-2.5 short-landscape:py-2 px-3 short-landscape:px-2.5 font-display text-sm sm:text-base short-landscape:text-xs inline-flex items-center justify-center gap-2 short-landscape:gap-1.5 cursor-pointer"
           >
-            <img src={ICON_GEAR_BAG} alt="" className="w-5 h-5 object-contain shrink-0" />
-            <span>{lang === 'pt' ? 'Equipar Gear' : 'Equip Gear'}</span>
+            <img src={ICON_GEAR_BAG} alt="" className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 object-contain shrink-0" />
+            <span className="truncate">{lang === 'pt' ? 'Equipar Gear' : 'Equip Gear'}</span>
           </button>
           <button
             type="button"
             onClick={summary.victory ? onReplay : onBackToTitle}
-            className="min-h-[46px] comic-btn-cream rounded-2xl py-2.5 px-3 font-display text-sm sm:text-base inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            className="min-h-[46px] short-landscape:min-h-[42px] short-landscape:flex-1 comic-btn-cream rounded-2xl py-2.5 short-landscape:py-2 px-3 short-landscape:px-2.5 font-display text-sm sm:text-base short-landscape:text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             {summary.victory ? (
               <>
                 <RotateCcw className="w-4 h-4 shrink-0" />
-                <span>{lang === 'pt' ? 'Rejogar Ato I' : 'Replay Act I'}</span>
+                <span className="truncate">{lang === 'pt' ? 'Rejogar Ato I' : 'Replay Act I'}</span>
               </>
             ) : (
               <>
                 <Home className="w-4 h-4 shrink-0" />
-                <span>{lang === 'pt' ? 'Tela Inicial' : 'Title Screen'}</span>
+                <span className="truncate">{lang === 'pt' ? 'Tela Inicial' : 'Title Screen'}</span>
               </>
             )}
           </button>

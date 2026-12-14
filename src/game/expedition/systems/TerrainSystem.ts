@@ -11,8 +11,15 @@ interface CampVisual {
   x: number;
   y: number;
   sprite: Phaser.GameObjects.Image;
-  ring: Phaser.GameObjects.Graphics;
   active: boolean;
+  lastTintedActive: boolean;
+}
+
+interface CullableVisual {
+  obj: Phaser.GameObjects.Components.Visible;
+  x: number;
+  y: number;
+  visible: boolean;
 }
 
 export interface WorldCollider {
@@ -30,7 +37,13 @@ export interface WorldCollider {
  */
 export class TerrainSystem {
   private objects: Phaser.GameObjects.GameObject[] = [];
+  private cullables: CullableVisual[] = [];
   private camps: CampVisual[] = [];
+  private campRingGfx: Phaser.GameObjects.Graphics | null = null;
+  private ambientRect: Phaser.GameObjects.Rectangle | null = null;
+  private resizeHandler: (() => void) | null = null;
+  private lastCullScrollY = Number.NaN;
+  private lastAmbientZoom = Number.NaN;
   colliders: WorldCollider[] = [];
   private pulseTime = 0;
 
@@ -65,6 +78,7 @@ export class TerrainSystem {
       islandBed.lineStyle(2.5, 0x34d399, 0.35);
       islandBed.strokeEllipse(x, y + 12, colR * 2.5, colR * 1.55);
       this.objects.push(islandBed);
+      this.cullables.push({ obj: islandBed, x, y: y + 12, visible: true });
     }
 
     const sh = this.scene.add
@@ -81,8 +95,10 @@ export class TerrainSystem {
         .setOrigin(0.5, 0.78)
         .setDepth(10 + y / 400);
       this.objects.push(sp);
+      this.cullables.push({ obj: sp, x, y, visible: true });
     }
     this.objects.push(sh);
+    this.cullables.push({ obj: sh, x, y: y + 24, visible: true });
     this.colliders.push({ x, y: y + 8, r: colR });
   }
 
@@ -237,15 +253,20 @@ export class TerrainSystem {
         .setScale(0.58)
         .setOrigin(0.5, 0.65)
         .setDepth(6);
-      const ring = this.scene.add.graphics().setDepth(5);
-      this.objects.push(campSh, campSprite, ring);
+      const isActive = tier.index === 1;
+      if (!isActive) campSprite.setTint(0x94a3b8);
+      this.objects.push(campSh, campSprite);
+      this.cullables.push(
+        { obj: campSh, x: tier.campPos.x, y: tier.campPos.y + 18, visible: true },
+        { obj: campSprite, x: tier.campPos.x, y: tier.campPos.y, visible: true },
+      );
       this.camps.push({
         tierIndex: tier.index,
         x: tier.campPos.x,
         y: tier.campPos.y,
         sprite: campSprite,
-        ring,
-        active: tier.index === 1,
+        active: isActive,
+        lastTintedActive: isActive,
       });
       // Register solid pylon hubs for rotating Brasília security lasers so Gabriel cannot stand inside the emitter
       for (const h of tier.hazards) {
@@ -255,13 +276,30 @@ export class TerrainSystem {
       }
     }
 
-    // 6. Warm atmospheric tint layer (fixed to screen)
-    const ambient = this.scene.add
-      .rectangle(0, 0, 4096, 4096, exp.palette.ambientColor, exp.palette.ambientAlpha)
+    // Shared camp pulse ring graphics across all 4 tiers
+    this.campRingGfx = this.scene.add.graphics().setDepth(5);
+    this.objects.push(this.campRingGfx);
+
+    // 6. Warm atmospheric tint layer (viewport-sized, fixed to screen)
+    this.ambientRect = this.scene.add
+      .rectangle(0, 0, this.scene.scale.width, this.scene.scale.height, exp.palette.ambientColor, exp.palette.ambientAlpha)
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(82);
-    this.objects.push(ambient);
+    this.objects.push(this.ambientRect);
+    this.syncAmbientRect();
+
+    this.resizeHandler = () => this.syncAmbientRect();
+    this.scene.scale.on('resize', this.resizeHandler);
+  }
+
+  private syncAmbientRect(): void {
+    if (!this.ambientRect) return;
+    const sw = this.scene.scale.width;
+    const sh = this.scene.scale.height;
+    const zoom = Math.max(0.1, this.scene.cameras?.main?.zoom ?? 1);
+    this.lastAmbientZoom = zoom;
+    this.ambientRect.setPosition(sw * 0.5, sh * 0.5).setSize(Math.ceil(sw / zoom) + 4, Math.ceil(sh / zoom) + 4);
   }
 
   activateCamp(tierIndex: ExpeditionTierIndex): void {
@@ -279,17 +317,53 @@ export class TerrainSystem {
 
   update(dtSec: number): void {
     this.pulseTime += dtSec;
-    for (const c of this.camps) {
-      c.ring.clear();
+    const cam = this.scene.cameras?.main;
+    const view = cam?.worldView;
+
+    if (cam && this.ambientRect && cam.zoom !== this.lastAmbientZoom) {
+      this.syncAmbientRect();
+    }
+
+    // Vertical frustum culling for static scenery props (only when camera scrollY moves > 24px)
+    if (cam && view && (Number.isNaN(this.lastCullScrollY) || Math.abs(cam.scrollY - this.lastCullScrollY) > 24)) {
+      this.lastCullScrollY = cam.scrollY;
+      const minY = view.y - 240;
+      const maxY = view.bottom + 240;
+      for (let i = 0; i < this.cullables.length; i++) {
+        const item = this.cullables[i];
+        const shouldShow = item.y >= minY && item.y <= maxY;
+        if (item.visible !== shouldShow) {
+          item.visible = shouldShow;
+          item.obj.setVisible(shouldShow);
+        }
+      }
+    }
+
+    const ringGfx = this.campRingGfx;
+    if (ringGfx) ringGfx.clear();
+
+    const campMinX = view ? view.x - 120 : -Infinity;
+    const campMaxX = view ? view.right + 120 : Infinity;
+    const campMinY = view ? view.y - 120 : -Infinity;
+    const campMaxY = view ? view.bottom + 120 : Infinity;
+
+    for (let i = 0; i < this.camps.length; i++) {
+      const c = this.camps[i];
+      if (c.lastTintedActive !== c.active) {
+        c.lastTintedActive = c.active;
+        if (c.active) c.sprite.clearTint();
+        else c.sprite.setTint(0x94a3b8);
+      }
+      if (!ringGfx) continue;
+      if (c.x < campMinX || c.x > campMaxX || c.y < campMinY || c.y > campMaxY) continue;
+
       const pulse = 0.5 + 0.5 * Math.sin(this.pulseTime * 3.2 + c.tierIndex);
       if (c.active) {
-        c.ring.lineStyle(3, 0x34d399, 0.45 + pulse * 0.35);
-        c.ring.strokeCircle(c.x, c.y + 8, 56 + pulse * 6);
-        c.sprite.clearTint();
+        ringGfx.lineStyle(3, 0x34d399, 0.45 + pulse * 0.35);
+        ringGfx.strokeCircle(c.x, c.y + 8, 56 + pulse * 6);
       } else {
-        c.ring.lineStyle(2, 0x94a3b8, 0.25);
-        c.ring.strokeCircle(c.x, c.y + 8, 50);
-        c.sprite.setTint(0x94a3b8);
+        ringGfx.lineStyle(2, 0x94a3b8, 0.25);
+        ringGfx.strokeCircle(c.x, c.y + 8, 50);
       }
     }
   }
@@ -303,9 +377,18 @@ export class TerrainSystem {
   }
 
   destroy(): void {
+    if (this.resizeHandler) {
+      this.scene.scale.off('resize', this.resizeHandler);
+      this.resizeHandler = null;
+    }
     this.objects.forEach((o) => o.destroy());
     this.objects = [];
+    this.cullables = [];
     this.camps = [];
+    this.campRingGfx = null;
+    this.ambientRect = null;
+    this.lastCullScrollY = Number.NaN;
+    this.lastAmbientZoom = Number.NaN;
     this.colliders = [];
   }
 }

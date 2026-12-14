@@ -63,6 +63,8 @@ export interface ExpeditionEnemy {
   patternIdx: number;
   activeTelegraph: ActiveTelegraph | null;
   baseTint: number | null;
+  lastTint: number | 'none';
+  lastHpRatio: number;
 }
 
 export interface EnemyProjectile {
@@ -106,6 +108,17 @@ export class EncounterSystem {
   private telegraphGfx: Phaser.GameObjects.Graphics;
   private nextId = 1;
   private heroic = false;
+  private readonly linePts: [
+    { x: number; y: number },
+    { x: number; y: number },
+    { x: number; y: number },
+    { x: number; y: number },
+  ] = [
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+  ];
 
   constructor(private readonly scene: Phaser.Scene) {
     this.telegraphGfx = scene.add.graphics().setDepth(6);
@@ -281,11 +294,18 @@ export class EncounterSystem {
       patternIdx: 0,
       activeTelegraph: null,
       baseTint: opts.baseTint,
+      lastTint: opts.baseTint !== null ? opts.baseTint : 'none',
+      lastHpRatio: 1,
     });
   }
 
   countAliveInTier(tierIndex: ExpeditionTierIndex): number {
-    return this.enemies.filter((e) => e.tierIndex === tierIndex && e.hp > 0).length;
+    let count = 0;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (e.tierIndex === tierIndex && e.hp > 0) count++;
+    }
+    return count;
   }
 
   getActiveLieutenant(tierIndex: ExpeditionTierIndex): ExpeditionEnemy | null {
@@ -429,19 +449,25 @@ export class EncounterSystem {
       if (e.stunMs > 0) e.stunMs = Math.max(0, e.stunMs - dtMs);
       if (e.exposedMs > 0) e.exposedMs = Math.max(0, e.exposedMs - dtMs);
       if (e.shieldedMs > 0) e.shieldedMs = Math.max(0, e.shieldedMs - dtMs);
+      let desiredTint: number | 'none';
       if (e.flashMs > 0) {
         e.flashMs -= dtMs;
-        e.sprite.setTint(0xffffff);
+        desiredTint = 0xffffff;
       } else if (e.stunMs > 0) {
-        e.sprite.setTint(0xfde047);
+        desiredTint = 0xfde047;
       } else if (e.exposedMs > 0) {
-        e.sprite.setTint(0x7dd3fc);
+        desiredTint = 0x7dd3fc;
       } else if (e.shieldedMs > 0) {
-        e.sprite.setTint(0xc084fc);
+        desiredTint = 0xc084fc;
       } else if (e.baseTint !== null) {
-        e.sprite.setTint(e.baseTint);
+        desiredTint = e.baseTint;
       } else {
-        e.sprite.clearTint();
+        desiredTint = 'none';
+      }
+      if (desiredTint !== e.lastTint) {
+        e.lastTint = desiredTint;
+        if (desiredTint === 'none') e.sprite.clearTint();
+        else e.sprite.setTint(desiredTint);
       }
 
       const prevX = e.x;
@@ -553,7 +579,12 @@ export class EncounterSystem {
       const barW = e.isLieutenant ? 96 : e.isElite ? 68 : 52;
       const barY = e.y - (e.isLieutenant ? 118 : e.isElite ? 96 : 80);
       e.hpBg.setPosition(e.x, barY);
-      e.hpFill.setPosition(e.x - barW / 2, barY).setSize(Math.max(1, barW * (e.hp / e.maxHp)), 5);
+      e.hpFill.setPosition(e.x - barW / 2, barY);
+      const hpRatio = e.hp / e.maxHp;
+      if (hpRatio !== e.lastHpRatio) {
+        e.lastHpRatio = hpRatio;
+        e.hpFill.setSize(Math.max(1, barW * hpRatio), 5);
+      }
       e.nameText.setPosition(e.x, barY - 14);
     }
 
@@ -913,36 +944,32 @@ export class EncounterSystem {
     const fx = t.x + cos * (t.radius * progress);
     const fy = t.y + sin * (t.radius * progress);
 
+    const pts = this.linePts;
+    pts[0].x = t.x + px;
+    pts[0].y = t.y + py;
+    pts[1].x = ex + px;
+    pts[1].y = ey + py;
+    pts[2].x = ex - px;
+    pts[2].y = ey - py;
+    pts[3].x = t.x - px;
+    pts[3].y = t.y - py;
+
     g.fillStyle(borderColor, 0.14);
-    g.fillPoints(
-      [
-        { x: t.x + px, y: t.y + py },
-        { x: ex + px, y: ey + py },
-        { x: ex - px, y: ey - py },
-        { x: t.x - px, y: t.y - py },
-      ],
-      true,
-    );
+    g.fillPoints(pts, true);
+
+    pts[1].x = fx + px;
+    pts[1].y = fy + py;
+    pts[2].x = fx - px;
+    pts[2].y = fy - py;
     g.fillStyle(borderColor, fillAlpha);
-    g.fillPoints(
-      [
-        { x: t.x + px, y: t.y + py },
-        { x: fx + px, y: fy + py },
-        { x: fx - px, y: fy - py },
-        { x: t.x - px, y: t.y - py },
-      ],
-      true,
-    );
+    g.fillPoints(pts, true);
+
+    pts[1].x = ex + px;
+    pts[1].y = ey + py;
+    pts[2].x = ex - px;
+    pts[2].y = ey - py;
     g.lineStyle(2.5, borderColor, 0.92);
-    g.strokePoints(
-      [
-        { x: t.x + px, y: t.y + py },
-        { x: ex + px, y: ey + py },
-        { x: ex - px, y: ey - py },
-        { x: t.x - px, y: t.y - py },
-      ],
-      true,
-    );
+    g.strokePoints(pts, true);
   }
 
   clear(): void {

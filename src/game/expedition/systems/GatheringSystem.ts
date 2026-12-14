@@ -10,12 +10,16 @@ interface ActiveNode {
   def: ResourceNodeDef;
   sprite: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
-  ringGfx: Phaser.GameObjects.Graphics;
   label: Phaser.GameObjects.Text;
   pctText: Phaser.GameObjects.Text;
   progress: number;
   gathered: boolean;
   bobSeed: number;
+  lastLabelText: string;
+  lastLabelColor: string;
+  lastLabelY: number;
+  lastPct: number;
+  lastPctVisible: boolean;
 }
 
 export interface GatherCompleteEvent {
@@ -25,6 +29,7 @@ export interface GatherCompleteEvent {
 }
 
 const GATHER_RADIUS = 86;
+const GATHER_RADIUS_SQ = GATHER_RADIUS * GATHER_RADIUS;
 const BASE_GATHER_SEC = 1.55;
 
 /**
@@ -33,12 +38,26 @@ const BASE_GATHER_SEC = 1.55;
  */
 export class GatheringSystem {
   private nodes: ActiveNode[] = [];
+  private cachedColliders: { x: number; y: number; r: number }[] = [];
+  private ringGfx: Phaser.GameObjects.Graphics | null = null;
   private time = 0;
 
   constructor(private readonly scene: Phaser.Scene) {}
 
+  private rebuildColliders(): void {
+    const next: { x: number; y: number; r: number }[] = [];
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (!n.gathered) {
+        next.push({ x: n.def.x, y: n.def.y + 8, r: 26 });
+      }
+    }
+    this.cachedColliders = next;
+  }
+
   build(exp: ExpeditionDef, lang: Lang): void {
     this.destroy();
+    this.ringGfx = this.scene.add.graphics().setDepth(77);
     let idx = 0;
     for (const tier of exp.tiers) {
       for (const n of tier.nodes) {
@@ -55,13 +74,15 @@ export class GatheringSystem {
           .setDepth(10 + n.y / 400);
         if (isChest) sprite.setTint(0xfef08a);
 
-        const ringGfx = this.scene.add.graphics().setDepth(77);
+        const initialText = n.name[lang];
+        const initialColor = isChest ? '#facc15' : '#fef08a';
+        const initialLabelY = n.y - 68;
         const label = this.scene.add
-          .text(n.x, n.y - 68, n.name[lang], {
+          .text(n.x, initialLabelY, initialText, {
             fontFamily: 'Fredoka, system-ui, sans-serif',
             fontSize: '12px',
             fontStyle: '800',
-            color: isChest ? '#facc15' : '#fef08a',
+            color: initialColor,
             stroke: '#051410',
             strokeThickness: 3,
           })
@@ -87,40 +108,62 @@ export class GatheringSystem {
           def: n,
           sprite,
           shadow,
-          ringGfx,
           label,
           pctText,
           progress: 0,
           gathered: false,
           bobSeed: idx++ * 1.4,
+          lastLabelText: initialText,
+          lastLabelColor: initialColor,
+          lastLabelY: initialLabelY,
+          lastPct: 0,
+          lastPctVisible: false,
         });
       }
     }
+    this.rebuildColliders();
   }
 
   get counts(): { gathered: number; total: number } {
-    const standard = this.nodes.filter((n) => !n.def.isChest);
-    const gathered = standard.filter((n) => n.gathered).length;
-    return { gathered, total: standard.length };
+    let gathered = 0;
+    let total = 0;
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (!n.def.isChest) {
+        total++;
+        if (n.gathered) gathered++;
+      }
+    }
+    return { gathered, total };
   }
 
   get chestCounts(): { opened: number; total: number } {
-    const chests = this.nodes.filter((n) => n.def.isChest);
-    const opened = chests.filter((n) => n.gathered).length;
-    return { opened, total: chests.length };
+    let opened = 0;
+    let total = 0;
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (n.def.isChest) {
+        total++;
+        if (n.gathered) opened++;
+      }
+    }
+    return { opened, total };
   }
 
   getRemainingForRadar(tierIndex: ExpeditionTierIndex): { x: number; y: number; isChest: boolean }[] {
-    return this.nodes
-      .filter((n) => !n.gathered && n.tierIndex === tierIndex)
-      .map((n) => ({ x: n.def.x, y: n.def.y, isChest: Boolean(n.def.isChest) }));
+    const out: { x: number; y: number; isChest: boolean }[] = [];
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (!n.gathered && n.tierIndex === tierIndex) {
+        out.push({ x: n.def.x, y: n.def.y, isChest: Boolean(n.def.isChest) });
+      }
+    }
+    return out;
   }
 
   /** Solid crystal/chest bases so Gabriel steps cleanly alongside while channeling. */
   get colliders(): { x: number; y: number; r: number }[] {
-    return this.nodes
-      .filter((n) => !n.gathered)
-      .map((n) => ({ x: n.def.x, y: n.def.y + 8, r: 26 }));
+    return this.cachedColliders;
   }
 
   update(
@@ -133,67 +176,134 @@ export class GatheringSystem {
   ): void {
     this.time += dtSec;
     const speedMult = 1 + Math.max(0, gatherPctBonus) / 100;
+    const ringGfx = this.ringGfx;
+    if (ringGfx) ringGfx.clear();
 
-    for (const n of this.nodes) {
-      n.ringGfx.clear();
+    const view = this.scene.cameras?.main?.worldView;
+    const minX = view ? view.x - 140 : -Infinity;
+    const maxX = view ? view.right + 140 : Infinity;
+    const minY = view ? view.y - 140 : -Infinity;
+    const maxY = view ? view.bottom + 140 : Infinity;
+
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
       if (n.gathered) continue;
 
+      const nx = n.def.x;
+      const ny = n.def.y;
       const isChest = Boolean(n.def.isChest);
-      const bob = Math.sin(this.time * 2.8 + n.bobSeed) * (isChest ? 4 : 3);
-      n.sprite.y = n.def.y + bob;
+      const dx = px - nx;
+      const dy = py - ny;
+      const inRange = dx * dx + dy * dy <= GATHER_RADIUS_SQ;
+      const inView = nx >= minX && nx <= maxX && ny >= minY && ny <= maxY;
 
-      const dist = Math.hypot(px - n.def.x, py - n.def.y);
-      const inRange = dist <= GATHER_RADIUS;
-
-      const glowPulse = 0.5 + 0.5 * Math.sin(this.time * 3.5 + n.bobSeed);
-      if (isChest) {
-        n.ringGfx.fillStyle(0xfacc15, 0.14 + glowPulse * 0.14);
-        n.ringGfx.fillCircle(n.def.x, n.def.y + 8, 44 + glowPulse * 5);
-        n.ringGfx.lineStyle(3, 0xfacc15, 0.65 + glowPulse * 0.35);
-        n.ringGfx.strokeCircle(n.def.x, n.def.y + 8, 46 + glowPulse * 5);
-      } else {
-        n.ringGfx.lineStyle(2.5, 0x34d399, 0.35 + glowPulse * 0.3);
-        n.ringGfx.strokeCircle(n.def.x, n.def.y + 8, 42 + glowPulse * 4);
+      if (inView) {
+        const bob = Math.sin(this.time * 2.8 + n.bobSeed) * (isChest ? 4 : 3);
+        n.sprite.y = ny + bob;
       }
 
       if (inRange) {
         n.progress = Math.min(1, n.progress + (dtSec * speedMult) / BASE_GATHER_SEC);
-        const pct = Math.round(n.progress * 100);
-
-        const rx = n.def.x;
-        const ry = n.def.y - 84;
-        n.ringGfx.fillStyle(0x051410, 0.88);
-        n.ringGfx.fillCircle(rx, ry, 25);
-        n.ringGfx.lineStyle(4.5, 0x16382b, 1);
-        n.ringGfx.strokeCircle(rx, ry, 22);
-        n.ringGfx.lineStyle(5, isChest ? 0xfacc15 : 0x4ade80, 1);
-        n.ringGfx.beginPath();
-        n.ringGfx.arc(rx, ry, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * n.progress, false);
-        n.ringGfx.strokePath();
-
-        n.pctText.setPosition(rx, ry).setText(`${pct}%`).setVisible(true);
-        n.label
-          .setPosition(rx, ry - 34)
-          .setText(n.def.name[lang])
-          .setColor(isChest ? '#fde047' : '#4ade80');
-
         if (n.progress >= 1) {
           n.gathered = true;
           n.sprite.setAlpha(0.25).setTint(0x64748b);
           n.label.setVisible(false);
-          n.pctText.setVisible(false);
-          n.ringGfx.clear();
-          onGather({ node: n.def, x: n.def.x, y: n.def.y });
+          if (n.lastPctVisible) {
+            n.pctText.setVisible(false);
+            n.lastPctVisible = false;
+          }
+          this.rebuildColliders();
+          onGather({ node: n.def, x: nx, y: ny });
+          continue;
+        }
+
+        const pct = Math.round(n.progress * 100);
+        const rx = nx;
+        const ry = ny - 84;
+
+        if (ringGfx && inView) {
+          const glowPulse = 0.5 + 0.5 * Math.sin(this.time * 3.5 + n.bobSeed);
+          if (isChest) {
+            ringGfx.fillStyle(0xfacc15, 0.14 + glowPulse * 0.14);
+            ringGfx.fillCircle(nx, ny + 8, 44 + glowPulse * 5);
+            ringGfx.lineStyle(3, 0xfacc15, 0.65 + glowPulse * 0.35);
+            ringGfx.strokeCircle(nx, ny + 8, 46 + glowPulse * 5);
+          } else {
+            ringGfx.lineStyle(2.5, 0x34d399, 0.35 + glowPulse * 0.3);
+            ringGfx.strokeCircle(nx, ny + 8, 42 + glowPulse * 4);
+          }
+
+          ringGfx.fillStyle(0x051410, 0.88);
+          ringGfx.fillCircle(rx, ry, 25);
+          ringGfx.lineStyle(4.5, 0x16382b, 1);
+          ringGfx.strokeCircle(rx, ry, 22);
+          ringGfx.lineStyle(5, isChest ? 0xfacc15 : 0x4ade80, 1);
+          ringGfx.beginPath();
+          ringGfx.arc(rx, ry, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * n.progress, false);
+          ringGfx.strokePath();
+        }
+
+        if (pct !== n.lastPct) {
+          n.lastPct = pct;
+          n.pctText.setText(`${pct}%`);
+        }
+        if (!n.lastPctVisible) {
+          n.lastPctVisible = true;
+          n.pctText.setVisible(true);
+        }
+
+        const targetText = n.def.name[lang];
+        const targetColor = isChest ? '#fde047' : '#4ade80';
+        const targetY = ry - 34;
+        if (n.lastLabelY !== targetY) {
+          n.lastLabelY = targetY;
+          n.label.setPosition(rx, targetY);
+        }
+        if (n.lastLabelText !== targetText) {
+          n.lastLabelText = targetText;
+          n.label.setText(targetText);
+        }
+        if (n.lastLabelColor !== targetColor) {
+          n.lastLabelColor = targetColor;
+          n.label.setColor(targetColor);
         }
       } else {
         if (n.progress > 0) {
           n.progress = Math.max(0, n.progress - dtSec * 0.6);
         }
-        n.pctText.setVisible(false);
-        n.label
-          .setPosition(n.def.x, n.def.y - 68)
-          .setText(n.def.name[lang])
-          .setColor(isChest ? '#facc15' : '#fef08a');
+        if (n.lastPctVisible) {
+          n.lastPctVisible = false;
+          n.pctText.setVisible(false);
+        }
+
+        if (ringGfx && inView) {
+          const glowPulse = 0.5 + 0.5 * Math.sin(this.time * 3.5 + n.bobSeed);
+          if (isChest) {
+            ringGfx.fillStyle(0xfacc15, 0.14 + glowPulse * 0.14);
+            ringGfx.fillCircle(nx, ny + 8, 44 + glowPulse * 5);
+            ringGfx.lineStyle(3, 0xfacc15, 0.65 + glowPulse * 0.35);
+            ringGfx.strokeCircle(nx, ny + 8, 46 + glowPulse * 5);
+          } else {
+            ringGfx.lineStyle(2.5, 0x34d399, 0.35 + glowPulse * 0.3);
+            ringGfx.strokeCircle(nx, ny + 8, 42 + glowPulse * 4);
+          }
+        }
+
+        const targetText = n.def.name[lang];
+        const targetColor = isChest ? '#facc15' : '#fef08a';
+        const targetY = ny - 68;
+        if (n.lastLabelY !== targetY) {
+          n.lastLabelY = targetY;
+          n.label.setPosition(nx, targetY);
+        }
+        if (n.lastLabelText !== targetText) {
+          n.lastLabelText = targetText;
+          n.label.setText(targetText);
+        }
+        if (n.lastLabelColor !== targetColor) {
+          n.lastLabelColor = targetColor;
+          n.label.setColor(targetColor);
+        }
       }
     }
   }
@@ -202,10 +312,12 @@ export class GatheringSystem {
     for (const n of this.nodes) {
       n.sprite.destroy();
       n.shadow.destroy();
-      n.ringGfx.destroy();
       n.label.destroy();
       n.pctText.destroy();
     }
+    this.ringGfx?.destroy();
+    this.ringGfx = null;
     this.nodes = [];
+    this.cachedColliders = [];
   }
 }

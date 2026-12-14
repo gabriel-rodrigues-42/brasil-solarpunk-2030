@@ -7,7 +7,11 @@ import type { GameMode, StartExpeditionConfig } from './expedition/types';
 
 export function getRenderDpr(): number {
   if (typeof window === 'undefined') return 1;
-  return Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = window.devicePixelRatio || 1;
+  const isMobile =
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches) ||
+    Math.min(window.innerWidth, window.innerHeight) <= 500;
+  return isMobile ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
 }
 
 /**
@@ -52,7 +56,7 @@ export function createSolarpunkGame(
     height: h,
     backgroundColor: '#161e26',
     pixelArt: false,
-    antialias: true,
+    antialias: dpr < 1.5,
     scale: {
       mode: Phaser.Scale.NONE,
     },

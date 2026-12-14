@@ -14,6 +14,7 @@ interface LadderVisual {
   badgeIcon: Phaser.GameObjects.Image;
   label: Phaser.GameObjects.Text;
   unlocked: boolean;
+  tintedLocked: boolean;
 }
 
 export interface ClimbState {
@@ -70,9 +71,12 @@ export class LadderSystem {
       const sprite = this.scene.add
         .image(l.x, midY, EXP_TEX.ladder)
         .setDisplaySize(74, span)
-        .setDepth(8);
+        .setDepth(8)
+        .setTint(0x64748b);
 
       const glowGfx = this.scene.add.graphics().setDepth(9);
+      glowGfx.lineStyle(3, 0xf43f5e, 0.55);
+      glowGfx.lineBetween(l.x - 34, l.bottomY - 6, l.x + 34, l.bottomY - 6);
       const badgeBg = this.scene.add.graphics();
       const badgeIcon = this.scene.add.image(0, 0, EXP_TEX.iconLock).setDisplaySize(16, 16);
       const label = this.scene.add
@@ -99,6 +103,7 @@ export class LadderSystem {
         badgeIcon,
         label,
         unlocked: false,
+        tintedLocked: true,
       };
       this.redrawBadge(vis);
       this.ladders.push(vis);
@@ -173,29 +178,51 @@ export class LadderSystem {
   update(dtSec: number): { x: number; y: number; finishedTier: ExpeditionTierIndex | null } | null {
     this.pulse += dtSec;
 
-    for (const lad of this.ladders) {
-      lad.glowGfx.clear();
-      const p = 0.5 + 0.5 * Math.sin(this.pulse * 4.5);
-      if (lad.unlocked) {
-        lad.sprite.clearTint();
-        lad.glowGfx.fillStyle(0x34d399, 0.22 + p * 0.22);
-        lad.glowGfx.fillEllipse(lad.def.x, lad.def.bottomY + 4, 82, 36);
-        lad.glowGfx.lineStyle(3, 0xfacc15, 0.7 + p * 0.3);
-        lad.glowGfx.strokeEllipse(lad.def.x, lad.def.bottomY + 4, 82, 36);
+    const view = this.scene.cameras?.main?.worldView;
+    const minX = view ? view.x - 160 : -Infinity;
+    const maxX = view ? view.right + 160 : Infinity;
+    const minY = view ? view.y - 160 : -Infinity;
+    const maxY = view ? view.bottom + 160 : Infinity;
+    const p = 0.5 + 0.5 * Math.sin(this.pulse * 4.5);
 
-        const ay = lad.def.bottomY - 24 - p * 18;
-        lad.glowGfx.lineStyle(4, 0xfde047, 0.9);
-        lad.glowGfx.beginPath();
-        lad.glowGfx.moveTo(lad.def.x - 14, ay + 10);
-        lad.glowGfx.lineTo(lad.def.x, ay);
-        lad.glowGfx.lineTo(lad.def.x + 14, ay + 10);
-        lad.glowGfx.strokePath();
-        lad.badgeContainer.setScale(1 + p * 0.04);
-      } else {
-        lad.sprite.setTint(0x64748b);
-        lad.glowGfx.lineStyle(3, 0xf43f5e, 0.55);
-        lad.glowGfx.lineBetween(lad.def.x - 34, lad.def.bottomY - 6, lad.def.x + 34, lad.def.bottomY - 6);
+    for (let i = 0; i < this.ladders.length; i++) {
+      const lad = this.ladders[i];
+      const wantLockedTint = !lad.unlocked;
+      if (lad.tintedLocked !== wantLockedTint) {
+        lad.tintedLocked = wantLockedTint;
+        if (wantLockedTint) {
+          lad.sprite.setTint(0x64748b);
+          lad.glowGfx.clear();
+          lad.glowGfx.lineStyle(3, 0xf43f5e, 0.55);
+          lad.glowGfx.lineBetween(lad.def.x - 34, lad.def.bottomY - 6, lad.def.x + 34, lad.def.bottomY - 6);
+        } else {
+          lad.sprite.clearTint();
+          lad.glowGfx.clear();
+        }
       }
+
+      if (!lad.unlocked) continue;
+
+      const ladMinY = Math.min(lad.def.topY, lad.def.bottomY);
+      const ladMaxY = Math.max(lad.def.topY, lad.def.bottomY);
+      if (lad.def.x < minX || lad.def.x > maxX || ladMaxY < minY || ladMinY > maxY) {
+        continue;
+      }
+
+      lad.glowGfx.clear();
+      lad.glowGfx.fillStyle(0x34d399, 0.22 + p * 0.22);
+      lad.glowGfx.fillEllipse(lad.def.x, lad.def.bottomY + 4, 82, 36);
+      lad.glowGfx.lineStyle(3, 0xfacc15, 0.7 + p * 0.3);
+      lad.glowGfx.strokeEllipse(lad.def.x, lad.def.bottomY + 4, 82, 36);
+
+      const ay = lad.def.bottomY - 24 - p * 18;
+      lad.glowGfx.lineStyle(4, 0xfde047, 0.9);
+      lad.glowGfx.beginPath();
+      lad.glowGfx.moveTo(lad.def.x - 14, ay + 10);
+      lad.glowGfx.lineTo(lad.def.x, ay);
+      lad.glowGfx.lineTo(lad.def.x + 14, ay + 10);
+      lad.glowGfx.strokePath();
+      lad.badgeContainer.setScale(1 + p * 0.04);
     }
 
     if (!this.climb.active) return null;

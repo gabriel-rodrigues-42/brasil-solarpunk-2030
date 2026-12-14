@@ -51,19 +51,25 @@ export class BootScene extends Phaser.Scene {
     });
     this.load.image(TEXTURE_KEYS.chestMandato, assetUrl('/assets/icons/chest_mandato.webp'));
 
-    // Load ONLY the selected map's frame-1 essential art (other maps & late-run art lazy-load).
-    const initialMapId = this.registry.get('initialMapId') as string | undefined;
-    const map = getMap(initialMapId);
-    enqueueMapArt(this.load, map.art);
+    // Load ONLY the selected map's frame-1 essential art when booting into Arena.
+    // Expedition chapters load only their own biome/scenery/enemy art on chapter start.
+    const initialMode = (this.registry.get('initialMode') as GameMode | undefined) ?? 'arena';
+    if (initialMode !== 'expedition') {
+      const initialMapId = this.registry.get('initialMapId') as string | undefined;
+      const map = getMap(initialMapId);
+      enqueueMapArt(this.load, map.art);
+    }
   }
 
   create() {
     generateProceduralTextures(this);
     registerLoadedBaseAnimations(this);
-    const initialMapId = this.registry.get('initialMapId') as string | undefined;
-    registerSkinAnimations(this, getMap(initialMapId));
-
     const initialMode = (this.registry.get('initialMode') as GameMode | undefined) ?? 'arena';
+    if (initialMode !== 'expedition') {
+      const initialMapId = this.registry.get('initialMapId') as string | undefined;
+      registerSkinAnimations(this, getMap(initialMapId));
+    }
+
     this.scene.start(initialMode === 'expedition' ? 'ExpeditionScene' : 'ArenaScene');
   }
 }

@@ -164,12 +164,17 @@ export class BiomeHazardSystem {
     this.animGfx.clear();
     this.beamGfx.clear();
 
+    const view = this.scene.cameras?.main?.worldView;
+    const minX = view ? view.x - 160 : -Infinity;
+    const maxX = view ? view.right + 160 : Infinity;
+    const minY = view ? view.y - 160 : -Infinity;
+    const maxY = view ? view.bottom + 160 : Infinity;
+
     for (const h of this.hazards) {
       if (h.cdMs > 0) h.cdMs = Math.max(0, h.cdMs - dtMs);
       if (h.boostFlash > 0) h.boostFlash = Math.max(0, h.boostFlash - dtSec * 2.2);
 
       const isActiveTier = h.tierIndex === activeTier;
-      const isVisibleTier = Math.abs(h.tierIndex - activeTier) <= 1;
       const d = h.def;
 
       if (d.kind === 'wind_pad') {
@@ -182,11 +187,13 @@ export class BiomeHazardSystem {
             callbacks.onWindBoost();
           }
         }
-        if (isVisibleTier) {
+        if (d.x + d.r >= minX && d.x - d.r <= maxX && d.y + d.r >= minY && d.y - d.r <= maxY) {
           this.drawAnimatedWindPad(this.animGfx, d, h.boostFlash);
         }
       } else if (d.kind === 'tidal_water') {
-        if (isVisibleTier) {
+        const hw = d.w * 0.5;
+        const hh = d.h * 0.5;
+        if (d.x + hw >= minX && d.x - hw <= maxX && d.y + hh >= minY && d.y - hh <= maxY) {
           this.drawAnimatedTidalRipples(this.animGfx, d);
         }
       } else if (d.kind === 'ember_vent') {
@@ -223,10 +230,13 @@ export class BiomeHazardSystem {
           if (h.hitEnemyIds.size > 0) h.hitEnemyIds.clear();
         }
 
-        if (isVisibleTier) {
+        if (d.x + d.r >= minX && d.x - d.r <= maxX && d.y + d.r >= minY && d.y - d.r <= maxY) {
           this.drawAnimatedEmberVent(this.animGfx, d, phase);
         }
       } else if (d.kind === 'laser_pillar') {
+        const inView = d.x + d.length >= minX && d.x - d.length <= maxX && d.y + d.length >= minY && d.y - d.length <= maxY;
+        if (!isActiveTier && !inView) continue;
+
         const ang = (d.startAngle ?? 0) + this.elapsedSec * d.rotSpeed;
         const ex = d.x + Math.cos(ang) * d.length;
         const ey = d.y + Math.sin(ang) * d.length;
@@ -244,7 +254,7 @@ export class BiomeHazardSystem {
           }
         }
 
-        if (isVisibleTier) {
+        if (inView) {
           this.drawAnimatedLaserPillar(this.beamGfx, d, ang, ex, ey);
         }
       }

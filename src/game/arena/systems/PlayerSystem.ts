@@ -40,6 +40,7 @@ export class PlayerSystem {
   }
 
   private burnComboLockUntil = 0;
+  private drawnPointerArrow: Phaser.GameObjects.Graphics | null = null;
 
   /** OLÉ! perfect dodge (v6.2): bullet graze or melee contact within 0.2 s of dash start. Max once per dash. */
   triggerOle() {
@@ -83,7 +84,11 @@ export class PlayerSystem {
     // Being hit while fixing a Civic Hotspot pauses it briefly; progress never goes backwards from hits
     // (the old -18% per hit made late-game fixes impossible under constant fire).
     for (const h of this.s.hotspots) {
-      if (Math.hypot(this.s.player.x - h.x, this.s.player.y - h.y) <= h.radius) {
+      const dx = this.s.player.x - h.x;
+      if (dx > h.radius || dx < -h.radius) continue;
+      const dy = this.s.player.y - h.y;
+      if (dy > h.radius || dy < -h.radius) continue;
+      if (dx * dx + dy * dy <= h.radius * h.radius) {
         h.stunMs = HOTSPOT_HIT_PAUSE_MS;
       }
     }
@@ -167,8 +172,9 @@ export class PlayerSystem {
       }
     }
 
-    if (Math.hypot(mx, my) > 0.1) {
-      const len = Math.hypot(mx, my);
+    const mLenSq = mx * mx + my * my;
+    if (mLenSq > 0.01) {
+      const len = Math.sqrt(mLenSq);
       this.s.lastMoveX = mx / len;
       this.s.lastMoveY = my / len;
     }
@@ -210,7 +216,7 @@ export class PlayerSystem {
       const wade = this.s.hazard.speedMult(this.s.player.x, this.s.player.y, true);
       const targetVx = mx * maxSpeed * wade;
       const targetVy = my * maxSpeed * wade;
-      const accel = Math.hypot(mx, my) > 0.05 ? 14 : 11;
+      const accel = mLenSq > 0.0025 ? 14 : 11;
       const blend = 1 - Math.exp(-accel * dtSec);
       this.s.playerVx = Phaser.Math.Linear(this.s.playerVx, targetVx, blend);
       this.s.playerVy = Phaser.Math.Linear(this.s.playerVy, targetVy, blend);
@@ -223,20 +229,26 @@ export class PlayerSystem {
     if (this.s.bossArenaLock) {
       const dx = this.s.player.x - this.s.bossArenaLock.cx;
       const dy = this.s.player.y - this.s.bossArenaLock.cy;
-      const d = Math.hypot(dx, dy);
-      if (d > this.s.bossArenaLock.radius - 16) {
-        this.s.player.x = this.s.bossArenaLock.cx + (dx / d) * (this.s.bossArenaLock.radius - 16);
-        this.s.player.y = this.s.bossArenaLock.cy + (dy / d) * (this.s.bossArenaLock.radius - 16);
+      const maxR = this.s.bossArenaLock.radius - 16;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > maxR * maxR) {
+        const d = Math.sqrt(dSq);
+        this.s.player.x = this.s.bossArenaLock.cx + (dx / d) * maxR;
+        this.s.player.y = this.s.bossArenaLock.cy + (dy / d) * maxR;
       }
     }
 
+    const minBldgDist = 66;
+    const minBldgDistSq = minBldgDist * minBldgDist;
     for (const b of this.s.buildings) {
       const dx = this.s.player.x - b.x;
+      if (dx >= minBldgDist || dx <= -minBldgDist) continue;
       const dy = this.s.player.y - b.y;
-      const dist = Math.hypot(dx, dy);
-      const minDist = 66;
-      if (dist > 0 && dist < minDist) {
-        const push = minDist - dist;
+      if (dy >= minBldgDist || dy <= -minBldgDist) continue;
+      const distSq = dx * dx + dy * dy;
+      if (distSq > 0 && distSq < minBldgDistSq) {
+        const dist = Math.sqrt(distSq);
+        const push = minBldgDist - dist;
         this.s.player.x += (dx / dist) * push;
         this.s.player.y += (dy / dist) * push;
       }
@@ -251,14 +263,18 @@ export class PlayerSystem {
           p.sprite.setScale(0.54);
         }
       }
+      const minR = p.radius + 18;
       const dx = this.s.player.x - p.x;
+      if (dx >= minR || dx <= -minR) continue;
       const dy = this.s.player.y - p.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < p.radius + 18) {
+      if (dy >= minR || dy <= -minR) continue;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < minR * minR) {
         if (this.s.dashTimerMs > 0) {
           this.s.world.damageProp(p, pi, 999);
-        } else if (dist > 0.1) {
-          const push = p.radius + 18 - dist;
+        } else if (distSq > 0.01) {
+          const dist = Math.sqrt(distSq);
+          const push = minR - dist;
           this.s.player.x += (dx / dist) * push;
           this.s.player.y += (dy / dist) * push;
         }
@@ -393,33 +409,43 @@ export class PlayerSystem {
       this.s.playerAura.setScale(1).setAlpha(1);
     }
 
-    this.s.pointerArrow.clear();
-    if (this.s.hotspots.length === 0) return;
+    if (this.drawnPointerArrow !== this.s.pointerArrow) {
+      this.drawnPointerArrow = this.s.pointerArrow;
+      const r = 52;
+      const leftX = Math.cos(-0.26) * r;
+      const leftY = Math.sin(-0.26) * r;
+      const rightX = Math.cos(0.26) * r;
+      const rightY = Math.sin(0.26) * r;
+      this.s.pointerArrow.clear();
+      this.s.pointerArrow.lineStyle(2.5, 0x422006, 0.9);
+      this.s.pointerArrow.fillStyle(0xfacc15, 0.96);
+      this.s.pointerArrow.fillTriangle(r + 14, 0, leftX, leftY, rightX, rightY);
+      this.s.pointerArrow.strokeTriangle(r + 14, 0, leftX, leftY, rightX, rightY);
+      this.s.pointerArrow.setVisible(false);
+    }
+
+    if (this.s.hotspots.length === 0) {
+      if (this.s.pointerArrow.visible) this.s.pointerArrow.setVisible(false);
+      return;
+    }
 
     let nearest = this.s.hotspots[0];
-    let bestD = Infinity;
+    let bestDSq = Infinity;
     for (const h of this.s.hotspots) {
-      const d = Math.hypot(h.x - this.s.player.x, h.y - this.s.player.y);
-      if (d < bestD) {
-        bestD = d;
+      const dx = h.x - this.s.player.x;
+      const dy = h.y - this.s.player.y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < bestDSq) {
+        bestDSq = dSq;
         nearest = h;
       }
     }
 
-    if (bestD > 115) {
+    if (bestDSq > 115 * 115) {
       const a = Math.atan2(nearest.y - this.s.player.y, nearest.x - this.s.player.x);
-      const r = 52;
-      const tipX = this.s.player.x + Math.cos(a) * (r + 14);
-      const tipY = this.s.player.y + Math.sin(a) * (r + 14);
-      const leftX = this.s.player.x + Math.cos(a - 0.26) * r;
-      const leftY = this.s.player.y + Math.sin(a - 0.26) * r;
-      const rightX = this.s.player.x + Math.cos(a + 0.26) * r;
-      const rightY = this.s.player.y + Math.sin(a + 0.26) * r;
-
-      this.s.pointerArrow.lineStyle(2.5, 0x422006, 0.9);
-      this.s.pointerArrow.fillStyle(0xfacc15, 0.96);
-      this.s.pointerArrow.fillTriangle(tipX, tipY, leftX, leftY, rightX, rightY);
-      this.s.pointerArrow.strokeTriangle(tipX, tipY, leftX, leftY, rightX, rightY);
+      this.s.pointerArrow.setPosition(this.s.player.x, this.s.player.y).setRotation(a).setVisible(true);
+    } else if (this.s.pointerArrow.visible) {
+      this.s.pointerArrow.setVisible(false);
     }
   }
 }

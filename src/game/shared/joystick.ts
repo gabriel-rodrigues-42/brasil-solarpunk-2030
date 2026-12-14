@@ -34,7 +34,7 @@ export class SharedInputController {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly isActive: () => boolean,
-    private readonly targetWorldHeight = DEFAULT_TARGET_WORLD_HEIGHT,
+    _targetWorldHeight = DEFAULT_TARGET_WORLD_HEIGHT,
   ) {
     this.joyGfx = scene.add.graphics().setDepth(95);
 
@@ -68,7 +68,8 @@ export class SharedInputController {
       const dx = pointer.x - this.joyOriginX;
       const dy = pointer.y - this.joyOriginY;
       const dist = Math.hypot(dx, dy);
-      const maxR = 54 * (this.scene.scale.height / this.targetWorldHeight);
+      const camZoom = this.scene.cameras?.main?.zoom ?? 1;
+      const maxR = Phaser.Math.Clamp(52 * camZoom, 38, 60);
       if (dist > 5) {
         const clamped = Math.min(dist, maxR) / maxR;
         this.joyVecX = (dx / dist) * clamped;
@@ -121,9 +122,12 @@ export class SharedInputController {
     this.joyGfx.clear();
     if (this.joyPointerId === null || !this.isActive()) return;
     const cam = this.scene.cameras.main;
+    const camZoom = cam?.zoom ?? 1;
+    const screenMaxR = Phaser.Math.Clamp(52 * camZoom, 38, 60);
+    const maxR = screenMaxR / Math.max(0.01, camZoom);
+    const knobR = maxR * (19 / 52);
     const orig = cam.getWorldPoint(this.joyOriginX, this.joyOriginY);
     const cur = cam.getWorldPoint(curX, curY);
-    const maxR = 52;
     const dx = cur.x - orig.x;
     const dy = cur.y - orig.y;
     const dist = Math.hypot(dx, dy);
@@ -137,8 +141,8 @@ export class SharedInputController {
 
     this.joyGfx.lineStyle(2.5, 0x422006, 0.85);
     this.joyGfx.fillStyle(0xfacc15, 0.92);
-    this.joyGfx.fillCircle(knobX, knobY, 19);
-    this.joyGfx.strokeCircle(knobX, knobY, 19);
+    this.joyGfx.fillCircle(knobX, knobY, knobR);
+    this.joyGfx.strokeCircle(knobX, knobY, knobR);
   }
 
   destroy(): void {

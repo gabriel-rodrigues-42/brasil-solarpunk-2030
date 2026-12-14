@@ -63,13 +63,15 @@ interface SkillSlotProps {
   showLabel?: boolean;
   /** What it does / why it's locked, shown when a locked slot is tapped. */
   hint?: string;
+  /** Optional layout classes (e.g. grid placement in short-landscape). */
+  className?: string;
 }
 
 /**
  * One skill-bar slot (MMORPG style): a finger-sized square icon with its cost as a badge. Locked
  * slots grey out and fill from the bottom as you get closer to affording them.
  */
-function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, progress, corner, showLabel, hint }: SkillSlotProps) {
+function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, progress, corner, showLabel, hint, className = '' }: SkillSlotProps) {
   const fill = Math.max(0, Math.min(1, progress));
   // Tapping a locked slot explains it instead of doing nothing.
   const [tip, setTip] = useState(false);
@@ -79,11 +81,11 @@ function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, 
     return () => window.clearTimeout(t);
   }, [tip]);
   return (
-    <div className="relative flex flex-col items-center">
+    <div className={`relative flex flex-col items-center ${className}`}>
     {/* Badges live on the wrapper, not the button: the comic-btn styles clip their overflow. */}
-    <KeyCap className="absolute top-1/2 -left-4 -translate-y-1/2 z-20 pointer-events-none">{String(hotkey)}</KeyCap>
+    <KeyCap className="absolute top-1/2 -left-4 -translate-y-1/2 z-20 pointer-events-none short-landscape:!hidden">{String(hotkey)}</KeyCap>
     {corner && (
-      <span className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none rounded-full border border-[#fde047]/60 bg-[#0d261e] px-1.5 py-[1px] text-[9px] lg:text-[10px] font-black text-[#fde047] leading-none tabular-nums">
+      <span className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none rounded-full border border-[#fde047]/60 bg-[#0d261e] px-1.5 py-[1px] text-[9px] lg:text-[10px] short-landscape:text-[8px] font-black text-[#fde047] leading-none tabular-nums">
         {corner}
       </span>
     )}
@@ -98,20 +100,20 @@ function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, 
       aria-disabled={!enabled}
       aria-label={hint ? `${label}: ${hint}` : label}
       title={hint ? `${label}: ${hint}` : label}
-      className={`relative w-[52px] h-[52px] sm:w-[60px] sm:h-[60px] lg:w-[68px] lg:h-[68px] shrink-0 rounded-xl overflow-visible flex items-center justify-center ${
+      className={`relative w-[52px] h-[52px] sm:w-[60px] sm:h-[60px] lg:w-[68px] lg:h-[68px] short-landscape:w-[46px] short-landscape:h-[46px] shrink-0 rounded-xl overflow-visible flex items-center justify-center ${
         enabled ? `${activeClass} cursor-pointer` : 'comic-btn-disabled'
       }`}
     >
       {!enabled && fill > 0 && (
         <span
           aria-hidden
-          className="absolute inset-x-0 bottom-0 rounded-b-[10px] bg-amber-300/45 pointer-events-none"
-          style={{ height: `${fill * 100}%` }}
+          className="absolute inset-0 rounded-[9px] bg-amber-300/45 origin-bottom pointer-events-none"
+          style={{ transform: `scaleY(${fill})` }}
         />
       )}
-      <HudActionComicIcon kind={kind} className="relative w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 -mt-2" />
+      <HudActionComicIcon kind={kind} className="relative w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 short-landscape:w-6 short-landscape:h-6 -mt-2 short-landscape:-mt-1.5" />
       <span
-        className={`absolute bottom-1 inset-x-0 mx-auto w-fit inline-flex items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[9px] sm:text-[10px] font-black tabular-nums leading-none ${
+        className={`absolute bottom-1 short-landscape:bottom-0.5 inset-x-0 mx-auto w-fit inline-flex items-center gap-0.5 rounded-full px-1.5 short-landscape:px-1 py-[1px] text-[9px] sm:text-[10px] short-landscape:text-[8px] font-black tabular-nums leading-none ${
           enabled ? 'bg-[#fffaf0] text-[#0d261e]' : 'bg-[#0d261e]/80 text-amber-200'
         }`}
       >
@@ -119,7 +121,7 @@ function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, 
       </span>
     </button>
     {showLabel && (
-      <span className="mt-0.5 text-[8.5px] font-black uppercase tracking-wide text-white leading-none [text-shadow:0_1px_0_#0d261e,0_0_3px_#0d261e]">
+      <span className="mt-0.5 text-[8.5px] font-black uppercase tracking-wide text-white leading-none [text-shadow:0_1px_0_#0d261e,0_0_3px_#0d261e] short-landscape:hidden">
         {label}
       </span>
     )}
@@ -157,8 +159,8 @@ function EdgeArrow({
   const isDesktop = vp.w >= 768;
   const padL = 36;
   const padR = 36;
-  const padTop = isDesktop ? 190 : 178;
-  const padBottom = isDesktop ? 185 : 174;
+  const padTop = Math.min(isDesktop ? 170 : 140, Math.round(vp.h * 0.24));
+  const padBottom = Math.min(isDesktop ? 165 : 140, Math.round(vp.h * 0.24));
   const cx = vp.w / 2;
   const cy = vp.h / 2;
   const ux = Math.cos(angle);
@@ -188,8 +190,8 @@ function EdgeArrow({
     <div
       aria-label={label}
       data-edge-arrow={variant}
-      className="pointer-events-none fixed z-10 -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-100 ease-linear"
-      style={{ left: `${x}px`, top: `${y}px` }}
+      className="pointer-events-none fixed left-0 top-0 z-10 transition-transform duration-100 ease-linear will-change-transform"
+      style={{ transform: `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)` }}
     >
       <div className="relative w-11 h-11 flex items-center justify-center">
         {/* Rotated comic arrowhead pointing straight at the target */}
@@ -300,9 +302,9 @@ function GameHudView({
       {hud.eventEdge && (
         <EdgeArrow angle={hud.eventEdge.angle} lang={lang} variant="event" eventKind={hud.eventEdge.kind} />
       )}
-      <UiScale className="flex flex-col justify-between px-2.5 sm:px-5 lg:px-7">
+      <UiScale className="flex flex-col justify-between safe-x sm:[--safe-x-min:1.25rem] lg:[--safe-x-min:1.75rem] short-landscape:[--safe-x-min:0.625rem]">
       {/* TOP BAR: MAPA top-left, Avatar+HP centered (max-w-xl), Pause top-right */}
-      <div className="safe-top flex flex-col gap-2 w-full">
+      <div className="safe-top flex flex-col gap-2 short-landscape:gap-1 w-full">
         <div className="flex items-start justify-between gap-2 sm:gap-3 w-full">
           <div className="relative shrink-0">
             <button
@@ -310,7 +312,7 @@ function GameHudView({
               onClick={() => setMapOpen((prev) => !prev)}
               aria-label={lang === 'pt' ? 'Mapa dos Bairros (M)' : 'District Map (M)'}
               title={lang === 'pt' ? 'Clique ou aperte M para ver os bairros' : 'Click or press M for districts'}
-              className="pointer-events-auto relative w-[68px] h-[68px] sm:w-[80px] sm:h-[80px] lg:w-[92px] lg:h-[92px] rounded-2xl comic-hud-plaque overflow-hidden cursor-pointer active:scale-95 transition"
+              className="pointer-events-auto relative w-13 h-13 sm:w-[76px] sm:h-[76px] lg:w-[88px] lg:h-[88px] short-landscape:w-11 short-landscape:h-11 rounded-xl sm:rounded-2xl short-landscape:rounded-xl comic-hud-plaque overflow-hidden cursor-pointer active:scale-95 transition"
             >
               {/* 4-Quadrant Color-Coded Map: Emerald = Liberated, Warm Stone = Missing */}
               <div className="absolute inset-0 grid grid-cols-2 grid-rows-2">
@@ -368,8 +370,8 @@ function GameHudView({
 
             {/* Expandable 4-District Map Legend Popover (Click Radar or Press M) */}
             {mapOpen && (
-              <div className="pointer-events-auto !absolute left-0 top-full mt-2 w-64 sm:w-72 rounded-2xl comic-panel p-3 space-y-2 z-30">
-                <div className="flex items-center justify-between">
+              <div className="pointer-events-auto !absolute left-0 top-full mt-2 w-64 sm:w-72 max-h-[calc(var(--app-h,100dvh)-5rem)] overflow-y-auto rounded-2xl comic-panel p-3 space-y-2 z-30">
+                <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-display text-sm text-[#0d261e]">
                     <MapIcon className="w-4 h-4 text-emerald-700" />
                     {lang === 'pt' ? `Bairros de ${hud.cityName}` : `${hud.cityName} Districts`}
@@ -377,9 +379,10 @@ function GameHudView({
                   <button
                     type="button"
                     onClick={() => setMapOpen(false)}
-                    className="rounded-lg bg-[#efe0bb] border border-[#0d261e] p-0.5 cursor-pointer"
+                    aria-label={lang === 'pt' ? 'Fechar mapa' : 'Close map'}
+                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg bg-[#efe0bb] border border-[#0d261e] cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5 text-[#0d261e]" />
+                    <X className="w-4 h-4 text-[#0d261e]" />
                   </button>
                 </div>
 
@@ -491,9 +494,9 @@ function GameHudView({
               </>
             }
             subRow={
-              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs lg:text-sm">
+              <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 overflow-hidden text-[11px] sm:text-xs lg:text-sm short-landscape:text-[10px]">
                 <span
-                  className={`inline-flex items-center gap-0.5 whitespace-nowrap ${
+                  className={`inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 ${
                     hud.meter.icon === 'forest' && solarPct < 25 ? 'text-rose-300 animate-pulse' : 'text-lime-200'
                   }`}
                   title={hud.meter.label[lang]}
@@ -501,13 +504,13 @@ function GameHudView({
                   <MeterIcon icon={hud.meter.icon} className="w-3.5 h-3.5 shrink-0" />
                   {Math.round(solarPct)}%
                 </span>
-                <div className="relative flex-1 min-w-[24px] max-w-[120px] h-1.5 bg-[#0d261e] rounded-full overflow-hidden border border-[#0d261e]">
+                <div className="hidden sm:block relative flex-1 min-w-[24px] max-w-[120px] h-1.5 bg-[#0d261e] rounded-full overflow-hidden border border-[#0d261e]">
                   <MeterFill pct={Math.max(3, solarPct)} fillClass="bg-gradient-to-r from-emerald-400 via-lime-300 to-yellow-300" durationClass="duration-300" />
                 </div>
                 {hud.daily ? (
                   <span
                     data-daily-hud-timer
-                    className={`rounded-md px-1.5 py-[1px] whitespace-nowrap font-black [text-shadow:none] ${
+                    className={`rounded-md px-1.5 py-[1px] whitespace-nowrap shrink-0 font-black [text-shadow:none] ${
                       hud.daily.secLeft <= 15
                         ? 'bg-rose-400 text-[#0d261e] animate-pulse'
                         : 'bg-[#fde047] text-[#0d261e]'
@@ -526,15 +529,15 @@ function GameHudView({
                     {formatTime(hud.daily.secLeft)}
                   </span>
                 ) : hud.overtime ? (
-                  <span className="rounded-md bg-amber-300 text-[#0d261e] px-1 whitespace-nowrap animate-pulse [text-shadow:none]">
+                  <span className="rounded-md bg-amber-300 text-[#0d261e] px-1 whitespace-nowrap shrink-0 animate-pulse [text-shadow:none]">
                     {lang === 'pt' ? 'PRORROG.' : 'OT'} {formatTime(hud.overtime.secLeft)}
                   </span>
                 ) : (
-                  <span className="whitespace-nowrap">{formatTime(hud.timeSurvivedSec)}</span>
+                  <span className="whitespace-nowrap shrink-0">{formatTime(hud.timeSurvivedSec)}</span>
                 )}
                 {hud.daily && hud.daily.twists.length > 0 && (
                   <span
-                    className="inline-flex items-center gap-0.5 rounded-md bg-[#0d261e]/85 border border-[#fde047]/60 px-1 py-[1px] text-[10px] leading-none [text-shadow:none]"
+                    className="inline-flex items-center gap-0.5 rounded-md bg-[#0d261e]/85 border border-[#fde047]/60 px-1 py-[1px] text-[10px] leading-none [text-shadow:none] shrink-0"
                     title={hud.daily.twists.map((tId) => tText(DAILY_TWISTS_BY_ID[tId].name, lang)).join(' • ')}
                   >
                     {hud.daily.twists.map((tId) => (
@@ -544,7 +547,7 @@ function GameHudView({
                     ))}
                   </span>
                 )}
-                <span className="whitespace-nowrap text-emerald-200" title={currentDistrict ? tText(currentDistrict.name, lang) : hud.cityName}>
+                <span className="whitespace-nowrap truncate min-w-0 text-emerald-200" title={currentDistrict ? tText(currentDistrict.name, lang) : hud.cityName}>
                   F{hud.phase}•{completedDistricts}/4
                 </span>
                 {hud.activePacts.length > 0 && (
@@ -564,7 +567,7 @@ function GameHudView({
                     <span className="text-[9px] text-rose-200">+{pactBonusPct(hud.activePacts)}%</span>
                   </span>
                 )}
-                <span className="whitespace-nowrap text-amber-200 ml-auto">{formatScore(hud.score, lang)}</span>
+                <span className="whitespace-nowrap shrink-0 text-amber-200 ml-auto">{formatScore(hud.score, lang)}</span>
               </div>
             }
           />
@@ -577,7 +580,7 @@ function GameHudView({
 
         {/* Non-Blocking Auto-Upgrade Toast Banner */}
         {hud.autoUpgradeToast && !hud.boss && !compactNotifs && (
-          <div className="animate-modal-pop mx-auto inline-flex items-center gap-2 rounded-2xl comic-hud-plaque border-[3px] px-3.5 py-1.5 bg-[#fef9c3]">
+          <div role="status" aria-live="polite" className="animate-modal-pop mx-auto inline-flex items-center gap-2 rounded-2xl comic-hud-plaque border-[3px] px-3.5 py-1.5 bg-[#fef9c3]">
             {hud.autoUpgradeToast.weaponId ? (
               <WeaponEmblem
                 id={hud.autoUpgradeToast.weaponId}
@@ -716,7 +719,7 @@ function GameHudView({
 
         {/* Citizen Vignette / Gabriel Bark Toast */}
         {hud.vignetteText && !hud.boss && !hud.autoUpgradeToast && !compactNotifs && (
-          <div className="mx-auto max-w-md lg:max-w-lg rounded-2xl comic-hud-plaque px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-[#0d261e] text-center">
+          <div role="status" aria-live="polite" className="mx-auto max-w-md lg:max-w-lg rounded-2xl comic-hud-plaque px-3.5 py-1.5 text-xs sm:text-sm font-extrabold text-[#0d261e] text-center">
             {hud.vignetteText}
           </div>
         )}
@@ -738,7 +741,7 @@ function GameHudView({
 
         {/* Celebration / District Liberation Comic Ribbon */}
         {hud.bannerText && !hud.boss && !compactNotifs && (
-          <div className="mx-auto comic-ribbon-gold rounded-2xl font-display text-sm sm:text-base lg:text-lg px-4 lg:px-6 py-1 text-center">
+          <div role="status" aria-live="polite" className="mx-auto comic-ribbon-gold rounded-2xl font-display text-sm sm:text-base lg:text-lg px-4 lg:px-6 py-1 text-center">
             {hud.bannerText}
           </div>
         )}
@@ -772,7 +775,7 @@ function GameHudView({
 
         {/* Compact notifications: icon pills on the left, story lines behind 📜 */}
         {compactNotifs && (
-          <div className="flex flex-col items-start gap-1 max-w-3xl w-full mx-auto">
+          <div aria-live="polite" className="flex flex-col items-start gap-1 max-w-3xl w-full mx-auto">
             {hud.alerts.map((a) => (
               <div
                 key={a.id}
@@ -805,7 +808,7 @@ function GameHudView({
                   type="button"
                   onClick={() => setNewsOpen((o) => !o)}
                   aria-label={lang === 'pt' ? 'Notícias' : 'News'}
-                  className={`pointer-events-auto relative w-8 h-8 shrink-0 rounded-full border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_2px_0_#0d261e] grid place-items-center text-base cursor-pointer ${
+                  className={`pointer-events-auto relative w-10 h-10 shrink-0 rounded-full border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_2px_0_#0d261e] grid place-items-center text-base cursor-pointer ${
                     hud.vignetteText && !newsOpen ? 'animate-pulse ring-2 ring-[#fde047]' : ''
                   }`}
                 >
@@ -825,10 +828,11 @@ function GameHudView({
         )}
       </div>
 
-      {/* RIGHT-HAND ACTION STACK — flush to far-right viewport edge on desktop & mobile! */}
+      {/* RIGHT-HAND ACTION STACK — vertical on portrait/desktop, 2-row thumb-arc L-cluster in short-landscape */}
       <div className="safe-bottom relative flex items-end justify-end w-full">
-        <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-2.5 mb-0.5">
+        <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-2.5 mb-0.5 short-landscape:grid short-landscape:grid-cols-3 short-landscape:grid-rows-2 short-landscape:items-end short-landscape:justify-items-center short-landscape:gap-1.5 short-landscape:mb-0">
           <SkillSlot hotkey={2} kind="allies" enabled={canAlly} activeClass="comic-btn-emerald" onPress={onBuyAlly}
+            className="short-landscape:col-start-1 short-landscape:row-start-1"
             label={lang === 'pt' ? 'Apoio' : 'Ally'}
             showLabel={showSkillLabels}
             hint={hud.shop.maxAlliesReached ? (lang === 'pt' ? 'equipe cheia' : 'team is full') : lang === 'pt' ? `chame um aliado (${hud.shop.allyCost} ✦)` : `hire an ally (${hud.shop.allyCost} ✦)`}
@@ -837,6 +841,7 @@ function GameHudView({
             progress={hud.shop.maxAlliesReached ? 0 : hud.gratitude / Math.max(1, hud.shop.allyCost)}
           />
           <SkillSlot hotkey={3} kind="law" enabled={canLaw} activeClass="comic-btn-gold animate-gold-glow" onPress={onOpenLawShop}
+            className="short-landscape:col-start-2 short-landscape:row-start-1"
             label={lang === 'pt' ? 'Lei' : 'Law'}
             showLabel={showSkillLabels}
             hint={lang === 'pt' ? `aprove uma lei (${hud.shop.lawCost} ✦)` : `pass a law (${hud.shop.lawCost} ✦)`}
@@ -844,6 +849,7 @@ function GameHudView({
             progress={hud.shop.canPassMoreLaws ? hud.gratitude / Math.max(1, hud.shop.lawCost) : 0}
           />
           <SkillSlot hotkey={4} kind="mutirao" enabled={canMutirao} activeClass="comic-btn-gold animate-gold-glow" onPress={onTriggerMutirao}
+            className="short-landscape:col-start-2 short-landscape:row-start-2"
             label="Mutirão"
             showLabel={showSkillLabels}
             hint={lang === 'pt' ? `ataque coletivo na tela toda (${hud.shop.mutiraoCost} ✦)` : `screen-wide team strike (${hud.shop.mutiraoCost} ✦)`}
@@ -855,6 +861,7 @@ function GameHudView({
             progress={Math.min(hud.shop.mutiraoCooldownRatio, hud.gratitude / Math.max(1, hud.shop.mutiraoCost))}
           />
           <SkillSlot hotkey={1} kind="heal" enabled={canHeal} activeClass="comic-btn-emerald" onPress={onBuyHeal}
+            className="short-landscape:col-start-1 short-landscape:row-start-2"
             label={lang === 'pt' ? 'Vida' : 'Heal'}
             showLabel={showSkillLabels}
             hint={
@@ -883,15 +890,25 @@ function GameHudView({
             }
             progress={!hud.shop.healDisabled && hud.shop.healUseful ? hud.gratitude / Math.max(1, hud.shop.healCost) : 0}
           />
-          <div className="relative mt-1">
-            <KeyCap className="absolute top-1/2 -left-12 -translate-y-1/2 z-10 h-6 px-1.5 text-[11px]">
+          <div className="relative mt-1 short-landscape:mt-0 short-landscape:col-start-3 short-landscape:row-start-2">
+            <KeyCap className="absolute top-1/2 -left-12 -translate-y-1/2 z-10 h-6 px-1.5 text-[11px] short-landscape:!hidden">
               {lang === 'pt' ? 'Espaço' : 'Space'}
             </KeyCap>
             <button
               type="button"
               {...pressHandlers(onDash)}
               disabled={!dashReady}
-              className={`pointer-events-auto relative w-[60px] h-[60px] sm:w-[72px] sm:h-[72px] lg:w-[82px] lg:h-[82px] rounded-full flex flex-col items-center justify-center font-display ${
+              aria-label={
+                dashReady
+                  ? lang === 'pt'
+                    ? 'Dash (pronto)'
+                    : 'Dash (ready)'
+                  : lang === 'pt'
+                    ? 'Dash (em recarga)'
+                    : 'Dash (cooling down)'
+              }
+              aria-disabled={!dashReady}
+              className={`pointer-events-auto relative w-[60px] h-[60px] sm:w-[72px] sm:h-[72px] lg:w-[82px] lg:h-[82px] short-landscape:w-[56px] short-landscape:h-[56px] rounded-full flex flex-col items-center justify-center font-display ${
                 dashReady
                   ? 'arcade-dash-gold cursor-pointer'
                   : 'comic-btn-disabled'
@@ -914,11 +931,11 @@ function GameHudView({
                 </svg>
               )}
               <Zap
-                className={`w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 ${
+                className={`w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 short-landscape:w-5 short-landscape:h-5 ${
                   dashReady ? 'fill-[#0d261e] text-[#0d261e]' : 'text-[#3a5449]'
                 }`}
               />
-              <span className="text-[10px] sm:text-[11px] lg:text-sm tracking-wider leading-none mt-0.5">
+              <span className="text-[10px] sm:text-[11px] lg:text-sm short-landscape:text-[9px] tracking-wider leading-none mt-0.5">
                 {tText(UI_STRINGS.dash, lang)}
               </span>
             </button>

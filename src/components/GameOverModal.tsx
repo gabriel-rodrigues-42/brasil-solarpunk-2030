@@ -168,10 +168,11 @@ export function GameOverModal({
 
   return (
     <ComicModal
-      overlayClassName="p-3 sm:p-5 safe-top safe-bottom"
+      overlayClassName="p-3 sm:p-5"
       panelClassName="max-w-xl flex flex-col"
+      ariaLabel={titleText}
     >
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5">
         {/* Illustrated Gabriel Victory / Resolute Comic Header */}
         <div className="flex items-center gap-3">
           <HeroPortraitBadge

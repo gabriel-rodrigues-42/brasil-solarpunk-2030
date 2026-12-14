@@ -29,6 +29,7 @@ import {
 import { getExpedition } from './data/expeditions';
 import type {
   ExpeditionBlessingModalPayload,
+  ExpeditionSkillId,
   ExpeditionSummary,
   GameMode,
   StartExpeditionConfig,
@@ -89,7 +90,7 @@ export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const gameBootingRef = useRef(false);
-  const warmupTimerRef = useRef<number | null>(null);
+  const warmupCancelRef = useRef<(() => void) | null>(null);
   const sceneReadyRef = useRef(false);
   const activePhaserModeRef = useRef<GameMode | null>(null);
   const pendingStartConfigRef = useRef<StartRunConfig | null>(null);
@@ -323,9 +324,9 @@ export function App() {
     }
     if (gameBootingRef.current || !containerRef.current) return;
     gameBootingRef.current = true;
-    if (warmupTimerRef.current !== null) {
-      window.clearTimeout(warmupTimerRef.current);
-      warmupTimerRef.current = null;
+    if (warmupCancelRef.current) {
+      warmupCancelRef.current();
+      warmupCancelRef.current = null;
     }
     void import('./game/createGame')
       .then(({ createSolarpunkGame }) => {
@@ -339,17 +340,29 @@ export function App() {
 
   /** After Title Screen hero paints, quietly warm up Phaser + current map art during idle time. */
   const scheduleWarmup = useCallback(() => {
-    if (gameRef.current || gameBootingRef.current || warmupTimerRef.current !== null) return;
+    if (gameRef.current || gameBootingRef.current || warmupCancelRef.current !== null) return;
     const mapId = resolveTargetMapId(profile.selectedMap);
-    warmupTimerRef.current = window.setTimeout(() => {
-      warmupTimerRef.current = null;
+    const run = () => {
+      warmupCancelRef.current = null;
       ensureGame(mapId, selectedAct);
-    }, 900);
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(run, { timeout: 2500 });
+      warmupCancelRef.current = () => w.cancelIdleCallback?.(id);
+    } else {
+      const id = window.setTimeout(run, 2200);
+      warmupCancelRef.current = () => window.clearTimeout(id);
+    }
   }, [ensureGame, profile.selectedMap, resolveTargetMapId, selectedAct]);
 
   useEffect(() => {
     return () => {
-      if (warmupTimerRef.current !== null) window.clearTimeout(warmupTimerRef.current);
+      warmupCancelRef.current?.();
+      warmupCancelRef.current = null;
       gameRef.current?.destroy(true);
       gameRef.current = null;
       gameBootingRef.current = false;
@@ -815,20 +828,33 @@ export function App() {
     updateProfile((p) => ({ ...p, compactNotifs: !p.compactNotifs, compactNotifsChosen: true }));
   };
 
-  const toggleAutoUpgrade = () => {
+  const toggleAutoUpgrade = useCallback(() => {
     soundEngine.playUiClick();
     haptics.trigger('tap');
-    const next = !profile.autoUpgrade;
+    const next = !profileRef.current.autoUpgrade;
     updateProfile((p) => ({ ...p, autoUpgrade: next }));
     gameBus.emit('cmd:set_auto_upgrade', next);
-  };
+  }, [updateProfile]);
 
-  const handlePauseToggle = (nextPaused: boolean) => {
-    haptics.trigger('tap');
-    setPaused(nextPaused);
-    if (activeGameMode === 'expedition') gameBus.emit('exp:cmd_pause', nextPaused);
-    else gameBus.emit('cmd:pause', nextPaused);
-  };
+  const handlePauseToggle = useCallback(
+    (nextPaused: boolean) => {
+      haptics.trigger('tap');
+      setPaused(nextPaused);
+      if (activeGameMode === 'expedition') gameBus.emit('exp:cmd_pause', nextPaused);
+      else gameBus.emit('cmd:pause', nextPaused);
+    },
+    [activeGameMode],
+  );
+
+  const handleHudPause = useCallback(() => handlePauseToggle(true), [handlePauseToggle]);
+  const handleArenaDash = useCallback(() => gameBus.emit('cmd:dash'), []);
+  const handleArenaBuyHeal = useCallback(() => gameBus.emit('cmd:buy_heal'), []);
+  const handleArenaBuyAlly = useCallback(() => gameBus.emit('cmd:buy_ally'), []);
+  const handleArenaOpenLawShop = useCallback(() => gameBus.emit('cmd:open_law_shop'), []);
+  const handleArenaTriggerMutirao = useCallback(() => gameBus.emit('cmd:trigger_mutirao'), []);
+  const handleExpDash = useCallback(() => gameBus.emit('exp:cmd_dash'), []);
+  const handleExpHeal = useCallback(() => gameBus.emit('exp:cmd_heal'), []);
+  const handleExpSkill = useCallback((skillId: ExpeditionSkillId) => gameBus.emit('exp:cmd_skill', skillId), []);
 
   const handleEquipGear = (slot: GearSlot, gearId: string) => {
     haptics.trigger('tap');
@@ -1049,12 +1075,12 @@ export function App() {
       {screen === 'playing' && activeGameMode === 'arena' && (
         <GameHud
           lang={profile.lang}
-          onPause={() => handlePauseToggle(true)}
-          onDash={() => gameBus.emit('cmd:dash')}
-          onBuyHeal={() => gameBus.emit('cmd:buy_heal')}
-          onBuyAlly={() => gameBus.emit('cmd:buy_ally')}
-          onOpenLawShop={() => gameBus.emit('cmd:open_law_shop')}
-          onTriggerMutirao={() => gameBus.emit('cmd:trigger_mutirao')}
+          onPause={handleHudPause}
+          onDash={handleArenaDash}
+          onBuyHeal={handleArenaBuyHeal}
+          onBuyAlly={handleArenaBuyAlly}
+          onOpenLawShop={handleArenaOpenLawShop}
+          onTriggerMutirao={handleArenaTriggerMutirao}
           onToggleAutoUpgrade={toggleAutoUpgrade}
           compactNotifs={profile.compactNotifs}
           showSkillLabels={profile.runsStarted <= 3}
@@ -1066,10 +1092,10 @@ export function App() {
         <ExpeditionHud
           lang={profile.lang}
           hasNewGear={hasUnseenGearLoot}
-          onPause={() => handlePauseToggle(true)}
-          onDash={() => gameBus.emit('exp:cmd_dash')}
-          onHeal={() => gameBus.emit('exp:cmd_heal')}
-          onSkill={(skillId) => gameBus.emit('exp:cmd_skill', skillId)}
+          onPause={handleHudPause}
+          onDash={handleExpDash}
+          onHeal={handleExpHeal}
+          onSkill={handleExpSkill}
         />
       )}
 

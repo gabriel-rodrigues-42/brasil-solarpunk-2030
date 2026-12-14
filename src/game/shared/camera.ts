@@ -13,8 +13,15 @@ export function computePortraitZoom(
   targetWorldHeight = DEFAULT_TARGET_WORLD_HEIGHT,
   minWorldWidth = DEFAULT_MIN_WORLD_WIDTH,
   minZoom = 0.65,
-  maxZoom = 2.2,
+  maxZoom = 1.35,
 ): number {
+  const isShortLandscape = scaleWidth > scaleHeight && scaleHeight < 500;
+  if (isShortLandscape) {
+    const landscapeWorldHeight = Math.min(targetWorldHeight, 660);
+    const byHeight = scaleHeight / landscapeWorldHeight;
+    const byWidth = scaleWidth / minWorldWidth;
+    return Phaser.Math.Clamp(Math.min(byHeight, byWidth), Math.min(minZoom, 0.55), maxZoom);
+  }
   const byHeight = scaleHeight / targetWorldHeight;
   const byWidth = scaleWidth / minWorldWidth;
   return Phaser.Math.Clamp(Math.min(byHeight, byWidth), minZoom, maxZoom);

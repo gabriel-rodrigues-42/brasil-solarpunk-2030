@@ -28,7 +28,10 @@ export const EXPEDITION_BIOME_KEYS: Record<MapId, { tile: string; cliff: string;
 };
 
 const BIOME_ART_FILES: Record<MapId, MapArtFile[]> = {
-  goiania: [],
+  goiania: [
+    { key: EXP_TEX.tileStone, path: assetUrl('/assets/expedition/tile_terrace_stone.webp') },
+    { key: EXP_TEX.cliff, path: assetUrl('/assets/expedition/cliff_terrace_stone.webp') },
+  ],
   river: [
     { key: EXP_TEX.tileRiver, path: assetUrl('/assets/expedition/tile_terrace_river.webp') },
     { key: EXP_TEX.cliffRiver, path: assetUrl('/assets/expedition/cliff_terrace_river.webp') },
@@ -48,11 +51,9 @@ export function getExpeditionBiomeArt(mapId: MapId): MapArtFile[] {
 }
 
 export const EXPEDITION_SHARED_ART: MapArtFile[] = [
-  { key: EXP_TEX.cliff, path: assetUrl('/assets/expedition/cliff_terrace_stone.webp') },
   { key: EXP_TEX.ladder, path: assetUrl('/assets/expedition/ladder_wood_solar.webp') },
   { key: EXP_TEX.node, path: assetUrl('/assets/expedition/node_solarpunk_bloom.webp') },
   { key: EXP_TEX.camp, path: assetUrl('/assets/expedition/camp_solarpunk_beacon.webp') },
-  { key: EXP_TEX.tileStone, path: assetUrl('/assets/expedition/tile_terrace_stone.webp') },
   { key: EXP_TEX.iconLadderUp, path: assetUrl('/assets/expedition/icons/icon_ladder_up.webp') },
   { key: EXP_TEX.iconLock, path: assetUrl('/assets/expedition/icons/icon_lock.webp') },
   { key: EXP_TEX.iconShard, path: assetUrl('/assets/expedition/icons/icon_shard.webp') },
@@ -62,7 +63,7 @@ export const EXPEDITION_SHARED_ART: MapArtFile[] = [
 /**
  * Generates crisp procedural canvas fallbacks ONLY if any expedition texture is missing.
  */
-export function ensureExpeditionFallbackTextures(scene: Phaser.Scene): void {
+export function ensureExpeditionFallbackTextures(scene: Phaser.Scene, mapId?: MapId): void {
   const make = (key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) => {
     if (scene.textures.exists(key)) return;
     const tex = scene.textures.createCanvas(key, w, h);
@@ -73,33 +74,40 @@ export function ensureExpeditionFallbackTextures(scene: Phaser.Scene): void {
     tex.refresh();
   };
 
-  make(EXP_TEX.tileStone, 360, 360, (ctx) => {
-    ctx.fillStyle = '#3b4a3e';
-    ctx.fillRect(0, 0, 360, 360);
-    ctx.fillStyle = '#c2a673';
-    for (let y = 10; y < 350; y += 72) {
-      for (let x = 10; x < 350; x += 72) {
-        ctx.beginPath();
-        ctx.roundRect(x + ((y / 72) % 2) * 14, y, 58, 58, 12);
-        ctx.fill();
+  // Only synthesize fallback stone/cliff canvases when the active biome's own tile/cliff is missing,
+  // so non-Goiânia chapters never pre-populate EXP_TEX.tileStone/cliff and block Goiânia's real WebPs later.
+  const biomeKeys = mapId ? EXPEDITION_BIOME_KEYS[mapId] : null;
+  if (!biomeKeys || !scene.textures.exists(biomeKeys.tile)) {
+    make(EXP_TEX.tileStone, 360, 360, (ctx) => {
+      ctx.fillStyle = '#3b4a3e';
+      ctx.fillRect(0, 0, 360, 360);
+      ctx.fillStyle = '#c2a673';
+      for (let y = 10; y < 350; y += 72) {
+        for (let x = 10; x < 350; x += 72) {
+          ctx.beginPath();
+          ctx.roundRect(x + ((y / 72) % 2) * 14, y, 58, 58, 12);
+          ctx.fill();
+        }
       }
-    }
-  });
+    });
+  }
 
-  make(EXP_TEX.cliff, 320, 160, (ctx) => {
-    ctx.fillStyle = '#5c4d3c';
-    ctx.fillRect(0, 26, 320, 134);
-    ctx.fillStyle = '#8b7355';
-    for (let y = 34; y < 145; y += 28) {
-      for (let x = 6; x < 312; x += 48) {
-        ctx.fillRect(x + ((y / 28) % 2) * 18, y, 42, 22);
+  if (!biomeKeys || !scene.textures.exists(biomeKeys.cliff)) {
+    make(EXP_TEX.cliff, 320, 160, (ctx) => {
+      ctx.fillStyle = '#5c4d3c';
+      ctx.fillRect(0, 26, 320, 134);
+      ctx.fillStyle = '#8b7355';
+      for (let y = 34; y < 145; y += 28) {
+        for (let x = 6; x < 312; x += 48) {
+          ctx.fillRect(x + ((y / 28) % 2) * 18, y, 42, 22);
+        }
       }
-    }
-    ctx.fillStyle = '#34d399';
-    ctx.fillRect(0, 0, 320, 32);
-    ctx.fillStyle = '#0d261e';
-    ctx.fillRect(0, 30, 320, 4);
-  });
+      ctx.fillStyle = '#34d399';
+      ctx.fillRect(0, 0, 320, 32);
+      ctx.fillStyle = '#0d261e';
+      ctx.fillRect(0, 30, 320, 4);
+    });
+  }
 
   make(EXP_TEX.ladder, 64, 160, (ctx) => {
     ctx.fillStyle = '#854d0e';
