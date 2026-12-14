@@ -271,6 +271,9 @@ export class PlayerSystem {
 
     const speedMag = Math.hypot(this.s.playerVx, this.s.playerVy);
     const runningNorth = speedMag > 26 && this.s.playerVy < -35 && Math.abs(this.s.playerVy) > Math.abs(this.s.playerVx) * 0.75;
+    const runningSouth = speedMag > 26 && this.s.playerVy > 35 && Math.abs(this.s.playerVy) > Math.abs(this.s.playerVx) * 0.75;
+    const use4FrameWalk =
+      this.s.playerTexture === 'player_gabriel' && this.s.anims.exists('gabriel_walk_side');
 
     if (Math.abs(this.s.playerVx) > 20) {
       this.s.player.setFlipX(this.s.playerVx < 0);
@@ -286,12 +289,17 @@ export class PlayerSystem {
     } else if (this.s.playerMajorCastMs > 0 && speedMag <= POSE_RUN_OVERRIDE_SPEED.majorCast) {
       targetAnim = 'gabriel_cast';
     } else if (speedMag > 24) {
-      targetAnim = runningNorth ? 'gabriel_run_up' : 'gabriel_run_side';
+      if (use4FrameWalk) {
+        targetAnim = runningNorth ? 'gabriel_walk_up' : runningSouth ? 'gabriel_walk_down' : 'gabriel_walk_side';
+      } else {
+        targetAnim = runningNorth ? 'gabriel_run_up' : 'gabriel_run_side';
+      }
     } else if (this.s.playerCastPoseMs > 0) {
       targetAnim = 'gabriel_cast';
     }
 
-    const animKey = this.s.playerAnim(targetAnim);
+    const animKey =
+      targetAnim.startsWith('gabriel_walk_') ? targetAnim : this.s.playerAnim(targetAnim);
     if (this.s.player.anims.currentAnim?.key !== animKey) {
       this.s.player.play(animKey, true);
     }

@@ -1,10 +1,14 @@
-import { ArrowRight, Backpack, RotateCcw, Sparkles, Trophy } from 'lucide-react';
+import { ArrowRight, Backpack, RotateCcw, Sparkles, Trophy, Unlock } from 'lucide-react';
 import { getExpedition } from '../data/expeditions';
-import { GEAR_BY_ID, RARITY_META } from '../data/gear';
+import { GEAR_BY_ID, GEAR_SLOT_ICON_URL, RARITY_META } from '../data/gear';
 import { getMap } from '../data/maps';
 import type { Lang } from '../i18n/translations';
+import { assetUrl } from '../services/assetUrl';
 import type { ExpeditionSummary } from '../game/expedition/types';
 import { ComicModal } from './ComicModal';
+
+const ICON_SHARD = assetUrl('/assets/expedition/icons/icon_shard.webp');
+const ICON_GRAT = assetUrl('/assets/icons/icon_gratitude.webp');
 
 interface ExpeditionResultModalProps {
   lang: Lang;
@@ -75,11 +79,17 @@ export function ExpeditionResultModal({
               <div className="font-display text-base text-white">{summary.mobsDefeated}</div>
             </div>
             <div className="rounded-xl bg-[#102c22] border border-[#34d399]/30 py-2 px-1">
-              <div className="text-[10px] font-bold text-[#a7f3d0]">💎 {lang === 'pt' ? 'Frag.' : 'Shards'}</div>
+              <div className="text-[10px] font-bold text-[#a7f3d0] inline-flex items-center justify-center gap-1">
+                <img src={ICON_SHARD} alt="" className="w-3 h-3 object-contain" />
+                {lang === 'pt' ? 'Frag.' : 'Shards'}
+              </div>
               <div className="font-display text-base text-[#38bdf8]">+{summary.shardsEarned}</div>
             </div>
             <div className="rounded-xl bg-[#102c22] border border-[#34d399]/30 py-2 px-1">
-              <div className="text-[10px] font-bold text-[#a7f3d0]">✦ Meta</div>
+              <div className="text-[10px] font-bold text-[#a7f3d0] inline-flex items-center justify-center gap-1">
+                <img src={ICON_GRAT} alt="" className="w-3 h-3 object-contain" />
+                Meta
+              </div>
               <div className="font-display text-base text-[#fde047]">+{summary.metaGratitudeEarned}</div>
             </div>
           </div>
@@ -101,7 +111,7 @@ export function ExpeditionResultModal({
                       className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold"
                       style={{ borderColor: rMeta.border, backgroundColor: rMeta.bg, color: rMeta.color }}
                     >
-                      <span>{def.icon}</span>
+                      <img src={GEAR_SLOT_ICON_URL[def.slot]} alt="" className="w-4 h-4 object-contain" />
                       <span>{def.name[lang]}</span>
                     </span>
                   );
@@ -111,11 +121,13 @@ export function ExpeditionResultModal({
           )}
 
           {summary.victory && (
-            <div className="rounded-xl bg-[#064e3b]/55 border-2 border-[#4ade80] px-3 py-2 text-xs font-bold text-[#d1fae5] text-center">
-              🔓{' '}
-              {lang === 'pt'
-                ? `Ato II liberado: Mandato — ${map.mandate.pt} (${map.cityName})!`
-                : `Act II unlocked: Mandate — ${map.mandate.en} (${map.cityName})!`}
+            <div className="rounded-xl bg-[#064e3b]/55 border-2 border-[#4ade80] px-3 py-2 text-xs font-bold text-[#d1fae5] flex items-center justify-center gap-1.5 text-center">
+              <Unlock className="w-4 h-4 text-[#4ade80] shrink-0" />
+              <span>
+                {lang === 'pt'
+                  ? `Ato II liberado: Mandato — ${map.mandate.pt} (${map.cityName})!`
+                  : `Act II unlocked: Mandate — ${map.mandate.en} (${map.cityName})!`}
+              </span>
             </div>
           )}
 

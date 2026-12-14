@@ -1,10 +1,18 @@
 import type { LocalizedText } from '../i18n/translations';
+import { assetUrl } from '../services/assetUrl';
 import type { MapId } from './maps';
 
 export type GearSlot = 'visor' | 'mantle' | 'tool' | 'emblem';
 export type GearRarity = 'common' | 'rare' | 'epic' | 'solar';
 
 export const GEAR_SLOTS: readonly GearSlot[] = ['visor', 'mantle', 'tool', 'emblem'];
+
+export const GEAR_SLOT_ICON_URL: Record<GearSlot, string> = {
+  visor: assetUrl('/assets/expedition/icons/icon_slot_visor.webp'),
+  mantle: assetUrl('/assets/expedition/icons/icon_slot_mantle.webp'),
+  tool: assetUrl('/assets/expedition/icons/icon_slot_tool.webp'),
+  emblem: assetUrl('/assets/expedition/icons/icon_slot_emblem.webp'),
+};
 
 export const RARITY_META: Record<
   GearRarity,

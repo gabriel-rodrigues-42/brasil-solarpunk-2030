@@ -39,10 +39,10 @@ export class PresenceSystem {
         .setDepth(10 + g.y / 400);
 
       const nameText = this.scene.add
-        .text(g.x, g.y - 44, g.nickname, {
+        .text(g.x, g.y - 78, g.nickname, {
           fontFamily: 'Fredoka, system-ui, sans-serif',
           fontSize: '11px',
-          fontStyle: '700',
+          fontStyle: '800',
           color: rarity.color,
           stroke: '#051410',
           strokeThickness: 3,
@@ -52,13 +52,13 @@ export class PresenceSystem {
 
       const emote = BUILDER_EMOTES[g.emoteId % BUILDER_EMOTES.length] ?? BUILDER_EMOTES[0];
       const bubbleText = this.scene.add
-        .text(g.x, g.y - 62, emote[lang], {
+        .text(g.x, g.y - 98, emote[lang], {
           fontFamily: 'Fredoka, system-ui, sans-serif',
           fontSize: '11px',
-          fontStyle: '600',
+          fontStyle: '700',
           color: '#ecfdf5',
-          backgroundColor: 'rgba(6, 78, 59, 0.85)',
-          padding: { x: 6, y: 2 },
+          backgroundColor: 'rgba(6, 78, 59, 0.88)',
+          padding: { x: 7, y: 3 },
         })
         .setOrigin(0.5)
         .setDepth(75)

@@ -82,6 +82,11 @@ export class ExpeditionScene extends Phaser.Scene {
   private playerLabel!: Phaser.GameObjects.Text;
   private px = 480;
   private py = 2240;
+  private vx = 0;
+  private vy = 0;
+  private playerBaseScale = 0.41;
+  private stridePhase = 0;
+  private footstepDustMs = 0;
   private lastAimX = 0;
   private lastAimY = -1;
   private dashTimerMs = 0;
@@ -305,7 +310,11 @@ export class ExpeditionScene extends Phaser.Scene {
 
     const startCamp = this.expDef.tiers[0].campPos;
     this.px = startCamp.x;
-    this.py = startCamp.y - 24;
+    this.py = startCamp.y - 44;
+    this.vx = 0;
+    this.vy = 0;
+    this.stridePhase = 0;
+    this.footstepDustMs = 0;
     this.currentTier = 1;
     this.checkpointTier = 1;
     this.maxHp = this.stats.maxHp;
@@ -329,9 +338,9 @@ export class ExpeditionScene extends Phaser.Scene {
     this.defeated = false;
 
     this.applyHeroOutfit();
-    this.player.setPosition(this.px, this.py).setVisible(true).setAlpha(1);
-    this.playerShadow.setPosition(this.px, this.py + 22);
-    this.playerLabel.setText(`Gabriel • Lv.${this.heroLevel}`).setPosition(this.px, this.py - 50);
+    this.player.setPosition(this.px, this.py).setVisible(true).setAlpha(1).setScale(this.playerBaseScale).setRotation(0);
+    this.playerShadow.setPosition(this.px, this.py + 26);
+    this.playerLabel.setText(`Gabriel • Lv.${this.heroLevel}`).setPosition(this.px, this.py - 88);
 
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
     this.cameras.main.centerOn(this.px, this.py);
@@ -521,8 +530,8 @@ export class ExpeditionScene extends Phaser.Scene {
             if (unlocked) {
               this.showBanner(
                 this.lang === 'pt'
-                  ? `✅ Terraço ${enemy.tierIndex} limpo! Suba a escada dourada!`
-                  : `✅ Terrace ${enemy.tierIndex} cleared! Climb the golden ladder!`,
+                  ? `Terraço ${enemy.tierIndex} limpo! Suba a escada dourada!`
+                  : `Terrace ${enemy.tierIndex} cleared! Climb the golden ladder!`,
               );
               soundEngine.playLawPassed();
             }
@@ -531,8 +540,8 @@ export class ExpeditionScene extends Phaser.Scene {
             this.completed = true;
             this.showBanner(
               this.lang === 'pt'
-                ? '☀️ EXPEDIÇÃO CONCLUÍDA! Ato II (Mandato) liberado!'
-                : '☀️ EXPEDITION COMPLETE! Act II (Mandate) unlocked!',
+                ? 'EXPEDIÇÃO CONCLUÍDA! Ato II (Mandato) liberado!'
+                : 'EXPEDITION COMPLETE! Act II (Mandate) unlocked!',
             );
             soundEngine.playLawPassed();
             haptics.trigger('law');
@@ -655,12 +664,24 @@ export class ExpeditionScene extends Phaser.Scene {
       this.lastAimY = move.y / moveMag;
     }
 
+    const use4FrameWalk =
+      this.playerTexture === TEXTURE_KEYS.player && this.anims.exists('gabriel_walk_side');
+    const playHeroAnim = (key: string) => {
+      if (this.player.anims.currentAnim?.key !== key) {
+        this.player.play(key, true);
+      }
+    };
+
+    let speedMag = 0;
     if (this.ladders.climb.active) {
       const climbRes = this.ladders.update(dtSec);
       if (climbRes) {
         this.px = climbRes.x;
         this.py = climbRes.y;
-        this.player.play(this.playerAnim('gabriel_run_up'), true);
+        this.vx = 0;
+        this.vy = -180;
+        speedMag = 180;
+        playHeroAnim(use4FrameWalk ? 'gabriel_walk_up' : this.playerAnim('gabriel_run_up'));
         if (climbRes.finishedTier !== null) {
           this.currentTier = climbRes.finishedTier;
           if (this.currentTier > this.checkpointTier) {
@@ -669,7 +690,7 @@ export class ExpeditionScene extends Phaser.Scene {
             const healAmt = Math.round(this.maxHp * 0.45);
             this.hp = Math.min(this.maxHp, this.hp + healAmt);
             this.fx.spawnRing(this.px, this.py, 96, 0x34d399, 380);
-            this.fx.spawnText(this.px, this.py - 56, `CAMP +${healAmt} HP`, '#4ade80', 18);
+            this.fx.spawnText(this.px, this.py - 84, `CAMP +${healAmt} HP`, '#4ade80', 18);
             const tierDef = this.expDef.tiers[this.currentTier - 1];
             this.showBanner(`${tierDef.name[this.lang]} — ${tierDef.storyBeat[this.lang]}`);
             soundEngine.playGratitudeBurst();
@@ -695,27 +716,82 @@ export class ExpeditionScene extends Phaser.Scene {
       if (!this.completed && this.ladders.tryStartClimb(this.px, this.py, this.currentTier, move.y)) {
         soundEngine.playDash();
       } else {
-        const baseSpeed = 225 * (1 + this.stats.speedPct / 100);
+        const baseSpeed = 230 * (1 + this.stats.speedPct / 100);
         if (this.dashTimerMs > 0) {
           this.dashTimerMs = Math.max(0, this.dashTimerMs - dtMs);
-          this.px += this.dashDirX * 560 * dtSec;
-          this.py += this.dashDirY * 560 * dtSec;
-          this.player.play(this.playerAnim('gabriel_dash'), true);
+          this.vx = this.dashDirX * 560;
+          this.vy = this.dashDirY * 560;
+          this.px += this.vx * dtSec;
+          this.py += this.vy * dtSec;
+          playHeroAnim(this.playerAnim('gabriel_dash'));
+          if (Math.abs(this.dashDirX) > 0.15) this.player.setFlipX(this.dashDirX < 0);
         } else {
-          this.px += move.x * baseSpeed * dtSec;
-          this.py += move.y * baseSpeed * dtSec;
+          // Smooth acceleration/deceleration so movement has weight instead of stiff sliding
+          const targetVx = move.x * baseSpeed;
+          const targetVy = move.y * baseSpeed;
+          const blend = 1 - Math.exp(-(moveMag > 0.05 ? 16 : 13) * dtSec);
+          this.vx = Phaser.Math.Linear(this.vx, targetVx, blend);
+          this.vy = Phaser.Math.Linear(this.vy, targetVy, blend);
+          this.px += this.vx * dtSec;
+          this.py += this.vy * dtSec;
+          speedMag = Math.hypot(this.vx, this.vy);
 
-          if (this.castPoseMs > 0) {
-            this.player.play(this.playerAnim('gabriel_cast'), true);
-          } else if (moveMag > 0.12) {
-            if (Math.abs(move.y) > Math.abs(move.x) && move.y < -0.25) {
-              this.player.play(this.playerAnim('gabriel_run_up'), true);
+          const runningNorth = speedMag > 26 && this.vy < -32 && Math.abs(this.vy) > Math.abs(this.vx) * 0.72;
+          const runningSouth = speedMag > 26 && this.vy > 32 && Math.abs(this.vy) > Math.abs(this.vx) * 0.72;
+
+          if (this.castPoseMs > 0 && speedMag < 75) {
+            playHeroAnim(this.playerAnim('gabriel_cast'));
+          } else if (speedMag > 24) {
+            if (use4FrameWalk) {
+              const walkAnim = runningNorth ? 'gabriel_walk_up' : runningSouth ? 'gabriel_walk_down' : 'gabriel_walk_side';
+              playHeroAnim(walkAnim);
             } else {
-              this.player.play(this.playerAnim('gabriel_run_side'), true);
-              if (Math.abs(move.x) > 0.1) this.player.setFlipX(move.x < 0);
+              playHeroAnim(this.playerAnim(runningNorth ? 'gabriel_run_up' : 'gabriel_run_side'));
             }
+            if (!runningNorth && !runningSouth && Math.abs(this.vx) > 16) {
+              this.player.setFlipX(this.vx < 0);
+            }
+          } else if (this.castPoseMs > 0) {
+            playHeroAnim(this.playerAnim('gabriel_cast'));
           } else {
-            this.player.play(this.playerAnim('gabriel_idle'), true);
+            playHeroAnim(this.playerAnim('gabriel_idle'));
+          }
+        }
+
+        // Physical circle collision pushout against props, camp pedestals, crystal nodes & enemies!
+        const playerRadius = 20;
+        for (const col of this.terrain.colliders) {
+          const dx = this.px - col.x;
+          const dy = this.py - col.y;
+          const d = Math.hypot(dx, dy);
+          const minD = playerRadius + col.r;
+          if (d > 0.01 && d < minD) {
+            this.px += (dx / d) * (minD - d);
+            this.py += (dy / d) * (minD - d);
+          }
+        }
+        for (const col of this.gathering.colliders) {
+          const dx = this.px - col.x;
+          const dy = this.py - col.y;
+          const d = Math.hypot(dx, dy);
+          const minD = playerRadius + col.r;
+          if (d > 0.01 && d < minD) {
+            this.px += (dx / d) * (minD - d);
+            this.py += (dy / d) * (minD - d);
+          }
+        }
+        if (this.dashTimerMs <= 0) {
+          for (const e of this.encounters.enemies) {
+            if (e.tierIndex !== this.currentTier || e.hp <= 0) continue;
+            const dx = this.px - e.x;
+            const dy = this.py - e.y;
+            const d = Math.hypot(dx, dy);
+            const minD = playerRadius + e.radius * 0.82;
+            if (d > 0.01 && d < minD) {
+              const push = (minD - d) * 0.72;
+              this.px += (dx / d) * push;
+              this.py += (dy / d) * push;
+            }
           }
         }
 
@@ -725,11 +801,25 @@ export class ExpeditionScene extends Phaser.Scene {
       }
     }
 
-    // Sync hero rig & rarity aura
+    // Stride squash/stretch, subtle tilt & footstep dust (eliminates sliding!)
+    if (speedMag > 24 && this.dashTimerMs <= 0) {
+      this.stridePhase += dtSec * 15;
+      this.footstepDustMs -= dtMs;
+      if (this.footstepDustMs <= 0 && !this.ladders.climb.active) {
+        this.footstepDustMs = 155;
+        this.fx.spawnSparks(this.px + randFloat(-5, 5), this.py + 22, 0xd1fae5, 2, 42);
+      }
+    }
+    const strideBob = speedMag > 24 ? Math.sin(this.stridePhase) * 0.036 : Math.sin(this.timeSec * 3.4) * 0.014;
+    this.player.scaleX = Phaser.Math.Linear(this.player.scaleX, this.playerBaseScale * (1 - strideBob), 0.24);
+    this.player.scaleY = Phaser.Math.Linear(this.player.scaleY, this.playerBaseScale * (1 + strideBob), 0.24);
+    this.player.setRotation(speedMag > 24 && this.dashTimerMs <= 0 ? Math.sin(this.stridePhase) * 0.035 : 0);
+
+    // Sync hero rig, boots shadow & overhead nameplate cleanly ABOVE Gabriel's hair!
     this.player.setPosition(this.px, this.py).setDepth(10 + this.py / 400);
     this.player.setAlpha(this.invulnMs > 0 && Math.floor(this.invulnMs / 65) % 2 === 0 ? 0.55 : 1);
-    this.playerShadow.setPosition(this.px, this.py + 22);
-    this.playerLabel.setPosition(this.px, this.py - 52);
+    this.playerShadow.setPosition(this.px, this.py + 26);
+    this.playerLabel.setPosition(this.px, this.py - 88);
 
     this.playerAura.clear();
     const rMeta = RARITY_META[this.stats.highestRarity];
@@ -787,7 +877,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.awardXp(ev.node.xp);
         this.fx.spawnRing(ev.x, ev.y, 74, 0x4ade80, 320);
         this.fx.spawnSparks(ev.x, ev.y, 0xfde047, 12, 175);
-        this.fx.spawnText(ev.x, ev.y - 34, `+${ev.node.shards} 💎  +${ev.node.gratitude} ✦`, '#4ade80', 16);
+        this.fx.spawnText(ev.x, ev.y - 46, `+${ev.node.shards}  +${ev.node.gratitude}`, '#4ade80', 16);
         soundEngine.playGratitudeBurst();
         haptics.trigger('gratitude');
         this.pushLootToast({
@@ -813,11 +903,11 @@ export class ExpeditionScene extends Phaser.Scene {
         this.lootedGearIds.push(ev.gearId);
         if (def) {
           this.fx.spawnRing(ev.x, ev.y, 88, RARITY_META[def.rarity].hex, 360);
-          this.fx.spawnText(ev.x, ev.y - 44, `${def.icon} ${def.name[this.lang]}`, RARITY_META[def.rarity].color, 18);
+          this.fx.spawnText(ev.x, ev.y - 54, def.name[this.lang], RARITY_META[def.rarity].color, 18);
           this.pushLootToast({ gearId: def.id, rarity: def.rarity, label: def.name, isNew });
         }
       } else {
-        this.fx.spawnText(ev.x, ev.y - 30, `+${ev.shards} 💎`, '#38bdf8', 15);
+        this.fx.spawnText(ev.x, ev.y - 38, `+${ev.shards}`, '#38bdf8', 16);
       }
       gameBus.emit('exp:loot_picked', { gearId: ev.gearId, shards: ev.shards, gratitude: ev.gratitude });
       this.emitHud();

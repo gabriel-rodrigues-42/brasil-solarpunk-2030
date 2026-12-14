@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 
 export const TEXTURE_KEYS = {
   player: 'player_gabriel',
+  playerWalk: 'player_gabriel_walk',
   enemyLobbyist: 'enemy_lobbyist',
   enemyMercenary: 'enemy_mercenary',
   enemyBot: 'enemy_bot',

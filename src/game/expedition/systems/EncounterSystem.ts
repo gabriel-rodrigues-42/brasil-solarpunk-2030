@@ -198,16 +198,16 @@ export class EncounterSystem {
     if (this.scene.anims.exists(skinnedAnim)) sprite.play(skinnedAnim);
     else if (this.scene.anims.exists(baseAnim)) sprite.play(baseAnim);
 
-    const barW = opts.isLieutenant ? 88 : 50;
-    const barY = opts.y - (opts.isLieutenant ? 68 : 46);
-    const hpBg = this.scene.add.rectangle(opts.x, barY, barW + 4, 9, 0x051410, 0.85).setDepth(72);
+    const barW = opts.isLieutenant ? 92 : 52;
+    const barY = opts.y - (opts.isLieutenant ? 114 : 80);
+    const hpBg = this.scene.add.rectangle(opts.x, barY, barW + 4, 9, 0x051410, 0.88).setDepth(72);
     const hpFill = this.scene.add
       .rectangle(opts.x - barW / 2, barY, barW, 5, opts.isLieutenant ? 0xfacc15 : 0xf43f5e, 1)
       .setOrigin(0, 0.5)
       .setDepth(73);
 
     const nameText = this.scene.add
-      .text(opts.x, barY - 12, opts.lang === 'pt' ? opts.namePt : opts.nameEn, {
+      .text(opts.x, barY - 14, opts.lang === 'pt' ? opts.namePt : opts.nameEn, {
         fontFamily: 'Fredoka, system-ui, sans-serif',
         fontSize: opts.isLieutenant ? '13px' : '11px',
         fontStyle: '800',
@@ -401,6 +401,9 @@ export class EncounterSystem {
         e.sprite.clearTint();
       }
 
+      const prevX = e.x;
+      const prevY = e.y;
+
       // Apply knockback decay
       e.x += e.vxKnock * dtSec;
       e.y += e.vyKnock * dtSec;
@@ -451,15 +454,41 @@ export class EncounterSystem {
       e.x = Phaser.Math.Clamp(e.x, 108, exp.worldWidth - 108);
       e.y = Phaser.Math.Clamp(e.y, tierDef.yMin + 24, tierDef.yMax - 24);
 
-      // Sync visuals
-      e.sprite.setPosition(e.x, e.y).setDepth(10 + e.y / 400).setFlipX(dx < 0);
-      e.shadow.setPosition(e.x, e.y + (e.isLieutenant ? 32 : 18));
+      // Anti-sliding animation juice: attack windup pose OR lively rhythmic stride hop + waddle!
+      const movedDist = Math.hypot(e.x - prevX, e.y - prevY);
+      const tNow = this.scene.time.now * 0.001;
+      if (e.activeTelegraph) {
+        // Show frame 1 attack windup pose & anticipation squash
+        if (!e.sprite.anims.isPaused) {
+          e.sprite.anims.pause();
+          if (e.sprite.texture.frameTotal > 2) e.sprite.setFrame(1);
+        }
+        const charge = Math.min(1, e.activeTelegraph.elapsedMs / Math.max(1, e.activeTelegraph.durationMs));
+        e.sprite.setScale(e.baseScale * (1 + charge * 0.14), e.baseScale * (1 - charge * 0.1));
+        e.sprite.setRotation(Math.sin(tNow * 28) * 0.04 * charge);
+      } else {
+        if (e.sprite.anims.isPaused) e.sprite.anims.resume();
+        const isMoving = movedDist > 0.25;
+        const phase = tNow * (isMoving ? 11.5 : 3.2) + e.id * 1.3;
+        const stepWave = Math.sin(phase);
+        const bobAmp = isMoving ? 0.065 : 0.022;
+        const hopY = isMoving ? -Math.abs(stepWave) * 5.5 : 0;
+        e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 - stepWave * bobAmp), 0.28);
+        e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + stepWave * bobAmp), 0.28);
+        e.sprite.setRotation(isMoving ? stepWave * (e.isLieutenant ? 0.04 : 0.065) : 0);
+        e.sprite.setPosition(e.x, e.y + hopY);
+      }
 
-      const barW = e.isLieutenant ? 88 : 50;
-      const barY = e.y - (e.isLieutenant ? 68 : 46);
+      // Sync visuals & overhead nameplate cleanly above sprite top (never clipping heads!)
+      if (e.activeTelegraph) e.sprite.setPosition(e.x, e.y);
+      e.sprite.setDepth(10 + e.y / 400).setFlipX(dx < 0);
+      e.shadow.setPosition(e.x, e.y + (e.isLieutenant ? 34 : 22));
+
+      const barW = e.isLieutenant ? 92 : 52;
+      const barY = e.y - (e.isLieutenant ? 114 : 80);
       e.hpBg.setPosition(e.x, barY);
       e.hpFill.setPosition(e.x - barW / 2, barY).setSize(Math.max(1, barW * (e.hp / e.maxHp)), 5);
-      e.nameText.setPosition(e.x, barY - 12);
+      e.nameText.setPosition(e.x, barY - 14);
     }
 
     // 2. Update & draw crimson ground telegraphs

@@ -6,12 +6,12 @@ import type { WorldCommunityState, WorldPresenceGhost } from '../game/expedition
 import { getExpedition } from '../data/expeditions';
 
 export const BUILDER_EMOTES: LocalizedText[] = [
-  { pt: '☀️ Bora iluminar esse terraço!', en: '☀️ Let’s light up this terrace!' },
-  { pt: '🌱 Coletando sementes solares!', en: '🌱 Gathering solar seeds!' },
-  { pt: '⚡ Cuidado com o cone vermelho!', en: '⚡ Watch the red cone!' },
-  { pt: '🤝 Mutirão ativo no Brasil todo!', en: '🤝 Mutirão active across Brazil!' },
-  { pt: '🛡️ Foca no Influencer primeiro!', en: '🛡️ Focus the Influencer first!' },
-  { pt: '🚀 Rumo ao Ato II: Mandato!', en: '🚀 Onward to Act II: Mandate!' },
+  { pt: 'Bora iluminar esse terraço!', en: 'Let’s light up this terrace!' },
+  { pt: 'Coletando sementes solares!', en: 'Gathering solar seeds!' },
+  { pt: 'Cuidado com o cone vermelho!', en: 'Watch out for the red cone!' },
+  { pt: 'Mutirão ativo no Brasil todo!', en: 'Mutirão active across Brazil!' },
+  { pt: 'Foca no Influencer primeiro!', en: 'Focus the Influencer first!' },
+  { pt: 'Rumo ao Ato II: Mandato!', en: 'Onward to Act II: Mandate!' },
 ];
 
 const OFFLINE_NAMES = [

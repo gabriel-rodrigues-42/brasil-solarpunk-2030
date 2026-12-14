@@ -543,9 +543,13 @@ export class EnemySystem {
         }
       }
 
-      const walkBob = e.kind === 'mercenary' || e.kind === 'influencer' || e.kind === 'enforcer' || e.isBoss ? Math.sin(this.s.timeSurvivedSec * 9.5 + e.wobbleSeed) * 0.045 : 0;
-      e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 - walkBob), 0.2);
-      e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + walkBob), 0.2);
+      const walkCycle = Math.sin(this.s.timeSurvivedSec * 9.5 + e.wobbleSeed);
+      const walkBob = e.kind === 'mercenary' || e.kind === 'influencer' || e.kind === 'enforcer' || e.isBoss ? walkCycle * 0.055 : walkCycle * 0.025;
+      e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 - walkBob), 0.22);
+      e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + walkBob), 0.22);
+      if (e.kind !== 'camp') {
+        e.sprite.rotation = walkCycle * (e.isBoss ? 0.032 : 0.05);
+      }
       if (e.kind === 'camp') continue; // structures don't move, shoot or touch
 
       // Map 4: a Lobista de mala heads for its caucus zone (and waits there) instead of chasing you.

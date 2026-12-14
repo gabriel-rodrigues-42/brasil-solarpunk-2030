@@ -14,14 +14,22 @@ interface CampVisual {
   active: boolean;
 }
 
+export interface WorldCollider {
+  x: number;
+  y: number;
+  r: number;
+}
+
 /**
  * Renders the 3-tier vertical 2.5D terrain for an Expedition chapter:
- * biome ground tiles, winding stone path, 2 horizontal cliff walls with drop shadows,
- * flanking trees/buildings/props, checkpoint camp beacons, and warm sunlight overlay.
+ * bespoke Solarpunk limestone courtyard tile (tinted per biome), lush canyon rim borders,
+ * 2 horizontal cliff walls with drop shadows, flanking trees/buildings with real collision,
+ * camp checkpoint beacons, and atmospheric sunlight overlay.
  */
 export class TerrainSystem {
   private objects: Phaser.GameObjects.GameObject[] = [];
   private camps: CampVisual[] = [];
+  colliders: WorldCollider[] = [];
   private pulseTime = 0;
 
   constructor(private readonly scene: Phaser.Scene) {}
@@ -40,42 +48,37 @@ export class TerrainSystem {
     const w = exp.worldWidth;
     const h = exp.worldHeight;
 
-    // 1. Base ground tiled across full expedition height
-    const [solarKey] = this.resolveMapTexture(mapDef, TEXTURE_KEYS.cityBlockSolar);
-    const [greyKey] = this.resolveMapTexture(mapDef, TEXTURE_KEYS.cityBlockDark);
-
-    const groundBase = this.scene.add
-      .tileSprite(w / 2, h / 2, w, h, this.scene.textures.exists(greyKey) ? greyKey : TEXTURE_KEYS.cityBlockDark)
+    // 1. Bespoke Solarpunk cobblestone & mossy limestone courtyard tile (harmonizes with cliff walls!)
+    const stoneKey = this.scene.textures.exists(EXP_TEX.tileStone) ? EXP_TEX.tileStone : TEXTURE_KEYS.cityBlockSolar;
+    const groundStone = this.scene.add
+      .tileSprite(w / 2, h / 2, w, h, stoneKey)
       .setDepth(0)
       .setTint(exp.palette.floorTint);
-    const groundOverlay = this.scene.add
-      .tileSprite(w / 2, h / 2, w, h, this.scene.textures.exists(solarKey) ? solarKey : TEXTURE_KEYS.cityBlockSolar)
-      .setDepth(1)
-      .setAlpha(0.62);
-    this.objects.push(groundBase, groundOverlay);
+    this.objects.push(groundStone);
 
-    // 2. Winding stone path & terrace edge shadows drawn into a crisp ground Graphics layer
+    // 2. Soft grassy canyon borders, subtle terrace lighting & winding garden trail
     const pathGfx = this.scene.add.graphics().setDepth(2);
-    // Warm sunlit trail connecting camps -> combat pockets -> ladders
-    pathGfx.fillStyle(exp.palette.pathColor, 0.34);
-    for (const tier of exp.tiers) {
-      // Terrace subtle inner border highlight
-      pathGfx.lineStyle(3, exp.palette.accentColor, 0.22);
-      pathGfx.strokeRoundedRect(46, tier.yMin + 8, w - 92, tier.yMax - tier.yMin - 16, 22);
 
-      // Stone stepping circles winding vertically through the pocket
+    // Lush side-rim grassy verges framing the walkable corridor (gives a grounded 2.5D gorge feel)
+    pathGfx.fillStyle(0x0b261c, 0.34);
+    pathGfx.fillRect(0, 0, 74, h);
+    pathGfx.fillRect(w - 74, 0, 74, h);
+    pathGfx.lineStyle(4, exp.palette.accentColor, 0.25);
+    pathGfx.lineBetween(74, 0, 74, h);
+    pathGfx.lineBetween(w - 74, 0, w - 74, h);
+
+    for (const tier of exp.tiers) {
+      // Soft golden sunlit trail leading from camp -> encounter -> ladder
       const startY = tier.campPos.y;
       const endY = tier.ladderUp ? tier.ladderUp.bottomY : tier.lieutenant ? tier.lieutenant.y + 40 : tier.yMin + 120;
       const targetX = tier.ladderUp ? tier.ladderUp.x : w / 2;
-      const steps = 11;
+      const steps = 10;
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
-        const px = Phaser.Math.Linear(tier.campPos.x, targetX, t) + Math.sin(t * Math.PI * 2) * 38;
+        const px = Phaser.Math.Linear(tier.campPos.x, targetX, t) + Math.sin(t * Math.PI * 2) * 32;
         const py = Phaser.Math.Linear(startY, endY, t);
-        pathGfx.fillStyle(0x0d261e, 0.22);
-        pathGfx.fillEllipse(px, py + 4, 58, 30);
-        pathGfx.fillStyle(exp.palette.pathColor, 0.42);
-        pathGfx.fillEllipse(px, py, 52, 26);
+        pathGfx.fillStyle(0xfef9c3, 0.14);
+        pathGfx.fillEllipse(px, py, 66, 34);
       }
     }
     this.objects.push(pathGfx);
@@ -86,9 +89,8 @@ export class TerrainSystem {
       { yTop: 790, height: 148 },
     ];
     for (const band of cliffBands) {
-      // Deep drop shadow below cliff base for instant 2.5D height read
       const shadow = this.scene.add
-        .rectangle(w / 2, band.yTop + band.height + 10, w, 34, 0x051410, 0.45)
+        .rectangle(w / 2, band.yTop + band.height + 12, w, 36, 0x051410, 0.44)
         .setDepth(3);
       const cliff = this.scene.add
         .tileSprite(w / 2, band.yTop + band.height / 2, w, band.height, EXP_TEX.cliff)
@@ -97,7 +99,7 @@ export class TerrainSystem {
       this.objects.push(shadow, cliff);
     }
 
-    // 4. Flanking Biome Scenery (trees & buildings along left/right canyon rims — 100% reused map art!)
+    // 4. Flanking Biome Scenery (trees & buildings along left/right rims with solid collision!)
     const [treeKeyA, treeFrameA] = this.resolveMapTexture(mapDef, TEXTURE_KEYS.treeIpeYellow);
     const [treeKeyB, treeFrameB] = this.resolveMapTexture(mapDef, TEXTURE_KEYS.treeIpePink);
     const [bldgKeyA, bldgFrameA] = this.resolveMapTexture(mapDef, TEXTURE_KEYS.buildingSolarA);
@@ -106,12 +108,12 @@ export class TerrainSystem {
     for (const tier of exp.tiers) {
       const midY = (tier.yMin + tier.yMax) / 2;
       const flankSpots = [
-        { x: 58, y: tier.yMax - 110, kind: 'treeA' as const },
-        { x: w - 58, y: tier.yMax - 130, kind: 'treeB' as const },
-        { x: 64, y: midY, kind: 'bldgA' as const },
-        { x: w - 64, y: midY - 30, kind: 'bldgB' as const },
-        { x: 60, y: tier.yMin + 95, kind: 'treeB' as const },
-        { x: w - 60, y: tier.yMin + 90, kind: 'treeA' as const },
+        { x: 58, y: tier.yMax - 110, kind: 'treeA' as const, colR: 46 },
+        { x: w - 58, y: tier.yMax - 130, kind: 'treeB' as const, colR: 46 },
+        { x: 64, y: midY, kind: 'bldgA' as const, colR: 58 },
+        { x: w - 64, y: midY - 30, kind: 'bldgB' as const, colR: 58 },
+        { x: 60, y: tier.yMin + 95, kind: 'treeB' as const, colR: 46 },
+        { x: w - 60, y: tier.yMin + 90, kind: 'treeA' as const, colR: 46 },
       ];
       for (const spot of flankSpots) {
         const sh = this.scene.add
@@ -143,12 +145,13 @@ export class TerrainSystem {
           this.objects.push(sp);
         }
         this.objects.push(sh);
+        this.colliders.push({ x: spot.x, y: spot.y + 8, r: spot.colR });
       }
 
-      // 5. Solarpunk Camp Checkpoint Beacon on each terrace
+      // 5. Solarpunk Camp Checkpoint Beacon (with solid lantern-post center collider so Gabriel stands around it cleanly!)
       const campSh = this.scene.add
         .image(tier.campPos.x, tier.campPos.y + 18, TEXTURE_KEYS.shadowOval)
-        .setScale(1.7, 1.3)
+        .setScale(1.75, 1.3)
         .setDepth(4);
       const campSprite = this.scene.add
         .image(tier.campPos.x, tier.campPos.y, EXP_TEX.camp)
@@ -157,6 +160,7 @@ export class TerrainSystem {
         .setDepth(10 + tier.campPos.y / 400);
       const ring = this.scene.add.graphics().setDepth(5);
       this.objects.push(campSh, campSprite, ring);
+      this.colliders.push({ x: tier.campPos.x, y: tier.campPos.y + 6, r: 22 });
       this.camps.push({
         tierIndex: tier.index,
         x: tier.campPos.x,
@@ -184,7 +188,7 @@ export class TerrainSystem {
 
   isNearActiveCamp(px: number, py: number): boolean {
     for (const c of this.camps) {
-      if (c.active && Math.hypot(px - c.x, py - c.y) <= 78) return true;
+      if (c.active && Math.hypot(px - c.x, py - c.y) <= 84) return true;
     }
     return false;
   }
@@ -196,7 +200,7 @@ export class TerrainSystem {
       const pulse = 0.5 + 0.5 * Math.sin(this.pulseTime * 3.2 + c.tierIndex);
       if (c.active) {
         c.ring.lineStyle(3, 0x34d399, 0.45 + pulse * 0.35);
-        c.ring.strokeCircle(c.x, c.y + 8, 52 + pulse * 6);
+        c.ring.strokeCircle(c.x, c.y + 8, 54 + pulse * 6);
         c.sprite.clearTint();
       } else {
         c.ring.lineStyle(2, 0x94a3b8, 0.25);
@@ -209,8 +213,8 @@ export class TerrainSystem {
   /** Clamps free movement inside the active terrace bounds (cliff walls block walking until climbing a ladder). */
   clampToTier(x: number, y: number, tierIndex: 1 | 2 | 3, exp: ExpeditionDef): { x: number; y: number } {
     const tier = exp.tiers[tierIndex - 1];
-    const clampedX = Phaser.Math.Clamp(x, 94, exp.worldWidth - 94);
-    const clampedY = Phaser.Math.Clamp(y, tier.yMin + 12, tier.yMax - 12);
+    const clampedX = Phaser.Math.Clamp(x, 96, exp.worldWidth - 96);
+    const clampedY = Phaser.Math.Clamp(y, tier.yMin + 14, tier.yMax - 14);
     return { x: clampedX, y: clampedY };
   }
 
@@ -218,5 +222,6 @@ export class TerrainSystem {
     this.objects.forEach((o) => o.destroy());
     this.objects = [];
     this.camps = [];
+    this.colliders = [];
   }
 }

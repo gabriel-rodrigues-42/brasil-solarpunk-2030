@@ -50,17 +50,17 @@ export class GatheringSystem {
           .setDepth(10 + n.y / 400);
         const ringGfx = this.scene.add.graphics().setDepth(76);
         const label = this.scene.add
-          .text(n.x, n.y - 46, n.name[lang], {
+          .text(n.x, n.y - 62, n.name[lang], {
             fontFamily: 'Fredoka, system-ui, sans-serif',
             fontSize: '12px',
-            fontStyle: '700',
+            fontStyle: '800',
             color: '#fef08a',
             stroke: '#051410',
             strokeThickness: 3,
           })
           .setOrigin(0.5)
           .setDepth(77)
-          .setAlpha(0.9);
+          .setAlpha(0.92);
 
         this.nodes.push({
           def: n,
@@ -79,6 +79,13 @@ export class GatheringSystem {
   get counts(): { gathered: number; total: number } {
     const gathered = this.nodes.filter((n) => n.gathered).length;
     return { gathered, total: this.nodes.length };
+  }
+
+  /** Solid crystal bases so Gabriel steps cleanly alongside nodes while channeling. */
+  get colliders(): { x: number; y: number; r: number }[] {
+    return this.nodes
+      .filter((n) => !n.gathered)
+      .map((n) => ({ x: n.def.x, y: n.def.y + 8, r: 26 }));
   }
 
   update(

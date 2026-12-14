@@ -8,6 +8,9 @@ interface LadderVisual {
   def: LadderDef;
   sprite: Phaser.GameObjects.Image;
   glowGfx: Phaser.GameObjects.Graphics;
+  badgeContainer: Phaser.GameObjects.Container;
+  badgeBg: Phaser.GameObjects.Graphics;
+  badgeIcon: Phaser.GameObjects.Image;
   label: Phaser.GameObjects.Text;
   unlocked: boolean;
 }
@@ -24,7 +27,7 @@ export interface ClimbState {
 
 /**
  * Manages climbable 2.5D ladders linking vertical terraces.
- * Each ladder unlocks with a golden upward beacon once its terrace's enemies are defeated.
+ * Uses custom Solarpunk padlock / golden chevron WebP badges (zero generic emojis!).
  */
 export class LadderSystem {
   private ladders: LadderVisual[] = [];
@@ -42,6 +45,19 @@ export class LadderSystem {
 
   constructor(private readonly scene: Phaser.Scene) {}
 
+  private redrawBadge(lad: LadderVisual): void {
+    const textW = lad.label.width;
+    const totalW = textW + 38;
+    const h = 26;
+    lad.badgeBg.clear();
+    lad.badgeBg.fillStyle(0x051410, 0.9);
+    lad.badgeBg.fillRoundedRect(-totalW / 2, -h / 2, totalW, h, 9);
+    lad.badgeBg.lineStyle(2, lad.unlocked ? 0xfacc15 : 0xf43f5e, 0.95);
+    lad.badgeBg.strokeRoundedRect(-totalW / 2, -h / 2, totalW, h, 9);
+    lad.badgeIcon.setPosition(-totalW / 2 + 15, 0);
+    lad.label.setPosition(-totalW / 2 + 28, 0);
+  }
+
   build(exp: ExpeditionDef, lang: 'pt' | 'en'): void {
     this.destroy();
     for (const tier of exp.tiers) {
@@ -56,27 +72,35 @@ export class LadderSystem {
         .setDepth(8);
 
       const glowGfx = this.scene.add.graphics().setDepth(9);
+      const badgeBg = this.scene.add.graphics();
+      const badgeIcon = this.scene.add.image(0, 0, EXP_TEX.iconLock).setDisplaySize(18, 18);
       const label = this.scene.add
-        .text(l.x, l.bottomY + 26, lang === 'pt' ? '🔒 Derrote o grupo' : '🔒 Clear pack', {
+        .text(0, 0, lang === 'pt' ? 'Derrote o grupo' : 'Clear pack', {
           fontFamily: 'Fredoka, system-ui, sans-serif',
-          fontSize: '13px',
-          fontStyle: '700',
-          color: '#fef08a',
-          backgroundColor: 'rgba(13,38,30,0.82)',
-          padding: { x: 8, y: 3 },
+          fontSize: '12px',
+          fontStyle: '800',
+          color: '#fde68a',
         })
-        .setOrigin(0.5)
+        .setOrigin(0, 0.5);
+
+      const badgeContainer = this.scene.add
+        .container(l.x, l.bottomY + 30, [badgeBg, badgeIcon, label])
         .setDepth(75);
 
-      this.ladders.push({
+      const vis: LadderVisual = {
         fromTier: tier.index as 1 | 2,
         toTier: (tier.index + 1) as 2 | 3,
         def: l,
         sprite,
         glowGfx,
+        badgeContainer,
+        badgeBg,
+        badgeIcon,
         label,
         unlocked: false,
-      });
+      };
+      this.redrawBadge(vis);
+      this.ladders.push(vis);
     }
   }
 
@@ -84,8 +108,10 @@ export class LadderSystem {
     const lad = this.ladders.find((l) => l.fromTier === tierIndex);
     if (!lad || lad.unlocked) return false;
     lad.unlocked = true;
-    lad.label.setText(lang === 'pt' ? '⬆️ SUBIR ESCADA' : '⬆️ CLIMB LADDER');
+    lad.badgeIcon.setTexture(EXP_TEX.iconLadderUp).setDisplaySize(18, 18);
+    lad.label.setText(lang === 'pt' ? 'SUBIR ESCADA' : 'CLIMB LADDER');
     lad.label.setColor('#4ade80');
+    this.redrawBadge(lad);
     return true;
   }
 
@@ -95,17 +121,15 @@ export class LadderSystem {
     return Boolean(lad?.unlocked);
   }
 
-  /** Checks whether the player walked into an unlocked ladder entry and starts climbing. */
   tryStartClimb(px: number, py: number, currentTier: 1 | 2 | 3, moveY: number): boolean {
     if (this.climb.active) return false;
 
     for (const lad of this.ladders) {
       if (!lad.unlocked) continue;
-      // Climb UP from bottom entry
       if (
         currentTier === lad.fromTier &&
-        Math.abs(px - lad.def.x) <= 46 &&
-        Math.abs(py - lad.def.bottomY) <= 44 &&
+        Math.abs(px - lad.def.x) <= 48 &&
+        Math.abs(py - lad.def.bottomY) <= 46 &&
         moveY < -0.15
       ) {
         this.climb = {
@@ -119,11 +143,10 @@ export class LadderSystem {
         };
         return true;
       }
-      // Climb DOWN from top entry (lets player revisit lower nodes!)
       if (
         currentTier === lad.toTier &&
-        Math.abs(px - lad.def.x) <= 46 &&
-        Math.abs(py - lad.def.topY) <= 44 &&
+        Math.abs(px - lad.def.x) <= 48 &&
+        Math.abs(py - lad.def.topY) <= 46 &&
         moveY > 0.2
       ) {
         this.climb = {
@@ -141,7 +164,6 @@ export class LadderSystem {
     return false;
   }
 
-  /** Advances climbing animation. Returns target tier when climb completes, else null. */
   update(dtSec: number): { x: number; y: number; finishedTier: (1 | 2 | 3) | null } | null {
     this.pulse += dtSec;
 
@@ -150,7 +172,6 @@ export class LadderSystem {
       const p = 0.5 + 0.5 * Math.sin(this.pulse * 4.5);
       if (lad.unlocked) {
         lad.sprite.clearTint();
-        // Glowing golden-emerald pad at bottom entry + animated upward chevrons
         lad.glowGfx.fillStyle(0x34d399, 0.22 + p * 0.22);
         lad.glowGfx.fillEllipse(lad.def.x, lad.def.bottomY + 4, 78, 34);
         lad.glowGfx.lineStyle(3, 0xfacc15, 0.7 + p * 0.3);
@@ -163,6 +184,7 @@ export class LadderSystem {
         lad.glowGfx.lineTo(lad.def.x, ay);
         lad.glowGfx.lineTo(lad.def.x + 14, ay + 10);
         lad.glowGfx.strokePath();
+        lad.badgeContainer.setScale(1 + p * 0.04);
       } else {
         lad.sprite.setTint(0x64748b);
         lad.glowGfx.lineStyle(3, 0xf43f5e, 0.55);
@@ -190,7 +212,7 @@ export class LadderSystem {
     for (const l of this.ladders) {
       l.sprite.destroy();
       l.glowGfx.destroy();
-      l.label.destroy();
+      l.badgeContainer.destroy(true);
     }
     this.ladders = [];
     this.climb.active = false;

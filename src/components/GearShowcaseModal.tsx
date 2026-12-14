@@ -5,6 +5,7 @@ import {
   GEAR_BY_ID,
   GEAR_CATALOG,
   GEAR_SLOTS,
+  GEAR_SLOT_ICON_URL,
   MAX_GEAR_LEVEL,
   RARITY_META,
   computeArenaGearPerks,
@@ -31,11 +32,15 @@ interface GearShowcaseModalProps {
   onClose: () => void;
 }
 
-const SLOT_LABELS: Record<GearSlot, { pt: string; en: string; icon: string }> = {
-  visor: { pt: 'Visor', en: 'Visor', icon: '🕶️' },
-  mantle: { pt: 'Manto', en: 'Mantle', icon: '🧥' },
-  tool: { pt: 'Arma', en: 'Tool', icon: '⚡' },
-  emblem: { pt: 'Brasão', en: 'Emblem', icon: '🏅' },
+const ICON_GEAR_BAG = assetUrl('/assets/expedition/icons/icon_gear_bag.webp');
+const ICON_SHARD = assetUrl('/assets/expedition/icons/icon_shard.webp');
+const ICON_LOCK = assetUrl('/assets/expedition/icons/icon_lock.webp');
+
+const SLOT_LABELS: Record<GearSlot, { pt: string; en: string }> = {
+  visor: { pt: 'Visor', en: 'Visor' },
+  mantle: { pt: 'Manto', en: 'Mantle' },
+  tool: { pt: 'Arma', en: 'Tool' },
+  emblem: { pt: 'Brasão', en: 'Emblem' },
 };
 
 export function GearShowcaseModal({
@@ -102,17 +107,25 @@ export function GearShowcaseModal({
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-4 py-3 bg-gradient-to-r from-[#064e3b] via-[#0f3d2e] to-[#0b2019] border-b-2 border-[#34d399]/30">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#facc15] text-[#0d261e] font-black text-lg border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e]">
-              🎒
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#facc15] p-1 border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e]">
+              <img src={ICON_GEAR_BAG} alt="" className="w-full h-full object-contain" />
             </span>
             <div className="min-w-0">
               <h2 className="font-display text-lg sm:text-xl leading-tight text-[#fef08a] truncate">
                 {lang === 'pt' ? 'Equipamento de Gabriel' : "Gabriel's Expedition Gear"}
               </h2>
-              <p className="text-xs text-[#a7f3d0]/90">
-                Lv.{heroLevel} • PWR <strong className="text-white">{stats.powerScore}</strong> • 💎{' '}
-                <strong className="text-[#38bdf8]">{solarShards}</strong>{' '}
-                {lang === 'pt' ? 'Fragmentos' : 'Shards'}
+              <p className="text-xs text-[#a7f3d0]/90 inline-flex items-center gap-1.5 flex-wrap">
+                <span>Lv.{heroLevel}</span>
+                <span>•</span>
+                <span>
+                  PWR <strong className="text-white">{stats.powerScore}</strong>
+                </span>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1">
+                  <img src={ICON_SHARD} alt="" className="w-3.5 h-3.5 object-contain" />
+                  <strong className="text-[#38bdf8]">{solarShards}</strong>{' '}
+                  {lang === 'pt' ? 'Fragmentos' : 'Shards'}
+                </span>
               </p>
             </div>
           </div>
@@ -193,14 +206,14 @@ export function GearShowcaseModal({
                 {/* LIVE VISUAL OVERLAY: Emblem Crest Floating Badge */}
                 {emblemDef && (
                   <div
-                    className="pointer-events-none absolute z-20 bottom-4 right-2 w-8 h-8 rounded-full border-2 flex items-center justify-center text-sm shadow-lg"
+                    className="pointer-events-none absolute z-20 bottom-4 right-2 w-9 h-9 rounded-full border-2 flex items-center justify-center p-1 shadow-lg"
                     style={{
                       borderColor: emblemDef.accentColor,
-                      backgroundColor: '#051410dd',
+                      backgroundColor: '#051410ee',
                       boxShadow: `0 0 12px ${emblemDef.accentColor}`,
                     }}
                   >
-                    {emblemDef.icon}
+                    <img src={GEAR_SLOT_ICON_URL.emblem} alt="" className="w-full h-full object-contain" />
                   </div>
                 )}
 
@@ -237,7 +250,11 @@ export function GearShowcaseModal({
                         backgroundColor: rMeta ? rMeta.bg : 'rgba(15, 38, 30, 0.7)',
                       }}
                     >
-                      <span className="text-lg leading-none">{def ? def.icon : SLOT_LABELS[slot].icon}</span>
+                      <img
+                        src={GEAR_SLOT_ICON_URL[slot]}
+                        alt={SLOT_LABELS[slot][lang]}
+                        className={`w-7 h-7 object-contain ${def ? '' : 'opacity-45 grayscale'}`}
+                      />
                       <span className="text-[10px] font-bold mt-1 text-[#d1fae5] truncate max-w-full">
                         {SLOT_LABELS[slot][lang]}
                       </span>
@@ -314,13 +331,14 @@ export function GearShowcaseModal({
                   key={s}
                   type="button"
                   onClick={() => setSlotFilter(s)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer border ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer border inline-flex items-center gap-1 ${
                     slotFilter === s
                       ? 'bg-[#34d399] text-[#0d261e] border-[#0d261e]'
                       : 'bg-[#102b22] text-[#a7f3d0] border-[#34d399]/30'
                   }`}
                 >
-                  {SLOT_LABELS[s].icon} {SLOT_LABELS[s][lang]}
+                  <img src={GEAR_SLOT_ICON_URL[s]} alt="" className="w-3.5 h-3.5 object-contain" />
+                  <span>{SLOT_LABELS[s][lang]}</span>
                 </button>
               ))}
             </div>
@@ -345,7 +363,11 @@ export function GearShowcaseModal({
                       backgroundColor: owned ? rMeta.bg : 'rgba(12, 28, 22, 0.8)',
                     }}
                   >
-                    <span className="text-2xl leading-none">{item.icon}</span>
+                    <img
+                      src={GEAR_SLOT_ICON_URL[item.slot]}
+                      alt={item.name[lang]}
+                      className="w-8 h-8 object-contain drop-shadow"
+                    />
                     <span className="text-[10px] font-bold text-white mt-1 line-clamp-1">
                       {item.name[lang]}
                     </span>
@@ -375,13 +397,13 @@ export function GearShowcaseModal({
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className="w-11 h-11 rounded-xl flex items-center justify-center text-2xl border-2 shrink-0"
+                    className="w-11 h-11 rounded-xl flex items-center justify-center p-1.5 border-2 shrink-0"
                     style={{
                       borderColor: RARITY_META[selectedDef.rarity].border,
                       backgroundColor: RARITY_META[selectedDef.rarity].bg,
                     }}
                   >
-                    {selectedDef.icon}
+                    <img src={GEAR_SLOT_ICON_URL[selectedDef.slot]} alt="" className="w-full h-full object-contain" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -450,8 +472,12 @@ export function GearShowcaseModal({
                           : 'bg-[#132b24] text-[#64748b] cursor-not-allowed'
                       }`}
                     >
-                      <ArrowUpCircle className="w-4 h-4" />
-                      {lang === 'pt' ? `Melhorar (💎 ${upgradeCost})` : `Upgrade (💎 ${upgradeCost})`}
+                      <ArrowUpCircle className="w-4 h-4 shrink-0" />
+                      <span>{lang === 'pt' ? 'Melhorar' : 'Upgrade'}</span>
+                      <span className="inline-flex items-center gap-0.5">
+                        <img src={ICON_SHARD} alt="" className="w-3.5 h-3.5 object-contain" />
+                        {upgradeCost}
+                      </span>
                     </button>
                   ) : (
                     <span className="px-3 py-2 rounded-xl bg-[#422006] border border-[#facc15] text-xs font-black text-[#fde047]">
@@ -460,11 +486,13 @@ export function GearShowcaseModal({
                   )}
                 </div>
               ) : (
-                <div className="rounded-lg bg-[#091a14] border border-[#34d399]/20 px-3 py-2 text-xs text-[#a7f3d0]/80">
-                  🔒{' '}
-                  {lang === 'pt'
-                    ? `Encontre este item em pilares de loot nas Expedições de "${selectedDef.mapOrigin}".`
-                    : `Find this item from loot pillars in "${selectedDef.mapOrigin}" Expeditions.`}
+                <div className="rounded-lg bg-[#091a14] border border-[#34d399]/20 px-3 py-2 text-xs text-[#a7f3d0]/80 inline-flex items-center gap-2">
+                  <img src={ICON_LOCK} alt="" className="w-4 h-4 object-contain shrink-0" />
+                  <span>
+                    {lang === 'pt'
+                      ? `Encontre este item em pilares de loot nas Expedições de "${selectedDef.mapOrigin}".`
+                      : `Find this item from loot pillars in "${selectedDef.mapOrigin}" Expeditions.`}
+                  </span>
                 </div>
               )}
             </div>
