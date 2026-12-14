@@ -123,9 +123,9 @@ export function ExpeditionHud({
   return (
     <div className="pointer-events-none fixed inset-0 app-viewport z-20 select-none overflow-hidden">
       <UiScale className="flex flex-col justify-between px-2.5 sm:px-5 lg:px-7">
-        {/* UNIFIED TOP CLUSTER (matches Arena GameHud): MAPA + Circular XP Avatar + Inked HP Bar + Pause */}
-        <div className="safe-top flex flex-col gap-1.5 max-w-3xl w-full mx-auto">
-          <div className="flex items-start gap-2 sm:gap-2.5">
+        {/* UNIFIED TOP CLUSTER: MAPA top-left, Avatar+HP centered (max-w-xl), Pause top-right */}
+        <div className="safe-top flex flex-col gap-1.5 w-full">
+          <div className="flex items-start justify-between gap-2 sm:gap-3 w-full">
             {/* Top-Left Live 4-Terrace MAPA Minimap */}
             <div className="relative shrink-0">
               <button
@@ -255,63 +255,66 @@ export function ExpeditionHud({
               )}
             </div>
 
-            {/* Unified Circular XP-Ring Avatar + Level Badge */}
-            <HeroAvatarXpRing
-              level={hud.level}
-              xpPct={xpPct}
-              title={`Lv.${hud.level} • XP ${Math.round(xpPct)}%`}
-            />
+            {/* Centered Avatar + Floating Inked HP Cluster (compact max-w-xl on wide desktop) */}
+            <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0 max-w-xl mx-auto">
+              {/* Unified Circular XP-Ring Avatar + Level Badge */}
+              <HeroAvatarXpRing
+                level={hud.level}
+                xpPct={xpPct}
+                title={`Lv.${hud.level} • XP ${Math.round(xpPct)}%`}
+              />
 
-            {/* Unified Floating Inked HP Bar + Currencies + Terrace Progress */}
-            <UnifiedHpCluster
-              hp={hud.hp}
-              maxHp={hud.maxHp}
-              rightHeader={
-                <>
-                  <span className="inline-flex items-center gap-0.5 text-sky-200" title={lang === 'pt' ? 'Fragmentos Solares' : 'Solar Shards'}>
-                    <img src={ICON_SHARD} alt="" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain shrink-0" />
-                    {hud.shardsEarned}
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 text-amber-200" title={lang === 'pt' ? 'Gratidão' : 'Gratitude'}>
-                    <img src={ICON_GRAT} alt="" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain shrink-0" />
-                    {hud.gratitudeEarned}
-                  </span>
-                </>
-              }
-              subRow={
-                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs lg:text-sm">
-                  <span className="whitespace-nowrap text-lime-200">
-                    T{hud.tierIndex}/{hud.totalTiers}
-                  </span>
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap text-[#fde047]">
-                    {hud.ladderReady ? (
-                      <>
-                        <img src={ICON_LADDER} alt="" className="w-3.5 h-3.5 object-contain" />
-                        <span>{lang === 'pt' ? 'Escada!' : 'Ladder!'}</span>
-                      </>
-                    ) : (
-                      <span>
-                        {hud.mobsLeftInTier}/{hud.mobsTotalInTier}
-                      </span>
-                    )}
-                  </span>
-                  <span className="whitespace-nowrap text-emerald-200">{formatTime(hud.timeSec)}</span>
-                  <span
-                    className="ml-auto inline-flex items-center gap-0.5 rounded-full bg-[#0b2019]/85 border border-[#34d399]/50 px-1.5 py-[1px] text-[10px] font-bold text-[#a7f3d0] [text-shadow:none] shrink-0"
-                    title={
-                      lang === 'pt'
-                        ? 'Restauração coletiva assíncrona dos jogadores neste mapa'
-                        : 'Async community restoration progress on this map'
-                    }
-                  >
-                    <Globe className="w-2.5 h-2.5 text-[#4ade80]" />
-                    <span>{hud.community.restorationPct}%</span>
-                  </span>
-                </div>
-              }
-            />
+              {/* Unified Floating Inked HP Bar + Currencies + Terrace Progress */}
+              <UnifiedHpCluster
+                hp={hud.hp}
+                maxHp={hud.maxHp}
+                rightHeader={
+                  <>
+                    <span className="inline-flex items-center gap-0.5 text-sky-200" title={lang === 'pt' ? 'Fragmentos Solares' : 'Solar Shards'}>
+                      <img src={ICON_SHARD} alt="" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain shrink-0" />
+                      {hud.shardsEarned}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 text-amber-200" title={lang === 'pt' ? 'Gratidão' : 'Gratitude'}>
+                      <img src={ICON_GRAT} alt="" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain shrink-0" />
+                      {hud.gratitudeEarned}
+                    </span>
+                  </>
+                }
+                subRow={
+                  <div className="flex items-center gap-1.5 text-[11px] sm:text-xs lg:text-sm">
+                    <span className="whitespace-nowrap text-lime-200">
+                      T{hud.tierIndex}/{hud.totalTiers}
+                    </span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-[#fde047]">
+                      {hud.ladderReady ? (
+                        <>
+                          <img src={ICON_LADDER} alt="" className="w-3.5 h-3.5 object-contain" />
+                          <span>{lang === 'pt' ? 'Escada!' : 'Ladder!'}</span>
+                        </>
+                      ) : (
+                        <span>
+                          {hud.mobsLeftInTier}/{hud.mobsTotalInTier}
+                        </span>
+                      )}
+                    </span>
+                    <span className="whitespace-nowrap text-emerald-200">{formatTime(hud.timeSec)}</span>
+                    <span
+                      className="ml-auto inline-flex items-center gap-0.5 rounded-full bg-[#0b2019]/85 border border-[#34d399]/50 px-1.5 py-[1px] text-[10px] font-bold text-[#a7f3d0] [text-shadow:none] shrink-0"
+                      title={
+                        lang === 'pt'
+                          ? 'Restauração coletiva assíncrona dos jogadores neste mapa'
+                          : 'Async community restoration progress on this map'
+                      }
+                    >
+                      <Globe className="w-2.5 h-2.5 text-[#4ade80]" />
+                      <span>{hud.community.restorationPct}%</span>
+                    </span>
+                  </div>
+                }
+              />
+            </div>
 
-            {/* Unified Pause Button (with pulsing gold dot when new gear was looted) */}
+            {/* Unified Pause Button (pinned top-right) */}
             <UnifiedPauseButton lang={lang} onPause={onPause} hasNewBadge={hasNewGear} />
           </div>
 
@@ -396,8 +399,8 @@ export function ExpeditionHud({
           )}
         </div>
 
-        {/* BOTTOM-RIGHT 5-BUTTON ACTION STACK (1-for-1 match with Arena GameHud!): 3 Skills -> Vida (Heart Flask) -> DASH */}
-        <div className="safe-bottom relative flex items-end justify-end max-w-3xl w-full mx-auto">
+        {/* BOTTOM-RIGHT 5-BUTTON ACTION STACK — flush to far-right viewport edge on desktop & mobile! */}
+        <div className="safe-bottom relative flex items-end justify-end w-full">
           <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-2.5 mb-0.5">
             {hud.skills.map((sk) => {
               const st = SKILL_STYLE[sk.id];

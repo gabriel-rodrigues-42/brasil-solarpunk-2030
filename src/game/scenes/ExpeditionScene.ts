@@ -185,8 +185,20 @@ export class ExpeditionScene extends Phaser.Scene {
 
   private updateZoom(): void {
     if (!this.cameras?.main) return;
-    const zoom = computePortraitZoom(this.scale.width, this.scale.height, 780, 460);
+    const baseZoom = computePortraitZoom(this.scale.width, this.scale.height, 780, 460);
+    // On wide desktop monitors, gently zoom to fill worldWidth (up to 1.45x) and center any ultrawide margin symmetrically
+    const fillZoom = Math.min(1.45, this.scale.width / Math.max(1, this.expDef.worldWidth));
+    const zoom = Math.max(baseZoom, fillZoom);
     this.cameras.main.setZoom(zoom);
+
+    const visibleW = this.scale.width / zoom;
+    const padX = Math.max(0, (visibleW - this.expDef.worldWidth) / 2);
+    this.cameras.main.setBounds(
+      -padX,
+      0,
+      this.expDef.worldWidth + padX * 2,
+      this.expDef.worldHeight,
+    );
   }
 
   private setupHotkeys(): void {
@@ -297,7 +309,6 @@ export class ExpeditionScene extends Phaser.Scene {
     soundEngine.startMusic();
 
     this.cameras.main.setBackgroundColor(this.expDef.palette.bgHex);
-    this.cameras.main.setBounds(0, 0, this.expDef.worldWidth, this.expDef.worldHeight);
     this.updateZoom();
 
     this.fx.clear();

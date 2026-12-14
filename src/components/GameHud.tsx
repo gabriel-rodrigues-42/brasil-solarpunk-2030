@@ -301,10 +301,9 @@ function GameHudView({
         <EdgeArrow angle={hud.eventEdge.angle} lang={lang} variant="event" eventKind={hud.eventEdge.kind} />
       )}
       <UiScale className="flex flex-col justify-between px-2.5 sm:px-5 lg:px-7">
-      {/* TOP BAR — Responsive Mobile + Larger Desktop-Scale Comic HUD Plaques */}
-      <div className="safe-top flex flex-col gap-2 max-w-6xl w-full mx-auto">
-        {/* Unit frame: minimap (top-left, uncovered) • portrait with XP ring • HP, ✦ and mission stats • pause */}
-        <div className="flex items-start gap-2 sm:gap-3 max-w-3xl w-full mx-auto">
+      {/* TOP BAR: MAPA top-left, Avatar+HP centered (max-w-xl), Pause top-right */}
+      <div className="safe-top flex flex-col gap-2 w-full">
+        <div className="flex items-start justify-between gap-2 sm:gap-3 w-full">
           <div className="relative shrink-0">
             <button
               type="button"
@@ -436,6 +435,8 @@ function GameHudView({
             )}
           </div>
 
+          {/* Centered Avatar + Floating Inked HP Cluster (compact max-w-xl on wide desktop) */}
+          <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0 max-w-xl mx-auto">
           {/* Unified Portrait with XP ring + level badge */}
           <HeroAvatarXpRing
             level={hud.level}
@@ -567,6 +568,7 @@ function GameHudView({
               </div>
             }
           />
+          </div>
 
           <UnifiedPauseButton lang={lang} onPause={onPause} />
         </div>
@@ -823,8 +825,8 @@ function GameHudView({
         )}
       </div>
 
-      {/* RIGHT-HAND ACTION STACK (unified with Expedition): Ally, Law, Mutirão stacked directly above Vida (Heart) + DASH */}
-      <div className="safe-bottom relative flex items-end justify-end max-w-3xl w-full mx-auto">
+      {/* RIGHT-HAND ACTION STACK — flush to far-right viewport edge on desktop & mobile! */}
+      <div className="safe-bottom relative flex items-end justify-end w-full">
         <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-2.5 mb-0.5">
           <SkillSlot hotkey={2} kind="allies" enabled={canAlly} activeClass="comic-btn-emerald" onPress={onBuyAlly}
             label={lang === 'pt' ? 'Apoio' : 'Ally'}

@@ -91,10 +91,12 @@ export class TerrainSystem {
     const w = exp.worldWidth;
     const h = exp.worldHeight;
 
-    // 1. Bespoke Solarpunk cobblestone & mossy limestone courtyard tile
+    // 1. Bespoke Solarpunk cobblestone & mossy limestone courtyard tile (extended horizontally for ultrawide monitors)
+    const padX = 640;
+    const fullW = w + padX * 2;
     const stoneKey = this.scene.textures.exists(EXP_TEX.tileStone) ? EXP_TEX.tileStone : TEXTURE_KEYS.cityBlockSolar;
     const groundStone = this.scene.add
-      .tileSprite(w / 2, h / 2, w, h, stoneKey)
+      .tileSprite(w / 2, h / 2, fullW, h, stoneKey)
       .setDepth(0)
       .setTint(exp.palette.floorTint);
     this.objects.push(groundStone);
@@ -102,9 +104,9 @@ export class TerrainSystem {
     // 2. Soft grassy canyon borders & sunlit courtyard garden trails
     const pathGfx = this.scene.add.graphics().setDepth(2);
 
-    pathGfx.fillStyle(0x0b261c, 0.36);
-    pathGfx.fillRect(0, 0, 82, h);
-    pathGfx.fillRect(w - 82, 0, 82, h);
+    pathGfx.fillStyle(0x0b261c, 0.42);
+    pathGfx.fillRect(-padX, 0, 82 + padX, h);
+    pathGfx.fillRect(w - 82, 0, 82 + padX, h);
     pathGfx.lineStyle(4, exp.palette.accentColor, 0.28);
     pathGfx.lineBetween(82, 0, 82, h);
     pathGfx.lineBetween(w - 82, 0, w - 82, h);
@@ -131,10 +133,10 @@ export class TerrainSystem {
       const yTop = upper.yMax;
       const cliffH = Math.max(120, lower.yMin - upper.yMax + 8);
       const shadow = this.scene.add
-        .rectangle(w / 2, yTop + cliffH + 12, w, 36, 0x051410, 0.46)
+        .rectangle(w / 2, yTop + cliffH + 12, fullW, 36, 0x051410, 0.46)
         .setDepth(3);
       const cliff = this.scene.add
-        .tileSprite(w / 2, yTop + cliffH / 2, w, cliffH, EXP_TEX.cliff)
+        .tileSprite(w / 2, yTop + cliffH / 2, fullW, cliffH, EXP_TEX.cliff)
         .setDepth(4)
         .setTint(exp.palette.cliffTint);
       this.objects.push(shadow, cliff);
