@@ -168,6 +168,7 @@ export function App() {
     return isArenaUnlocked(profile.selectedMap, profile) ? 'arena' : 'expedition';
   });
   const [gearModalOpen, setGearModalOpen] = useState(false);
+  const [hasUnseenGearLoot, setHasUnseenGearLoot] = useState(false);
   const [expeditionSummary, setExpeditionSummary] = useState<ExpeditionSummary | null>(null);
 
   // Daily Challenge day key (rolls over at midnight America/Sao_Paulo; dev `?dailyDay=YYYY-MM-DD` override)
@@ -361,6 +362,9 @@ export function App() {
         }
       }),
       gameBus.on('exp:loot_picked', ({ gearId, shards, gratitude }) => {
+        if (gearId && GEAR_BY_ID[gearId] && !profileRef.current.ownedGear.some((o) => o.id === gearId)) {
+          setHasUnseenGearLoot(true);
+        }
         updateProfile((prev) => {
           let ownedGear = prev.ownedGear;
           if (gearId && GEAR_BY_ID[gearId] && !prev.ownedGear.some((o) => o.id === gearId)) {
@@ -524,6 +528,7 @@ export function App() {
     setRelicModal(null);
     setVictorySummary(null);
     setExpeditionSummary(null);
+    setHasUnseenGearLoot(false);
     setSummary(null);
     setPaused(false);
     setActiveGameMode('expedition');
@@ -563,6 +568,7 @@ export function App() {
     setRelicModal(null);
     setVictorySummary(null);
     setExpeditionSummary(null);
+    setHasUnseenGearLoot(false);
     setSummary(null);
     setDailyResolution(null);
     setPaused(false);
@@ -982,12 +988,8 @@ export function App() {
       {screen === 'playing' && activeGameMode === 'expedition' && (
         <ExpeditionHud
           lang={profile.lang}
+          hasNewGear={hasUnseenGearLoot}
           onPause={() => handlePauseToggle(true)}
-          onOpenGear={() => {
-            haptics.trigger('tap');
-            gameBus.emit('exp:cmd_pause', true);
-            setGearModalOpen(true);
-          }}
           onDash={() => gameBus.emit('exp:cmd_dash')}
           onSkill={(skillId) => gameBus.emit('exp:cmd_skill', skillId)}
         />
@@ -1224,6 +1226,7 @@ export function App() {
 
       {screen === 'playing' && paused && !choice && !relicModal && !victorySummary && !expeditionSummary && !gearModalOpen && (
         <PauseModal
+          gameMode={activeGameMode}
           lang={profile.lang}
           muted={profile.muted}
           musicVolume={profile.musicVolume}
@@ -1235,6 +1238,19 @@ export function App() {
           uiSize={profile.uiSize}
           onSetUiSize={setUiSize}
           autoUpgrade={profile.autoUpgrade}
+          hasNewGear={hasUnseenGearLoot}
+          equippedGearCount={Object.values(profile.equippedGear).filter(Boolean).length}
+          ownedGearCount={profile.ownedGear.length}
+          onOpenGear={
+            activeGameMode === 'expedition'
+              ? () => {
+                  soundEngine.playUiClick();
+                  haptics.trigger('tap');
+                  setHasUnseenGearLoot(false);
+                  setGearModalOpen(true);
+                }
+              : undefined
+          }
           onResume={() => handlePauseToggle(false)}
           onRestart={() =>
             activeGameMode === 'expedition'
@@ -1246,6 +1262,7 @@ export function App() {
           onQuitToTitle={() => {
             if (activeGameMode === 'expedition') gameBus.emit('exp:cmd_pause', true);
             else gameBus.emit('cmd:pause', true);
+            setHasUnseenGearLoot(false);
             setPaused(false);
             setScreen('title');
           }}

@@ -11,8 +11,8 @@ import { UiScale } from './UiScale';
 
 interface ExpeditionHudProps {
   lang: Lang;
+  hasNewGear?: boolean;
   onPause: () => void;
-  onOpenGear: () => void;
   onDash: () => void;
   onSkill: (id: ExpeditionSkillId) => void;
 }
@@ -50,7 +50,7 @@ const SKILL_STYLE: Record<
   },
 };
 
-export function ExpeditionHud({ lang, onPause, onOpenGear, onDash, onSkill }: ExpeditionHudProps) {
+export function ExpeditionHud({ lang, hasNewGear = false, onPause, onDash, onSkill }: ExpeditionHudProps) {
   const hud = useExpeditionHudSnapshot();
   const [dismissedTierBeat, setDismissedTierBeat] = useState<number>(0);
 
@@ -138,15 +138,21 @@ export function ExpeditionHud({ lang, onPause, onOpenGear, onDash, onSkill }: Ex
               </div>
             </div>
 
-            {/* Right: Pause + Async Community Restoration Pill */}
+            {/* Right: Pause (+ gold dot on new gear loot) + Async Community Restoration Pill */}
             <div className="pointer-events-auto flex flex-col items-end gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={onPause}
                 aria-label={lang === 'pt' ? 'Pausar' : 'Pause'}
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full comic-btn-cream flex items-center justify-center text-[#0d261e] cursor-pointer"
+                className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full comic-btn-cream flex items-center justify-center text-[#0d261e] cursor-pointer"
               >
                 <Pause className="w-5 h-5 fill-[#0d261e]" />
+                {hasNewGear && (
+                  <span
+                    aria-label={lang === 'pt' ? 'Novo equipamento' : 'New gear'}
+                    className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#facc15] border-2 border-[#0d261e] shadow-[0_1px_0_#0d261e] animate-pulse"
+                  />
+                )}
               </button>
 
               <div
@@ -240,30 +246,29 @@ export function ExpeditionHud({ lang, onPause, onOpenGear, onDash, onSkill }: Ex
           )}
         </div>
 
-        {/* BOTTOM DOCK — 1-for-1 Arena GameHud layout: 3 Active Skills centered, Gear Bag stacked above round DASH on right */}
-        <div className="safe-bottom relative flex items-end justify-center max-w-3xl w-full mx-auto pr-[72px] sm:pr-[88px] lg:pr-[100px] min-h-[136px] sm:min-h-[156px]">
-          {/* Centered 3 Active Skills (exact same slot position & comic framing as Apoio / Lei / Mutirão!) */}
-          <div className="pointer-events-auto flex items-end gap-2 sm:gap-3 mb-1">
+        {/* BOTTOM-RIGHT ACTION COLUMN — Left thumb walks freely; right thumb hits 3 stacked skills + DASH */}
+        <div className="safe-bottom relative flex items-end justify-end max-w-3xl w-full mx-auto">
+          <div className="pointer-events-auto flex flex-col items-center gap-2.5 sm:gap-3 mb-0.5">
             {hud.skills.map((sk) => {
               const st = SKILL_STYLE[sk.id];
               const cdSec = sk.cooldownLeftMs > 0 ? (sk.cooldownLeftMs / 1000).toFixed(1) : null;
               const ratio = sk.cooldownMaxMs > 0 ? sk.cooldownLeftMs / sk.cooldownMaxMs : 0;
               return (
-                <div key={sk.id} className="relative flex flex-col items-center">
-                  <KeyCap className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 h-5 px-1.5 text-[10px]">
+                <div key={sk.id} className="relative flex items-center">
+                  <KeyCap className="absolute top-1/2 -left-4 -translate-y-1/2 z-10 h-5 px-1.5 text-[10px]">
                     {st.key}
                   </KeyCap>
                   <button
                     type="button"
                     onClick={() => onSkill(sk.id)}
-                    className={`relative w-[58px] h-[58px] sm:w-[68px] sm:h-[68px] lg:w-[76px] lg:h-[76px] rounded-2xl flex flex-col items-center justify-center p-1 overflow-hidden cursor-pointer ${
+                    className={`relative w-[58px] h-[58px] sm:w-[66px] sm:h-[66px] lg:w-[74px] lg:h-[74px] rounded-2xl flex flex-col items-center justify-center p-1 overflow-hidden cursor-pointer ${
                       sk.ready ? st.activeClass : 'comic-btn-disabled'
                     }`}
                   >
                     <img
                       src={st.iconSrc}
                       alt={sk.name[lang]}
-                      className="w-8 h-8 sm:w-10 sm:h-10 object-contain drop-shadow-[0_1.5px_0_rgba(13,38,30,0.45)]"
+                      className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 object-contain drop-shadow-[0_1.5px_0_rgba(13,38,30,0.45)]"
                     />
                     <span className="mt-0.5 rounded-md bg-[#0d261e] px-1.5 py-[1px] text-[9px] sm:text-[10px] font-black text-[#fef08a] leading-none">
                       {lang === 'pt' ? st.shortPt : st.shortEn}
@@ -280,31 +285,16 @@ export function ExpeditionHud({ lang, onPause, onOpenGear, onDash, onSkill }: Ex
                 </div>
               );
             })}
-          </div>
 
-          {/* Right thumb column: Gear Bag stacked cleanly above round golden DASH (mirrors Heal above DASH in Arena!) */}
-          <div className="pointer-events-auto absolute right-0 bottom-0 flex flex-col items-center gap-3.5 mb-0.5">
-            <button
-              type="button"
-              onClick={onOpenGear}
-              aria-label={lang === 'pt' ? 'Equipamento' : 'Gear'}
-              className="relative w-[56px] h-[56px] sm:w-[66px] sm:h-[66px] rounded-2xl comic-btn-cream flex flex-col items-center justify-center p-1 cursor-pointer"
-            >
-              <img src={ICON_GEAR_BAG} alt="" className="w-8 h-8 sm:w-9 sm:h-9 object-contain" />
-              <span className="mt-0.5 rounded-md bg-[#0d261e] px-1.5 py-[1px] text-[9px] font-black text-[#fde047] leading-none">
-                GEAR
-              </span>
-            </button>
-
-            <div className="relative">
-              <KeyCap className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 h-6 px-1.5 text-[11px]">
+            <div className="relative mt-1">
+              <KeyCap className="absolute top-1/2 -left-12 -translate-y-1/2 z-10 h-6 px-1.5 text-[11px]">
                 {lang === 'pt' ? 'Espaço' : 'Space'}
               </KeyCap>
               <button
                 type="button"
                 onClick={onDash}
                 disabled={!dashReady}
-                className={`relative w-16 h-16 sm:w-[76px] sm:h-[76px] lg:w-[88px] lg:h-[88px] rounded-full flex flex-col items-center justify-center font-display ${
+                className={`relative w-16 h-16 sm:w-[74px] sm:h-[74px] lg:w-[84px] lg:h-[84px] rounded-full flex flex-col items-center justify-center font-display ${
                   dashReady ? 'arcade-dash-gold cursor-pointer' : 'comic-btn-disabled'
                 }`}
               >
