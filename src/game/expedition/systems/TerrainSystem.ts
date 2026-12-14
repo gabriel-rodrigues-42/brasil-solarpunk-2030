@@ -171,7 +171,7 @@ export class TerrainSystem {
         this.placeSceneryProp(lm.x, lm.y, lm.kind, lm.colR, textures, true);
       }
 
-      // 5. Solarpunk Camp Checkpoint Beacon (refills Solar Flask to 3/3!)
+      // 5. Solarpunk Camp Checkpoint Beacon (walkable ground mosaic pad — refills Solar Flask to 3/3!)
       const campSh = this.scene.add
         .image(tier.campPos.x, tier.campPos.y + 18, TEXTURE_KEYS.shadowOval)
         .setScale(1.75, 1.3)
@@ -180,10 +180,9 @@ export class TerrainSystem {
         .image(tier.campPos.x, tier.campPos.y, EXP_TEX.camp)
         .setScale(0.58)
         .setOrigin(0.5, 0.65)
-        .setDepth(10 + tier.campPos.y / 400);
+        .setDepth(6);
       const ring = this.scene.add.graphics().setDepth(5);
       this.objects.push(campSh, campSprite, ring);
-      this.colliders.push({ x: tier.campPos.x, y: tier.campPos.y + 6, r: 22 });
       this.camps.push({
         tierIndex: tier.index,
         x: tier.campPos.x,

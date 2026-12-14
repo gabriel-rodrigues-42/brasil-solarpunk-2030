@@ -180,7 +180,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 2230,
         yMax: 3190,
-        campPos: { x: 860, y: 3095 },
+        campPos: { x: 975, y: 3095 },
         ladderUp: { id: 'goi_lad_2', x: 600, bottomY: 2240, topY: 2065 },
         landmarks: makeCourtyardLandmarks(2230, 3190, true),
         nodes: [
@@ -208,7 +208,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 1120,
         yMax: 2080,
-        campPos: { x: 600, y: 1985 },
+        campPos: { x: 485, y: 1985 },
         ladderUp: { id: 'goi_lad_3', x: 740, bottomY: 1130, topY: 955 },
         landmarks: makeCourtyardLandmarks(1120, 2080, false),
         nodes: [
@@ -236,7 +236,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 150,
         yMax: 970,
-        campPos: { x: 740, y: 880 },
+        campPos: { x: 625, y: 880 },
         landmarks: [
           { x: 350, y: 615, kind: 'treeA', colR: 42 },
           { x: 1130, y: 615, kind: 'treeB', colR: 42 },
@@ -332,7 +332,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 2230,
         yMax: 3190,
-        campPos: { x: 610, y: 3095 },
+        campPos: { x: 495, y: 3095 },
         ladderUp: { id: 'riv_lad_2', x: 880, bottomY: 2240, topY: 2065 },
         landmarks: makeCourtyardLandmarks(2230, 3190, false),
         nodes: [
@@ -360,7 +360,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 1120,
         yMax: 2080,
-        campPos: { x: 880, y: 1985 },
+        campPos: { x: 995, y: 1985 },
         ladderUp: { id: 'riv_lad_3', x: 740, bottomY: 1130, topY: 955 },
         landmarks: makeCourtyardLandmarks(1120, 2080, true),
         nodes: [
@@ -388,7 +388,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 150,
         yMax: 970,
-        campPos: { x: 740, y: 880 },
+        campPos: { x: 855, y: 880 },
         landmarks: [
           { x: 350, y: 615, kind: 'treeB', colR: 42 },
           { x: 1130, y: 615, kind: 'treeA', colR: 42 },
@@ -484,7 +484,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 2230,
         yMax: 3190,
-        campPos: { x: 870, y: 3095 },
+        campPos: { x: 985, y: 3095 },
         ladderUp: { id: 'fir_lad_2', x: 600, bottomY: 2240, topY: 2065 },
         landmarks: makeCourtyardLandmarks(2230, 3190, true),
         nodes: [
@@ -512,7 +512,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 1120,
         yMax: 2080,
-        campPos: { x: 600, y: 1985 },
+        campPos: { x: 485, y: 1985 },
         ladderUp: { id: 'fir_lad_3', x: 740, bottomY: 1130, topY: 955 },
         landmarks: makeCourtyardLandmarks(1120, 2080, false),
         nodes: [
@@ -540,7 +540,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 150,
         yMax: 970,
-        campPos: { x: 740, y: 880 },
+        campPos: { x: 625, y: 880 },
         landmarks: [
           { x: 350, y: 615, kind: 'treeA', colR: 42 },
           { x: 1130, y: 615, kind: 'treeB', colR: 42 },
@@ -636,7 +636,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 2230,
         yMax: 3190,
-        campPos: { x: 740, y: 3095 },
+        campPos: { x: 855, y: 3095 },
         ladderUp: { id: 'con_lad_2', x: 860, bottomY: 2240, topY: 2065 },
         landmarks: makeCourtyardLandmarks(2230, 3190, true),
         nodes: [
@@ -664,7 +664,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 1120,
         yMax: 2080,
-        campPos: { x: 860, y: 1985 },
+        campPos: { x: 975, y: 1985 },
         ladderUp: { id: 'con_lad_3', x: 740, bottomY: 1130, topY: 955 },
         landmarks: makeCourtyardLandmarks(1120, 2080, false),
         nodes: [
@@ -692,7 +692,7 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
         },
         yMin: 150,
         yMax: 970,
-        campPos: { x: 740, y: 880 },
+        campPos: { x: 625, y: 880 },
         landmarks: [
           { x: 350, y: 615, kind: 'bldgA', colR: 50 },
           { x: 1130, y: 615, kind: 'bldgB', colR: 50 },
