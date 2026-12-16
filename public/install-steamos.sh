@@ -3,6 +3,7 @@ set -euo pipefail
 
 GAME_NAME="Brasil Solarpunk 2030"
 GAME_URL="https://brasil-solarpunk-2030.gabrielr47.workers.dev"
+RELEASE_APPIMAGE_URL="https://github.com/gabriel-rodrigues-42/brasil-solarpunk-2030/releases/latest/download/Brasil-Solarpunk-2030-x86_64.AppImage"
 APP_DIR="$HOME/Applications"
 BIN_DIR="$HOME/.local/bin"
 DATA_DIR="$HOME/.local/share/brasil-solarpunk-2030"
@@ -10,19 +11,21 @@ DESKTOP_DIR="$HOME/.local/share/applications"
 APPIMAGE_TARGET="$APP_DIR/Brasil-Solarpunk-2030-x86_64.AppImage"
 WRAPPER_BIN="$BIN_DIR/brasil-solarpunk-2030"
 ICON_PATH="$DATA_DIR/icon-512.png"
-HERO_PATH="$DATA_DIR/hero.jpg"
-CAPSULE_PATH="$DATA_DIR/capsule.jpg"
+HERO_PATH="$DATA_DIR/steamos-library-hero.jpg"
+PORTRAIT_CAPSULE_PATH="$DATA_DIR/steamos-capsule-vertical.jpg"
+WIDE_CAPSULE_PATH="$DATA_DIR/banner-readme-hero.jpg"
 
 mkdir -p "$APP_DIR" "$BIN_DIR" "$DATA_DIR" "$DESKTOP_DIR"
 
 echo "☀️  Installing $GAME_NAME for SteamOS (Lenovo Legion Go S / Steam Deck)..."
 
-# 1. Fetch official icon & Steam Library artwork
+# 1. Fetch official icon & custom Steam Library artwork (600x900 cover, 1920x620 hero, 16:9 wide capsule)
 curl -fsSL "$GAME_URL/assets/icon-512.png" -o "$ICON_PATH" || true
-curl -fsSL "$GAME_URL/assets/hero-keyart.jpg" -o "$HERO_PATH" || true
-curl -fsSL "$GAME_URL/assets/og-card.jpg" -o "$CAPSULE_PATH" || true
+curl -fsSL "$GAME_URL/assets/posters/steamos-library-hero.jpg" -o "$HERO_PATH" || true
+curl -fsSL "$GAME_URL/assets/posters/steamos-capsule-vertical.jpg" -o "$PORTRAIT_CAPSULE_PATH" || true
+curl -fsSL "$GAME_URL/assets/posters/banner-readme-hero.jpg" -o "$WIDE_CAPSULE_PATH" || true
 
-# 2. Prefer standalone offline AppImage if present in ~/Downloads or current directory
+# 2. Prefer local AppImage if present, otherwise download the official standalone offline AppImage from GitHub Releases
 FOUND_APPIMAGE=""
 for candidate in \
   "./Brasil-Solarpunk-2030-x86_64.AppImage" \
@@ -33,6 +36,17 @@ for candidate in \
     break
   fi
 done
+
+if [ -z "$FOUND_APPIMAGE" ]; then
+  echo "⬇️  Downloading standalone offline AppImage (~114 MB)..."
+  if curl -fL --progress-bar "$RELEASE_APPIMAGE_URL" -o "${APPIMAGE_TARGET}.part"; then
+    mv -f "${APPIMAGE_TARGET}.part" "$APPIMAGE_TARGET"
+    FOUND_APPIMAGE="$APPIMAGE_TARGET"
+  else
+    rm -f "${APPIMAGE_TARGET}.part"
+    echo "⚠️  AppImage download unavailable right now — falling back to SteamOS fullscreen browser launcher."
+  fi
+fi
 
 if [ -n "$FOUND_APPIMAGE" ]; then
   if [ "$FOUND_APPIMAGE" != "$APPIMAGE_TARGET" ]; then
@@ -46,7 +60,7 @@ EOF
   chmod +x "$WRAPPER_BIN"
   echo "✓ Installed standalone offline AppImage: $APPIMAGE_TARGET"
 else
-  # Configure native SteamOS Gamescope kiosk launcher using installed Chromium/Chrome/Edge/Brave/Firefox
+  # Fallback native SteamOS Gamescope kiosk launcher using installed Chromium/Chrome/Edge/Brave/Firefox
   cat > "$WRAPPER_BIN" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -108,17 +122,16 @@ StartupWMClass=brasil-solarpunk-2030
 EOF
 chmod +x "$DESKTOP_DIR/brasil-solarpunk-2030.desktop"
 
-# 4. Register Non-Steam Game shortcut + Grid Cover Art in Steam automatically
+# 4. Register Non-Steam Game shortcut + Official Steam Library Grid Artwork automatically
 if command -v python3 >/dev/null 2>&1; then
-  python3 - "$WRAPPER_BIN" "$BIN_DIR" "$ICON_PATH" "$HERO_PATH" "$CAPSULE_PATH" <<'PY'
+  python3 - "$WRAPPER_BIN" "$BIN_DIR" "$ICON_PATH" "$HERO_PATH" "$PORTRAIT_CAPSULE_PATH" "$WIDE_CAPSULE_PATH" <<'PY'
 import glob, os, shutil, struct, sys, zlib
 
-exe_path, start_dir, icon_path, hero_path, capsule_path = sys.argv[1:6]
+exe_path, start_dir, icon_path, hero_path, portrait_path, wide_path = sys.argv[1:7]
 app_name = "Brasil Solarpunk 2030"
 quoted_exe = f'"{exe_path}"'
 quoted_dir = f'"{start_dir}"'
 
-# Valve non-Steam shortcut 32-bit AppID formula (for grid artwork filenames)
 crc = zlib.crc32((quoted_exe + app_name).encode("utf-8")) & 0xFFFFFFFF
 shortcut_appid = crc | 0x80000000
 signed_appid = struct.unpack("<i", struct.pack("<I", shortcut_appid))[0]
@@ -162,12 +175,14 @@ for root in steam_roots:
         grid_dir = os.path.join(cfg_dir, "grid")
         os.makedirs(grid_dir, exist_ok=True)
 
-        # Copy Steam Library artwork (wide capsule, portrait capsule, hero banner, icon)
-        if os.path.isfile(capsule_path):
-            shutil.copyfile(capsule_path, os.path.join(grid_dir, f"{shortcut_appid}.jpg"))
+        # Official Steam Library Grid artwork:
+        # <appid>p.jpg = 600x900 vertical cover, <appid>_hero.jpg = 1920x620 hero banner, <appid>.jpg = wide capsule
+        if os.path.isfile(wide_path):
+            shutil.copyfile(wide_path, os.path.join(grid_dir, f"{shortcut_appid}.jpg"))
+        if os.path.isfile(portrait_path):
+            shutil.copyfile(portrait_path, os.path.join(grid_dir, f"{shortcut_appid}p.jpg"))
         if os.path.isfile(hero_path):
             shutil.copyfile(hero_path, os.path.join(grid_dir, f"{shortcut_appid}_hero.jpg"))
-            shutil.copyfile(hero_path, os.path.join(grid_dir, f"{shortcut_appid}p.jpg"))
         if os.path.isfile(icon_path):
             shutil.copyfile(icon_path, os.path.join(grid_dir, f"{shortcut_appid}_icon.png"))
 
@@ -177,9 +192,7 @@ for root in steam_roots:
                 updated += 1
                 continue
             shutil.copyfile(vdf_path, vdf_path + ".bak")
-            # Strip trailing \x08\x08 end-of-root markers and append new index
             if raw.endswith(b"\x08\x08"):
-                # Count existing top-level numeric entries conservatively
                 idx = raw.count(b"\x01AppName\x00") + raw.count(b"\x01appname\x00")
                 new_raw = raw[:-2] + encode_entry(idx) + b"\x08\x08"
                 open(vdf_path, "wb").write(new_raw)
@@ -190,11 +203,11 @@ for root in steam_roots:
             updated += 1
 
 if updated:
-    print(f"✓ Registered '{app_name}' + cover art in Steam Library (AppID {shortcut_appid})!")
+    print(f"✓ Registered '{app_name}' + official Steam cover art in Steam Library (AppID {shortcut_appid})!")
 else:
     print("ℹ️  Steam userdata folder not found yet — you can right-click the Desktop shortcut -> 'Add to Steam'.")
 PY
 fi
 
 echo ""
-echo "🎉 Done! If Steam was open, restart Steam (or switch back to Gaming Mode) and launch '$GAME_NAME'!"
+echo "🎉 Done! Return to Steam Gaming Mode and launch '$GAME_NAME'!"

@@ -1,7 +1,13 @@
 {
   "name": "brasil-solarpunk-2030",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.7.1",
+  "license": "MIT",
+  "homepage": "https://brasil-solarpunk-2030.gabrielr47.workers.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gabriel-rodrigues-42/brasil-solarpunk-2030.git"
+  },
   "type": "module",
   "description": "Top-down Solarpunk Brazil action-survival roguelite powered by Gratitude and open public proposals.",
   "scripts": {
