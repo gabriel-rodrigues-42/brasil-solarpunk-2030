@@ -199,7 +199,7 @@ export function GearShowcaseModal({
       className={`${
         isShortLandscape
           ? 'shrink-0 bg-[#f7ebd0] border-b-2 border-[#0d261e]/15 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar'
-          : 'sticky top-0 z-20 bg-[#f7ebd0] border-b-2 border-[#0d261e]/15 px-4 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar'
+          : 'sticky top-0 z-20 bg-[#f7ebd0] border-b-2 border-[#0d261e]/15 px-4 py-2 flex items-center md:flex-wrap gap-1.5 sm:gap-2 overflow-x-auto md:overflow-visible no-scrollbar'
       }`}
     >
       <button
@@ -531,7 +531,7 @@ export function GearShowcaseModal({
   return (
     <ComicModal
       overlayClassName="p-3.5 z-50"
-      panelClassName="max-w-xl flex flex-col"
+      panelClassName="max-w-xl md:max-w-5xl flex flex-col"
       onClose={onClose}
       ariaLabel={lang === 'pt' ? 'Equipamentos do Herói' : 'Hero Gear'}
     >
@@ -661,178 +661,198 @@ export function GearShowcaseModal({
           </div>
         </div>
       ) : (
-        <>
-          {/* PORTRAIT / DESKTOP SCROLLABLE MIDDLE: Hero Paper-Doll + 2x2 Equipped Slots + Stats Strip + Tabs + Inventory Grid */}
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            {/* HERO SHOWCASE + 2x2 EQUIPPED SLOTS + EXPANDABLE STATS BAR */}
-            <div className="px-4 pt-3 pb-2.5 space-y-2.5 border-b-2 border-[#0d261e]/12 bg-[#fbf4e2]/65">
-              <div className="flex items-stretch gap-2.5 sm:gap-3">
-                {/* Left: Cream/Mint Framed Standing Gabriel Paper-Doll Showcase (w-24 on narrow portrait, sm:w-36) */}
-                <div
-                  className="relative w-24 sm:w-36 shrink-0 rounded-2xl border-2 border-[#0d261e] shadow-[0_3px_0_#0d261e] overflow-hidden flex flex-col items-center justify-between pt-1.5 pb-1.5 px-1.5 select-none"
-                  style={{
-                    background: `radial-gradient(circle at 50% 42%, ${highestRarityColor}30 0%, #ecfdf5 55%, #fef3c7 100%)`,
-                  }}
-                >
-                  {/* Top Lv.X + PWR Badges */}
-                  <div className="relative z-20 w-full flex items-center justify-between gap-0.5">
-                    <span className="rounded-md bg-[#0d261e] text-[#fde047] px-1 sm:px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black leading-none tabular-nums">
-                      Lv.{heroLevel}
-                    </span>
-                    <span className="rounded-md bg-[#fffdf7] border border-[#0d261e] text-[#0d261e] px-1 sm:px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black leading-none tabular-nums">
-                      PWR {stats.powerScore}
-                    </span>
-                  </div>
-
-                  {/* Paper-Doll Canvas */}
-                  <div className="relative w-full h-24 sm:h-32 flex items-center justify-center">
-                    {mantleDef && (
-                      <div
-                        className="pointer-events-none absolute top-[14%] left-1/2 -translate-x-1/2 w-20 sm:w-24 h-24 sm:h-28 rounded-full blur-lg transition-all duration-300"
-                        style={{
-                          backgroundColor: mantleDef.accentColor,
-                          opacity: flashSlot === 'mantle' ? 0.55 : 0.28,
-                        }}
-                      />
-                    )}
-                    <div
-                      className="pointer-events-none absolute bottom-0.5 left-1/2 -translate-x-1/2 w-20 sm:w-24 h-4 sm:h-5 rounded-full border-2 transition-all duration-300"
-                      style={{
-                        borderColor: emblemDef ? emblemDef.accentColor : '#059669',
-                        backgroundColor: emblemDef ? `${emblemDef.accentColor}33` : 'rgba(16,185,129,0.18)',
-                      }}
-                    />
-                    <img
-                      src={assetUrl('/assets/expedition/hero_showcase_base.webp')}
-                      alt="Gabriel Solarpunk Showcase"
-                      className={`relative z-10 h-full w-auto object-contain drop-shadow-[0_4px_5px_rgba(13,38,30,0.38)] transition-transform duration-300 ${
-                        flashSlot ? 'scale-105' : 'scale-100'
-                      }`}
-                    />
-                    {visorDef && (
-                      <div
-                        className="pointer-events-none absolute z-20 top-[10.5%] left-1/2 -translate-x-1/2 w-5 sm:w-6 h-1.5 rounded-full border border-[#0d261e]/70"
-                        style={{
-                          background: `linear-gradient(90deg, ${visorDef.accentColor}, #ffffff, ${visorDef.accentColor})`,
-                          boxShadow: `0 0 8px ${visorDef.accentColor}`,
-                        }}
-                      />
-                    )}
-                    {toolDef && (
-                      <div
-                        className="pointer-events-none absolute z-20 top-[44%] right-[12%] w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 animate-pulse"
-                        style={{
-                          borderColor: toolDef.accentColor,
-                          background: `radial-gradient(circle, ${toolDef.accentColor}66 0%, transparent 72%)`,
-                          boxShadow: `0 0 10px ${toolDef.accentColor}`,
-                        }}
-                      />
-                    )}
-                    {emblemDef && (
-                      <div
-                        className="pointer-events-none absolute z-20 bottom-1.5 right-0.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 border-[#0d261e] flex items-center justify-center p-0.5 shadow"
-                        style={{ backgroundColor: emblemDef.accentColor }}
-                      >
-                        <img src={GEAR_SLOT_ICON_URL.emblem} alt="" className="w-full h-full object-contain" />
-                      </div>
-                    )}
-                    {flashSlot && (
-                      <div
-                        className="pointer-events-none absolute inset-0 z-30 rounded-full animate-ping opacity-35"
-                        style={{ backgroundColor: highestRarityColor }}
-                      />
-                    )}
-                  </div>
+        <div className="flex-1 min-h-0 flex flex-col md:grid md:grid-cols-[360px_1fr] overflow-hidden">
+          {/* LEFT PANE (Desktop) / TOP SECTION (Mobile): Hero Paper-Doll + 2x2 Equipped Slots + Stats */}
+          <div className="shrink-0 md:shrink md:min-h-0 md:overflow-y-auto px-4 pt-3 pb-2.5 space-y-2.5 border-b-2 md:border-b-0 md:border-r-2 border-[#0d261e]/15 bg-[#fbf4e2]/75">
+            <div className="flex md:flex-col items-stretch gap-2.5 sm:gap-3">
+              {/* Framed Standing Gabriel Paper-Doll Showcase */}
+              <div
+                className="relative w-24 sm:w-36 md:w-full shrink-0 rounded-2xl border-2 border-[#0d261e] shadow-[0_3px_0_#0d261e] overflow-hidden flex flex-col items-center justify-between pt-2 pb-2 px-2 select-none"
+                style={{
+                  background: `radial-gradient(circle at 50% 42%, ${highestRarityColor}30 0%, #ecfdf5 55%, #fef3c7 100%)`,
+                }}
+              >
+                {/* Top Lv.X + PWR Badges */}
+                <div className="relative z-20 w-full flex items-center justify-between gap-1">
+                  <span className="rounded-md bg-[#0d261e] text-[#fde047] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums">
+                    Lv.{heroLevel}
+                  </span>
+                  <span className="rounded-md bg-[#fffdf7] border border-[#0d261e] text-[#0d261e] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums">
+                    PWR {stats.powerScore}
+                  </span>
                 </div>
 
-                {/* Right: 2x2 Equipped Slot Buttons (min-h-[58px]) */}
-                <div className="flex-1 min-w-0 grid grid-cols-2 gap-2">
-                  {GEAR_SLOTS.map((slot) => {
-                    const eqId = equippedGear[slot];
-                    const def = eqId ? GEAR_BY_ID[eqId] : null;
-                    const owned = eqId ? ownedById.get(eqId) : null;
-                    const rStyle = def ? LIGHT_RARITY_STYLE[def.rarity] : null;
-                    const isSel = def?.id === selectedDef.id;
-                    return (
-                      <button
-                        key={slot}
-                        type="button"
-                        onClick={() => {
-                          setSlotFilter(slot);
-                          if (def) setSelectedId(def.id);
-                        }}
-                        className={`relative min-h-[58px] rounded-2xl px-1.5 sm:px-2 py-2 flex items-center gap-1.5 sm:gap-2 border-2 border-[#0d261e] shadow-[0_2.5px_0_#0d261e] transition cursor-pointer active:translate-y-0.5 ${
-                          rStyle ? rStyle.cardBg : 'bg-[#f4ebd4]'
-                        } ${isSel ? 'ring-2 ring-[#f59e0b] ring-offset-1 ring-offset-[#fbf4e2]' : ''}`}
-                      >
-                        <span
-                          className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl border-[1.5px] border-[#0d261e] flex items-center justify-center p-1 shrink-0 ${
-                            rStyle ? rStyle.iconBg : 'bg-[#e5dac0]'
-                          }`}
-                        >
-                          <img
-                            src={GEAR_SLOT_ICON_URL[slot]}
-                            alt={SLOT_LABELS[slot][lang]}
-                            className={`w-full h-full object-contain ${def ? '' : 'opacity-45 grayscale'}`}
-                          />
-                        </span>
-                        <div className="flex-1 min-w-0 text-left">
-                          <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wide text-emerald-900/75 leading-none truncate">
-                            {SLOT_LABELS[slot][lang]}
-                          </div>
-                          <div className="text-xs font-extrabold text-[#0d261e] truncate mt-1">
-                            {def ? def.name[lang] : lang === 'pt' ? 'Vazio' : 'Empty'}
-                          </div>
-                        </div>
-                        {owned && (
-                          <span className="absolute -top-1.5 -right-1.5 rounded-lg bg-[#0d261e] border border-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#fde047] leading-none">
-                            Lv.{owned.level}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                {/* Paper-Doll Canvas (clean corner gear medallions, no floating CSS circles over Gabriel's legs) */}
+                <div className="relative w-full h-24 sm:h-32 md:h-44 flex items-center justify-center">
+                  {mantleDef && (
+                    <div
+                      className="pointer-events-none absolute top-[14%] left-1/2 -translate-x-1/2 w-20 sm:w-28 md:w-36 h-24 sm:h-28 md:h-36 rounded-full blur-xl transition-all duration-300"
+                      style={{
+                        backgroundColor: mantleDef.accentColor,
+                        opacity: flashSlot === 'mantle' ? 0.58 : 0.3,
+                      }}
+                    />
+                  )}
+                  <div
+                    className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 w-20 sm:w-28 md:w-36 h-4 sm:h-5 rounded-full border-2 transition-all duration-300"
+                    style={{
+                      borderColor: emblemDef ? emblemDef.accentColor : '#059669',
+                      backgroundColor: emblemDef ? `${emblemDef.accentColor}33` : 'rgba(16,185,129,0.18)',
+                    }}
+                  />
+                  <img
+                    src={assetUrl('/assets/expedition/hero_showcase_base.webp')}
+                    alt="Gabriel Solarpunk Showcase"
+                    className={`relative z-10 h-full w-auto object-contain drop-shadow-[0_4px_5px_rgba(13,38,30,0.38)] transition-transform duration-300 ${
+                      flashSlot ? 'scale-105' : 'scale-100'
+                    }`}
+                  />
+                  {toolDef && (
+                    <div
+                      title={toolDef.name[lang]}
+                      className="pointer-events-none absolute z-20 bottom-1.5 left-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 border-[#0d261e] flex items-center justify-center p-1 shadow"
+                      style={{ backgroundColor: toolDef.accentColor }}
+                    >
+                      <img src={GEAR_SLOT_ICON_URL.tool} alt="" className="w-full h-full object-contain" />
+                    </div>
+                  )}
+                  {visorDef && (
+                    <div
+                      title={visorDef.name[lang]}
+                      className="pointer-events-none absolute z-20 top-1.5 right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 border-[#0d261e] flex items-center justify-center p-1 shadow"
+                      style={{ backgroundColor: visorDef.accentColor }}
+                    >
+                      <img src={GEAR_SLOT_ICON_URL.visor} alt="" className="w-full h-full object-contain" />
+                    </div>
+                  )}
+                  {emblemDef && (
+                    <div
+                      title={emblemDef.name[lang]}
+                      className="pointer-events-none absolute z-20 bottom-1.5 right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 border-[#0d261e] flex items-center justify-center p-1 shadow"
+                      style={{ backgroundColor: emblemDef.accentColor }}
+                    >
+                      <img src={GEAR_SLOT_ICON_URL.emblem} alt="" className="w-full h-full object-contain" />
+                    </div>
+                  )}
+                  {flashSlot && (
+                    <div
+                      className="pointer-events-none absolute inset-0 z-30 rounded-full animate-ping opacity-35"
+                      style={{ backgroundColor: highestRarityColor }}
+                    />
+                  )}
                 </div>
               </div>
 
-              {/* Compact 1-Row Expandable Stats & Arena Carryover Perks Strip */}
-              <div>
-                <button
-                  type="button"
-                  aria-expanded={statsOpen}
-                  onClick={() => setStatsOpen((o) => !o)}
-                  className="w-full min-h-[40px] rounded-xl bg-[#fffdf7] border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-bold text-[#0d261e] cursor-pointer active:translate-y-0.5"
-                >
-                  <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar whitespace-nowrap">
-                    <span className="text-amber-800 font-black">ATK {stats.atk}</span>
-                    <span className="text-emerald-800 font-black">HP {stats.maxHp}</span>
-                    <span className="text-rose-700 font-black">CRIT {stats.critPct}%</span>
-                    <span className="text-sky-800 font-extrabold">
-                      Arena: +{arenaPerks.damageBonusPct}%
-                    </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-900 shrink-0">
-                    {lang === 'pt' ? 'Status' : 'Stats'}
-                    {statsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                  </span>
-                </button>
-
-                {statsDetailPanels}
+              {/* 2x2 Equipped Slot Buttons */}
+              <div className="flex-1 min-w-0 grid grid-cols-2 gap-2">
+                {GEAR_SLOTS.map((slot) => {
+                  const eqId = equippedGear[slot];
+                  const def = eqId ? GEAR_BY_ID[eqId] : null;
+                  const owned = eqId ? ownedById.get(eqId) : null;
+                  const rStyle = def ? LIGHT_RARITY_STYLE[def.rarity] : null;
+                  const isSel = def?.id === selectedDef.id;
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      onClick={() => {
+                        setSlotFilter(slot);
+                        if (def) setSelectedId(def.id);
+                      }}
+                      className={`relative min-h-[58px] rounded-2xl px-1.5 sm:px-2 py-2 flex items-center gap-1.5 sm:gap-2 border-2 border-[#0d261e] shadow-[0_2.5px_0_#0d261e] transition cursor-pointer active:translate-y-0.5 ${
+                        rStyle ? rStyle.cardBg : 'bg-[#f4ebd4]'
+                      } ${isSel ? 'ring-2 ring-[#f59e0b] ring-offset-1 ring-offset-[#fbf4e2]' : ''}`}
+                    >
+                      <span
+                        className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl border-[1.5px] border-[#0d261e] flex items-center justify-center p-1 shrink-0 ${
+                          rStyle ? rStyle.iconBg : 'bg-[#e5dac0]'
+                        }`}
+                      >
+                        <img
+                          src={GEAR_SLOT_ICON_URL[slot]}
+                          alt={SLOT_LABELS[slot][lang]}
+                          className={`w-full h-full object-contain ${def ? '' : 'opacity-45 grayscale'}`}
+                        />
+                      </span>
+                      <div className="flex-1 min-w-0 text-left">
+                        <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wide text-emerald-900/75 leading-none truncate">
+                          {SLOT_LABELS[slot][lang]}
+                        </div>
+                        <div className="text-xs font-extrabold text-[#0d261e] truncate mt-1">
+                          {def ? def.name[lang] : lang === 'pt' ? 'Vazio' : 'Empty'}
+                        </div>
+                      </div>
+                      {owned && (
+                        <span className="absolute -top-1.5 -right-1.5 rounded-lg bg-[#0d261e] border border-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#fde047] leading-none">
+                          Lv.{owned.level}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* SINGLE-ROW HORIZONTALLY SCROLLABLE 44px+ SLOT FILTER TABS */}
-            {slotTabsBar}
+            {/* Expandable Stats Strip on Mobile; Always-Visible Full Stats on Desktop */}
+            <div>
+              <button
+                type="button"
+                aria-expanded={statsOpen}
+                onClick={() => setStatsOpen((o) => !o)}
+                className="w-full min-h-[40px] rounded-xl bg-[#fffdf7] border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-bold text-[#0d261e] cursor-pointer active:translate-y-0.5 md:hidden"
+              >
+                <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar whitespace-nowrap">
+                  <span className="text-amber-800 font-black">ATK {stats.atk}</span>
+                  <span className="text-emerald-800 font-black">HP {stats.maxHp}</span>
+                  <span className="text-rose-700 font-black">CRIT {stats.critPct}%</span>
+                  <span className="text-sky-800 font-extrabold">
+                    Arena: +{arenaPerks.damageBonusPct}%
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-900 shrink-0">
+                  {lang === 'pt' ? 'Status' : 'Stats'}
+                  {statsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </span>
+              </button>
 
-            {/* LARGE 3-COLUMN (sm:4-COLUMN) TAP-FRIENDLY INVENTORY GRID WITH POWER DELTA BADGES */}
-            <div className="px-4 py-3">{inventoryGrid}</div>
+              <div className="md:hidden">{statsDetailPanels}</div>
+              <div className="hidden md:block">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-[#fffdf7] border-2 border-[#0d261e]/25 p-2 space-y-0.5 text-[11px] font-bold text-[#1e3d31]">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900">
+                      {lang === 'pt' ? 'Ato I • Expedição' : 'Act I • Expedition'}
+                    </div>
+                    <div className="flex justify-between"><span>ATK</span><strong className="text-amber-800">{stats.atk}</strong></div>
+                    <div className="flex justify-between"><span>HP</span><strong className="text-emerald-800">{stats.maxHp}</strong></div>
+                    <div className="flex justify-between"><span>CRIT</span><strong className="text-rose-700">{stats.critPct}%</strong></div>
+                    <div className="flex justify-between"><span>{lang === 'pt' ? 'Vel.' : 'Speed'}</span><strong>+{stats.speedPct}%</strong></div>
+                  </div>
+                  <div className="rounded-xl bg-sky-50 border-2 border-sky-700/35 p-2 space-y-0.5 text-[11px] font-bold text-[#0c4a6e]">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-sky-900">
+                      {lang === 'pt' ? 'Bônus Ato II (Arena)' : 'Act II Arena Perks'}
+                    </div>
+                    <div className="flex justify-between"><span>{lang === 'pt' ? 'Dano' : 'Damage'}</span><strong>+{arenaPerks.damageBonusPct}%/{ARENA_PERK_CAPS.damageBonusPct}%</strong></div>
+                    <div className="flex justify-between"><span>HP</span><strong>+{arenaPerks.bonusMaxHp}/{ARENA_PERK_CAPS.bonusMaxHp}</strong></div>
+                    <div className="flex justify-between"><span>Dash CD</span><strong>-{arenaPerks.dashCdReductionPct}%/{ARENA_PERK_CAPS.dashCdReductionPct}%</strong></div>
+                    <div className="flex justify-between"><span>✦ / Mag</span><strong>+{arenaPerks.startGratitude} / +{arenaPerks.magnetBonusPct}%</strong></div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* STICKY BOTTOM ACTION DOCK — Always right under the user's thumb! */}
-          <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 pt-3 pb-3">
-            {selectedItemDockContent}
+          {/* RIGHT PANE (Desktop) / BOTTOM SCROLL + DOCK (Mobile): Unclipped Tabs + Spacious Grid + Sticky Action Dock */}
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              {slotTabsBar}
+              <div className="px-4 py-3">{inventoryGrid}</div>
+            </div>
+
+            <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 pt-3 pb-3">
+              {selectedItemDockContent}
+            </div>
           </div>
-        </>
+        </div>
       )}
     </ComicModal>
   );

@@ -3,6 +3,7 @@ import { KeyCap, useHotkeys } from './KeyCap';
 import { ExternalLink, RefreshCw, Sparkles } from 'lucide-react';
 import { ComicModal } from './ComicModal';
 import type { ChoiceModalPayload } from '../game/types';
+import { useHudSnapshot } from '../game/hudStore';
 import { WEAPONS, WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { LAWS_BY_ID, type LawId } from '../data/laws';
 import { getMap } from '../data/maps';
@@ -41,6 +42,10 @@ export function ChoiceModal({
   onOpenProposalLink,
 }: ChoiceModalProps) {
   const isLaw = choice.kind === 'law';
+  const hud = useHudSnapshot();
+  const ownedWeapons = hud ? (Object.entries(hud.weapons) as [WeaponId, number][]).filter(([, lv]) => lv > 0) : [];
+  const ownedPassives = hud ? (Object.entries(hud.passives) as [PassiveId, number][]).filter(([, lv]) => lv > 0) : [];
+  const evolvedSet = new Set(hud?.evolvedWeapons ?? []);
   const totalLevelChoices = !isLaw ? (choice.weaponOptions?.length ?? 0) + (choice.passiveOptions?.length ?? 0) : 0;
   const isFour = !isLaw && totalLevelChoices >= 4;
   const isFreeReroll = Boolean(choice.isFreeReroll || choice.rerollCost === 0);
@@ -462,6 +467,47 @@ export function ChoiceModal({
           </div>
         )}
       </div>
+
+      {/* Compact Owned Arsenal & Passives Bar so players can verify pairings before picking */}
+      {!isLaw && hud && (ownedWeapons.length > 0 || ownedPassives.length > 0) && (
+        <div
+          data-choice-arsenal
+          className="shrink-0 px-3 sm:px-6 py-2 bg-[#fbf4e2] border-t-2 border-[#0d261e]/15 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-900/80 mr-0.5">
+              {lang === 'pt' ? `Armas ${ownedWeapons.length}/4` : `Weapons ${ownedWeapons.length}/4`}
+            </span>
+            {ownedWeapons.map(([wId, lv]) => (
+              <span
+                key={wId}
+                title={tText(WEAPONS_BY_ID[wId].name, lang)}
+                className={`inline-flex items-center gap-1 rounded-lg border-[1.5px] border-[#0d261e] px-1.5 py-0.5 text-[10px] font-black leading-none ${
+                  evolvedSet.has(wId) ? 'bg-[#fde047] text-[#0d261e]' : 'bg-[#fffdf7] text-[#0d261e]'
+                }`}
+              >
+                <WeaponEmblem id={wId} className="w-4 h-4 rounded-sm border-0 shadow-none p-0 shrink-0" />
+                <span>{evolvedSet.has(wId) ? '★' : `Nv.${lv}`}</span>
+              </span>
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[10px] font-black uppercase tracking-wider text-amber-900/80 mr-0.5">
+              {lang === 'pt' ? `Itens ${ownedPassives.length}/${hud.maxPassives}` : `Items ${ownedPassives.length}/${hud.maxPassives}`}
+            </span>
+            {ownedPassives.map(([pId, lv]) => (
+              <span
+                key={pId}
+                title={tText(PASSIVES_BY_ID[pId].name, lang)}
+                className="inline-flex items-center gap-1 rounded-lg border-[1.5px] border-[#0d261e] bg-[#fffdf7] px-1.5 py-0.5 text-[10px] font-black text-[#0d261e] leading-none"
+              >
+                <PassiveEmblem id={pId} bare className="w-4 h-4 shrink-0" />
+                <span>Nv.{lv}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Reroll Comic Footer — single clean row: Reroll on left, Auto on right */}
       <div className="shrink-0 px-3 sm:px-6 py-3 short-landscape:py-1.5 short-landscape:px-3 bg-[#efe0bb] border-t-[3px] border-[#0d261e] flex flex-nowrap items-center justify-between gap-2">

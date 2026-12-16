@@ -22,6 +22,8 @@ export class ProjectileSystem {
       if (!p) continue;
       this.s.dmgSource = p.source;
       p.lifeMs -= dtMs;
+      const prevPx = p.sprite.x;
+      const prevPy = p.sprite.y;
       p.sprite.x += p.vx * dtSec;
       p.sprite.y += p.vy * dtSec;
 
@@ -53,17 +55,33 @@ export class ProjectileSystem {
 
       if (p.fromEnemy) {
         let blocked = false;
-        for (const a of this.s.allies) {
-          if (!a.def.blocksBullets) continue;
-          const dx = a.sprite.x - px;
-          if (dx > 26 || dx < -26) continue;
-          const dy = a.sprite.y - py;
-          if (dy > 26 || dy < -26) continue;
-          if (dx * dx + dy * dy <= 26 * 26) {
+        // Solid buildings block enemy gunfire (real tactical cover!)
+        const bHitR = 46 + p.radius;
+        const bHitRSq = bHitR * bHitR;
+        for (const b of this.s.buildings) {
+          const bdx = b.x - px;
+          if (bdx > bHitR || bdx < -bHitR) continue;
+          const bdy = b.y - py;
+          if (bdy > bHitR || bdy < -bHitR) continue;
+          if (bdx * bdx + bdy * bdy <= bHitRSq) {
             blocked = true;
-            this.s.fx.spawnRing(a.sprite.x, a.sprite.y, 28, 0x34d399, 180);
-            soundEngine.playRicochet();
+            this.s.fx.spawnDebrisBurst(px, py, 0x94a3b8, 3, 95);
             break;
+          }
+        }
+        if (!blocked) {
+          for (const a of this.s.allies) {
+            if (!a.def.blocksBullets) continue;
+            const dx = a.sprite.x - px;
+            if (dx > 26 || dx < -26) continue;
+            const dy = a.sprite.y - py;
+            if (dy > 26 || dy < -26) continue;
+            if (dx * dx + dy * dy <= 26 * 26) {
+              blocked = true;
+              this.s.fx.spawnRing(a.sprite.x, a.sprite.y, 28, 0x34d399, 180);
+              soundEngine.playRicochet();
+              break;
+            }
           }
         }
         if (blocked) {
@@ -82,7 +100,13 @@ export class ProjectileSystem {
             continue;
           }
           const shooter = this.s.mapDef.enemyNames?.mercenary;
-          this.s.playerSys.damagePlayer(p.damage, shooter ? `Tiro: ${shooter.pt}` : 'Tiro de Mercenário', shooter ? `Shot: ${shooter.en}` : 'Mercenary Fire');
+          this.s.playerSys.damagePlayer(
+            p.damage,
+            shooter ? `Tiro: ${shooter.pt}` : 'Tiro de Mercenário',
+            shooter ? `Shot: ${shooter.en}` : 'Mercenary Fire',
+            prevPx,
+            prevPy,
+          );
           // A lethal hit can trigger the revive, which already removed this bullet: remove it by identity.
           const idx = this.s.projectiles.indexOf(p);
           if (idx >= 0) {

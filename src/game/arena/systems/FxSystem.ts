@@ -77,11 +77,24 @@ export class FxSystem {
 
   spawnFloatingText(x: number, y: number, msg: string, color: string, size = 15) {
     if (this.s.floatingTexts.length > 30) return;
+    // De-overlapper: stagger upward by 22 px per active nearby label so ally hires & bursts stay readable
+    let spawnY = y;
+    for (let pass = 0; pass < 3; pass++) {
+      let shifted = false;
+      for (let i = 0; i < this.s.floatingTexts.length; i++) {
+        const other = this.s.floatingTexts[i].text;
+        if (Math.abs(other.x - x) < 56 && Math.abs(other.y - spawnY) < 20) {
+          spawnY -= 22;
+          shifted = true;
+        }
+      }
+      if (!shifted) break;
+    }
     const pooled = this.s.floatingTextPool.pop();
     const text = pooled
-      ? pooled.setPosition(x, y).setColor(color).setFontSize(size).setText(msg).setAlpha(1).setVisible(true)
+      ? pooled.setPosition(x, spawnY).setColor(color).setFontSize(size).setText(msg).setAlpha(1).setVisible(true)
       : this.s.add
-          .text(x, y, msg, {
+          .text(x, spawnY, msg, {
             fontFamily: 'Lilita One, Fredoka, system-ui, sans-serif',
             fontSize: `${size}px`,
             fontStyle: '900',

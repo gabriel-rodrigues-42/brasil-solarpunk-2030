@@ -26,6 +26,7 @@ export interface WorldCollider {
   x: number;
   y: number;
   r: number;
+  blocksShots?: boolean;
 }
 
 /**
@@ -40,8 +41,10 @@ export class TerrainSystem {
   private cullables: CullableVisual[] = [];
   private camps: CampVisual[] = [];
   private campRingGfx: Phaser.GameObjects.Graphics | null = null;
+  private groundStone: Phaser.GameObjects.TileSprite | null = null;
   private ambientRect: Phaser.GameObjects.Rectangle | null = null;
   private resizeHandler: (() => void) | null = null;
+  private groundFollowHandler: (() => void) | null = null;
   private lastCullScrollY = Number.NaN;
   private lastAmbientZoom = Number.NaN;
   colliders: WorldCollider[] = [];
@@ -99,7 +102,7 @@ export class TerrainSystem {
     }
     this.objects.push(sh);
     this.cullables.push({ obj: sh, x, y: y + 24, visible: true });
-    this.colliders.push({ x, y: y + 8, r: colR });
+    this.colliders.push({ x, y: y + 8, r: colR, blocksShots: true });
   }
 
   build(exp: ExpeditionDef, mapDef: MapDef): void {
@@ -107,7 +110,7 @@ export class TerrainSystem {
     const w = exp.worldWidth;
     const h = exp.worldHeight;
 
-    // 1. Bespoke per-biome floor tile (extended horizontally for ultrawide monitors)
+    // 1. Bespoke per-biome floor tile (screen-sized scrollFactor(0) TileSprite keeps VRAM ~2–8 MB even at 2× world sizes!)
     const padX = 640;
     const fullW = w + padX * 2;
     const biomeKeys = EXPEDITION_BIOME_KEYS[exp.mapId];
@@ -118,26 +121,29 @@ export class TerrainSystem {
         ? EXP_TEX.tileStone
         : TEXTURE_KEYS.cityBlockSolar;
     const groundStone = this.scene.add
-      .tileSprite(w / 2, h / 2, fullW, h, stoneKey)
+      .tileSprite(this.scene.scale.width * 0.5, this.scene.scale.height * 0.5, this.scene.scale.width + 16, this.scene.scale.height + 16, stoneKey)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
       .setDepth(0);
     // Dedicated biome tiles carry their own rich hand-painted palette; only tint fallback stone
     if (!hasDedicatedFloor || exp.mapId === 'goiania') {
       groundStone.setTint(exp.palette.floorTint);
     }
+    this.groundStone = groundStone;
     this.objects.push(groundStone);
 
     // 2. Organic scalloped canyon foliage/stone rim borders & sunlit courtyard garden trails
     const pathGfx = this.scene.add.graphics().setDepth(2);
 
-    // Deep lush outer canopy backdrop well outside the scalloped edge (for 1920x1080+ ultrawide)
+    // Deep lush outer canopy backdrop well outside the scalloped edge (for 1920x1080+ ultrawide & summit headroom)
     const outerInset = 34;
     pathGfx.fillStyle(0x071c14, 0.72);
-    pathGfx.fillRect(-padX, 0, outerInset + padX, h);
-    pathGfx.fillRect(w - outerInset, 0, outerInset + padX, h);
+    pathGfx.fillRect(-padX, -180, outerInset + padX, h + 220);
+    pathGfx.fillRect(w - outerInset, -180, outerInset + padX, h + 220);
 
     // Soft multi-layered dark-emerald canopy/moss verge + warm sunlit stone edging
     // (organic overlapping scalloped ellipses along full vertical height — no straight gutter lines!)
-    for (let y = -20; y <= h + 40; y += 44) {
+    for (let y = -160; y <= h + 40; y += 44) {
       const waveL = Math.sin(y * 0.015) * 12 + Math.cos(y * 0.039) * 6;
       const waveR = Math.sin(y * 0.017 + 1.9) * 12 + Math.cos(y * 0.043 + 0.8) * 6;
       const sizeModL = Math.sin(y * 0.029) * 10;
@@ -271,7 +277,7 @@ export class TerrainSystem {
       // Register solid pylon hubs for rotating Brasília security lasers so Gabriel cannot stand inside the emitter
       for (const h of tier.hazards) {
         if (h.kind === 'laser_pillar') {
-          this.colliders.push({ x: h.x, y: h.y, r: 18 });
+          this.colliders.push({ x: h.x, y: h.y, r: 18, blocksShots: true });
         }
       }
     }
@@ -291,15 +297,31 @@ export class TerrainSystem {
 
     this.resizeHandler = () => this.syncAmbientRect();
     this.scene.scale.on('resize', this.resizeHandler);
+    this.groundFollowHandler = () => this.syncGroundPosition();
+    this.scene.cameras?.main?.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.groundFollowHandler);
   }
 
   private syncAmbientRect(): void {
-    if (!this.ambientRect) return;
     const sw = this.scene.scale.width;
     const sh = this.scene.scale.height;
     const zoom = Math.max(0.1, this.scene.cameras?.main?.zoom ?? 1);
     this.lastAmbientZoom = zoom;
-    this.ambientRect.setPosition(sw * 0.5, sh * 0.5).setSize(Math.ceil(sw / zoom) + 4, Math.ceil(sh / zoom) + 4);
+    const vw = Math.ceil(sw / zoom) + 16;
+    const vh = Math.ceil(sh / zoom) + 16;
+    if (this.ambientRect?.scene) {
+      this.ambientRect.setPosition(sw * 0.5, sh * 0.5).setSize(vw, vh);
+    }
+    if (this.groundStone?.scene) {
+      this.groundStone.setPosition(sw * 0.5, sh * 0.5).setSize(vw, vh);
+      this.syncGroundPosition();
+    }
+  }
+
+  syncGroundPosition(): void {
+    const cam = this.scene.cameras?.main;
+    if (!cam || !this.groundStone?.scene) return;
+    this.groundStone.tilePositionX = cam.midPoint.x - this.groundStone.width * 0.5;
+    this.groundStone.tilePositionY = cam.midPoint.y - this.groundStone.height * 0.5;
   }
 
   activateCamp(tierIndex: ExpeditionTierIndex): void {
@@ -320,8 +342,10 @@ export class TerrainSystem {
     const cam = this.scene.cameras?.main;
     const view = cam?.worldView;
 
-    if (cam && this.ambientRect && cam.zoom !== this.lastAmbientZoom) {
+    if (cam && (this.ambientRect || this.groundStone) && cam.zoom !== this.lastAmbientZoom) {
       this.syncAmbientRect();
+    } else {
+      this.syncGroundPosition();
     }
 
     // Vertical frustum culling for static scenery props (only when camera scrollY moves > 24px)
@@ -381,11 +405,16 @@ export class TerrainSystem {
       this.scene.scale.off('resize', this.resizeHandler);
       this.resizeHandler = null;
     }
+    if (this.groundFollowHandler && this.scene.cameras?.main) {
+      this.scene.cameras.main.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.groundFollowHandler);
+      this.groundFollowHandler = null;
+    }
     this.objects.forEach((o) => o.destroy());
     this.objects = [];
     this.cullables = [];
     this.camps = [];
     this.campRingGfx = null;
+    this.groundStone = null;
     this.ambientRect = null;
     this.lastCullScrollY = Number.NaN;
     this.lastAmbientZoom = Number.NaN;

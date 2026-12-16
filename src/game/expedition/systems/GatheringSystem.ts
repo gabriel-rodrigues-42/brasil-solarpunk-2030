@@ -66,13 +66,23 @@ export class GatheringSystem {
           .image(n.x, n.y + 20, TEXTURE_KEYS.shadowOval)
           .setScale(isChest ? 1.3 : 1.15, isChest ? 1.0 : 0.9)
           .setDepth(4);
-        const spriteKey = isChest && this.scene.textures.exists(EXP_TEX.iconGearBag) ? EXP_TEX.iconGearBag : EXP_TEX.node;
+        const spriteKey =
+          isChest && this.scene.textures.exists(TEXTURE_KEYS.chestMandato)
+            ? TEXTURE_KEYS.chestMandato
+            : isChest && this.scene.textures.exists(EXP_TEX.iconGearBag)
+              ? EXP_TEX.iconGearBag
+              : EXP_TEX.node;
+        const spriteScale = isChest
+          ? spriteKey === TEXTURE_KEYS.chestMandato
+            ? 0.48
+            : 0.42
+          : 0.54;
         const sprite = this.scene.add
           .image(n.x, n.y, spriteKey)
-          .setScale(isChest ? 0.34 : 0.54)
+          .setScale(spriteScale)
           .setOrigin(0.5, 0.72)
           .setDepth(10 + n.y / 400);
-        if (isChest) sprite.setTint(0xfef08a);
+        if (isChest && spriteKey !== TEXTURE_KEYS.chestMandato) sprite.setTint(0xfef08a);
 
         const initialText = n.name[lang];
         const initialColor = isChest ? '#facc15' : '#fef08a';

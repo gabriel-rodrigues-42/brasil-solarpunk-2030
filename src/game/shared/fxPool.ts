@@ -48,9 +48,23 @@ interface ParticleSpark {
   maxLifeMs: number;
 }
 
+interface DecalFx {
+  obj: Phaser.GameObjects.Arc;
+  lifeMs: number;
+  maxLifeMs: number;
+  baseAlpha: number;
+}
+
+interface DashGhostFx {
+  sprite: Phaser.GameObjects.Image;
+  lifeMs: number;
+  maxLifeMs: number;
+}
+
 /**
- * Mode-agnostic pooled VFX manager (floating damage numbers, rings, slash arcs, beams, sparks).
- * Uses shared Graphics layers to keep WebGL draw calls low and GC allocations near zero.
+ * Mode-agnostic pooled VFX manager (floating damage numbers w/ de-overlapper, rings,
+ * tapered razor slash smears, gauntlet beams, directional spark cones, ground decals,
+ * and pooled dash afterimage ghosts). Frame-rate independent damping for 60/90/120 Hz screens.
  */
 export class SharedFxPool {
   private readonly gfx: Phaser.GameObjects.Graphics;
@@ -61,18 +75,45 @@ export class SharedFxPool {
   private beams: BeamFx[] = [];
   private sparks: ParticleSpark[] = [];
   private sparkPool: Phaser.GameObjects.Arc[] = [];
+  private decals: DecalFx[] = [];
+  private decalPool: Phaser.GameObjects.Arc[] = [];
+  private ghosts: DashGhostFx[] = [];
+  private ghostPool: Phaser.GameObjects.Image[] = [];
 
   constructor(private readonly scene: Phaser.Scene, depth = 72) {
     this.gfx = scene.add.graphics().setDepth(depth);
   }
 
+  /** Spawns floating text with automatic vertical de-overlapping against active neighbors within 48 px. */
   spawnText(x: number, y: number, msg: string, color: string, size = 16, vy = -54, durationMs = 760): void {
     if (this.texts.length > 36) return;
+
+    // De-overlapper: stagger upward by 22 px per active nearby label so pills never stack into garbled text
+    let spawnY = y;
+    for (let pass = 0; pass < 3; pass++) {
+      let shifted = false;
+      for (let i = 0; i < this.texts.length; i++) {
+        const other = this.texts[i].text;
+        if (Math.abs(other.x - x) < 48 && Math.abs(other.y - spawnY) < 20) {
+          spawnY -= 22;
+          shifted = true;
+        }
+      }
+      if (!shifted) break;
+    }
+
     const pooled = this.textPool.pop();
     const text = pooled
-      ? pooled.setPosition(x, y).setColor(color).setFontSize(size).setText(msg).setAlpha(1).setScale(1).setVisible(true)
+      ? pooled
+          .setPosition(x, spawnY)
+          .setColor(color)
+          .setFontSize(size)
+          .setText(msg)
+          .setAlpha(1)
+          .setScale(1)
+          .setVisible(true)
       : this.scene.add
-          .text(x, y, msg, {
+          .text(x, spawnY, msg, {
             fontFamily: 'Lilita One, Fredoka, system-ui, sans-serif',
             fontSize: `${size}px`,
             fontStyle: '900',
@@ -96,8 +137,8 @@ export class SharedFxPool {
     radius: number,
     spread = Math.PI * 0.72,
     color = 0xfde047,
-    width = 10,
-    durationMs = 210,
+    width = 12,
+    durationMs = 220,
   ): void {
     this.slashes.push({ x, y, angle, spread, radius, color, width, lifeMs: durationMs, maxLifeMs: durationMs });
   }
@@ -106,22 +147,86 @@ export class SharedFxPool {
     this.beams.push({ x1, y1, x2, y2, color, width, lifeMs: durationMs, maxLifeMs: durationMs });
   }
 
-  spawnSparks(x: number, y: number, color: number, count = 8, speed = 150): void {
-    if (this.sparks.length > 70) return;
+  /**
+   * Spawns sparks; when `dirAngle` is provided, biases emission into a punchy forward cone (±halfConeRad)
+   * so strikes spray visibly *through* struck targets.
+   */
+  spawnSparks(
+    x: number,
+    y: number,
+    color: number,
+    count = 8,
+    speed = 150,
+    dirAngle?: number,
+    halfConeRad = 0.72,
+  ): void {
+    if (this.sparks.length > 76) return;
     for (let i = 0; i < count; i++) {
-      const ang = randFloat(0, Math.PI * 2);
-      const spd = randFloat(speed * 0.4, speed);
+      const ang =
+        dirAngle !== undefined
+          ? dirAngle + randFloat(-halfConeRad, halfConeRad)
+          : randFloat(0, Math.PI * 2);
+      const spd = randFloat(speed * 0.45, speed);
       const r = randFloat(2.5, 5.5);
       const pooled = this.sparkPool.pop();
       const obj = pooled
         ? pooled.setPosition(x, y).setRadius(r).setFillStyle(color, 1).setAlpha(1).setVisible(true)
         : this.scene.add.circle(x, y, r, color).setDepth(74);
-      const dur = randInt(240, 440);
+      const dur = randInt(230, 420);
       this.sparks.push({ obj, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, lifeMs: dur, maxLifeMs: dur });
     }
   }
 
+  /** Leaves a brief ground impact/bloom decal under slams and heavy explosions. */
+  spawnDecal(x: number, y: number, radius: number, color: number, durationMs = 1700, alpha = 0.24): void {
+    if (this.decals.length > 18) return;
+    const pooled = this.decalPool.pop();
+    const obj = pooled
+      ? pooled.setPosition(x, y).setRadius(radius).setFillStyle(color, alpha).setAlpha(alpha).setScale(1, 0.72).setVisible(true)
+      : this.scene.add.circle(x, y, radius, color, alpha).setScale(1, 0.72).setDepth(4.5);
+    this.decals.push({ obj, lifeMs: durationMs, maxLifeMs: durationMs, baseAlpha: alpha });
+  }
+
+  /** Spawns a pooled translucent dash afterimage ghost matching Act II dash juice. */
+  spawnDashGhost(
+    x: number,
+    y: number,
+    texture: string,
+    frame: number | string,
+    scaleX: number,
+    scaleY: number,
+    flipX: boolean,
+    tint: number,
+    depth: number,
+  ): void {
+    if (this.ghosts.length > 16) return;
+    const pooled = this.ghostPool.pop();
+    const sprite = pooled
+      ? pooled
+          .setTexture(texture, frame)
+          .setPosition(x, y)
+          .setScale(scaleX, scaleY)
+          .setFlipX(flipX)
+          .setTint(tint)
+          .setAlpha(0.52)
+          .setDepth(depth)
+          .setVisible(true)
+      : this.scene.add
+          .image(x, y, texture, frame)
+          .setOrigin(0.5, 0.72)
+          .setScale(scaleX, scaleY)
+          .setFlipX(flipX)
+          .setTint(tint)
+          .setAlpha(0.52)
+          .setDepth(depth);
+    this.ghosts.push({ sprite, lifeMs: 210, maxLifeMs: 210 });
+  }
+
   update(dtSec: number, dtMs: number): void {
+    // Frame-rate independent damping (identical feel at 60/90/120 Hz!)
+    const textDrag = Math.exp(-3.7 * dtSec);
+    const sparkDrag = Math.exp(-5.0 * dtSec);
+
     for (let i = this.texts.length - 1; i >= 0; i--) {
       const f = this.texts[i];
       f.lifeMs -= dtMs;
@@ -131,7 +236,7 @@ export class SharedFxPool {
         this.texts.splice(i, 1);
       } else {
         f.text.y += f.vy * dtSec;
-        f.vy *= 0.94;
+        f.vy *= textDrag;
         f.text.setAlpha(Math.min(1, (f.lifeMs / f.maxLifeMs) * 1.4));
       }
     }
@@ -146,9 +251,33 @@ export class SharedFxPool {
       } else {
         s.obj.x += s.vx * dtSec;
         s.obj.y += s.vy * dtSec;
-        s.vx *= 0.92;
-        s.vy *= 0.92;
+        s.vx *= sparkDrag;
+        s.vy *= sparkDrag;
         s.obj.setAlpha(s.lifeMs / s.maxLifeMs);
+      }
+    }
+
+    for (let i = this.decals.length - 1; i >= 0; i--) {
+      const d = this.decals[i];
+      d.lifeMs -= dtMs;
+      if (d.lifeMs <= 0) {
+        d.obj.setVisible(false);
+        this.decalPool.push(d.obj);
+        this.decals.splice(i, 1);
+      } else {
+        d.obj.setAlpha(d.baseAlpha * Math.min(1, (d.lifeMs / d.maxLifeMs) * 1.6));
+      }
+    }
+
+    for (let i = this.ghosts.length - 1; i >= 0; i--) {
+      const g = this.ghosts[i];
+      g.lifeMs -= dtMs;
+      if (g.lifeMs <= 0) {
+        g.sprite.setVisible(false);
+        this.ghostPool.push(g.sprite);
+        this.ghosts.splice(i, 1);
+      } else {
+        g.sprite.setAlpha((g.lifeMs / g.maxLifeMs) * 0.52);
       }
     }
 
@@ -172,6 +301,7 @@ export class SharedFxPool {
       this.gfx.strokeCircle(r.x, r.y, rad);
     }
 
+    // Tapered razor crescent slash smears (filled polygon crescent + bright leading edge!)
     for (let i = this.slashes.length - 1; i >= 0; i--) {
       const s = this.slashes[i];
       s.lifeMs -= dtMs;
@@ -180,19 +310,39 @@ export class SharedFxPool {
         continue;
       }
       const p = 1 - s.lifeMs / s.maxLifeMs;
-      const alpha = (1 - p) * 0.95;
-      const startA = s.angle - s.spread / 2;
-      const endA = s.angle + s.spread / 2;
-      const rad = s.radius * (0.85 + p * 0.25);
+      const alpha = (1 - p) * 0.92;
+      const sweepOffset = (p - 0.35) * 0.28;
+      const startA = s.angle - s.spread * 0.5 + sweepOffset;
+      const endA = s.angle + s.spread * 0.5 + sweepOffset;
+      const outerR = s.radius * (0.86 + p * 0.22);
+      const maxThick = s.width * (1.35 - p * 0.6);
+      const steps = 12;
 
-      this.gfx.lineStyle(s.width * (1 - p * 0.45), s.color, alpha);
+      // Outer colored crescent smear polygon (tapers cleanly to razor tips at both ends)
+      this.gfx.fillStyle(s.color, alpha * 0.65);
       this.gfx.beginPath();
-      this.gfx.arc(s.x, s.y, rad, startA, endA, false);
-      this.gfx.strokePath();
+      for (let k = 0; k <= steps; k++) {
+        const u = k / steps;
+        const a = startA + (endA - startA) * u;
+        const px = s.x + Math.cos(a) * outerR;
+        const py = s.y + Math.sin(a) * outerR;
+        if (k === 0) this.gfx.moveTo(px, py);
+        else this.gfx.lineTo(px, py);
+      }
+      for (let k = steps; k >= 0; k--) {
+        const u = k / steps;
+        const a = startA + (endA - startA) * u;
+        const taper = Math.sin(u * Math.PI);
+        const innerR = Math.max(8, outerR - maxThick * (0.2 + 0.95 * taper));
+        this.gfx.lineTo(s.x + Math.cos(a) * innerR, s.y + Math.sin(a) * innerR);
+      }
+      this.gfx.closePath();
+      this.gfx.fillPath();
 
-      this.gfx.lineStyle(s.width * 0.4 * (1 - p * 0.45), 0xffffff, alpha);
+      // White-hot leading razor core
+      this.gfx.lineStyle(Math.max(2, maxThick * 0.26), 0xffffff, alpha);
       this.gfx.beginPath();
-      this.gfx.arc(s.x, s.y, rad + 3, startA + 0.12, endA - 0.12, false);
+      this.gfx.arc(s.x, s.y, outerR - 1.5, startA + 0.08, endA - 0.08, false);
       this.gfx.strokePath();
     }
 
@@ -204,10 +354,15 @@ export class SharedFxPool {
         continue;
       }
       const alpha = b.lifeMs / b.maxLifeMs;
-      this.gfx.lineStyle(b.width * alpha, b.color, alpha * 0.65);
+      this.gfx.lineStyle(b.width * 1.25 * alpha, b.color, alpha * 0.42);
       this.gfx.lineBetween(b.x1, b.y1, b.x2, b.y2);
-      this.gfx.lineStyle(b.width * 0.42 * alpha, 0xffffff, alpha);
+      this.gfx.lineStyle(b.width * 0.72 * alpha, b.color, alpha * 0.8);
       this.gfx.lineBetween(b.x1, b.y1, b.x2, b.y2);
+      this.gfx.lineStyle(b.width * 0.34 * alpha, 0xffffff, alpha);
+      this.gfx.lineBetween(b.x1, b.y1, b.x2, b.y2);
+      // Muzzle flash bloom at gauntlet origin
+      this.gfx.fillStyle(0xffffff, alpha * 0.85);
+      this.gfx.fillCircle(b.x1, b.y1, b.width * 0.55 * alpha);
     }
   }
 
@@ -222,6 +377,16 @@ export class SharedFxPool {
       this.sparkPool.push(s.obj);
     });
     this.sparks = [];
+    this.decals.forEach((d) => {
+      d.obj.setVisible(false);
+      this.decalPool.push(d.obj);
+    });
+    this.decals = [];
+    this.ghosts.forEach((g) => {
+      g.sprite.setVisible(false);
+      this.ghostPool.push(g.sprite);
+    });
+    this.ghosts = [];
     this.rings = [];
     this.slashes = [];
     this.beams = [];
@@ -234,6 +399,10 @@ export class SharedFxPool {
     this.textPool = [];
     this.sparkPool.forEach((s) => s.destroy());
     this.sparkPool = [];
+    this.decalPool.forEach((d) => d.destroy());
+    this.decalPool = [];
+    this.ghostPool.forEach((g) => g.destroy());
+    this.ghostPool = [];
     this.gfx.destroy();
   }
 }

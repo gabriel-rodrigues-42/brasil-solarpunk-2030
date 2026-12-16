@@ -20,6 +20,7 @@ import {
   getPreviousDayKey,
 } from '../src/data/dailyChallenge';
 import { generateDailyNickname, sanitizeNicknameSeed } from '../src/data/dailyNickname';
+import { VALID_MAP_ID_SET } from '../src/data/mapIds';
 
 interface D1Result<T> {
   results: T[];
@@ -43,7 +44,7 @@ const KEY_RE = /^[a-f0-9]{32}$/;
 const MAX_BODY = 32 * 1024;
 const MAX_DAILY_BODY = 4 * 1024;
 const MAX_WORLD_BODY = 2 * 1024;
-const VALID_MAPS = new Set(['goiania', 'river', 'fire', 'congress']);
+const VALID_MAPS = VALID_MAP_ID_SET;
 const VALID_RARITIES = new Set(['common', 'rare', 'epic', 'solar']);
 const VALID_COSMETICS = new Set(['default', 'ipe_cape', 'cerrado_visor', 'solar_aura', 'mandato_dourado']);
 const WORLD_PRESENCE_WINDOW_MS = 24 * 60 * 60 * 1000;

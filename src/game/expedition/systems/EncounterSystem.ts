@@ -5,6 +5,8 @@ import type { MapDef } from '../../../data/maps';
 import type { Lang } from '../../../i18n/translations';
 import { TEXTURE_KEYS } from '../../assetManifest';
 import { skinAnimKey } from '../../arena/mapArt';
+import { segmentHitsCollider } from '../../shared/physics/CharacterMotor';
+import { soundEngine } from '../../../services/audio';
 import type { ExpeditionTierIndex } from '../types';
 import type { WorldCollider } from './TerrainSystem';
 
@@ -47,23 +49,31 @@ export interface ExpeditionEnemy {
   nameText: Phaser.GameObjects.Text;
   x: number;
   y: number;
+  spawnX: number;
+  spawnY: number;
   baseScale: number;
   radius: number;
   hp: number;
   maxHp: number;
   speed: number;
+  baseSpeed: number;
   damage: number;
   attackCdMs: number;
   stunMs: number;
   exposedMs: number;
   shieldedMs: number;
   flashMs: number;
+  hitSquashMs: number;
+  strikePoseMs: number;
+  chargeMs: number;
+  chargeVx: number;
+  chargeVy: number;
   vxKnock: number;
   vyKnock: number;
   patternIdx: number;
   activeTelegraph: ActiveTelegraph | null;
   baseTint: number | null;
-  lastTint: number | 'none';
+  lastTint: number | 'flash' | 'none';
   lastHpRatio: number;
 }
 
@@ -80,7 +90,14 @@ export interface EnemyProjectile {
 }
 
 export interface EncounterCallbacks {
-  onPlayerHit: (damage: number, sourcePt: string, sourceEn: string, dazzleMs?: number) => void;
+  onPlayerHit: (
+    damage: number,
+    sourcePt: string,
+    sourceEn: string,
+    dazzleMs?: number,
+    fromX?: number,
+    fromY?: number,
+  ) => void;
   onPlayerOle: () => void;
   onEnemyDied: (enemy: ExpeditionEnemy) => void;
   onBossPhase2?: (enemy: ExpeditionEnemy) => void;
@@ -278,17 +295,25 @@ export class EncounterSystem {
       nameText,
       x: opts.x,
       y: opts.y,
+      spawnX: opts.x,
+      spawnY: opts.y,
       baseScale: opts.scale,
       radius: opts.radius,
       hp: opts.hp,
       maxHp: opts.hp,
       speed: opts.speed,
+      baseSpeed: opts.speed,
       damage: opts.damage,
       attackCdMs: 900 + (this.nextId % 4) * 350,
       stunMs: 0,
       exposedMs: 0,
       shieldedMs: 0,
       flashMs: 0,
+      hitSquashMs: 0,
+      strikePoseMs: 0,
+      chargeMs: 0,
+      chargeVx: 0,
+      chargeVy: 0,
       vxKnock: 0,
       vyKnock: 0,
       patternIdx: 0,
@@ -344,7 +369,10 @@ export class EncounterSystem {
 
     const finalDmg = Math.max(1, Math.round(dmg));
     e.hp = Math.max(0, e.hp - finalDmg);
-    e.flashMs = 110;
+    e.flashMs = 95;
+    e.hitSquashMs = 140;
+    // Immediate impact squash so every hit visibly dents the target (matching Act II feel)
+    e.sprite.setScale(e.baseScale * 1.18, e.baseScale * 0.84);
 
     if (opts.exposeMs) e.exposedMs = Math.max(e.exposedMs, opts.exposeMs);
     if (opts.stunMs && !e.isLieutenant) {
@@ -382,6 +410,57 @@ export class EncounterSystem {
       callbacks.onEnemyDied(e);
     }
     return finalDmg;
+  }
+
+  /** Fair failure rule: retrying after death resets living Lieutenants and Elites to full HP & spawn positions. */
+  resetLivingBossesAndElitesForRetry(fromTier: ExpeditionTierIndex): void {
+    // Clear active telegraphs and in-flight enemy projectiles so the player never respawns into stale damage
+    this.telegraphs = [];
+    this.telegraphGfx?.clear();
+    for (const p of this.projectiles) p.sprite.destroy();
+    this.projectiles = [];
+
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue;
+      if (e.activeTelegraph) {
+        e.activeTelegraph.detonated = true;
+        e.activeTelegraph = null;
+      }
+      if (e.tierIndex >= fromTier && (e.isLieutenant || e.isElite)) {
+        e.hp = e.maxHp;
+        e.phase2 = false;
+        e.speed = e.baseSpeed;
+        e.stunMs = 0;
+        e.exposedMs = 0;
+        e.shieldedMs = 0;
+        e.flashMs = 0;
+        e.hitSquashMs = 0;
+        e.strikePoseMs = 0;
+        e.chargeMs = 0;
+        e.chargeVx = 0;
+        e.chargeVy = 0;
+        e.vxKnock = 0;
+        e.vyKnock = 0;
+        e.attackCdMs = 1200;
+        e.patternIdx = 0;
+        e.x = e.spawnX;
+        e.y = e.spawnY;
+        e.lastTint = 'none';
+        e.sprite.clearTint();
+        if (e.baseTint !== null) {
+          e.sprite.setTint(e.baseTint);
+          e.lastTint = e.baseTint;
+        }
+        e.sprite.setPosition(e.x, e.y).setScale(e.baseScale).setRotation(0);
+        e.shadow.setPosition(e.x, e.y + (e.isLieutenant ? 34 : 22));
+        const barW = e.isLieutenant ? 96 : 68;
+        const barY = e.y - (e.isLieutenant ? 118 : 96);
+        e.hpBg.setPosition(e.x, barY);
+        e.hpFill.setPosition(e.x - barW / 2, barY).setSize(barW, 5);
+        e.lastHpRatio = 1;
+        e.nameText.setPosition(e.x, barY - 14);
+      }
+    }
   }
 
   /** Checks if a player Dash occurred inside an active telegraph right before detonation -> OLÉ! */
@@ -449,10 +528,12 @@ export class EncounterSystem {
       if (e.stunMs > 0) e.stunMs = Math.max(0, e.stunMs - dtMs);
       if (e.exposedMs > 0) e.exposedMs = Math.max(0, e.exposedMs - dtMs);
       if (e.shieldedMs > 0) e.shieldedMs = Math.max(0, e.shieldedMs - dtMs);
-      let desiredTint: number | 'none';
+      if (e.hitSquashMs > 0) e.hitSquashMs = Math.max(0, e.hitSquashMs - dtMs);
+      if (e.strikePoseMs > 0) e.strikePoseMs = Math.max(0, e.strikePoseMs - dtMs);
+      let desiredTint: number | 'flash' | 'none';
       if (e.flashMs > 0) {
         e.flashMs -= dtMs;
-        desiredTint = 0xffffff;
+        desiredTint = 'flash';
       } else if (e.stunMs > 0) {
         desiredTint = 0xfde047;
       } else if (e.exposedMs > 0) {
@@ -466,12 +547,32 @@ export class EncounterSystem {
       }
       if (desiredTint !== e.lastTint) {
         e.lastTint = desiredTint;
-        if (desiredTint === 'none') e.sprite.clearTint();
-        else e.sprite.setTint(desiredTint);
+        e.sprite.clearTint();
+        if (desiredTint === 'flash') e.sprite.setTintFill(0xffffff);
+        else if (desiredTint !== 'none') e.sprite.setTint(desiredTint);
       }
 
       const prevX = e.x;
       const prevY = e.y;
+
+      // Apply swept charge (disinfo bot lunge stops cleanly at cover instead of 1-frame teleporting!)
+      if (e.chargeMs > 0) {
+        e.chargeMs = Math.max(0, e.chargeMs - dtMs);
+        const nextX = e.x + e.chargeVx * dtSec;
+        const nextY = e.y + e.chargeVy * dtSec;
+        const wallHit = segmentHitsCollider(e.x, e.y, nextX, nextY, colliders, e.radius * 0.85, false);
+        if (wallHit) {
+          e.x = wallHit.hitX - Math.sign(e.chargeVx || 1) * 2;
+          e.y = wallHit.hitY - Math.sign(e.chargeVy || 1) * 2;
+          e.chargeMs = 0;
+          e.chargeVx = 0;
+          e.chargeVy = 0;
+          callbacks.onTelegraphBurst(e.x, e.y, 34, 0xfde047);
+        } else {
+          e.x = nextX;
+          e.y = nextY;
+        }
+      }
 
       // Apply knockback decay
       e.x += e.vxKnock * dtSec;
@@ -543,18 +644,37 @@ export class EncounterSystem {
       e.x = Phaser.Math.Clamp(e.x, 114, exp.worldWidth - 114);
       e.y = Phaser.Math.Clamp(e.y, tierDef.yMin + 24, tierDef.yMax - 24);
 
-      // Anti-sliding animation juice: attack windup pose OR lively rhythmic stride hop + waddle!
+      // Anti-sliding animation juice: true Anticipation -> Strike on impact -> Stride recovery!
       const movedDist = Math.hypot(e.x - prevX, e.y - prevY);
       const tNow = this.scene.time.now * 0.001;
+      const is2FrameAttackSheet = e.sprite.texture.frameTotal === 3; // Phaser adds __BASE, so 2 frames = frameTotal 3
+      let drawX = e.x;
+      let drawY = e.y;
       if (e.activeTelegraph) {
-        // Show frame 1 attack windup pose & anticipation squash
+        // Anticipation coil: stay on neutral frame 0 (never freeze post-impact Frame 1 during windup!)
         if (!e.sprite.anims.isPaused) {
           e.sprite.anims.pause();
-          if (e.sprite.texture.frameTotal > 2) e.sprite.setFrame(1);
+          e.sprite.setFrame(0);
         }
         const charge = Math.min(1, e.activeTelegraph.elapsedMs / Math.max(1, e.activeTelegraph.durationMs));
-        e.sprite.setScale(e.baseScale * (1 + charge * 0.14), e.baseScale * (1 - charge * 0.1));
+        const pullBack = charge * 7;
+        drawX = e.x - Math.cos(e.activeTelegraph.angle) * pullBack;
+        drawY = e.y - Math.sin(e.activeTelegraph.angle) * pullBack;
+        if (e.hitSquashMs > 0) {
+          e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 + charge * 0.14), 0.25);
+          e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 - charge * 0.12), 0.25);
+        } else {
+          e.sprite.setScale(e.baseScale * (1 + charge * 0.14), e.baseScale * (1 - charge * 0.12));
+        }
         e.sprite.setRotation(Math.sin(tNow * 28) * 0.04 * charge);
+        e.sprite.setPosition(drawX, drawY);
+      } else if (e.strikePoseMs > 0) {
+        // Follow-through strike pose right on detonation!
+        if (!e.sprite.anims.isPaused) e.sprite.anims.pause();
+        if (is2FrameAttackSheet) e.sprite.setFrame(1);
+        e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * 1.14, 0.35);
+        e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * 0.9, 0.35);
+        e.sprite.setPosition(e.x, e.y);
       } else {
         if (e.sprite.anims.isPaused) e.sprite.anims.resume();
         const isMoving = movedDist > 0.25;
@@ -569,7 +689,6 @@ export class EncounterSystem {
       }
 
       // Sync visuals & overhead nameplate cleanly above sprite top (never clipping heads!)
-      if (e.activeTelegraph) e.sprite.setPosition(e.x, e.y);
       e.sprite.setDepth(10 + e.y / 400).setFlipX(dx < 0);
       e.shadow.setPosition(e.x, e.y + (e.isLieutenant ? 34 : 22));
       if (e.eliteAura) {
@@ -605,10 +724,14 @@ export class EncounterSystem {
         const owner = this.enemies.find((e) => e.id === t.attackerId);
         if (owner) {
           owner.activeTelegraph = null;
-          // Lunge/rush movement on detonation for bots/lobbyists
+          owner.strikePoseMs = 190;
+          // Swept charge (180 ms) instead of 1-frame teleport so disinfo bots stop cleanly at cover/walls
           if (t.shape === 'line' && owner.kind === 'disinfo_bot') {
-            owner.x += Math.cos(t.angle) * Math.min(140, t.radius * 0.65);
-            owner.y += Math.sin(t.angle) * Math.min(140, t.radius * 0.65);
+            const chargeDist = Math.min(140, t.radius * 0.65);
+            const chargeDurSec = 0.18;
+            owner.chargeMs = 180;
+            owner.chargeVx = (Math.cos(t.angle) * chargeDist) / chargeDurSec;
+            owner.chargeVy = (Math.sin(t.angle) * chargeDist) / chargeDurSec;
           }
           // Mercenary fires projectile along sniper sightline
           if (t.shape === 'line' && owner.kind === 'mercenary') {
@@ -621,23 +744,38 @@ export class EncounterSystem {
 
         callbacks.onTelegraphBurst(t.x, t.y, t.shape === 'ring' ? t.radius : 76, t.color ?? 0xff2a55);
         if (this.isPointInsideTelegraph(px, py, t)) {
-          if (isDashing) {
-            callbacks.onPlayerOle();
-          } else {
-            callbacks.onPlayerHit(t.damage, t.sourcePt, t.sourceEn, t.dazzleMs);
+          // Solid cover blocks line-of-sight cone/line attacks (ground shockwave rings opt out)
+          const blockedByCover =
+            t.shape !== 'ring' && segmentHitsCollider(t.x, t.y, px, py, colliders, 0, true) !== null;
+          if (!blockedByCover) {
+            if (isDashing) {
+              callbacks.onPlayerOle();
+            } else {
+              callbacks.onPlayerHit(t.damage, t.sourcePt, t.sourceEn, t.dazzleMs, t.x, t.y);
+            }
           }
         }
         this.telegraphs.splice(i, 1);
       }
     }
 
-    // 3. Update enemy projectiles
+    // 3. Update enemy projectiles (blocked cleanly by solid interior cover!)
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.lifeMs -= dtMs;
+      const prevPx = pr.x;
+      const prevPy = pr.y;
       pr.x += pr.vx * dtSec;
       pr.y += pr.vy * dtSec;
       pr.sprite.setPosition(pr.x, pr.y);
+
+      const coverHit = segmentHitsCollider(prevPx, prevPy, pr.x, pr.y, colliders, 5, true);
+      if (coverHit) {
+        callbacks.onTelegraphBurst(coverHit.hitX, coverHit.hitY, 22, 0x94a3b8);
+        pr.sprite.destroy();
+        this.projectiles.splice(i, 1);
+        continue;
+      }
 
       const d = Math.hypot(px - pr.x, py - pr.y);
       if (d <= 26) {
@@ -646,7 +784,7 @@ export class EncounterSystem {
         if (isDashing) {
           callbacks.onPlayerOle();
         } else {
-          callbacks.onPlayerHit(pr.damage, pr.sourcePt, pr.sourceEn);
+          callbacks.onPlayerHit(pr.damage, pr.sourcePt, pr.sourceEn, undefined, prevPx, prevPy);
         }
         continue;
       }
@@ -716,6 +854,7 @@ export class EncounterSystem {
     }
 
     if (e.isLieutenant) {
+      soundEngine.playTelegraphWarn();
       const cdMult = (e.phase2 ? 0.78 : 1) * hMult;
       e.patternIdx = (e.patternIdx + 1) % 3;
       if (e.patternIdx === 0) {

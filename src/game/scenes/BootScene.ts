@@ -3,6 +3,7 @@ import { generateProceduralTextures, TEXTURE_KEYS } from '../assetManifest';
 import { getMap, type MapArtFile } from '../../data/maps';
 import { registerLoadedBaseAnimations, registerSkinAnimations } from '../arena/mapArt';
 import { assetUrl } from '../../services/assetUrl';
+import { mapTextureBudget } from '../shared/textureBudget';
 import type { GameMode } from '../expedition/types';
 
 export function enqueueMapArt(loader: Phaser.Loader.LoaderPlugin, files: readonly MapArtFile[]) {
@@ -32,23 +33,7 @@ export class BootScene extends Phaser.Scene {
       frameWidth: 256,
       frameHeight: 256,
     });
-    // Crisp 4-frame animated walk cycles for all 4 core mobs (shared seamlessly across Act I & Act II!)
-    this.load.spritesheet(TEXTURE_KEYS.enemyLobbyistWalk, assetUrl('/assets/sprites/enemy_lobbyist_walk_4f.webp'), {
-      frameWidth: 256,
-      frameHeight: 256,
-    });
-    this.load.spritesheet(TEXTURE_KEYS.enemyMercenaryWalk, assetUrl('/assets/sprites/enemy_mercenary_walk_4f.webp'), {
-      frameWidth: 256,
-      frameHeight: 256,
-    });
-    this.load.spritesheet(TEXTURE_KEYS.enemyInfluencerWalk, assetUrl('/assets/sprites/enemy_influencer_walk_4f.webp'), {
-      frameWidth: 256,
-      frameHeight: 256,
-    });
-    this.load.spritesheet(TEXTURE_KEYS.enemyEnforcerWalk, assetUrl('/assets/sprites/enemy_enforcer_walk_4f.webp'), {
-      frameWidth: 256,
-      frameHeight: 256,
-    });
+    // Map 1 4-frame enemy walk sheets moved into MAP1_CORE_ART / MAP1_DEFERRED_ART so Maps 2–8 pay 0 bytes on boot!
     this.load.image(TEXTURE_KEYS.chestMandato, assetUrl('/assets/icons/chest_mandato.webp'));
 
     // Load ONLY the selected map's frame-1 essential art when booting into Arena.
@@ -57,6 +42,7 @@ export class BootScene extends Phaser.Scene {
     if (initialMode !== 'expedition') {
       const initialMapId = this.registry.get('initialMapId') as string | undefined;
       const map = getMap(initialMapId);
+      mapTextureBudget.trackKeys(map.id, map.art.map((f) => f.key));
       enqueueMapArt(this.load, map.art);
     }
   }

@@ -67,11 +67,27 @@ export class LootSystem {
     return this.scene.add.container(x, y, [bg, icon, label]).setDepth(84);
   }
 
+  private resolveDeoverlappedPillY(x: number, baseY: number): number {
+    let py = baseY;
+    for (let pass = 0; pass < 4; pass++) {
+      let shifted = false;
+      for (const existing of this.pillars) {
+        if (Math.abs(existing.pill.x - x) < 96 && Math.abs(existing.pill.y - py) < 26) {
+          py -= 28;
+          shifted = true;
+        }
+      }
+      if (!shifted) break;
+    }
+    return py;
+  }
+
   spawnGearPillar(x: number, y: number, gearId: string, lang: Lang): void {
     const def = GEAR_BY_ID[gearId];
     if (!def) return;
     const meta = RARITY_META[def.rarity];
-    const pill = this.createPill(x, y - 56, def.name[lang], meta.color, meta.hex, EXP_TEX.iconGearBag);
+    const pillY = this.resolveDeoverlappedPillY(x, y - 56);
+    const pill = this.createPill(x, pillY, def.name[lang], meta.color, meta.hex, EXP_TEX.iconGearBag);
 
     this.pillars.push({
       id: this.nextId++,
@@ -91,7 +107,8 @@ export class LootSystem {
     const rarity: GearRarity = shards >= 10 ? 'rare' : 'common';
     const meta = RARITY_META[rarity];
     const text = `+${shards} ${lang === 'pt' ? 'Frag.' : 'Shards'}`;
-    const pill = this.createPill(x, y - 44, text, meta.color, meta.hex, EXP_TEX.iconShard);
+    const pillY = this.resolveDeoverlappedPillY(x, y - 44);
+    const pill = this.createPill(x, pillY, text, meta.color, meta.hex, EXP_TEX.iconShard);
 
     this.pillars.push({
       id: this.nextId++,

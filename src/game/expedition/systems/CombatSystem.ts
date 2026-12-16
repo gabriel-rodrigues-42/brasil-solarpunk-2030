@@ -66,8 +66,17 @@ export class CombatSystem {
     return { dmg: isCrit ? Math.round(base * 1.65) : Math.round(base), isCrit };
   }
 
+  tickCooldowns(dtMs: number): void {
+    for (const id of SKILL_ORDER) {
+      if (this.skillCds[id] > 0) this.skillCds[id] = Math.max(0, this.skillCds[id] - dtMs);
+    }
+    if (this.basicCdMs > 0) {
+      this.basicCdMs = Math.max(0, this.basicCdMs - dtMs);
+    }
+  }
+
   updateAutoBasic(
-    dtMs: number,
+    _dtMs: number,
     activeTier: ExpeditionTierIndex,
     px: number,
     py: number,
@@ -77,11 +86,7 @@ export class CombatSystem {
     callbacks: EncounterCallbacks,
     onCastPose: (flipLeft: boolean) => void,
   ): void {
-    for (const id of SKILL_ORDER) {
-      if (this.skillCds[id] > 0) this.skillCds[id] = Math.max(0, this.skillCds[id] - dtMs);
-    }
     if (this.basicCdMs > 0) {
-      this.basicCdMs -= dtMs;
       return;
     }
 
@@ -92,8 +97,11 @@ export class CombatSystem {
     this.basicCdMs = Math.round(520 * hasteMult);
 
     const ang = Math.atan2(target.y - py, target.x - px);
-    onCastPose(target.x < px);
-    fx.spawnSlashArc(px, py, ang, 102, Math.PI * 0.56, 0x34d399, 8, 175);
+    const flipLeft = target.x < px;
+    const gx = px + (flipLeft ? -18 : 18);
+    const gy = py - 24;
+    onCastPose(flipLeft);
+    fx.spawnSlashArc(gx, gy, ang, 96, Math.PI * 0.56, 0x34d399, 10, 175);
     soundEngine.playShot();
 
     // Hit all enemies inside a compact front cleave
@@ -123,7 +131,7 @@ export class CombatSystem {
           isCrit ? '#fde047' : '#ffffff',
           isCrit ? 21 : 15,
         );
-        fx.spawnSparks(e.x, e.y - 8, isCrit ? 0xfde047 : 0x34d399, isCrit ? 7 : 4, 130);
+        fx.spawnSparks(e.x, e.y - 12, isCrit ? 0xfde047 : 0x34d399, isCrit ? 7 : 4, 140, ang);
       }
     }
   }
@@ -161,6 +169,8 @@ export class CombatSystem {
       ang = nearest ? Math.atan2(nearest.y - py, nearest.x - px) : Math.atan2(aimY, aimX);
     }
     const flipLeft = Math.cos(ang) < 0;
+    const gauntletX = px + (flipLeft ? -20 : 20);
+    const gauntletY = py - 34;
 
     if (skillId === 'solar_arc') {
       const hasSolarCleave = Boolean(blessings?.has('solar_cleave'));
@@ -168,7 +178,7 @@ export class CombatSystem {
       const arcHitRadius = hasSolarCleave ? 226 : 168;
       const arcDmgMult = hasSolarCleave ? 2.34 : 1.95;
 
-      fx.spawnSlashArc(px, py, ang, arcVfxRadius, Math.PI * 0.92, 0xfacc15, 16, 260);
+      fx.spawnSlashArc(gauntletX, gauntletY + 8, ang, arcVfxRadius, Math.PI * 0.92, 0xfacc15, 18, 250);
       fx.spawnRing(px, py, hasSolarCleave ? 190 : 140, 0xfde047, 220);
       soundEngine.playExplosion();
       haptics.trigger('crit');
@@ -195,7 +205,7 @@ export class CombatSystem {
         if (dealt > 0) {
           hits += 1;
           fx.spawnText(e.x, e.y - 40, isCrit ? `${dealt}!` : `${dealt}`, '#fde047', isCrit ? 24 : 19);
-          fx.spawnSparks(e.x, e.y - 10, 0xfacc15, 9, 175);
+          fx.spawnSparks(e.x, e.y - 12, 0xfacc15, 9, 185, ang);
         }
       }
       onSkillFeedback({ hitStopMs: hits > 0 ? 42 : 0, shake: hits > 0 ? 0.006 : 0, flipLeft });
@@ -208,10 +218,10 @@ export class CombatSystem {
       const lanceCritBonus = hasPrismCrit ? 35 : 10;
 
       const len = 340;
-      const ex = px + Math.cos(ang) * len;
-      const ey = py + Math.sin(ang) * len;
-      fx.spawnBeam(px, py - 8, ex, ey - 8, 0x38bdf8, 22, 310);
-      soundEngine.playRicochet();
+      const ex = gauntletX + Math.cos(ang) * len;
+      const ey = gauntletY + Math.sin(ang) * len;
+      fx.spawnBeam(gauntletX, gauntletY, ex, ey, 0x38bdf8, 22, 300);
+      soundEngine.playLanceBeam();
       haptics.trigger('dash');
 
       let hits = 0;
@@ -241,7 +251,7 @@ export class CombatSystem {
           hits += 1;
           fx.spawnText(e.x, e.y - 44, `${dealt}${isCrit ? '!' : ''}`, '#38bdf8', isCrit ? 24 : 19);
           fx.spawnText(e.x, e.y - 64, 'EXPOSED +30%', '#bae6fd', 12, -32, 850);
-          fx.spawnSparks(e.x, e.y - 10, 0x38bdf8, 10, 185);
+          fx.spawnSparks(e.x, e.y - 12, 0x38bdf8, 10, 195, ang);
         }
       }
       onSkillFeedback({ hitStopMs: hits > 0 ? 36 : 0, shake: hits > 0 ? 0.005 : 0, flipLeft });
@@ -252,10 +262,11 @@ export class CombatSystem {
     const hasCivicFlask = Boolean(blessings?.has('civic_flask'));
     const slamRadius = hasCivicFlask ? 230 : 185;
 
+    fx.spawnDecal(px, py + 8, slamRadius * 0.62, 0x10b981, 1800, 0.22);
     fx.spawnRing(px, py, slamRadius, 0x34d399, 360);
     fx.spawnRing(px, py, hasCivicFlask ? 155 : 125, 0xfacc15, 260);
     fx.spawnSparks(px, py, 0xfde047, 14, 210);
-    soundEngine.playLawPassed();
+    soundEngine.playCivicSlam();
     haptics.trigger('law');
 
     let hits = 0;

@@ -18,6 +18,7 @@ import {
 import type { UiSize } from './uiScale';
 
 const STORAGE_KEY = 'brasil_solarpunk_profile_v2';
+export const PROFILE_SCHEMA_VERSION = 3;
 
 
 export interface RealDeedEntry {
@@ -28,6 +29,8 @@ export interface RealDeedEntry {
 }
 
 export interface PlayerProfile {
+  /** Schema version for forward/backward safe migrations (v1/v2 -> v3). */
+  schemaVersion?: number;
   lang: Lang;
   muted: boolean;
   /** Music volume 0–100 (default 100 = existing level). */
@@ -102,6 +105,7 @@ const DEFAULT_META_LEVELS: Record<MetaUpgradeId, number> = {
 };
 
 const DEFAULT_PROFILE: PlayerProfile = {
+  schemaVersion: PROFILE_SCHEMA_VERSION,
   lang: 'pt',
   muted: false,
   musicVolume: 100,
@@ -244,82 +248,92 @@ function sanitizeMapCrowns(raw: unknown): Partial<Record<MapId, number>> {
   return out;
 }
 
+/**
+ * Pure, unit-testable profile sanitizer & schema migrator (handles v1/v2 -> v3 seamlessly).
+ */
+export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] = []): PlayerProfile {
+  if (!rawObj || typeof rawObj !== 'object') return freshProfile();
+  const parsed = rawObj as Partial<PlayerProfile>;
+  const clearedMaps = Array.isArray(parsed.clearedMaps) ? parsed.clearedMaps.filter((m) => m in MAPS) : [];
+  const effectiveCleared = extraCleared.length ? [...new Set([...clearedMaps, ...extraCleared])] : clearedMaps;
+  const wonStarterWeapons = Array.isArray(parsed.wonStarterWeapons)
+    ? [...new Set(parsed.wonStarterWeapons.filter(isStarterWeaponId))]
+    : [];
+  // v6.4: maps cleared before medals existed get their "clear" medal (and its bonus) once.
+  const earnedMedals = sanitizeEarnedMedals(parsed.earnedMedals);
+  let backfillBonus = 0;
+  for (const m of clearedMaps) {
+    const id = `clear_${m}`;
+    if (isMedalId(id) && !earnedMedals[id]) {
+      earnedMedals[id] = getTodayKey();
+      backfillBonus += MEDALS_BY_ID[id].gratitudeBonus;
+    }
+  }
+  const ownedGear = sanitizeOwnedGear(parsed.ownedGear);
+  return {
+    ...DEFAULT_PROFILE,
+    ...parsed,
+    schemaVersion: PROFILE_SCHEMA_VERSION,
+    musicVolume:
+      typeof parsed.musicVolume === 'number' && Number.isFinite(parsed.musicVolume)
+        ? Math.max(0, Math.min(100, Math.round(parsed.musicVolume)))
+        : 100,
+    sfxVolume:
+      typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)
+        ? Math.max(0, Math.min(100, Math.round(parsed.sfxVolume)))
+        : 100,
+    hapticsEnabled: parsed.hapticsEnabled ?? true,
+    reduceShake: parsed.reduceShake ?? false,
+    // Compact notifications are the default everywhere now (v5.7), unless the player chose otherwise.
+    compactNotifs: parsed.compactNotifsChosen ? (parsed.compactNotifs ?? true) : true,
+    uiSize: parsed.uiSize ?? 'auto',
+    runsStarted: typeof parsed.runsStarted === 'number' ? parsed.runsStarted : (parsed.bestScore ?? 0) > 0 ? 3 : 0,
+    autoUpgrade: parsed.autoUpgrade ?? false,
+    metaGratitude: (typeof parsed.metaGratitude === 'number' ? parsed.metaGratitude : 0) + backfillBonus,
+    metaLevels: {
+      ...DEFAULT_META_LEVELS,
+      ...(parsed.metaLevels ?? {}),
+    },
+    deedCategoriesByDate: parsed.deedCategoriesByDate ?? {},
+    openedProposalAt: parsed.openedProposalAt ?? {},
+    realGoodDeeds: Array.isArray(parsed.realGoodDeeds) ? parsed.realGoodDeeds : [],
+    readProposalIds: Array.isArray(parsed.readProposalIds) ? parsed.readProposalIds : [],
+    clearedMaps,
+    selectedMap: parsed.selectedMap && parsed.selectedMap in MAPS && isMapUnlocked(parsed.selectedMap, effectiveCleared) ? parsed.selectedMap : 'goiania',
+    selectedStarter: resolveStarterWeapon(parsed.selectedStarter, effectiveCleared),
+    earnedMedals,
+    wonStarterWeapons,
+    selectedPactsByMap: sanitizePactsByMap(parsed.selectedPactsByMap),
+    mapCrowns: sanitizeMapCrowns(parsed.mapCrowns),
+    dailyNicknameSeed:
+      typeof parsed.dailyNicknameSeed === 'number' && Number.isFinite(parsed.dailyNicknameSeed)
+        ? Math.max(0, Math.min(999_999, Math.floor(parsed.dailyNicknameSeed)))
+        : 0,
+    clearedExpeditions: Array.isArray(parsed.clearedExpeditions)
+      ? [...new Set(parsed.clearedExpeditions.filter((m): m is MapId => typeof m === 'string' && m in MAPS))]
+      : [],
+    solarShards:
+      typeof parsed.solarShards === 'number' && Number.isFinite(parsed.solarShards)
+        ? Math.max(0, Math.floor(parsed.solarShards))
+        : 15,
+    ownedGear,
+    equippedGear: sanitizeEquippedGear(parsed.equippedGear, ownedGear),
+    expeditionLevel:
+      typeof parsed.expeditionLevel === 'number' && Number.isFinite(parsed.expeditionLevel)
+        ? Math.max(1, Math.min(50, Math.floor(parsed.expeditionLevel)))
+        : 1,
+    expeditionXp:
+      typeof parsed.expeditionXp === 'number' && Number.isFinite(parsed.expeditionXp)
+        ? Math.max(0, Math.floor(parsed.expeditionXp))
+        : 0,
+  };
+}
+
 export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile {
   try {
     const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('brasil_solarpunk_profile_v1');
     if (!raw) return freshProfile();
-    const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
-    const clearedMaps = Array.isArray(parsed.clearedMaps) ? parsed.clearedMaps.filter((m) => m in MAPS) : [];
-    const effectiveCleared = extraCleared.length ? [...new Set([...clearedMaps, ...extraCleared])] : clearedMaps;
-    const wonStarterWeapons = Array.isArray(parsed.wonStarterWeapons)
-      ? [...new Set(parsed.wonStarterWeapons.filter(isStarterWeaponId))]
-      : [];
-    // v6.4: maps cleared before medals existed get their "clear" medal (and its bonus) once.
-    const earnedMedals = sanitizeEarnedMedals(parsed.earnedMedals);
-    let backfillBonus = 0;
-    for (const m of clearedMaps) {
-      const id = `clear_${m}`;
-      if (isMedalId(id) && !earnedMedals[id]) {
-        earnedMedals[id] = getTodayKey();
-        backfillBonus += MEDALS_BY_ID[id].gratitudeBonus;
-      }
-    }
-    return {
-      ...DEFAULT_PROFILE,
-      ...parsed,
-      musicVolume:
-        typeof parsed.musicVolume === 'number' && Number.isFinite(parsed.musicVolume)
-          ? Math.max(0, Math.min(100, Math.round(parsed.musicVolume)))
-          : 100,
-      sfxVolume:
-        typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)
-          ? Math.max(0, Math.min(100, Math.round(parsed.sfxVolume)))
-          : 100,
-      hapticsEnabled: parsed.hapticsEnabled ?? true,
-      reduceShake: parsed.reduceShake ?? false,
-      // Compact notifications are the default everywhere now (v5.7), unless the player chose otherwise.
-      compactNotifs: parsed.compactNotifsChosen ? (parsed.compactNotifs ?? true) : true,
-      uiSize: parsed.uiSize ?? 'auto',
-      runsStarted: typeof parsed.runsStarted === 'number' ? parsed.runsStarted : (parsed.bestScore ?? 0) > 0 ? 3 : 0,
-      autoUpgrade: parsed.autoUpgrade ?? false,
-      metaGratitude: (typeof parsed.metaGratitude === 'number' ? parsed.metaGratitude : 0) + backfillBonus,
-      metaLevels: {
-        ...DEFAULT_META_LEVELS,
-        ...(parsed.metaLevels ?? {}),
-      },
-      deedCategoriesByDate: parsed.deedCategoriesByDate ?? {},
-      openedProposalAt: parsed.openedProposalAt ?? {},
-      realGoodDeeds: Array.isArray(parsed.realGoodDeeds) ? parsed.realGoodDeeds : [],
-      readProposalIds: Array.isArray(parsed.readProposalIds) ? parsed.readProposalIds : [],
-      clearedMaps,
-      selectedMap: parsed.selectedMap && parsed.selectedMap in MAPS && isMapUnlocked(parsed.selectedMap, effectiveCleared) ? parsed.selectedMap : 'goiania',
-      selectedStarter: resolveStarterWeapon(parsed.selectedStarter, effectiveCleared),
-      earnedMedals,
-      wonStarterWeapons,
-      selectedPactsByMap: sanitizePactsByMap(parsed.selectedPactsByMap),
-      mapCrowns: sanitizeMapCrowns(parsed.mapCrowns),
-      dailyNicknameSeed:
-        typeof parsed.dailyNicknameSeed === 'number' && Number.isFinite(parsed.dailyNicknameSeed)
-          ? Math.max(0, Math.min(999_999, Math.floor(parsed.dailyNicknameSeed)))
-          : 0,
-      clearedExpeditions: Array.isArray(parsed.clearedExpeditions)
-        ? [...new Set(parsed.clearedExpeditions.filter((m): m is MapId => typeof m === 'string' && m in MAPS))]
-        : [],
-      solarShards:
-        typeof parsed.solarShards === 'number' && Number.isFinite(parsed.solarShards)
-          ? Math.max(0, Math.floor(parsed.solarShards))
-          : 15,
-      ownedGear: sanitizeOwnedGear(parsed.ownedGear),
-      equippedGear: sanitizeEquippedGear(parsed.equippedGear, sanitizeOwnedGear(parsed.ownedGear)),
-      expeditionLevel:
-        typeof parsed.expeditionLevel === 'number' && Number.isFinite(parsed.expeditionLevel)
-          ? Math.max(1, Math.min(50, Math.floor(parsed.expeditionLevel)))
-          : 1,
-      expeditionXp:
-        typeof parsed.expeditionXp === 'number' && Number.isFinite(parsed.expeditionXp)
-          ? Math.max(0, Math.floor(parsed.expeditionXp))
-          : 0,
-    };
+    return migrateProfile(JSON.parse(raw), extraCleared);
   } catch {
     return freshProfile();
   }

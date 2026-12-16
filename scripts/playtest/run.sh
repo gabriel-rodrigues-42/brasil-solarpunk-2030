@@ -6,6 +6,8 @@ mode=${1:-kite}; max=${2:-480}; out=${3:-playtest-out}
 port=$((9400 + RANDOM % 500)); prof=$(mktemp -d)
 mkdir -p "$out"
 flags=(--headless=new --mute-audio --remote-debugging-port=$port --user-data-dir="$prof")
+# Enable software WebGL in headless Chrome unless CANVAS=1 is requested explicitly.
+[ -z "${CANVAS:-}" ] && flags+=(--use-angle=swiftshader --enable-unsafe-swiftshader)
 # CI runners (Ubuntu 24.04 AppArmor) block Chrome's user-namespace sandbox.
 [ -n "${CI:-}" ] && flags+=(--no-sandbox --disable-dev-shm-usage)
 "${CHROME:-google-chrome}" "${flags[@]}" about:blank >"$out/chrome.log" 2>&1 &

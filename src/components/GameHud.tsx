@@ -776,7 +776,9 @@ function GameHudView({
         {/* Compact notifications: icon pills on the left, story lines behind 📜 */}
         {compactNotifs && (
           <div aria-live="polite" className="flex flex-col items-start gap-1 max-w-3xl w-full mx-auto">
-            {hud.alerts.map((a) => (
+            {hud.alerts
+              .filter((a) => !(hud.boss && a.icon === '👑'))
+              .map((a) => (
               <div
                 key={a.id}
                 title={a.text}

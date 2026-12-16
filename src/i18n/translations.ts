@@ -38,6 +38,10 @@ export const UI_STRINGS = {
     pt: 'Propostas e Feitos',
     en: 'Proposals & Deeds',
   },
+  civicHubShort: {
+    pt: 'Propostas',
+    en: 'Proposals',
+  },
   howToPlay: {
     pt: 'Como Jogar',
     en: 'How to Play',
@@ -47,8 +51,8 @@ export const UI_STRINGS = {
     en: 'History',
   },
   loadout: {
-    pt: 'Equipamento',
-    en: 'Loadout',
+    pt: 'Missão & Kit',
+    en: 'Chapter & Kit',
   },
   done: {
     pt: 'Pronto',
@@ -415,7 +419,7 @@ export const UI_STRINGS = {
     en: 'START EXPEDITION',
   },
   gearButton: {
-    pt: 'Gear',
+    pt: 'Mochila',
     en: 'Gear',
   },
   unlockActTwoHint: {

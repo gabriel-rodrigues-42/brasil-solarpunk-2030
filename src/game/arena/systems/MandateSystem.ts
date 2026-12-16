@@ -372,6 +372,8 @@ export class MandateSystem {
 
         h.beacon.setScale(0.76 + Math.sin(h.pulsePhase) * 0.07);
       }
+      // Hide redundant in-world title plaque while Gabriel is channeling inside the circle (top HUD bar shows it!)
+      h.label.setVisible(!inside);
 
       if (h.progress >= 1) {
         const hx = h.x;

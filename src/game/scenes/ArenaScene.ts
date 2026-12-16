@@ -6,8 +6,17 @@ import { MAPS, BASE_ALLY_ART, EVENT_ART, SHARED_REWARD_ART, CANETA_ART, getMap, 
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
 import { registerAllyAnimations, registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
 import { computePortraitZoom } from '../shared/camera';
+import { SharedInputController } from '../shared/joystick';
+import { ActionBuffer, type ActionId } from '../shared/input/InputIntent';
+import { SerializedAssetQueue } from '../shared/mapLoader';
+import { mapTextureBudget } from '../shared/textureBudget';
+import {
+  sharedMechanicRegistry,
+  type ActiveMechanicInstance,
+  type MechanicId,
+} from '../shared/mechanics/MapMechanicPlugin';
+import type { MotorBody } from '../shared/physics/CharacterMotor';
 import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../map1Atlas';
-import { enqueueMapArt } from './BootScene';
 import { WEAPONS_BY_ID, type WeaponId } from '../../data/weapons';
 import { type PassiveId } from '../../data/passives';
 import { type LawId } from '../../data/laws';
@@ -104,6 +113,10 @@ export class ArenaScene extends Phaser.Scene {
   playerVictoryPoseMs = 0;
   playerVx = 0;
   playerVy = 0;
+  playerBody: MotorBody = { x: HALF_WORLD, y: HALF_WORLD, vx: 0, vy: 0, kx: 0, ky: 0, r: 18 };
+  actionBuffer = new ActionBuffer();
+  simNowMs = 0;
+  inputCtrl?: SharedInputController;
   hp = 100;
   maxHp = 100;
   shieldSec = 0;
@@ -168,7 +181,7 @@ export class ArenaScene extends Phaser.Scene {
   oleBurstMs = 0;
   slowMoMs = 0;
   slowMoScale = 1;
-  oleFlashRect!: Phaser.GameObjects.Rectangle;
+  oleFlashRect?: Phaser.GameObjects.Rectangle;
   oleFlashMs = 0;
   comboStep = 0;
   comboSeq = 0;
@@ -340,23 +353,88 @@ export class ArenaScene extends Phaser.Scene {
   joyGfx!: Phaser.GameObjects.Graphics;
 
   unsubs: (() => void)[] = [];
+  private resizeHandler: (() => void) | null = null;
+  private groundFollowHandler: (() => void) | null = null;
+  private assetQueue!: SerializedAssetQueue;
+  private activeMechanics: ActiveMechanicInstance[] = [];
 
   constructor() {
     super({ key: 'ArenaScene' });
   }
 
-  create() {
-    this.cameras.main.setBounds(0, 0, WORLD_SIZE, WORLD_SIZE);
-    this.updateCameraZoom();
-    this.scale.on('resize', () => this.updateCameraZoom());
+  private ensureArenaMechanicPlugins() {
+    if (!sharedMechanicRegistry.has('flood')) {
+      sharedMechanicRegistry.register<ArenaScene>({
+        id: 'flood',
+        create: (ctx) => ctx.host as ArenaScene,
+        update: (s, dtSec) => s.hazard.update(dtSec),
+        modifyMove: (s, x, y, isPlayer) => ({ speedMult: s.hazard.speedMult(x, y, isPlayer) }),
+        destroy: () => {},
+      });
+    }
+    if (!sharedMechanicRegistry.has('fire')) {
+      sharedMechanicRegistry.register<ArenaScene>({
+        id: 'fire',
+        create: (ctx) => ctx.host as ArenaScene,
+        update: (s, dtSec) => s.fire.update(dtSec),
+        destroy: () => {},
+      });
+    }
+    if (!sharedMechanicRegistry.has('vote')) {
+      sharedMechanicRegistry.register<ArenaScene>({
+        id: 'vote',
+        create: (ctx) => ctx.host as ArenaScene,
+        update: (s, dtSec) => {
+          if (s.running) s.vote.update(dtSec);
+        },
+        destroy: () => {},
+      });
+    }
+  }
 
+  create() {
+    this.running = false;
+    this.paused = false;
+    this.pauseSynced = false;
+    this.joyPointerId = null;
+    this.joyVecX = 0;
+    this.joyVecY = 0;
+    this.petals = [];
+    this.actionBuffer.clear();
+    this.simNowMs = 0;
+    this.playerBody = { x: HALF_WORLD, y: HALF_WORLD, vx: 0, vy: 0, kx: 0, ky: 0, r: 18 };
+    this.assetQueue = new SerializedAssetQueue(this);
+    this.ensureArenaMechanicPlugins();
+    sharedMechanicRegistry.unmountAll(this.activeMechanics);
+
+    this.cameras.main.setBounds(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+    // Viewport-sized scrollFactor(0) ground layers keep VRAM flat (~4–16 MB instead of 48–99 MB at 2× world size).
     this.groundGrey = this.add
-      .tileSprite(HALF_WORLD, HALF_WORLD, WORLD_SIZE, WORLD_SIZE, TEXTURE_KEYS.cityBlockDark)
+      .tileSprite(this.scale.width * 0.5, this.scale.height * 0.5, this.scale.width + 16, this.scale.height + 16, TEXTURE_KEYS.cityBlockDark)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
       .setDepth(0);
     this.groundSolar = this.add
-      .tileSprite(HALF_WORLD, HALF_WORLD, WORLD_SIZE, WORLD_SIZE, TEXTURE_KEYS.cityBlockSolar)
+      .tileSprite(this.scale.width * 0.5, this.scale.height * 0.5, this.scale.width + 16, this.scale.height + 16, TEXTURE_KEYS.cityBlockSolar)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
       .setDepth(1)
       .setAlpha(0);
+
+    // Light screen-space golden flash for OLÉ! perfect dodges (v6.2) — created before initial updateCameraZoom().
+    this.oleFlashRect = this.add
+      .rectangle(0, 0, this.scale.width, this.scale.height, 0xfef08a, 1)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(92)
+      .setAlpha(0);
+
+    this.updateCameraZoom();
+    this.resizeHandler = () => this.updateCameraZoom();
+    this.scale.on('resize', this.resizeHandler);
+    this.groundFollowHandler = () => this.syncGroundPosition();
+    this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.groundFollowHandler);
 
     this.plazaGfx = this.add.graphics().setDepth(2);
     const initialPlaza = this.textures.exists(TEXTURE_KEYS.plazaMedallion) ? TEXTURE_KEYS.plazaMedallion : TEXTURE_KEYS.shadowOval;
@@ -414,16 +492,36 @@ export class ArenaScene extends Phaser.Scene {
       .rectangle(HALF_WORLD, HALF_WORLD, WORLD_SIZE + 400, WORLD_SIZE + 400, 0x0b1622, 0.2)
       .setDepth(86);
 
-    // Light screen-space golden flash for OLÉ! perfect dodges (v6.2)
-    this.oleFlashRect = this.add
-      .rectangle(0, 0, this.scale.width, this.scale.height, 0xfef08a, 1)
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setDepth(92)
-      .setAlpha(0);
-
-    // World-space joystick drawn via getWorldPoint so it stays crisp at any DPR/zoom
+    // Unified dual-first input controller (touch-only joystick, desktop keyboard/mouse aim, Gamepad API)
     this.joyGfx = this.add.graphics().setDepth(95);
+    this.inputCtrl = new SharedInputController(
+      this,
+      () => this.running && !this.paused,
+      TARGET_WORLD_HEIGHT,
+      {
+        showMouseReticle: false,
+        onAction: (action: ActionId) => {
+          if (action === 'pause') {
+            if (this.running && !this.victoryHold) {
+              this.paused = !this.paused;
+              if (this.paused) {
+                this.inputCtrl?.reset();
+                this.actionBuffer.clear();
+                soundEngine.stopMusic();
+              } else {
+                soundEngine.startMusic();
+              }
+            }
+            return;
+          }
+          if (action === 'dash') this.bufferDash();
+          else if (action === 'heal') this.progression.tryBuyHeal();
+          else if (action === 'skill1') this.progression.tryBuyAlly();
+          else if (action === 'skill2') this.progression.tryOpenLawShop();
+          else if (action === 'skill3') this.progression.tryTriggerMutirao();
+        },
+      },
+    );
 
     for (let i = 0; i < 28; i++) {
       const key = i % 3 === 0 ? TEXTURE_KEYS.petalPink : TEXTURE_KEYS.petalYellow;
@@ -456,7 +554,37 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.cameras?.main) return;
     const zoom = computePortraitZoom(this.scale.width, this.scale.height, TARGET_WORLD_HEIGHT, MIN_WORLD_WIDTH);
     this.cameras.main.setZoom(zoom);
-    this.oleFlashRect?.setSize(this.scale.width, this.scale.height);
+    if (this.oleFlashRect?.scene) {
+      this.oleFlashRect.setSize(this.scale.width, this.scale.height);
+    }
+    this.syncGroundSize();
+  }
+
+  private syncGroundSize() {
+    const cam = this.cameras?.main;
+    if (!cam) return;
+    const sw = this.scale.width;
+    const sh = this.scale.height;
+    const zoom = Math.max(0.1, cam.zoom || 1);
+    const gw = Math.ceil(sw / zoom) + 16;
+    const gh = Math.ceil(sh / zoom) + 16;
+    for (const g of [this.groundGrey, this.groundSolar]) {
+      if (!g?.scene) continue;
+      g.setPosition(sw * 0.5, sh * 0.5).setSize(gw, gh);
+    }
+    this.syncGroundPosition();
+  }
+
+  private syncGroundPosition() {
+    const cam = this.cameras?.main;
+    if (!cam) return;
+    const midX = cam.midPoint.x;
+    const midY = cam.midPoint.y;
+    for (const g of [this.groundGrey, this.groundSolar]) {
+      if (!g?.scene) continue;
+      g.tilePositionX = midX - g.width * 0.5;
+      g.tilePositionY = midY - g.height * 0.5;
+    }
   }
 
   /** Active civic & OLÉ! combo multiplier (×1.0 to ×2.0). */
@@ -538,9 +666,33 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   shutdown() {
+    this.running = false;
+    this.paused = false;
+    this.pauseSynced = false;
+    soundEngine.setBossActive(false, true);
     soundEngine.stopMusic();
     this.unsubs.forEach((u) => u());
     this.unsubs = [];
+    if (this.resizeHandler) {
+      this.scale.off('resize', this.resizeHandler);
+      this.resizeHandler = null;
+    }
+    if (this.groundFollowHandler && this.cameras?.main) {
+      this.cameras.main.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.groundFollowHandler);
+      this.groundFollowHandler = null;
+    }
+    this.assetQueue?.clear();
+    sharedMechanicRegistry.unmountAll(this.activeMechanics);
+    this.actionBuffer.clear();
+    this.inputCtrl?.destroy();
+    this.inputCtrl = undefined;
+    this.clearRunEntities();
+    this.petals = [];
+    this.lampGlows = [];
+    this.buildings = [];
+    this.trees = [];
+    this.props = [];
+    this.oleFlashRect = undefined;
   }
 
   setupInputs() {
@@ -559,78 +711,26 @@ export class ArenaScene extends Phaser.Scene {
       };
       // Desktop-friendly aliases (listed in the Controles tab, src/data/controls.ts).
       const kb = this.input.keyboard;
-      kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT).on('down', () => this.playerSys.tryDash());
+      kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT).on('down', () => this.bufferDash());
       kb.addKey(Phaser.Input.Keyboard.KeyCodes.Q).on('down', () => this.progression.tryTriggerMutirao());
       kb.addKey(Phaser.Input.Keyboard.KeyCodes.L).on('down', () => this.progression.tryOpenLawShop());
 
-      this.wasd.SPACE.on('down', () => this.playerSys.tryDash());
+      this.wasd.SPACE.on('down', () => this.bufferDash());
       this.wasd.ONE.on('down', () => this.progression.tryBuyHeal());
       this.wasd.TWO.on('down', () => this.progression.tryBuyAlly());
       this.wasd.THREE.on('down', () => this.progression.tryOpenLawShop());
       this.wasd.FOUR.on('down', () => this.progression.tryTriggerMutirao());
     }
-
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      soundEngine.unlock();
-      if (!this.running || this.paused) return;
-      if (this.joyPointerId !== null) return;
-      this.joyPointerId = pointer.id;
-      this.joyOriginX = pointer.x;
-      this.joyOriginY = pointer.y;
-      this.joyVecX = 0;
-      this.joyVecY = 0;
-    });
-
-    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.id !== this.joyPointerId) return;
-      const dx = pointer.x - this.joyOriginX;
-      const dy = pointer.y - this.joyOriginY;
-      const dist = Math.hypot(dx, dy);
-      const maxR = 54 * (this.scale.height / TARGET_WORLD_HEIGHT);
-      if (dist > 5) {
-        const clamped = Math.min(dist, maxR) / maxR;
-        this.joyVecX = (dx / dist) * clamped;
-        this.joyVecY = (dy / dist) * clamped;
-      } else {
-        this.joyVecX = 0;
-        this.joyVecY = 0;
-      }
-      this.drawJoystick(pointer.x, pointer.y);
-    });
-
-    const releaseJoy = (pointer: Phaser.Input.Pointer) => {
-      if (pointer.id !== this.joyPointerId) return;
-      this.joyPointerId = null;
-      this.joyVecX = 0;
-      this.joyVecY = 0;
-      this.joyGfx.clear();
-    };
-    this.input.on('pointerup', releaseJoy);
-    this.input.on('pointerupoutside', releaseJoy);
   }
 
-  drawJoystick(curX: number, curY: number) {
-    this.joyGfx.clear();
-    if (this.joyPointerId === null || !this.running || this.paused) return;
-    const cam = this.cameras.main;
-    const orig = cam.getWorldPoint(this.joyOriginX, this.joyOriginY);
-    const cur = cam.getWorldPoint(curX, curY);
-    const maxR = 52;
-    const dx = cur.x - orig.x;
-    const dy = cur.y - orig.y;
-    const dist = Math.hypot(dx, dy);
-    const knobX = dist > maxR ? orig.x + (dx / dist) * maxR : cur.x;
-    const knobY = dist > maxR ? orig.y + (dy / dist) * maxR : cur.y;
+  bufferDash() {
+    if (!this.running || this.paused) return;
+    this.actionBuffer.press('dash', this.simNowMs);
+    this.actionBuffer.consume('dash', this.simNowMs, () => this.playerSys.tryDash());
+  }
 
-    this.joyGfx.lineStyle(3, 0x34d399, 0.7);
-    this.joyGfx.fillStyle(0x052e16, 0.28);
-    this.joyGfx.fillCircle(orig.x, orig.y, maxR);
-    this.joyGfx.strokeCircle(orig.x, orig.y, maxR);
-
-    this.joyGfx.lineStyle(2.5, 0x422006, 0.85);
-    this.joyGfx.fillStyle(0xfacc15, 0.9);
-    this.joyGfx.fillCircle(knobX, knobY, 19);
-    this.joyGfx.strokeCircle(knobX, knobY, 19);
+  drawJoystick(_curX: number, _curY: number) {
+    // Delegated to SharedInputController (touch-only floating joystick with dynamic origin).
   }
 
   bindBusEvents() {
@@ -643,12 +743,14 @@ export class ArenaScene extends Phaser.Scene {
           this.joyVecX = 0;
           this.joyVecY = 0;
           this.joyGfx.clear();
+          this.inputCtrl?.reset();
+          this.actionBuffer.clear();
           soundEngine.stopMusic();
         } else if (this.running && !this.victoryHold && !this.victoryPending) {
           soundEngine.startMusic();
         }
       }),
-      gameBus.on('cmd:dash', () => this.playerSys.tryDash()),
+      gameBus.on('cmd:dash', () => this.bufferDash()),
       gameBus.on('cmd:buy_heal', () => this.progression.tryBuyHeal()),
       gameBus.on('cmd:buy_ally', () => this.progression.tryBuyAlly()),
       gameBus.on('cmd:open_law_shop', () => this.progression.tryOpenLawShop()),
@@ -757,55 +859,45 @@ export class ArenaScene extends Phaser.Scene {
     this.pauseSynced = false;
   }
 
-  private loadQueue: { files: MapArtFile[]; onDone: () => void }[] = [];
-  private loadActive = false;
-
-  /** Serializes on-demand Phaser loader batches so background deferred loads never race with map/skin loads. */
-  queueLoad(files: readonly MapArtFile[], onDone: () => void) {
-    const missing: MapArtFile[] = [];
-    const seen = new Set<string>();
-    for (const f of files) {
-      if (seen.has(f.key) || this.textures.exists(f.key)) continue;
-      seen.add(f.key);
-      missing.push(f);
-    }
-    if (missing.length === 0) {
-      onDone();
-      return;
-    }
-    this.loadQueue.push({ files: missing, onDone });
-    if (!this.loadActive) this.pumpLoadQueue();
+  /** Serializes on-demand Phaser loader batches via shared SerializedAssetQueue with per-map texture budget tracking. */
+  queueLoad(files: readonly MapArtFile[], onDone: () => void, ownerMapId?: string) {
+    this.assetQueue.enqueue(files, onDone, ownerMapId);
   }
 
-  private pumpLoadQueue() {
-    const next = this.loadQueue.shift();
-    if (!next) {
-      this.loadActive = false;
-      return;
-    }
-    const missing = next.files.filter((f) => !this.textures.exists(f.key));
-    if (missing.length === 0) {
-      next.onDone();
-      this.pumpLoadQueue();
-      return;
-    }
-    this.loadActive = true;
-    enqueueMapArt(this.load, missing);
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      next.onDone();
-      this.pumpLoadQueue();
-    });
-    this.load.start();
-  }
-
-  /** Loads ONLY the map's frame-1 art (if not loaded yet), starts the run, then streams deferred late-run art. */
+  /** Unloads previous map VRAM, loads ONLY the target map's frame-1 art, then starts the run. */
   startNewRun(cfg: StartRunConfig) {
     const map = getMap(cfg.mapId);
-    this.queueLoad(map.art, () => {
-      registerLoadedBaseAnimations(this);
-      registerSkinAnimations(this, map);
-      this.beginRun(cfg, map);
+    // Detach any sprites referencing old map textures before releasing old map VRAM
+    this.clearRunEntities();
+    this.buildings.forEach((b) => {
+      b.sprite.destroy();
+      b.shadow.destroy();
     });
+    this.buildings = [];
+    this.trees.forEach((t) => {
+      t.sprite.destroy();
+      t.shadow.destroy();
+    });
+    this.trees = [];
+    this.props.forEach((p) => {
+      p.sprite.destroy();
+      p.shadow.destroy();
+    });
+    this.props = [];
+    this.groundGrey?.setTexture(TEXTURE_KEYS.cityBlockDark);
+    this.groundSolar?.setTexture(TEXTURE_KEYS.cityBlockSolar);
+    this.plazaMedallion?.setTexture(TEXTURE_KEYS.shadowOval).setVisible(false);
+
+    mapTextureBudget.releaseOtherMaps(this, map.id);
+    this.queueLoad(
+      map.art,
+      () => {
+        registerLoadedBaseAnimations(this);
+        registerSkinAnimations(this, map);
+        this.beginRun(cfg, map);
+      },
+      map.id,
+    );
   }
 
   /** Texture Gabriel is drawn with: his base sheet, or the equipped skin's outfit sheet once loaded. */
@@ -1102,11 +1194,14 @@ export class ArenaScene extends Phaser.Scene {
       this.progression.spawnAlly(this.allyPool[0], HALF_WORLD + 42, HALF_WORLD, true);
     }
 
-    // Map 3: the fire grid and one mining camp per district (after the layout, before the first deeds).
+    // Map 3/4/etc. mechanics reset & mounted through the pluggable MapMechanicPlugin registry.
     this.fire.reset();
     this.vote.reset();
     this.bossSig.reset();
     this.eventSys.reset();
+    sharedMechanicRegistry.unmountAll(this.activeMechanics);
+    const mechanicIds: MechanicId[] = map.hazard ? [map.hazard] : [];
+    this.activeMechanics = sharedMechanicRegistry.mount(mechanicIds, { mapId: map.id, host: this });
 
     // Open with 2 civic objectives (NW close to spawn for instant action); the rest refill on the pacing gap.
     this.mandate.spawnCivicHotspot(true, 'nw');
@@ -1124,6 +1219,7 @@ export class ArenaScene extends Phaser.Scene {
     soundEngine.startMusic();
     haptics.trigger('tap');
     this.world.cullStaticWorld(true);
+    this.syncGroundSize();
     this.hud.emitHud();
 
     // Background-load deferred art (bosses, phase 2/3 enemies, allies, unlockable reward art) after frame 1 is live.
@@ -1136,12 +1232,16 @@ export class ArenaScene extends Phaser.Scene {
       ...(this.clearedMaps.includes('fire') ? SHARED_REWARD_ART : []),
       ...(this.clearedMaps.includes('congress') ? CANETA_ART : []),
     ];
-    this.queueLoad(deferred, () => {
-      registerLoadedBaseAnimations(this);
-      registerSkinAnimations(this, map);
-      registerAllyAnimations(this, allySheets.map((sh) => sh.key));
-      this.progression.upgradeAllySprites();
-    });
+    this.queueLoad(
+      deferred,
+      () => {
+        registerLoadedBaseAnimations(this);
+        registerSkinAnimations(this, map);
+        registerAllyAnimations(this, allySheets.map((sh) => sh.key));
+        this.progression.upgradeAllySprites();
+      },
+      map.id,
+    );
   }
 
   /** Closing a pick/chest resumes play, except while a modal or the victory card holds the world frozen. */
@@ -1156,6 +1256,8 @@ export class ArenaScene extends Phaser.Scene {
     this.paused = false;
     this.joyPointerId = null;
     this.joyGfx.clear();
+    this.inputCtrl?.reset();
+    this.actionBuffer.clear();
     soundEngine.setBossActive(false, true);
     soundEngine.stopMusic();
     if (dailyFinishedByTime) soundEngine.playLawPassed();
@@ -1202,6 +1304,7 @@ export class ArenaScene extends Phaser.Scene {
 
     const dtMs = rawDtMs * timeScale;
     const dtSec = dtMs / 1000;
+    this.simNowMs += dtMs;
 
     if (!this.fire.active) {
       for (const p of this.petals) {
@@ -1255,12 +1358,15 @@ export class ArenaScene extends Phaser.Scene {
       this.hp = Math.min(this.maxHp, this.hp + this.hpRegenPerSec * dtSec);
     }
 
-    this.hazard.update(dtSec);
-    this.fire.update(dtSec);
-    if (this.running) this.vote.update(dtSec);
+    for (let i = 0; i < this.activeMechanics.length; i++) {
+      const m = this.activeMechanics[i];
+      m.plugin.update(m.state, dtSec);
+      if (!this.running) break;
+    }
     if (this.running) this.bossSig.update(dtSec);
     if (!this.running) return;
     this.playerSys.updatePlayerMovement(dtSec, dtMs);
+    this.syncGroundPosition();
     this.world.cullStaticWorld();
     this.world.updateBuildingOcclusion();
     this.playerSys.updatePlayerAuraAndPointer();

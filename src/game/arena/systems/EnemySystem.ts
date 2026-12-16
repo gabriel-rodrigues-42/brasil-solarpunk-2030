@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../../assetManifest';
 
 import { ENEMIES, type EnemyKind } from '../../../data/enemies';
+import { getBossTriggerDistrictThresholds } from '../../../data/mapRegistry';
 import type { MedalId } from '../../../data/medals';
 import { rand, randFloat, randInt } from '../../../services/seed';
 import { GABRIEL_BARKS_BOSS } from '../../../data/barks';
@@ -350,11 +351,11 @@ export class EnemySystem {
         const nextBoss = this.s.mapDef.bosses[this.s.nextBossStageIdx];
         const idx = this.s.nextBossStageIdx;
         const scale = this.s.bossTimeScale;
+        const thresholds = getBossTriggerDistrictThresholds(this.s.mapDef.districts.length);
         const districtTrigger =
           this.s.timeSurvivedSec >= BOSS_MIN_AT_SEC[idx] * scale &&
-          ((idx === 0 && completedDistricts >= 1) ||
-            (idx === 1 && completedDistricts >= 3) ||
-            (idx === 2 && completedDistricts >= 4));
+          idx < thresholds.length &&
+          completedDistricts >= thresholds[idx];
         if (this.s.bosses.bossGapElapsed() && (districtTrigger || this.s.timeSurvivedSec >= nextBoss.spawnAtSec * scale)) {
           this.s.nextBossStageIdx++;
           this.s.bosses.queueTelegraphedBoss(nextBoss);

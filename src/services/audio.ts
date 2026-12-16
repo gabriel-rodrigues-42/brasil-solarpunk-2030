@@ -823,6 +823,60 @@ class SoundEngine {
     this.playMidTransient(320, 0.11, 0.4);
   }
 
+  /** Subtle rising telegraph tell (220 -> 440 Hz) so off-center sniper/boss windups have an audio cue. */
+  playTelegraphWarn() {
+    if (this.muted || this.forceSilent || !this.ctx || this.ctx.state !== 'running' || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(440, now + 0.18);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.045, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.21);
+  }
+
+  /** Deep sub-drop + crystalline chime burst for Act I Impacto Cívico slam. */
+  playCivicSlam() {
+    this.playSubThump(140, 38, 0.34, 0.24, 0);
+    this.playFilteredNoise(0.18, 900, 2200, 'bandpass', 0.12, 1.3);
+    this.playPluck(523.25, 0.28, 0.075, 0.03);
+    this.playPluck(783.99, 0.32, 0.08, 0.07);
+  }
+
+  /** Shimmering high-Q resonant beam sweep for Act I Lança Clara. */
+  playLanceBeam() {
+    if (this.muted || this.forceSilent || !this.ctx || this.ctx.state !== 'running' || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(2350, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(680, now + 0.24);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.09, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.26);
+    this.playFilteredNoise(0.14, 1800, 3600, 'bandpass', 0.07, 2.4);
+  }
+
+  /** Ultra-quiet biome surface footstep / ladder rung tap. */
+  playFootstep(surface: 'stone' | 'wood' | 'ash' | 'marble' | 'ladder' = 'stone') {
+    if (this.muted || this.forceSilent || !this.ctx || this.ctx.state !== 'running' || !this.sfxGain) return;
+    const freqMap = { stone: 620, wood: 480, ash: 1400, marble: 920, ladder: 540 } as const;
+    const vol = surface === 'ladder' ? 0.042 : 0.018;
+    this.playFilteredNoise(0.045, freqMap[surface], freqMap[surface] * 1.4, 'bandpass', vol, 2.2);
+  }
+
   /** Read-only scheduler & bus telemetry for automated silent verification. */
   getDebugStats() {
     return {

@@ -16,8 +16,9 @@ interface BaseAnimDef {
  */
 export const BASE_ANIMS: readonly BaseAnimDef[] = [
   // Gabriel Hero Multi-Pose Animations (base sheet + cosmetic skin sheets)
+  // Smooth [0, 1, 2, 1] stride eliminates the legacy same-leg-forward [1, 2] hop on cosmetic skins!
   { key: 'gabriel_idle', texture: TEXTURE_KEYS.player, frames: [0], frameRate: 2, repeat: -1 },
-  { key: 'gabriel_run_side', texture: TEXTURE_KEYS.player, frames: [1, 2], frameRate: 8.5, repeat: -1 },
+  { key: 'gabriel_run_side', texture: TEXTURE_KEYS.player, frames: [0, 1, 2, 1], frameRate: 9.5, repeat: -1 },
   { key: 'gabriel_run_up', texture: TEXTURE_KEYS.player, frames: [4, 5], frameRate: 8, repeat: -1 },
   { key: 'gabriel_cast', texture: TEXTURE_KEYS.player, frames: [3], frameRate: 6, repeat: 0 },
   { key: 'gabriel_dash', texture: TEXTURE_KEYS.player, frames: [6], frameRate: 6, repeat: 0 },
@@ -58,6 +59,38 @@ export function registerLoadedBaseAnimations(scene: Phaser.Scene) {
       repeat: a.repeat,
     });
   }
+}
+
+/**
+ * Unified v7 24-frame (6x4 @ 256px) hero/skin spritesheet spec:
+ * Row 0 (0..5): 6f side run; Row 1 (6..11): 4f idle breathe + 2f ladder climb;
+ * Row 2 (12..17): 4f up run + 2f dash/hurt; Row 3 (18..23): 4f down run + 2f combo strike.
+ * Auto-registers whenever a 24-frame sheet (frameTotal >= 25 including __BASE) is loaded.
+ */
+export function registerHero24FrameAnimations(scene: Phaser.Scene, textureKey: string): boolean {
+  const tex = scene.textures.get(textureKey);
+  if (!tex || tex.frameTotal < 25) return false;
+  const specs: readonly { base: string; frames: number[]; frameRate: number; repeat: number }[] = [
+    { base: 'gabriel_idle', frames: [6, 7, 8, 9], frameRate: 5, repeat: -1 },
+    { base: 'gabriel_walk_side', frames: [0, 1, 2, 3, 4, 5], frameRate: 11, repeat: -1 },
+    { base: 'gabriel_walk_up', frames: [12, 13, 14, 15], frameRate: 10, repeat: -1 },
+    { base: 'gabriel_walk_down', frames: [18, 19, 20, 21], frameRate: 10, repeat: -1 },
+    { base: 'gabriel_climb', frames: [10, 11], frameRate: 6, repeat: -1 },
+    { base: 'gabriel_cast', frames: [22, 23], frameRate: 12, repeat: 0 },
+    { base: 'gabriel_dash', frames: [16], frameRate: 6, repeat: 0 },
+    { base: 'gabriel_hurt', frames: [17], frameRate: 6, repeat: 0 },
+  ];
+  for (const s of specs) {
+    const key = textureKey === TEXTURE_KEYS.player ? s.base : skinAnimKey(textureKey, s.base);
+    if (scene.anims.exists(key)) continue;
+    scene.anims.create({
+      key,
+      frames: s.frames.map((frame) => ({ key: textureKey, frame })),
+      frameRate: s.frameRate,
+      repeat: s.repeat,
+    });
+  }
+  return true;
 }
 
 /** Animation key for `baseAnim` played on a map's own sheet. */

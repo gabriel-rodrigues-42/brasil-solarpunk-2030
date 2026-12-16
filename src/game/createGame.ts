@@ -11,7 +11,9 @@ export function getRenderDpr(): number {
   const isMobile =
     Boolean(window.matchMedia?.('(pointer: coarse)').matches) ||
     Math.min(window.innerWidth, window.innerHeight) <= 500;
-  return isMobile ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
+  const deviceMem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const lowMemMobile = isMobile && typeof deviceMem === 'number' && deviceMem < 4;
+  return lowMemMobile ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
 }
 
 /**
@@ -56,7 +58,7 @@ export function createSolarpunkGame(
     height: h,
     backgroundColor: '#161e26',
     pixelArt: false,
-    antialias: dpr < 1.5,
+    antialias: true,
     scale: {
       mode: Phaser.Scale.NONE,
     },

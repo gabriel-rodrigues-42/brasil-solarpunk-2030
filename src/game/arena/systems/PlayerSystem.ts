@@ -5,15 +5,16 @@ import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
 import { track } from '../../../services/analytics';
 import { WORLD_SIZE, DASH_DURATION_MS, HOTSPOT_HIT_PAUSE_MS, POSE_RUN_OVERRIDE_SPEED, OLE_DASH_REFUND, OLE_GRATITUDE, OLE_BURST_MS, OLE_SLOWMO_MS, OLE_SLOWMO_SCALE, HeldPose } from '../shared';
+import { DEFAULT_MOTOR_TUNING, applyKnockback, clampBodyToBounds, stepMotor, type CircleCollider } from '../../shared/physics/CharacterMotor';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Player movement, dash, poses, damage and revive. */
 export class PlayerSystem {
   constructor(readonly s: ArenaScene) {}
 
-  tryDash() {
-    if (!this.s.running || this.s.paused) return;
-    if (this.s.dashCooldownLeftMs > 0 || this.s.dashTimerMs > 0) return;
+  tryDash(): boolean {
+    if (!this.s.running || this.s.paused) return false;
+    if (this.s.dashCooldownLeftMs > 0 || this.s.dashTimerMs > 0) return false;
 
     this.s.dashTimerMs = DASH_DURATION_MS;
     this.s.dashElapsedMs = 0;
@@ -21,10 +22,23 @@ export class PlayerSystem {
     this.s.dashCooldownLeftMs = this.s.dashCooldownMaxMs;
     this.s.dashGhostTimerMs = 0;
     this.s.invulnMs = Math.max(this.s.invulnMs, DASH_DURATION_MS + 150);
-    this.s.dashDirX = this.s.lastMoveX;
-    this.s.dashDirY = this.s.lastMoveY;
+
+    // Dash direction priority: active move input -> mouse/right-stick aim -> lastMove
+    const intent = this.s.inputCtrl?.readIntent(this.s.player.x, this.s.player.y);
+    if (intent && intent.move.mag > 0.12) {
+      this.s.dashDirX = intent.move.x / intent.move.mag;
+      this.s.dashDirY = intent.move.y / intent.move.mag;
+    } else if (intent?.aim && intent.aim.source !== 'move') {
+      this.s.dashDirX = intent.aim.x;
+      this.s.dashDirY = intent.aim.y;
+    } else {
+      this.s.dashDirX = this.s.lastMoveX;
+      this.s.dashDirY = this.s.lastMoveY;
+    }
     this.s.playerVx = this.s.dashDirX * 620 * this.s.moveSpeedMult;
     this.s.playerVy = this.s.dashDirY * 620 * this.s.moveSpeedMult;
+    this.s.playerBody.vx = this.s.playerVx;
+    this.s.playerBody.vy = this.s.playerVy;
 
     soundEngine.playDash();
     haptics.trigger('dash');
@@ -37,6 +51,7 @@ export class PlayerSystem {
     if (this.s.dashShockwave) {
       this.s.fx.triggerShockwave(this.s.player.x, this.s.player.y, 145, 48 * this.s.damageMult, 280, 0xfacc15, false);
     }
+    return true;
   }
 
   private burnComboLockUntil = 0;
@@ -66,7 +81,7 @@ export class PlayerSystem {
     this.s.hud.emitHud();
   }
 
-  damagePlayer(amount: number, sourcePt: string, sourceEn: string) {
+  damagePlayer(amount: number, sourcePt: string, sourceEn: string, fromX?: number, fromY?: number) {
     if (this.s.invulnMs > 0 || this.s.shieldSec > 0) return;
     this.s.stepComboDown();
     amount = Math.max(1, amount - this.s.armor);
@@ -74,6 +89,13 @@ export class PlayerSystem {
     this.s.lastDamageSourcePt = sourcePt;
     this.s.lastDamageSourceEn = sourceEn;
     this.s.invulnMs = 700;
+    if (fromX !== undefined && fromY !== undefined) {
+      const kdx = this.s.player.x - fromX;
+      const kdy = this.s.player.y - fromY;
+      const kd = Math.hypot(kdx, kdy) || 1;
+      const imp = Math.min(220, 125 + amount * 3);
+      applyKnockback(this.s.playerBody, (kdx / kd) * imp, (kdy / kd) * imp);
+    }
     this.s.fx.triggerHitStop(30);
     soundEngine.playPlayerHurt();
     haptics.trigger('hurt');
@@ -155,10 +177,14 @@ export class PlayerSystem {
   }
 
   updatePlayerMovement(dtSec: number, dtMs: number) {
-    let mx = this.s.joyVecX;
-    let my = this.s.joyVecY;
+    // Consume buffered dash presses (130 ms sim-time window) as soon as cooldown expires
+    this.s.actionBuffer.consume('dash', this.s.simNowMs, () => this.tryDash());
 
-    if (this.s.cursors && this.s.wasd) {
+    const intent = this.s.inputCtrl?.readIntent(this.s.player.x, this.s.player.y);
+    let mx = intent ? intent.move.x : this.s.joyVecX;
+    let my = intent ? intent.move.y : this.s.joyVecY;
+
+    if (!intent && this.s.cursors && this.s.wasd) {
       let kx = 0;
       let ky = 0;
       if (this.s.cursors.left.isDown || this.s.wasd.A.isDown) kx -= 1;
@@ -180,12 +206,16 @@ export class PlayerSystem {
     }
 
     const maxSpeed = 225 * this.s.moveSpeedMult;
+    const body = this.s.playerBody;
+    body.x = this.s.player.x;
+    body.y = this.s.player.y;
+    const isDashing = this.s.dashTimerMs > 0;
 
-    if (this.s.dashTimerMs > 0) {
+    if (isDashing) {
       this.s.dashElapsedMs += dtMs;
       this.s.dashTimerMs = Math.max(0, this.s.dashTimerMs - dtMs);
-      this.s.playerVx = this.s.dashDirX * maxSpeed * 2.75;
-      this.s.playerVy = this.s.dashDirY * maxSpeed * 2.75;
+      body.vx = this.s.dashDirX * maxSpeed * 2.75;
+      body.vy = this.s.dashDirY * maxSpeed * 2.75;
 
       this.s.dashGhostTimerMs -= dtMs;
       if (this.s.dashGhostTimerMs <= 0) {
@@ -212,18 +242,49 @@ export class PlayerSystem {
               .setDepth(this.s.player.depth - 0.1);
         this.s.ghosts.push({ sprite: ghost, lifeMs: 210, maxLifeMs: 210 });
       }
-    } else {
-      const wade = this.s.hazard.speedMult(this.s.player.x, this.s.player.y, true);
-      const targetVx = mx * maxSpeed * wade;
-      const targetVy = my * maxSpeed * wade;
-      const accel = mLenSq > 0.0025 ? 14 : 11;
-      const blend = 1 - Math.exp(-accel * dtSec);
-      this.s.playerVx = Phaser.Math.Linear(this.s.playerVx, targetVx, blend);
-      this.s.playerVy = Phaser.Math.Linear(this.s.playerVy, targetVy, blend);
     }
 
-    this.s.player.x = Phaser.Math.Clamp(this.s.player.x + this.s.playerVx * dtSec, 56, WORLD_SIZE - 56);
-    this.s.player.y = Phaser.Math.Clamp(this.s.player.y + this.s.playerVy * dtSec, 56, WORLD_SIZE - 56);
+    const wade = this.s.hazard.speedMult(body.x, body.y, true);
+    const nearbyColliders: CircleCollider[] = [];
+    for (const b of this.s.buildings) {
+      if (Math.abs(body.x - b.x) < 110 && Math.abs(body.y - b.y) < 110) {
+        nearbyColliders.push({ x: b.x, y: b.y, r: 48, blocksShots: true });
+      }
+    }
+    for (let pi = this.s.props.length - 1; pi >= 0; pi--) {
+      const p = this.s.props[pi];
+      if (p.flashTimer > 0) {
+        p.flashTimer -= dtMs;
+        if (p.flashTimer <= 0) {
+          p.sprite.clearTint();
+          p.sprite.setScale(0.54);
+        }
+      }
+      if (Math.abs(body.x - p.x) < 90 && Math.abs(body.y - p.y) < 90) {
+        if (isDashing && Math.hypot(body.x - p.x, body.y - p.y) < p.radius + body.r + 14) {
+          this.s.world.damageProp(p, pi, 999);
+        } else {
+          nearbyColliders.push({ x: p.x, y: p.y, r: p.radius, blocksShots: false });
+        }
+      }
+    }
+
+    stepMotor(
+      body,
+      mx,
+      my,
+      maxSpeed * wade,
+      dtSec,
+      nearbyColliders,
+      DEFAULT_MOTOR_TUNING,
+      { overrideVelocity: isDashing, aimX: intent?.aim?.x, aimY: intent?.aim?.y },
+    );
+
+    clampBodyToBounds(body, 56, WORLD_SIZE - 56, 56, WORLD_SIZE - 56);
+    this.s.player.x = body.x;
+    this.s.player.y = body.y;
+    this.s.playerVx = body.vx;
+    this.s.playerVy = body.vy;
 
     // Boss arena soft fence clamp
     if (this.s.bossArenaLock) {
@@ -235,49 +296,8 @@ export class PlayerSystem {
         const d = Math.sqrt(dSq);
         this.s.player.x = this.s.bossArenaLock.cx + (dx / d) * maxR;
         this.s.player.y = this.s.bossArenaLock.cy + (dy / d) * maxR;
-      }
-    }
-
-    const minBldgDist = 66;
-    const minBldgDistSq = minBldgDist * minBldgDist;
-    for (const b of this.s.buildings) {
-      const dx = this.s.player.x - b.x;
-      if (dx >= minBldgDist || dx <= -minBldgDist) continue;
-      const dy = this.s.player.y - b.y;
-      if (dy >= minBldgDist || dy <= -minBldgDist) continue;
-      const distSq = dx * dx + dy * dy;
-      if (distSq > 0 && distSq < minBldgDistSq) {
-        const dist = Math.sqrt(distSq);
-        const push = minBldgDist - dist;
-        this.s.player.x += (dx / dist) * push;
-        this.s.player.y += (dy / dist) * push;
-      }
-    }
-
-    for (let pi = this.s.props.length - 1; pi >= 0; pi--) {
-      const p = this.s.props[pi];
-      if (p.flashTimer > 0) {
-        p.flashTimer -= dtMs;
-        if (p.flashTimer <= 0) {
-          p.sprite.clearTint();
-          p.sprite.setScale(0.54);
-        }
-      }
-      const minR = p.radius + 18;
-      const dx = this.s.player.x - p.x;
-      if (dx >= minR || dx <= -minR) continue;
-      const dy = this.s.player.y - p.y;
-      if (dy >= minR || dy <= -minR) continue;
-      const distSq = dx * dx + dy * dy;
-      if (distSq < minR * minR) {
-        if (this.s.dashTimerMs > 0) {
-          this.s.world.damageProp(p, pi, 999);
-        } else if (distSq > 0.01) {
-          const dist = Math.sqrt(distSq);
-          const push = minR - dist;
-          this.s.player.x += (dx / dist) * push;
-          this.s.player.y += (dy / dist) * push;
-        }
+        body.x = this.s.player.x;
+        body.y = this.s.player.y;
       }
     }
 

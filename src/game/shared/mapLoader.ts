@@ -3,6 +3,7 @@ import type { MapArtFile, MapDef } from '../../data/maps';
 import { COSMETICS_BY_ID, skinTextureKey, type CosmeticId } from '../../data/cosmetics';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
+import { mapTextureBudget } from './textureBudget';
 
 export function enqueueArtFiles(loader: Phaser.Loader.LoaderPlugin, files: readonly MapArtFile[]): void {
   for (const f of files) {
@@ -26,7 +27,13 @@ export class SerializedAssetQueue {
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  enqueue(files: readonly MapArtFile[], onDone: () => void): void {
+  enqueue(files: readonly MapArtFile[], onDone: () => void, ownerMapId?: string): void {
+    if (ownerMapId) {
+      mapTextureBudget.trackKeys(
+        ownerMapId,
+        files.map((f) => f.key),
+      );
+    }
     const missing: MapArtFile[] = [];
     const seen = new Set<string>();
     for (const f of files) {
@@ -40,6 +47,11 @@ export class SerializedAssetQueue {
     }
     this.queue.push({ files: missing, onDone });
     if (!this.active) this.pump();
+  }
+
+  clear(): void {
+    this.queue = [];
+    this.active = false;
   }
 
   private pump(): void {

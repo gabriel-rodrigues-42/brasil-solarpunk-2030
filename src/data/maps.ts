@@ -1,5 +1,7 @@
 import type { LocalizedText } from '../i18n/translations';
 import type { DistrictId } from '../game/types';
+import { MAP_IDS, isValidMapId, type MapId } from './mapIds';
+export { MAP_IDS, isValidMapId, type MapId };
 import { DISTRICTS, type DistrictDef } from './districts';
 import { CIVIC_PROBLEMS, RIVER_CIVIC_PROBLEMS, FIRE_CIVIC_PROBLEMS, CONGRESS_CIVIC_PROBLEMS, type CivicProblemDef } from './civicProblems';
 import { BOSS_ROSTER, RIVER_BOSS_ROSTER, FIRE_BOSS_ROSTER, CONGRESS_BOSS_ROSTER, type BossStageDef } from './barks';
@@ -12,7 +14,6 @@ import { assetUrl } from '../services/assetUrl';
  * The mandate ladder. A MapDef is everything that makes a map different; the scene and its systems
  * read it instead of hard-coding Map 1. Adding a map = a MapDef (+ art files listed in `art`).
  */
-export type MapId = 'goiania' | 'river' | 'fire' | 'congress';
 
 export interface MapArtFile {
   /** Texture key the game uses for this map. */
@@ -84,9 +85,10 @@ const FIRE_DISTRICTS = withDistrictNames({
 const S = '/assets/sprites/';
 const T = '/assets/tiles/';
 
-/** Map 1 frame-1 art: tiles, plaza, opening lobbyist, and the 9-in-1 static buildings/trees/barricade atlas. */
+/** Map 1 frame-1 art: tiles, plaza, opening lobbyist (+4f walk), and the 9-in-1 static buildings/trees/barricade atlas. */
 export const MAP1_CORE_ART: MapArtFile[] = [
   { key: TEXTURE_KEYS.enemyLobbyist, path: assetUrl(`${S}lobbyist_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.enemyLobbyistWalk, path: assetUrl(`${S}enemy_lobbyist_walk_4f.webp`), frame: 256 },
   { key: TEXTURE_KEYS.cityBlockDark, path: assetUrl(`${T}tile_city_grey.webp`) },
   { key: TEXTURE_KEYS.cityBlockSolar, path: assetUrl(`${T}tile_city_solar.webp`) },
   { key: TEXTURE_KEYS.plazaMedallion, path: assetUrl(`${T}plaza_solar_medallion.webp`) },
@@ -98,9 +100,12 @@ export const MAP1_DEFERRED_ART: MapArtFile[] = [
   { key: TEXTURE_KEYS.treeIpeYellow, path: assetUrl(`${S}tree_ipe_yellow.webp`) },
   { key: TEXTURE_KEYS.treeIpePink, path: assetUrl(`${S}tree_ipe_pink.webp`) },
   { key: TEXTURE_KEYS.enemyMercenary, path: assetUrl(`${S}mercenary_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.enemyMercenaryWalk, path: assetUrl(`${S}enemy_mercenary_walk_4f.webp`), frame: 256 },
   { key: TEXTURE_KEYS.enemyBot, path: assetUrl(`${S}disinfo_bot_sheet.webp`), frame: 256 },
   { key: TEXTURE_KEYS.enemyInfluencer, path: assetUrl(`${S}influencer_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.enemyInfluencerWalk, path: assetUrl(`${S}enemy_influencer_walk_4f.webp`), frame: 256 },
   { key: TEXTURE_KEYS.enemyEnforcer, path: assetUrl(`${S}enforcer_sheet.webp`), frame: 256 },
+  { key: TEXTURE_KEYS.enemyEnforcerWalk, path: assetUrl(`${S}enemy_enforcer_walk_4f.webp`), frame: 256 },
   { key: TEXTURE_KEYS.enemyBoss, path: assetUrl(`${S}boss_baron_sheet.webp`), frame: 320 },
 ];
 

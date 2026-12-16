@@ -570,12 +570,14 @@ export function TitleScreen({
         <button
           type="button"
           onClick={onOpenCivicHub}
+          aria-label={tText(UI_STRINGS.civicHub, lang)}
+          title={tText(UI_STRINGS.civicHub, lang)}
           className={`comic-btn-cream flex-1 min-w-0 rounded-xl px-2 font-display ${
             isCompactLandscape ? 'text-xs' : 'text-sm'
           } inline-flex items-center justify-center gap-1 cursor-pointer`}
         >
           <HudActionComicIcon kind="law" className={`${isCompactLandscape ? 'w-4 h-4' : 'w-5 h-5'} shrink-0`} />
-          <span className="truncate">{tText(UI_STRINGS.civicHub, lang)}</span>
+          <span className="truncate">{tText(UI_STRINGS.civicHubShort, lang)}</span>
         </button>
         <button
           type="button"
@@ -998,7 +1000,7 @@ export function TitleScreen({
             onSelectStarter={onSelectStarter}
             onTogglePact={onTogglePact}
             onToggleFreeMandate={onToggleFreeMandate}
-            onPlay={onPlay}
+            onPlay={selectedAct === 'expedition' ? onPlayExpedition : onPlay}
             onClose={closeSheet}
           />
         )}
