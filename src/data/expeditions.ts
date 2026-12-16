@@ -113,8 +113,10 @@ export interface ExpeditionDef {
   };
 }
 
-export const EXPEDITION_WORLD_W = 1480;
-export const EXPEDITION_WORLD_H = 4400;
+export const EXPEDITION_WORLD_W = 2280;
+export const EXPEDITION_WORLD_H = 6000;
+const BASE_EXP_W = 1480;
+const BASE_EXP_H = 4400;
 
 // Shared 4-terrace vertical layout geometry (~4–5 min tactical ARPG adventure):
 // Tier 1 (bottom):    y 3340 .. 4300  (cliff wall 3190 .. 3340)
@@ -858,6 +860,121 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
   },
 };
 
+/**
+ * Phase 4 Hybrid 2× Expansion: scales baseline 1480×4400 chapters into 2280×6000 (2.10× area)
+ * branching multi-lane terraces with side-clearing Shrine Elites, bonus chests, extra tactical flankers,
+ * and 2.3× Summit Lieutenant HP tuned for the 3-hit combo + Stagger system.
+ */
+function expandAndEnrichExpedition(base: ExpeditionDef): ExpeditionDef {
+  const sx = EXPEDITION_WORLD_W / BASE_EXP_W;
+  const sy = EXPEDITION_WORLD_H / BASE_EXP_H;
+  const rx = (x: number) => Math.round(x * sx);
+  const ry = (y: number) => Math.round(y * sy);
+
+  const scaledTiers = base.tiers.map((t) => {
+    const yMin = ry(t.yMin);
+    const yMax = ry(t.yMax);
+    const midY = Math.round((yMin + yMax) * 0.5);
+
+    const hazards: BiomeHazardDef[] = t.hazards.map((h) => {
+      if (h.kind === 'tidal_water') {
+        return {
+          ...h,
+          x: rx(h.x),
+          y: ry(h.y),
+          w: Math.round(h.w * sx),
+          h: Math.round(h.h * sy),
+          bridgeX: h.bridgeX !== undefined ? rx(h.bridgeX) : undefined,
+          bridgeW: h.bridgeW !== undefined ? Math.round(h.bridgeW * 1.15) : undefined,
+        };
+      }
+      if (h.kind === 'laser_pillar') {
+        return { ...h, x: rx(h.x), y: ry(h.y), length: Math.round(h.length * 1.18) };
+      }
+      return { ...h, x: rx(h.x), y: ry(h.y), r: Math.round(h.r * 1.15) };
+    });
+
+    const nodes: ResourceNodeDef[] = t.nodes.map((n) => ({ ...n, x: rx(n.x), y: ry(n.y) }));
+    const mobs: ExpeditionMobSpawn[] = t.mobs.map((m) => ({
+      ...m,
+      x: rx(m.x),
+      y: ry(m.y),
+      hpMult: m.hpMult ? Number((m.hpMult * 1.15).toFixed(2)) : 1.15,
+    }));
+
+    // Side-clearing alcoves & optional Shrine Mini-Bosses on Terraces 2 (West) & 3 (East)
+    if (t.index === 2) {
+      nodes.push({
+        id: `${base.mapId}_shrine_t2`,
+        name: { pt: 'Baú do Santuário Oeste', en: 'West Shrine Chest' },
+        x: 260,
+        y: midY - 60,
+        shards: 22 + base.chapterNum * 6,
+        xp: 75 + base.chapterNum * 18,
+        gratitude: 24 + base.chapterNum * 5,
+        isChest: true,
+      });
+      mobs.push(
+        { kind: 'enforcer', x: 340, y: midY + 40, isElite: true, hpMult: 1.55 + base.chapterNum * 0.15 },
+        { kind: 'mercenary', x: 1960, y: midY - 40, hpMult: 1.2 + base.chapterNum * 0.1 },
+      );
+    } else if (t.index === 3) {
+      nodes.push({
+        id: `${base.mapId}_shrine_t3`,
+        name: { pt: 'Relicário do Santuário Leste', en: 'East Shrine Reliquary' },
+        x: EXPEDITION_WORLD_W - 260,
+        y: midY - 40,
+        shards: 26 + base.chapterNum * 7,
+        xp: 90 + base.chapterNum * 20,
+        gratitude: 28 + base.chapterNum * 6,
+        isChest: true,
+      });
+      mobs.push(
+        { kind: 'influencer', x: EXPEDITION_WORLD_W - 340, y: midY + 50, isElite: true, hpMult: 1.65 + base.chapterNum * 0.15 },
+        { kind: 'disinfo_bot', x: 320, y: midY - 80, hpMult: 1.25 + base.chapterNum * 0.1 },
+      );
+    } else if (t.index === 1) {
+      mobs.push({ kind: 'lobbyist', x: 1940, y: midY + 80, hpMult: 1.15 + base.chapterNum * 0.1 });
+    }
+
+    return {
+      ...t,
+      yMin,
+      yMax,
+      campPos: { x: rx(t.campPos.x), y: ry(t.campPos.y) },
+      ladderUp: t.ladderUp
+        ? { ...t.ladderUp, x: rx(t.ladderUp.x), bottomY: ry(t.ladderUp.bottomY), topY: ry(t.ladderUp.topY) }
+        : undefined,
+      landmarks: t.landmarks.map((l) => ({ ...l, x: rx(l.x), y: ry(l.y) })),
+      hazards,
+      nodes,
+      mobs,
+      lieutenant: t.lieutenant
+        ? {
+            ...t.lieutenant,
+            x: rx(t.lieutenant.x),
+            y: ry(t.lieutenant.y),
+            maxHp: Math.round(t.lieutenant.maxHp * 2.3),
+          }
+        : undefined,
+    };
+  }) as ExpeditionDef['tiers'];
+
+  return {
+    ...base,
+    worldWidth: EXPEDITION_WORLD_W,
+    worldHeight: EXPEDITION_WORLD_H,
+    tiers: scaledTiers,
+  };
+}
+
+const EXPANDED_EXPEDITIONS_CACHE = new Map<MapId, ExpeditionDef>();
+
 export function getExpedition(mapId: MapId): ExpeditionDef {
-  return EXPEDITIONS[mapId] ?? EXPEDITIONS.goiania;
+  const cached = EXPANDED_EXPEDITIONS_CACHE.get(mapId);
+  if (cached) return cached;
+  const raw = EXPEDITIONS[mapId] ?? EXPEDITIONS.goiania;
+  const expanded = expandAndEnrichExpedition(raw);
+  EXPANDED_EXPEDITIONS_CACHE.set(mapId, expanded);
+  return expanded;
 }

@@ -36,10 +36,29 @@ export interface WorldCollider {
  * interior tactical cover islands forming left/center/right lanes,
  * camp checkpoint beacons, and atmospheric sunlight overlay.
  */
+interface SwayingTree {
+  sprite: Phaser.GameObjects.Image;
+  baseScale: number;
+  phase: number;
+}
+
+export interface ExpeditionBarricade {
+  x: number;
+  y: number;
+  r: number;
+  hp: number;
+  tierIndex: ExpeditionTierIndex;
+  sprite: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image;
+  broken: boolean;
+}
+
 export class TerrainSystem {
   private objects: Phaser.GameObjects.GameObject[] = [];
   private cullables: CullableVisual[] = [];
+  private swayingTrees: SwayingTree[] = [];
   private camps: CampVisual[] = [];
+  barricades: ExpeditionBarricade[] = [];
   private campRingGfx: Phaser.GameObjects.Graphics | null = null;
   private groundStone: Phaser.GameObjects.TileSprite | null = null;
   private ambientRect: Phaser.GameObjects.Rectangle | null = null;
@@ -89,8 +108,15 @@ export class TerrainSystem {
       .setScale(kind.startsWith('bldg') ? 2.0 : 1.5, 1.2)
       .setDepth(4);
 
-    const [tex, frame] = textures[kind];
-    const scale = kind === 'treeA' ? 0.56 : 0.54;
+    // Avoid waist-high miniature multi-story buildings inside Act I lanes:
+    // keep grand buildings on the canyon rims (scale 0.72) and render interior cover as lush street-scale solar groves!
+    const effectiveKind = isInteriorIsland && (kind === 'bldgA' || kind === 'bldgB')
+      ? kind === 'bldgA' ? 'treeA' : 'treeB'
+      : kind;
+    const [tex, frame] = textures[effectiveKind];
+    const scale = isInteriorIsland
+      ? effectiveKind === 'treeA' ? 0.64 : 0.62
+      : effectiveKind.startsWith('bldg') ? 0.72 : 0.58;
     if (this.scene.textures.exists(tex)) {
       const sp = this.scene.add
         .image(x, y, tex, frame)
@@ -99,6 +125,9 @@ export class TerrainSystem {
         .setDepth(10 + y / 400);
       this.objects.push(sp);
       this.cullables.push({ obj: sp, x, y, visible: true });
+      if (effectiveKind === 'treeA' || effectiveKind === 'treeB') {
+        this.swayingTrees.push({ sprite: sp, baseScale: scale, phase: (x * 0.017 + y * 0.011) % (Math.PI * 2) });
+      }
     }
     this.objects.push(sh);
     this.cullables.push({ obj: sh, x, y: y + 24, visible: true });
@@ -280,6 +309,51 @@ export class TerrainSystem {
           this.colliders.push({ x: h.x, y: h.y, r: 18, blocksShots: true });
         }
       }
+
+      // Warm dappled sunlit canopy pools across the wide terrace so floors have atmospheric depth
+      if (this.scene.textures.exists(TEXTURE_KEYS.lampGlow)) {
+        const sunX = [w * 0.25, w * 0.5, w * 0.75];
+        const midY = (tier.yMin + tier.yMax) * 0.5;
+        for (let si = 0; si < sunX.length; si++) {
+          const glow = this.scene.add
+            .image(sunX[si], midY + (si % 2 === 0 ? -120 : 120), TEXTURE_KEYS.lampGlow)
+            .setDepth(3.2)
+            .setScale(2.6)
+            .setBlendMode(Phaser.BlendModes.ADD)
+            .setAlpha(0.14);
+          this.objects.push(glow);
+          this.cullables.push({ obj: glow, x: sunX[si], y: midY, visible: true });
+        }
+      }
+
+      // Destructible Act I lobby barricades guarding side-clearing flanks (smash with Dash or Skills for +4 Shards!)
+      if (tier.index <= 3) {
+        const bPositions = [
+          { x: Math.round(w * 0.27), y: Math.round((tier.yMin + tier.yMax) * 0.5) },
+          { x: Math.round(w * 0.73), y: Math.round((tier.yMin + tier.yMax) * 0.5 - 60) },
+        ];
+        const [barTex, barFrame] = this.resolveMapTexture(mapDef, TEXTURE_KEYS.propBarricade);
+        for (const bp of bPositions) {
+          const bSh = this.scene.add.image(bp.x, bp.y + 18, TEXTURE_KEYS.shadowOval).setScale(1.15, 0.9).setDepth(4);
+          const bSp = this.scene.add
+            .image(bp.x, bp.y, barTex, barFrame)
+            .setScale(0.56)
+            .setOrigin(0.5, 0.72)
+            .setDepth(10 + bp.y / 400);
+          this.objects.push(bSh, bSp);
+          this.cullables.push({ obj: bSh, x: bp.x, y: bp.y + 18, visible: true }, { obj: bSp, x: bp.x, y: bp.y, visible: true });
+          this.barricades.push({
+            x: bp.x,
+            y: bp.y,
+            r: 28,
+            hp: 45,
+            tierIndex: tier.index,
+            sprite: bSp,
+            shadow: bSh,
+            broken: false,
+          });
+        }
+      }
     }
 
     // Shared camp pulse ring graphics across all 4 tiers
@@ -363,6 +437,15 @@ export class TerrainSystem {
       }
     }
 
+    // Living foliage wind-sway on visible trees (zero extra draw calls!)
+    for (let i = 0; i < this.swayingTrees.length; i++) {
+      const tr = this.swayingTrees[i];
+      if (!tr.sprite.visible) continue;
+      const sway = Math.sin(this.pulseTime * 1.9 + tr.phase);
+      tr.sprite.rotation = sway * 0.032;
+      tr.sprite.scaleX = tr.baseScale * (1 + sway * 0.014);
+    }
+
     const ringGfx = this.campRingGfx;
     if (ringGfx) ringGfx.clear();
 
@@ -400,6 +483,35 @@ export class TerrainSystem {
     return { x: clampedX, y: clampedY };
   }
 
+  /** Destroys a barricade hit by Dash/Skills, returning true if shattered. */
+  damageBarricade(b: ExpeditionBarricade, dmg: number): boolean {
+    if (b.broken) return false;
+    b.hp -= dmg;
+    if (b.hp <= 0) {
+      b.broken = true;
+      b.sprite.setVisible(false);
+      b.shadow.setVisible(false);
+      return true;
+    }
+    b.sprite.setTintFill(0xffffff);
+    this.scene.time.delayedCall(75, () => {
+      if (b.sprite.scene && !b.broken) b.sprite.clearTint();
+    });
+    return false;
+  }
+
+  /** Returns active solid colliders including unbroken destructible barricades on the active tier. */
+  getCollidersForTier(tierIndex: ExpeditionTierIndex): WorldCollider[] {
+    const extra: WorldCollider[] = [];
+    for (let i = 0; i < this.barricades.length; i++) {
+      const b = this.barricades[i];
+      if (!b.broken && b.tierIndex === tierIndex) {
+        extra.push({ x: b.x, y: b.y, r: b.r, blocksShots: true });
+      }
+    }
+    return extra.length > 0 ? [...this.colliders, ...extra] : this.colliders;
+  }
+
   destroy(): void {
     if (this.resizeHandler) {
       this.scene.scale.off('resize', this.resizeHandler);
@@ -412,6 +524,8 @@ export class TerrainSystem {
     this.objects.forEach((o) => o.destroy());
     this.objects = [];
     this.cullables = [];
+    this.swayingTrees = [];
+    this.barricades = [];
     this.camps = [];
     this.campRingGfx = null;
     this.groundStone = null;

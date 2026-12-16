@@ -1368,6 +1368,7 @@ export class ArenaScene extends Phaser.Scene {
     this.playerSys.updatePlayerMovement(dtSec, dtMs);
     this.syncGroundPosition();
     this.world.cullStaticWorld();
+    this.world.updateLivingWorld(this.timeSurvivedSec);
     this.world.updateBuildingOcclusion();
     this.playerSys.updatePlayerAuraAndPointer();
     this.bosses.updateBossTelegraphAndLock(dtMs);

@@ -746,6 +746,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
     soundEngine.playDash();
     haptics.trigger('dash');
+    this.combat.extendComboWindow();
     const cos = COSMETICS_BY_ID[this.cosmetic];
     this.fx.spawnRing(this.px, this.py, 54, cos?.trailColor ?? 0x34d399, 230);
     this.fx.spawnSparks(this.px, this.py + 8, cos?.trailColor ?? 0x34d399, 6, 120);
@@ -792,6 +793,8 @@ export class ExpeditionScene extends Phaser.Scene {
         }
       }
     }
+    // OLÉ! perfect dodge applies heavy +45 Stagger pressure to nearby Elites & Summit Lieutenants!
+    this.encounters.applyStaggerPulse(this.currentTier, this.px, this.py, 220, 45, this.encounterCallbacks);
     soundEngine.playRicochet();
     soundEngine.playGratitudeBurst();
     haptics.trigger('crit');
@@ -890,7 +893,9 @@ export class ExpeditionScene extends Phaser.Scene {
             -42,
             880,
           );
-          soundEngine.playRicochet();
+          // OLÉ! perfect dodge applies heavy +45 Stagger pressure to nearby Elites & Summit Lieutenants!
+    this.encounters.applyStaggerPulse(this.currentTier, this.px, this.py, 220, 45, this.encounterCallbacks);
+    soundEngine.playRicochet();
           haptics.trigger('dash');
           return;
         }
@@ -949,6 +954,21 @@ export class ExpeditionScene extends Phaser.Scene {
             : `${enemy.nameEn} entered PHASE 2! Watch the barrage!`,
         );
         this.emitHud();
+      },
+      onEnemyStaggered: (enemy) => {
+        safeCameraShake(this, 180, 0.01, this.reduceShake);
+        soundEngine.playCivicSlam();
+        haptics.trigger('crit');
+        this.fx.spawnDecal(enemy.x, enemy.y + 8, 95, 0x38bdf8, 1800, 0.24);
+        this.fx.spawnText(
+          enemy.x,
+          enemy.y - 78,
+          this.lang === 'pt' ? 'QUEBRA DE POSTURA! +40%' : 'STAGGERED! +40%',
+          '#38bdf8',
+          22,
+          -45,
+          1200,
+        );
       },
       onEnemyDied: (enemy: ExpeditionEnemy) => {
         this.mobsDefeated += 1;
@@ -1393,9 +1413,24 @@ export class ExpeditionScene extends Phaser.Scene {
           }
         }
 
-        // Combined solid colliders (terrain landmarks + ungathered resource nodes)
+        // Smash destructible Act I barricades on Dash for +4 Solar Shards!
+        if (isDashing) {
+          for (const b of this.terrain.barricades) {
+            if (b.broken || b.tierIndex !== this.currentTier) continue;
+            if (Math.hypot(this.motorBody.x - b.x, this.motorBody.y - b.y) <= this.motorBody.r + b.r + 16) {
+              if (this.terrain.damageBarricade(b, 999)) {
+                this.fx.spawnSparks(b.x, b.y, 0xfacc15, 12, 190);
+                this.fx.spawnRing(b.x, b.y, 68, 0xfde047, 240);
+                this.loot.spawnShardPillar(b.x, b.y, 4, 4, this.lang);
+                soundEngine.playExplosion();
+              }
+            }
+          }
+        }
+
+        // Combined solid colliders (terrain landmarks + unbroken barricades + ungathered resource nodes)
         const solidColliders: CircleCollider[] = [
-          ...this.terrain.colliders,
+          ...this.terrain.getCollidersForTier(this.currentTier),
           ...this.gathering.colliders,
         ];
 
@@ -1578,7 +1613,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.py,
         this.dashTimerMs > 0,
         callbacks,
-        this.terrain.colliders,
+        this.terrain.getCollidersForTier(this.currentTier),
         this.getEnemySpeedMult,
       );
       this.gathering.update(dtSec, this.px, this.py, this.stats.gatherPct, this.lang, this.onGatherComplete);

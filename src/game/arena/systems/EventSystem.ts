@@ -32,8 +32,11 @@ const FAKE_NEWS_DURATION_SEC = 20;
 const FAKE_NEWS_WAVE_MS = 2400;
 const FAKE_NEWS_MULT = 1.5;
 
-const ROAD_COORDS = [360, 720, 1080, 1440, 1800, 2160];
-const SPAWN_ROAD_COORDS = [720, 1080, 1440, 1800];
+const ROAD_COORDS = Array.from(
+  { length: Math.max(2, Math.floor(WORLD_SIZE / BLOCK_SIZE) - 1) },
+  (_, i) => (i + 1) * BLOCK_SIZE,
+);
+const SPAWN_ROAD_COORDS = ROAD_COORDS.slice(1, -1);
 const ALL_EVENT_KINDS: PopUpEventKind[] = ['feira', 'escolta', 'fake_news'];
 
 interface FeiraState {
@@ -470,9 +473,9 @@ export class EventSystem {
       }
     }
     candidates.sort((a, b) => a.score - b.score);
-    const start = candidates[0] ?? { x: 720, y: 1080 };
-    const cornerX = start.x < HALF_WORLD ? 1080 : 1440;
-    const cornerY = start.y < HALF_WORLD ? 1080 : 1440;
+    const start = candidates[0] ?? { x: HALF_WORLD - BLOCK_SIZE * 2, y: HALF_WORLD - BLOCK_SIZE };
+    const cornerX = start.x < HALF_WORLD ? HALF_WORLD - BLOCK_SIZE : HALF_WORLD + BLOCK_SIZE;
+    const cornerY = start.y < HALF_WORLD ? HALF_WORLD - BLOCK_SIZE : HALF_WORLD + BLOCK_SIZE;
 
     const wps: { x: number; y: number }[] = [{ x: start.x, y: start.y }];
     // Follow orthogonal roads (multiples of BLOCK_SIZE) cleanly around building blocks to the plaza corner.

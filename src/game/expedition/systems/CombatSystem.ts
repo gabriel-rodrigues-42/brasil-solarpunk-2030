@@ -29,6 +29,8 @@ const SKILL_ORDER: ExpeditionSkillId[] = ['solar_arc', 'transparency_lance', 'ci
  */
 export class CombatSystem {
   private basicCdMs = 0;
+  private comboStep: 0 | 1 | 2 = 0;
+  private comboResetMs = 0;
   private skillCds: Record<ExpeditionSkillId, number> = {
     solar_arc: 0,
     transparency_lance: 0,
@@ -37,6 +39,8 @@ export class CombatSystem {
 
   reset(): void {
     this.basicCdMs = 0;
+    this.comboStep = 0;
+    this.comboResetMs = 0;
     this.skillCds = { solar_arc: 0, transparency_lance: 0, civic_slam: 0 };
   }
 
@@ -73,6 +77,15 @@ export class CombatSystem {
     if (this.basicCdMs > 0) {
       this.basicCdMs = Math.max(0, this.basicCdMs - dtMs);
     }
+    if (this.comboResetMs > 0) {
+      this.comboResetMs = Math.max(0, this.comboResetMs - dtMs);
+      if (this.comboResetMs <= 0) this.comboStep = 0;
+    }
+  }
+
+  /** Preserves the active 3-hit basic combo chain across a Dash so aggressive weaving pays off! */
+  extendComboWindow(): void {
+    if (this.comboStep > 0) this.comboResetMs = Math.max(this.comboResetMs, 1100);
   }
 
   updateAutoBasic(
@@ -93,45 +106,72 @@ export class CombatSystem {
     const target = encounters.findNearestInTier(activeTier, px, py, 165);
     if (!target) return;
 
+    // 3-hit rhythmic basic attack chain: 80% -> 95% -> 155% wide Finisher with heavy stagger!
+    const step = this.comboStep;
+    this.comboStep = ((step + 1) % 3) as 0 | 1 | 2;
+    this.comboResetMs = 1550;
+
     const hasteMult = 1 / (1 + Math.max(0, stats.hastePct) / 100);
-    this.basicCdMs = Math.round(520 * hasteMult);
+    const baseStepCd = step === 2 ? 580 : step === 1 ? 440 : 480;
+    this.basicCdMs = Math.round(baseStepCd * hasteMult);
+
+    const dmgMult = step === 2 ? 1.55 : step === 1 ? 0.95 : 0.8;
+    const slashRad = step === 2 ? 136 : step === 1 ? 106 : 94;
+    const slashSpread = step === 2 ? Math.PI * 0.92 : step === 1 ? Math.PI * 0.68 : Math.PI * 0.56;
+    const slashColor = step === 2 ? 0xfacc15 : step === 1 ? 0x6ee7b7 : 0x34d399;
+    const slashWidth = step === 2 ? 16 : step === 1 ? 11 : 9;
+    const staggerGain = step === 2 ? 24 : step === 1 ? 12 : 9;
+    const knockPower = step === 2 ? 220 : 135;
 
     const ang = Math.atan2(target.y - py, target.x - px);
     const flipLeft = target.x < px;
     const gx = px + (flipLeft ? -18 : 18);
     const gy = py - 24;
     onCastPose(flipLeft);
-    fx.spawnSlashArc(gx, gy, ang, 96, Math.PI * 0.56, 0x34d399, 10, 175);
-    soundEngine.playShot();
+    fx.spawnSlashArc(gx, gy, ang, slashRad, slashSpread, slashColor, slashWidth, step === 2 ? 225 : 170);
+    if (step === 2) {
+      fx.spawnRing(px, py, 108, 0xfde047, 190);
+      soundEngine.playExplosion();
+    } else {
+      soundEngine.playShot();
+    }
 
-    // Hit all enemies inside a compact front cleave
+    // Hit all enemies inside the combo cleave arc
+    const hitRange = step === 2 ? 205 : 170;
+    const halfArc = step === 2 ? Math.PI * 0.56 : Math.PI * 0.42;
     for (const e of [...encounters.enemies]) {
       if (e.tierIndex !== activeTier || e.hp <= 0) continue;
       const dx = e.x - px;
       const dy = e.y - py;
       const d = Math.hypot(dx, dy);
-      if (d > 170 + e.radius) continue;
+      if (d > hitRange + e.radius) continue;
       let diff = Math.atan2(dy, dx) - ang;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      if (Math.abs(diff) > Math.PI * 0.42 && e !== target) continue;
+      if (Math.abs(diff) > halfArc && e !== target) continue;
 
-      const { dmg, isCrit } = this.rollCrit(stats.atk, stats.critPct);
+      const { dmg, isCrit } = this.rollCrit(stats.atk * dmgMult, stats.critPct + (step === 2 ? 10 : 0));
       const dealt = encounters.damageEnemy(
         e,
         dmg,
-        { knockX: Math.cos(ang) * 140, knockY: Math.sin(ang) * 140 },
+        {
+          knockX: Math.cos(ang) * knockPower,
+          knockY: Math.sin(ang) * knockPower,
+          stagger: staggerGain,
+          attackerX: px,
+          attackerY: py,
+        },
         callbacks,
       );
       if (dealt > 0) {
         fx.spawnText(
           e.x + randFloat(-10, 10),
           e.y - 34,
-          isCrit ? `${dealt}!` : `${dealt}`,
-          isCrit ? '#fde047' : '#ffffff',
-          isCrit ? 21 : 15,
+          isCrit || step === 2 ? `${dealt}!` : `${dealt}`,
+          step === 2 || isCrit ? '#fde047' : '#ffffff',
+          step === 2 ? 22 : isCrit ? 20 : 15,
         );
-        fx.spawnSparks(e.x, e.y - 12, isCrit ? 0xfde047 : 0x34d399, isCrit ? 7 : 4, 140, ang);
+        fx.spawnSparks(e.x, e.y - 12, step === 2 || isCrit ? 0xfde047 : 0x34d399, step === 2 ? 8 : isCrit ? 7 : 4, 150, ang);
       }
     }
   }
@@ -199,7 +239,7 @@ export class CombatSystem {
         const dealt = encounters.damageEnemy(
           e,
           dmg,
-          { knockX: Math.cos(ang) * 280, knockY: Math.sin(ang) * 280 },
+          { knockX: Math.cos(ang) * 280, knockY: Math.sin(ang) * 280, stagger: 32, attackerX: px, attackerY: py },
           callbacks,
         );
         if (dealt > 0) {
@@ -242,6 +282,9 @@ export class CombatSystem {
           {
             pierceShield: true,
             exposeMs: 4500,
+            stagger: 38,
+            attackerX: px,
+            attackerY: py,
             knockX: Math.cos(ang) * 160,
             knockY: Math.sin(ang) * 160,
           },
@@ -286,6 +329,9 @@ export class CombatSystem {
         {
           pierceShield: true,
           stunMs: 1350,
+          stagger: 55,
+          attackerX: px,
+          attackerY: py,
           knockX: nx * 310,
           knockY: ny * 310,
         },

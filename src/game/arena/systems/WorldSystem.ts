@@ -50,14 +50,28 @@ export class WorldSystem {
 
     const rng = createSeededRng(seed);
     let idx = 0;
+    // Track 1 unique landmark centerpiece (variant 0) per district on landmark maps like Brasília so Congress domes never clone!
+    const uniqueLandmarkDistricts = new Set<string>();
+    const useUniqueVariant0 = this.s.mapDef.id === 'congress';
+
     for (let bx = 180; bx < WORLD_SIZE - 140; bx += BLOCK_SIZE) {
       for (let by = 180; by < WORLD_SIZE - 140; by += BLOCK_SIZE) {
         if (Math.hypot(bx - HALF_WORLD, by - HALF_WORLD) < 280) continue;
 
-        const variant = (Math.floor(rng() * 3) as 0 | 1 | 2);
+        let variant = (Math.floor(rng() * 3) as 0 | 1 | 2);
+        if (useUniqueVariant0 && variant === 0) {
+          const dId = getDistrictIdForPos(bx, by, HALF_WORLD);
+          const nearDistrictCore =
+            Math.abs(Math.abs(bx - HALF_WORLD) - 720) <= 360 && Math.abs(Math.abs(by - HALF_WORLD) - 720) <= 360;
+          if (!uniqueLandmarkDistricts.has(dId) && nearDistrictCore) {
+            uniqueLandmarkDistricts.add(dId);
+          } else {
+            variant = (1 + (idx % 2)) as 1 | 2;
+          }
+        }
         const x = bx + (rng() - 0.5) * 18;
         const y = by + (rng() - 0.5) * 18;
-        const scale = variant === 2 ? 0.64 : 0.68;
+        const scale = useUniqueVariant0 && variant === 0 ? 0.82 : variant === 2 ? 0.64 : 0.68;
 
         const shadow = this.s.add.image(x + 6, y + 34, TEXTURE_KEYS.shadowOval).setScale(2.3, 1.8).setDepth(4);
         const [bTex, bFrame] = this.s.resolveTexture(GREY_BUILDING_KEYS[variant]);
@@ -79,7 +93,7 @@ export class WorldSystem {
           thresholdPct: Math.min(94, 5 + Math.floor(rng() * 88)),
         });
 
-        if (idx % 2 === 0 && this.s.props.length < 24) {
+        if (idx % 2 === 0 && this.s.props.length < 40) {
           const px = x - 118;
           const py = y + 34;
           if (Math.hypot(px - HALF_WORLD, py - HALF_WORLD) > 220) {
@@ -104,6 +118,16 @@ export class WorldSystem {
         }
         idx++;
       }
+    }
+  }
+
+  /** Gentle staggered wind-sway on visible trees (0 extra draw calls) so liberated blocks feel alive. */
+  updateLivingWorld(timeSec: number) {
+    const trees = this.s.trees;
+    for (let i = 0; i < trees.length; i++) {
+      const sp = trees[i].sprite;
+      if (!sp.visible) continue;
+      sp.rotation = Math.sin(timeSec * 1.85 + i * 0.9) * 0.032;
     }
   }
 

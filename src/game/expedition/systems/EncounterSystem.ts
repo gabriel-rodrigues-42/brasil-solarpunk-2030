@@ -46,6 +46,7 @@ export interface ExpeditionEnemy {
   eliteAura?: Phaser.GameObjects.Arc;
   hpBg: Phaser.GameObjects.Rectangle;
   hpFill: Phaser.GameObjects.Rectangle;
+  staggerFill?: Phaser.GameObjects.Rectangle;
   nameText: Phaser.GameObjects.Text;
   x: number;
   y: number;
@@ -55,6 +56,11 @@ export interface ExpeditionEnemy {
   radius: number;
   hp: number;
   maxHp: number;
+  stagger: number;
+  maxStagger: number;
+  staggeredMs: number;
+  staggerImmuneMs: number;
+  facingAngle: number;
   speed: number;
   baseSpeed: number;
   damage: number;
@@ -71,10 +77,12 @@ export interface ExpeditionEnemy {
   vxKnock: number;
   vyKnock: number;
   patternIdx: number;
+  lastMoveIdx: number;
   activeTelegraph: ActiveTelegraph | null;
   baseTint: number | null;
   lastTint: number | 'flash' | 'none';
   lastHpRatio: number;
+  lastStaggerRatio: number;
 }
 
 export interface EnemyProjectile {
@@ -101,6 +109,7 @@ export interface EncounterCallbacks {
   onPlayerOle: () => void;
   onEnemyDied: (enemy: ExpeditionEnemy) => void;
   onBossPhase2?: (enemy: ExpeditionEnemy) => void;
+  onEnemyStaggered?: (enemy: ExpeditionEnemy) => void;
   onTelegraphBurst: (x: number, y: number, radius: number, color: number) => void;
 }
 
@@ -259,11 +268,19 @@ export class EncounterSystem {
 
     const barW = opts.isLieutenant ? 96 : opts.isElite ? 68 : 52;
     const barY = opts.y - (opts.isLieutenant ? 118 : opts.isElite ? 96 : 80);
-    const hpBg = this.scene.add.rectangle(opts.x, barY, barW + 4, 9, 0x051410, 0.88).setDepth(72);
+    const hasStagger = opts.isLieutenant || opts.isElite;
+    const maxStagger = opts.isLieutenant ? (this.heroic ? 220 : 160) : opts.isElite ? 100 : 0;
+    const hpBg = this.scene.add.rectangle(opts.x, barY, barW + 4, hasStagger ? 13 : 9, 0x051410, 0.88).setDepth(72);
     const hpFill = this.scene.add
-      .rectangle(opts.x - barW / 2, barY, barW, 5, opts.isLieutenant ? 0xfacc15 : opts.isElite ? 0xf59e0b : 0xf43f5e, 1)
+      .rectangle(opts.x - barW / 2, hasStagger ? barY - 2 : barY, barW, 5, opts.isLieutenant ? 0xfacc15 : opts.isElite ? 0xf59e0b : 0xf43f5e, 1)
       .setOrigin(0, 0.5)
       .setDepth(73);
+    const staggerFill = hasStagger
+      ? this.scene.add
+          .rectangle(opts.x - barW / 2, barY + 3.5, 1, 3, 0x38bdf8, 0.95)
+          .setOrigin(0, 0.5)
+          .setDepth(73)
+      : undefined;
 
     const nameText = this.scene.add
       .text(opts.x, barY - 14, opts.lang === 'pt' ? opts.namePt : opts.nameEn, {
@@ -292,6 +309,7 @@ export class EncounterSystem {
       eliteAura,
       hpBg,
       hpFill,
+      staggerFill,
       nameText,
       x: opts.x,
       y: opts.y,
@@ -301,6 +319,11 @@ export class EncounterSystem {
       radius: opts.radius,
       hp: opts.hp,
       maxHp: opts.hp,
+      stagger: 0,
+      maxStagger,
+      staggeredMs: 0,
+      staggerImmuneMs: 0,
+      facingAngle: Math.PI / 2,
       speed: opts.speed,
       baseSpeed: opts.speed,
       damage: opts.damage,
@@ -317,10 +340,12 @@ export class EncounterSystem {
       vxKnock: 0,
       vyKnock: 0,
       patternIdx: 0,
+      lastMoveIdx: -1,
       activeTelegraph: null,
       baseTint: opts.baseTint,
       lastTint: opts.baseTint !== null ? opts.baseTint : 'none',
       lastHpRatio: 1,
+      lastStaggerRatio: 0,
     });
   }
 
@@ -354,18 +379,39 @@ export class EncounterSystem {
   damageEnemy(
     e: ExpeditionEnemy,
     rawDmg: number,
-    opts: { pierceShield?: boolean; knockX?: number; knockY?: number; stunMs?: number; exposeMs?: number },
+    opts: {
+      pierceShield?: boolean;
+      knockX?: number;
+      knockY?: number;
+      stunMs?: number;
+      exposeMs?: number;
+      stagger?: number;
+      attackerX?: number;
+      attackerY?: number;
+    },
     callbacks: EncounterCallbacks,
   ): number {
     if (e.hp <= 0) return 0;
 
     let dmg = rawDmg;
+    // Staggered elites & bosses take +40% bonus damage!
+    if (e.staggeredMs > 0) dmg *= 1.4;
     // Exposed enemies take +30% damage
     if (e.exposedMs > 0) dmg *= 1.3;
     // Influencer shield cuts damage unless pierced by Transparency Lance
     if (e.shieldedMs > 0 && !opts.pierceShield) dmg *= 0.6;
-    // Enforcer frontal guard resists basic attacks unless pierced or stunned
-    if (e.kind === 'enforcer' && !opts.pierceShield && e.stunMs <= 0) dmg *= 0.72;
+    // Real 120° directional Enforcer shield: only blocks frontal attacks (flanking behind deals 100%!)
+    if (e.kind === 'enforcer' && !opts.pierceShield && e.stunMs <= 0 && e.staggeredMs <= 0) {
+      let isFrontal = true;
+      if (opts.attackerX !== undefined && opts.attackerY !== undefined) {
+        const toAtkAng = Math.atan2(opts.attackerY - e.y, opts.attackerX - e.x);
+        let diff = toAtkAng - e.facingAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        isFrontal = Math.abs(diff) <= Math.PI / 3; // 120° frontal cone (±60°)
+      }
+      if (isFrontal) dmg *= 0.65;
+    }
 
     const finalDmg = Math.max(1, Math.round(dmg));
     e.hp = Math.max(0, e.hp - finalDmg);
@@ -381,6 +427,22 @@ export class EncounterSystem {
       if (e.activeTelegraph) {
         e.activeTelegraph.detonated = true;
         e.activeTelegraph = null;
+      }
+    }
+
+    // Pressure / Stagger buildup on Elites & Summit Lieutenants -> 2.5s Staggered (+40% dmg & telegraph cancel!)
+    if (e.maxStagger > 0 && opts.stagger && opts.stagger > 0 && e.staggeredMs <= 0 && e.staggerImmuneMs <= 0 && e.hp > 0) {
+      e.stagger = Math.min(e.maxStagger, e.stagger + opts.stagger);
+      if (e.stagger >= e.maxStagger) {
+        e.stagger = 0;
+        e.staggeredMs = 2500;
+        e.staggerImmuneMs = 4200;
+        if (e.activeTelegraph) {
+          e.activeTelegraph.detonated = true;
+          e.activeTelegraph = null;
+        }
+        callbacks.onTelegraphBurst(e.x, e.y, e.isLieutenant ? 165 : 115, 0x38bdf8);
+        callbacks.onEnemyStaggered?.(e);
       }
     }
 
@@ -406,10 +468,40 @@ export class EncounterSystem {
       e.eliteAura?.destroy();
       e.hpBg.destroy();
       e.hpFill.destroy();
+      e.staggerFill?.destroy();
       e.nameText.destroy();
       callbacks.onEnemyDied(e);
     }
     return finalDmg;
+  }
+
+  /** Applies stagger pressure to nearby Elites/Bosses (e.g., on an OLÉ! perfect dodge). */
+  applyStaggerPulse(
+    tierIndex: ExpeditionTierIndex,
+    x: number,
+    y: number,
+    radius: number,
+    staggerAmount: number,
+    callbacks: EncounterCallbacks,
+  ): void {
+    for (const e of this.enemies) {
+      if (e.tierIndex !== tierIndex || e.hp <= 0 || e.maxStagger <= 0) continue;
+      if (e.staggeredMs > 0 || e.staggerImmuneMs > 0) continue;
+      if (Math.hypot(e.x - x, e.y - y) <= radius + e.radius) {
+        e.stagger = Math.min(e.maxStagger, e.stagger + staggerAmount);
+        if (e.stagger >= e.maxStagger) {
+          e.stagger = 0;
+          e.staggeredMs = 2500;
+          e.staggerImmuneMs = 4200;
+          if (e.activeTelegraph) {
+            e.activeTelegraph.detonated = true;
+            e.activeTelegraph = null;
+          }
+          callbacks.onTelegraphBurst(e.x, e.y, e.isLieutenant ? 165 : 115, 0x38bdf8);
+          callbacks.onEnemyStaggered?.(e);
+        }
+      }
+    }
   }
 
   /** Fair failure rule: retrying after death resets living Lieutenants and Elites to full HP & spawn positions. */
@@ -428,7 +520,11 @@ export class EncounterSystem {
       }
       if (e.tierIndex >= fromTier && (e.isLieutenant || e.isElite)) {
         e.hp = e.maxHp;
+        e.stagger = 0;
+        e.staggeredMs = 0;
+        e.staggerImmuneMs = 0;
         e.phase2 = false;
+        e.lastMoveIdx = -1;
         e.speed = e.baseSpeed;
         e.stunMs = 0;
         e.exposedMs = 0;
@@ -526,6 +622,8 @@ export class EncounterSystem {
       if (e.tierIndex !== activeTier) continue;
 
       if (e.stunMs > 0) e.stunMs = Math.max(0, e.stunMs - dtMs);
+      if (e.staggeredMs > 0) e.staggeredMs = Math.max(0, e.staggeredMs - dtMs);
+      if (e.staggerImmuneMs > 0) e.staggerImmuneMs = Math.max(0, e.staggerImmuneMs - dtMs);
       if (e.exposedMs > 0) e.exposedMs = Math.max(0, e.exposedMs - dtMs);
       if (e.shieldedMs > 0) e.shieldedMs = Math.max(0, e.shieldedMs - dtMs);
       if (e.hitSquashMs > 0) e.hitSquashMs = Math.max(0, e.hitSquashMs - dtMs);
@@ -534,6 +632,8 @@ export class EncounterSystem {
       if (e.flashMs > 0) {
         e.flashMs -= dtMs;
         desiredTint = 'flash';
+      } else if (e.staggeredMs > 0) {
+        desiredTint = 0x38bdf8;
       } else if (e.stunMs > 0) {
         desiredTint = 0xfde047;
       } else if (e.exposedMs > 0) {
@@ -586,9 +686,29 @@ export class EncounterSystem {
       const angToPlayer = Math.atan2(dy, dx);
 
       // Only engage once player approaches the pack (gives tactical 1-vs-few pacing across large terraces!)
-      const aggroRange = e.isLieutenant ? 540 : e.isElite ? 440 : 385;
+      const aggroRange = e.isLieutenant ? 620 : e.isElite ? 480 : 410;
+      const incapacitated = e.stunMs > 0 || e.staggeredMs > 0;
 
-      if (e.stunMs <= 0 && !e.activeTelegraph && dist < aggroRange) {
+      // Smoothly turn facingAngle (Enforcers turn at 140°/s so players can flank their 120° shield!)
+      if (!incapacitated && !e.activeTelegraph && dist < aggroRange) {
+        const turnRate = e.kind === 'enforcer' ? 2.44 : 6.0;
+        let angleDelta = angToPlayer - e.facingAngle;
+        while (angleDelta > Math.PI) angleDelta -= Math.PI * 2;
+        while (angleDelta < -Math.PI) angleDelta += Math.PI * 2;
+        e.facingAngle += Phaser.Math.Clamp(angleDelta, -turnRate * dtSec, turnRate * dtSec);
+      }
+
+      // Squad attack slots: max 2 non-boss mobs attack simultaneously (3 in heroic); excess flank cleanly!
+      const maxSimultaneousMobs = this.heroic ? 3 : 2;
+      let activeNonBossTelegraphs = 0;
+      for (let ti = 0; ti < this.enemies.length; ti++) {
+        const other = this.enemies[ti];
+        if (other.tierIndex === activeTier && other.hp > 0 && !other.isLieutenant && other.activeTelegraph) {
+          activeNonBossTelegraphs++;
+        }
+      }
+
+      if (!incapacitated && !e.activeTelegraph && dist < aggroRange) {
         e.attackCdMs -= dtMs;
         const desiredDist =
           e.kind === 'mercenary'
@@ -600,16 +720,20 @@ export class EncounterSystem {
                 : 88;
 
         const terrainSpeedMult = getEnemySpeedMult ? getEnemySpeedMult(e.x, e.y) : 1;
+        const canAttackSlot = e.isLieutenant || activeNonBossTelegraphs < maxSimultaneousMobs;
         if (dist > desiredDist) {
-          e.x += (dx / Math.max(1, dist)) * e.speed * terrainSpeedMult * dtSec;
-          e.y += (dy / Math.max(1, dist)) * e.speed * terrainSpeedMult * dtSec;
+          // Excess mobs orbit/flank at ±42° instead of stacking directly on top of the front attacker
+          const flankOffset = !canAttackSlot ? (e.id % 2 === 0 ? 0.72 : -0.72) : 0;
+          const moveAng = angToPlayer + flankOffset;
+          e.x += Math.cos(moveAng) * e.speed * terrainSpeedMult * dtSec;
+          e.y += Math.sin(moveAng) * e.speed * terrainSpeedMult * dtSec;
         } else if (e.kind === 'mercenary' && dist < 130) {
           e.x -= (dx / Math.max(1, dist)) * e.speed * terrainSpeedMult * 0.55 * dtSec;
           e.y -= (dy / Math.max(1, dist)) * e.speed * terrainSpeedMult * 0.55 * dtSec;
         }
 
-        // Start telegraphed attack when ready
-        if (e.attackCdMs <= 0) {
+        // Start telegraphed attack when ready and an attack slot is open
+        if (e.attackCdMs <= 0 && canAttackSlot) {
           this.startEnemyAttack(e, angToPlayer, dist, activeTier, callbacks);
         }
       }
@@ -698,11 +822,20 @@ export class EncounterSystem {
       const barW = e.isLieutenant ? 96 : e.isElite ? 68 : 52;
       const barY = e.y - (e.isLieutenant ? 118 : e.isElite ? 96 : 80);
       e.hpBg.setPosition(e.x, barY);
-      e.hpFill.setPosition(e.x - barW / 2, barY);
+      e.hpFill.setPosition(e.x - barW / 2, e.staggerFill ? barY - 2 : barY);
       const hpRatio = e.hp / e.maxHp;
       if (hpRatio !== e.lastHpRatio) {
         e.lastHpRatio = hpRatio;
         e.hpFill.setSize(Math.max(1, barW * hpRatio), 5);
+      }
+      if (e.staggerFill && e.maxStagger > 0) {
+        e.staggerFill.setPosition(e.x - barW / 2, barY + 3.5);
+        const stRatio = e.staggeredMs > 0 ? e.staggeredMs / 2500 : e.stagger / e.maxStagger;
+        if (Math.abs(stRatio - e.lastStaggerRatio) > 0.01) {
+          e.lastStaggerRatio = stRatio;
+          e.staggerFill.setSize(Math.max(1, barW * stRatio), 3);
+          e.staggerFill.setFillStyle(e.staggeredMs > 0 ? 0xfacc15 : 0x38bdf8, 0.95);
+        }
       }
       e.nameText.setPosition(e.x, barY - 14);
     }
@@ -855,9 +988,41 @@ export class EncounterSystem {
 
     if (e.isLieutenant) {
       soundEngine.playTelegraphWarn();
-      const cdMult = (e.phase2 ? 0.78 : 1) * hMult;
-      e.patternIdx = (e.patternIdx + 1) % 3;
-      if (e.patternIdx === 0) {
+      const cdMult = (e.phase2 ? 0.76 : 1) * hMult;
+      // Data-driven multi-phase rotation: Phase 2 unlocks 4th signature cross-nova move & never repeats lastMoveIdx
+      const poolSize = e.phase2 ? 4 : 3;
+      let moveIdx = (e.patternIdx + 1) % poolSize;
+      if (moveIdx === e.lastMoveIdx) moveIdx = (moveIdx + 1) % poolSize;
+      e.patternIdx = moveIdx;
+      e.lastMoveIdx = moveIdx;
+      if (moveIdx === 3) {
+        // Phase 2 Signature Move: Expanding Radial Nova + 5-way Volley!
+        const t: ActiveTelegraph = {
+          shape: 'ring',
+          x: e.x,
+          y: e.y + 8,
+          angle: 0,
+          radius: 225,
+          spread: 0,
+          width: 0,
+          elapsedMs: 0,
+          durationMs: Math.round(980 * cdMult),
+          damage: Math.round(e.damage * 1.25),
+          sourcePt: e.namePt,
+          sourceEn: e.nameEn,
+          attackerId: e.id,
+          detonated: false,
+          color: 0xf97316,
+        };
+        e.activeTelegraph = t;
+        this.telegraphs.push(t);
+        for (let k = -2; k <= 2; k++) {
+          this.spawnProjectile(e.x, e.y - 8, angle + k * 0.28, 330, Math.round(e.damage * 0.7), e.namePt, e.nameEn);
+        }
+        e.attackCdMs = Math.round(2350 * cdMult);
+        return;
+      }
+      if (moveIdx === 0) {
         const t: ActiveTelegraph = {
           shape: 'cone',
           x: e.x,
@@ -1118,6 +1283,7 @@ export class EncounterSystem {
       e.eliteAura?.destroy();
       e.hpBg.destroy();
       e.hpFill.destroy();
+      e.staggerFill?.destroy();
       e.nameText.destroy();
     }
     this.enemies = [];

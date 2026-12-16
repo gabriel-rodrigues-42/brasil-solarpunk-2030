@@ -10,7 +10,7 @@ import { type CivicProblemDef } from '../../data/civicProblems';
 import { type BossStageDef } from '../../data/barks';
 import type { Lang } from '../../i18n/translations';
 
-export const WORLD_SIZE = 2520;
+export const WORLD_SIZE = 3600;
 export const BLOCK_SIZE = 360;
 export const HALF_WORLD = WORLD_SIZE / 2;
 export const MAX_ALLIES = 6;

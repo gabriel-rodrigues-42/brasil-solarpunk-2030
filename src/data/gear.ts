@@ -73,6 +73,8 @@ export interface ArenaGearPerks {
   startGratitude: number;
   /** Pickup magnet range bonus % in Act II Arena (capped at +12%). */
   magnetBonusPct: number;
+  /** 4-piece biome set rule: OLÉ! emits a speed/knockback burst in Act II Arena. */
+  oleWindBurst?: boolean;
 }
 
 export const ARENA_PERK_CAPS: ArenaGearPerks = {
@@ -420,6 +422,8 @@ export interface ComputedExpeditionStats {
   gatherPct: number;
   powerScore: number;
   highestRarity: GearRarity;
+  /** Active biome set bonus count (2pc = +12% ATK/+8% Crit; 4pc = +20% ATK/+12% Crit + Arena OLÉ wind burst). */
+  activeSetBonus: { setMap: MapId; count: 2 | 4 } | null;
 }
 
 const RARITY_ORDER: GearRarity[] = ['common', 'rare', 'epic', 'solar'];
@@ -438,6 +442,7 @@ export function computeExpeditionStats(
   let speedPct = 0;
   let gatherPct = 0;
   let highestIdx = 0;
+  const setCounts = new Map<MapId, number>();
 
   for (const slot of GEAR_SLOTS) {
     const id = equipped[slot];
@@ -454,6 +459,23 @@ export function computeExpeditionStats(
     speedPct += s.speedPct;
     gatherPct += s.gatherPct;
     highestIdx = Math.max(highestIdx, RARITY_ORDER.indexOf(def.rarity));
+    if (def.mapOrigin !== 'starter') {
+      setCounts.set(def.mapOrigin, (setCounts.get(def.mapOrigin) ?? 0) + 1);
+    }
+  }
+
+  let activeSetBonus: { setMap: MapId; count: 2 | 4 } | null = null;
+  for (const [setMap, cnt] of setCounts.entries()) {
+    if (cnt >= 4) {
+      activeSetBonus = { setMap, count: 4 };
+      break;
+    } else if (cnt >= 2 && !activeSetBonus) {
+      activeSetBonus = { setMap, count: 2 };
+    }
+  }
+  if (activeSetBonus) {
+    atk = Math.round(atk * (activeSetBonus.count === 4 ? 1.2 : 1.12));
+    critPct += activeSetBonus.count === 4 ? 12 : 8;
   }
 
   critPct = Math.min(60, critPct);
@@ -472,6 +494,7 @@ export function computeExpeditionStats(
     gatherPct,
     powerScore,
     highestRarity: RARITY_ORDER[highestIdx] ?? 'common',
+    activeSetBonus,
   };
 }
 
@@ -492,12 +515,14 @@ export function computeArenaGearPerks(
   const ownedById = new Map(owned.map((o) => [o.id, o]));
   const raw: ArenaGearPerks = { ...ZERO_ARENA_PERKS };
 
+  const setCounts = new Map<MapId, number>();
   for (const slot of GEAR_SLOTS) {
     const id = equipped[slot];
     if (!id) continue;
     const def = GEAR_BY_ID[id];
     const item = ownedById.get(id);
     if (!def || !item) continue;
+    if (def.mapOrigin !== 'starter') setCounts.set(def.mapOrigin, (setCounts.get(def.mapOrigin) ?? 0) + 1);
     const lvlBonus = 1 + (Math.max(1, item.level) - 1) * 0.08;
     raw.bonusMaxHp += Math.round((def.arenaPerk.bonusMaxHp ?? 0) * lvlBonus);
     raw.damageBonusPct += Math.round((def.arenaPerk.damageBonusPct ?? 0) * lvlBonus);
@@ -505,6 +530,7 @@ export function computeArenaGearPerks(
     raw.startGratitude += Math.round((def.arenaPerk.startGratitude ?? 0) * lvlBonus);
     raw.magnetBonusPct += Math.round((def.arenaPerk.magnetBonusPct ?? 0) * lvlBonus);
   }
+  const has4pcSet = [...setCounts.values()].some((c) => c >= 4);
 
   return {
     bonusMaxHp: Math.min(ARENA_PERK_CAPS.bonusMaxHp, raw.bonusMaxHp),
@@ -512,6 +538,7 @@ export function computeArenaGearPerks(
     dashCdReductionPct: Math.min(ARENA_PERK_CAPS.dashCdReductionPct, raw.dashCdReductionPct),
     startGratitude: Math.min(ARENA_PERK_CAPS.startGratitude, raw.startGratitude),
     magnetBonusPct: Math.min(ARENA_PERK_CAPS.magnetBonusPct, raw.magnetBonusPct),
+    oleWindBurst: has4pcSet,
   };
 }
 
