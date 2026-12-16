@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Infinity as InfinityIcon, Lock, Play, Skull, Swords, Wind } from 'lucide-react';
+import { AlertTriangle, Compass, Flame, Infinity as InfinityIcon, Lock, Play, Skull, Swords, Wind } from 'lucide-react';
 import { ComicSheet } from './ComicSheet';
 import { WeaponEmblem } from './GameIcons';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
@@ -8,6 +8,7 @@ import { STARTER_WEAPONS, isStarterWeaponUnlocked, type StarterWeaponId } from '
 import { PACTS, crownsText, pactBonusPct, type PactId } from '../data/pacts';
 import { WEAPONS_BY_ID } from '../data/weapons';
 import type { PlayerProfile } from '../services/storage';
+import type { GameMode } from '../game/expedition/types';
 
 interface LoadoutSheetProps {
   lang: Lang;
@@ -20,6 +21,12 @@ interface LoadoutSheetProps {
   onToggleFreeMandate: () => void;
   onPlay: () => void;
   onClose: () => void;
+  /** Replay mode picker: only offered once the selected map's Act I is cleared. */
+  selectedAct: GameMode;
+  arenaUnlocked: boolean;
+  onSelectAct: (act: GameMode) => void;
+  heroicExpedition?: boolean;
+  onToggleHeroicExpedition?: () => void;
 }
 
 export function LoadoutSheet({
@@ -33,6 +40,11 @@ export function LoadoutSheet({
   onToggleFreeMandate,
   onPlay,
   onClose,
+  selectedAct,
+  arenaUnlocked,
+  onSelectAct,
+  heroicExpedition = false,
+  onToggleHeroicExpedition,
 }: LoadoutSheetProps) {
   const [lockedPreviewId, setLockedPreviewId] = useState<StarterWeaponId | null>(null);
   const [lockedMapHint, setLockedMapHint] = useState<MapId | null>(null);
@@ -188,6 +200,75 @@ export function LoadoutSheet({
           </div>
         )}
       </div>
+
+      {/* Mode picker (replays): Act I ARPG Expedition or Act II Roguelite Mandate on the selected chapter */}
+      {arenaUnlocked && (
+        <div data-mode-picker className="space-y-1.5">
+          <div className="text-[10px] font-black uppercase tracking-wider text-emerald-950/80">
+            {lang === 'pt' ? `Modo • ${mapDef.cityName}` : `Mode • ${mapDef.cityName}`}
+          </div>
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup">
+            {(
+              [
+                { act: 'expedition', icon: Compass, top: 'ARPG', label: lang === 'pt' ? 'Ato I • Expedição' : 'Act I • Expedition' },
+                { act: 'arena', icon: Swords, top: 'Roguelite', label: lang === 'pt' ? 'Ato II • Mandato' : 'Act II • Mandate' },
+              ] as const
+            ).map(({ act, icon: Icon, top, label }) => {
+              const on = selectedAct === act;
+              return (
+                <button
+                  key={act}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  data-act-tab={act}
+                  data-gp-tab="true"
+                  data-gp-tab-active={on ? 'true' : 'false'}
+                  onClick={() => onSelectAct(act)}
+                  className={`rounded-xl border-[2.5px] border-[#0d261e] px-2.5 py-2 text-left flex items-center gap-2 cursor-pointer transition shadow-[0_2.5px_0_#0d261e] ${
+                    on
+                      ? act === 'expedition'
+                        ? 'bg-gradient-to-b from-[#6ee7b7] to-[#10b981] text-[#051410]'
+                        : 'bg-gradient-to-b from-[#fef08a] to-[#facc15] text-[#051410]'
+                      : 'bg-[#fffaf0] text-[#1d4537] hover:bg-[#fef3c7]'
+                  }`}
+                >
+                  <Icon className="w-5 h-5 shrink-0" aria-hidden />
+                  <span className="min-w-0">
+                    <span className="block text-[9px] font-black uppercase tracking-wider leading-none opacity-75">{top}</span>
+                    <span className="block text-xs font-black leading-tight truncate">{label}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {selectedAct === 'expedition' && onToggleHeroicExpedition && (
+            <button
+              type="button"
+              role="switch"
+              data-heroic-toggle
+              aria-checked={heroicExpedition}
+              onClick={onToggleHeroicExpedition}
+              className={`w-full rounded-xl border-[2.5px] border-[#0d261e] px-3 py-1.5 text-[11px] font-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition shadow-[0_2px_0_#0d261e] ${
+                heroicExpedition
+                  ? 'bg-gradient-to-r from-[#881337] via-[#9f1239] to-[#b45309] text-[#fef08a]'
+                  : 'bg-[#fffaf0] text-[#1d4537] hover:bg-[#fef3c7]'
+              }`}
+            >
+              <Flame className={`w-3.5 h-3.5 shrink-0 ${heroicExpedition ? 'text-[#facc15]' : 'text-rose-600'}`} aria-hidden />
+              <span className="truncate">
+                {heroicExpedition
+                  ? lang === 'pt'
+                    ? 'Heróico ATIVO • +35% Ameaça • 2× Fragmentos'
+                    : 'Heroic ON • +35% Threat • 2× Shards'
+                  : lang === 'pt'
+                    ? 'Modo Heróico (2× Fragmentos)'
+                    : 'Heroic Mode (2× Shards)'}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Hard Mandate pacts (7 combinable pacts), per cleared map */}
       {isMapCleared && (

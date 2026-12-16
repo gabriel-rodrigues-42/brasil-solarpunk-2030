@@ -83,6 +83,8 @@ export interface PlayerProfile {
   dailyNicknameSeed: number;
   /** Maps whose Act I Expedition has been cleared (unlocks Act II Arena Mandate for that map). */
   clearedExpeditions: MapId[];
+  /** Maps whose Act I → Act II story prologue comic has already been shown (v0.9). */
+  seenPrologues: MapId[];
   /** Biome crafting shards gathered in Act I Expeditions to upgrade gear. */
   solarShards: number;
   /** Owned 4-slot Equipment pieces earned from Expedition drops & chapter clears. */
@@ -139,6 +141,7 @@ const DEFAULT_PROFILE: PlayerProfile = {
   mapCrowns: {},
   dailyNicknameSeed: 0,
   clearedExpeditions: [],
+  seenPrologues: [],
   solarShards: 15,
   ownedGear: [{ id: 'tool_manopla_base', level: 1, obtainedAt: 'starter' }],
   equippedGear: { tool: 'tool_manopla_base' },
@@ -160,6 +163,7 @@ function freshProfile(): PlayerProfile {
     selectedPactsByMap: {},
     mapCrowns: {},
     clearedExpeditions: [],
+    seenPrologues: [],
     ownedGear: [{ id: 'tool_manopla_base', level: 1, obtainedAt: 'starter' }],
     equippedGear: { tool: 'tool_manopla_base' },
   };
@@ -312,6 +316,9 @@ export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] =
         : 0,
     clearedExpeditions: Array.isArray(parsed.clearedExpeditions)
       ? [...new Set(parsed.clearedExpeditions.filter((m): m is MapId => typeof m === 'string' && m in MAPS))]
+      : [],
+    seenPrologues: Array.isArray(parsed.seenPrologues)
+      ? [...new Set(parsed.seenPrologues.filter((m): m is MapId => typeof m === 'string' && m in MAPS))]
       : [],
     solarShards:
       typeof parsed.solarShards === 'number' && Number.isFinite(parsed.solarShards)

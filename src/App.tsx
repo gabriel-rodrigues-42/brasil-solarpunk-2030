@@ -85,6 +85,7 @@ const GearShowcaseModal = lazy(() =>
 const ExpeditionResultModal = lazy(() =>
   import('./components/ExpeditionResultModal').then((m) => ({ default: m.ExpeditionResultModal })),
 );
+const StoryPrologue = lazy(() => import('./components/StoryPrologue').then((m) => ({ default: m.StoryPrologue })));
 const ExpeditionBlessingModal = lazy(() =>
   import('./components/ExpeditionBlessingModal').then((m) => ({ default: m.ExpeditionBlessingModal })),
 );
@@ -205,6 +206,8 @@ export function App() {
   const [expeditionSummary, setExpeditionSummary] = useState<ExpeditionSummary | null>(null);
   const [expBlessingModal, setExpBlessingModal] = useState<ExpeditionBlessingModalPayload | null>(null);
   const [heroicExpedition, setHeroicExpedition] = useState(false);
+  /** Map whose Act I → Act II story prologue comic is on screen (shown once, before the first Mandate run). */
+  const [prologueMapId, setPrologueMapId] = useState<MapId | null>(null);
 
   // Daily Challenge day key (rolls over at midnight America/Sao_Paulo; dev `?dailyDay=YYYY-MM-DD` override)
   const devDailyDay = useMemo(() => {
@@ -617,7 +620,8 @@ export function App() {
         expBlessingModal ||
         gearModalOpen ||
         civicHubOpen ||
-        howToPlayOpen
+        howToPlayOpen ||
+        prologueMapId
       )
         return;
       // Typing "p" in the feedback box must not resume the game.
@@ -633,7 +637,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, choice, relicModal, victorySummary, expeditionSummary, expBlessingModal, gearModalOpen, civicHubOpen, howToPlayOpen, activeGameMode]);
+  }, [screen, choice, relicModal, victorySummary, expeditionSummary, expBlessingModal, gearModalOpen, civicHubOpen, howToPlayOpen, prologueMapId, activeGameMode]);
 
   const effectiveClearedMaps = devClearedMaps ?? profile.clearedMaps;
   const effectiveStarter = resolveStarterWeapon(profile.selectedStarter, effectiveClearedMaps);
@@ -738,6 +742,37 @@ export function App() {
     }
   };
 
+  /** First entry into a map's Act II plays its short story prologue once, then starts the Mandate. */
+  const startArenaWithPrologue = (mapIdOverride?: MapId) => {
+    const curProfile = profileRef.current;
+    const targetMapId = mapIdOverride ?? resolveTargetMapId(curProfile.selectedMap);
+    const needsPrologue =
+      !isBotOrDevMap &&
+      !curProfile.seenPrologues.includes(targetMapId) &&
+      !(devClearedMaps ?? curProfile.clearedMaps).includes(targetMapId);
+    if (needsPrologue) {
+      soundEngine.unlock(true);
+      setExpeditionSummary(null);
+      setPaused(false);
+      setPrologueMapId(targetMapId);
+      return;
+    }
+    startRun(mapIdOverride);
+  };
+
+  const finishPrologue = () => {
+    const mapId = prologueMapId;
+    setPrologueMapId(null);
+    if (!mapId) return;
+    updateProfile((prev) => ({
+      ...prev,
+      selectedMap: mapId,
+      seenPrologues: prev.seenPrologues.includes(mapId) ? prev.seenPrologues : [...prev.seenPrologues, mapId],
+    }));
+    setSelectedAct('arena');
+    startRun(mapId);
+  };
+
   /** Seamless 8-Act Campaign launcher: enters Act I Expedition first if Arena isn't unlocked on target map yet. */
   const startSelectedCampaignMap = (mapIdOverride?: MapId) => {
     const curProfile = profileRef.current;
@@ -754,7 +789,7 @@ export function App() {
       startExpedition(targetMapId);
     } else {
       setSelectedAct('arena');
-      startRun(mapIdOverride);
+      startArenaWithPrologue(mapIdOverride);
     }
   };
 
@@ -1238,7 +1273,7 @@ export function App() {
             setExpeditionSummary(null);
             updateProfile((prev) => ({ ...prev, selectedMap: mId }));
             setSelectedAct('arena');
-            startRun(mId);
+            startArenaWithPrologue(mId);
           }}
           onOpenGear={() => {
             haptics.trigger('tap');
@@ -1609,6 +1644,12 @@ export function App() {
             setCivicHubOpen(true);
           }}
         />
+      )}
+
+      {prologueMapId && (
+        <Suspense fallback={null}>
+          <StoryPrologue lang={profile.lang} mapId={prologueMapId} onDone={finishPrologue} />
+        </Suspense>
       )}
 
       {gearModalOpen && (

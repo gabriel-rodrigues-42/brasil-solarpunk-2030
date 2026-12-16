@@ -1,7 +1,7 @@
 {
   "name": "brasil-solarpunk-2030-desktop",
   "productName": "Brasil Solarpunk 2030",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Standalone SteamOS / Linux handheld edition of Brasil Solarpunk 2030.",
   "author": "Gabriel Rodrigues <https://gabriel-rodrigues.com>",

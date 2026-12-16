@@ -202,10 +202,13 @@ export function GearShowcaseModal({
         </button>
       </div>
 
-      {/* BODY: 2-Column RPG Armory on Desktop/Handheld, Stacked on Portrait Phones */}
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden bg-[#071813]">
+      {/* BODY: 2-Column RPG Armory on Desktop/Handheld. On portrait phones the WHOLE body is one
+          scroll surface (hero → sticky tabs → grid → sticky inspector) so the inventory is never a tiny strip. */}
+      <div
+        className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto overscroll-contain md:overflow-hidden bg-[#071813]"
+      >
         {/* LEFT COLUMN: Live Layered Gabriel Paper-Doll + 4 Equipped Slots + Compact RPG Stats */}
-        <div className="md:w-[340px] lg:w-[368px] shrink-0 flex flex-col gap-2.5 p-3 sm:p-3.5 bg-gradient-to-b from-[#0b241d] to-[#061511] border-b md:border-b-0 md:border-r border-emerald-500/20 overflow-y-auto">
+        <div className="md:w-[340px] lg:w-[368px] shrink-0 flex flex-col gap-2.5 p-3 sm:p-3.5 bg-gradient-to-b from-[#0b241d] to-[#061511] border-b md:border-b-0 md:border-r border-emerald-500/20 md:overflow-y-auto">
           {/* Paper-Doll Pedestal Stage */}
           <div className="relative rounded-2xl border border-emerald-400/25 bg-[radial-gradient(circle_at_50%_42%,rgba(16,185,129,0.22),rgba(4,16,12,0.92))] p-2.5 flex items-center justify-center">
             <span className="absolute top-2.5 left-2.5 rounded-lg bg-[#061511]/90 border border-[#facc15]/55 px-2 py-0.5 font-display text-xs text-[#fde047] tabular-nums">
@@ -219,7 +222,7 @@ export function GearShowcaseModal({
               equippedGear={equippedGear}
               flashSlot={flashSlot}
               highestRarity={stats.highestRarity}
-              className="h-[155px] sm:h-[190px] md:h-[245px]"
+              className="h-[128px] sm:h-[190px] md:h-[245px]"
             />
 
             {activeSetInfo && (
@@ -322,9 +325,9 @@ export function GearShowcaseModal({
         </div>
 
         {/* RIGHT COLUMN: Slot Filter Tabs + Big-Icon 3-Column RPG Grid + Inspector Footer */}
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#081b15]">
+        <div className="md:flex-1 min-w-0 md:min-h-0 flex flex-col bg-[#081b15]">
           {/* Filter Tabs (LB/RB navigable on SteamOS!) */}
-          <div className="shrink-0 flex items-center gap-1.5 px-3 py-2.5 border-b border-emerald-500/20 overflow-x-auto no-scrollbar">
+          <div className="sticky top-0 z-10 md:static shrink-0 flex items-center gap-1.5 px-3 py-2.5 bg-[#081b15] border-b border-emerald-500/20 overflow-x-auto no-scrollbar">
             {(['all', ...GEAR_SLOTS] as const).map((tab) => {
               const active = slotFilter === tab;
               const label =
@@ -352,8 +355,8 @@ export function GearShowcaseModal({
           </div>
 
           {/* 3-Column Big-Icon RPG Inventory Grid (zero clipping!) */}
-          <div className="flex-1 min-h-0 overflow-y-auto p-3">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div className="md:flex-1 md:min-h-0 md:overflow-y-auto p-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
               {filteredItems.map((def) => {
                 const owned = ownedById.get(def.id) ?? null;
                 const isEquipped = equippedGear[def.slot] === def.id;
@@ -431,7 +434,7 @@ export function GearShowcaseModal({
           </div>
 
           {/* BOTTOM RPG INSPECTOR & ACTION FOOTER */}
-          <div className="shrink-0 border-t border-emerald-500/25 bg-[#0b231c] p-3 space-y-2.5">
+          <div className="sticky bottom-0 z-10 md:static shrink-0 border-t border-emerald-500/25 bg-[#0b231c] p-3 space-y-2.5 shadow-[0_-8px_18px_rgba(2,10,8,0.65)] md:shadow-none">
             <div className="flex items-center gap-3">
               <div
                 className="rounded-xl border-2 p-1 shrink-0"

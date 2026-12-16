@@ -45,5 +45,5 @@ export function useHotkeys(handler: (e: KeyboardEvent) => void, active = true) {
 
 /** Number of in-game modal panels on screen (ComicModal panels carry `animate-modal-pop`). */
 export function openModalCount() {
-  return document.querySelectorAll('.animate-modal-pop').length;
+  return document.querySelectorAll('.animate-modal-pop, [data-story-prologue]').length;
 }
