@@ -164,6 +164,7 @@ export function ChoiceModal({
                 <button
                   key={opt.weaponId}
                   type="button"
+                  data-gp-default={idx === 0 ? 'true' : undefined}
                   onClick={() => onPickWeapon(opt.weaponId)}
                   style={{ animationDelay: `${idx * 70}ms` }}
                   className={`relative animate-card-pop group text-left rounded-2xl cursor-pointer short-landscape:p-2 short-landscape:gap-1.5 ${
@@ -513,6 +514,7 @@ export function ChoiceModal({
       <div className="shrink-0 px-3 sm:px-6 py-3 short-landscape:py-1.5 short-landscape:px-3 bg-[#efe0bb] border-t-[3px] border-[#0d261e] flex flex-nowrap items-center justify-between gap-2">
         <button
           type="button"
+          data-gp-x="true"
           disabled={!choice.canReroll}
           onClick={onReroll}
           className={`flex-1 sm:flex-initial min-h-[44px] short-landscape:min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm font-display whitespace-nowrap ${

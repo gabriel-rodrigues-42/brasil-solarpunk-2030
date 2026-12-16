@@ -122,10 +122,20 @@ function ensureSchema(db: D1Database) {
   return schemaReady;
 }
 
+const API_CORS_HEADERS: Record<string, string> = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-allow-headers': 'content-type, x-player-key',
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      ...API_CORS_HEADERS,
+    },
   });
 
 async function sha256(s: string) {
@@ -642,6 +652,9 @@ async function handleWorldPresence(req: Request, db: D1Database): Promise<Respon
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (req.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
+      return new Response(null, { status: 204, headers: API_CORS_HEADERS });
+    }
     if (url.pathname === '/api/runs') {
       if (!env.DB) return json({ error: 'history storage not configured' }, 503);
       try {

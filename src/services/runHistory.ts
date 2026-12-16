@@ -1,4 +1,5 @@
 import type { RunSummary } from '../game/types';
+import { apiUrl } from './apiOrigin';
 
 /**
  * Personal run history ("Meu histórico").
@@ -36,7 +37,7 @@ export interface RunLogEntry {
 const RUNS_KEY = 'brasil_solarpunk_runs_v1';
 const PLAYER_KEY = 'brasil_solarpunk_player_key_v1';
 const MAX_LOCAL_RUNS = 300;
-const API = '/api/runs';
+const API = apiUrl('/api/runs');
 const KEY_RE = /^[a-f0-9]{32}$/;
 
 const isBotRun = typeof location !== 'undefined' && new URLSearchParams(location.search).has('mute');

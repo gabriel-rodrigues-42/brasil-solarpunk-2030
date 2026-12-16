@@ -4,6 +4,7 @@ import { getDailyDayKey, getPreviousDayKey } from '../data/dailyChallenge';
 import { generateDailyNickname, sanitizeNicknameSeed } from '../data/dailyNickname';
 import { getPlayerKey } from './runHistory';
 import { track } from './analytics';
+import { apiUrl } from './apiOrigin';
 
 /**
  * Daily Challenge ("Desafio do Dia") client persistence + API service.
@@ -15,7 +16,7 @@ import { track } from './analytics';
  */
 
 const DAILY_STORAGE_KEY = 'brasil_solarpunk_daily_v1';
-const API_DAILY = '/api/daily';
+const API_DAILY = apiUrl('/api/daily');
 const MAX_STORED_DAYS = 14;
 
 export interface LocalDailyAttempt {

@@ -217,17 +217,22 @@ export class SharedInputController {
     this.joyGfx.strokeCircle(knobX, knobY, Math.max(15, worldMaxR * 0.34));
   }
 
-  /** Polls ONLY Gamepad Start (button 9) so controllers can resume a paused game cleanly. */
+  /** Polls ONLY Gamepad Start (button 9) while keeping all button edge states synced so closing modals never leaks a ghost dash/skill. */
   pollPauseOnly(): void {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
     const pads = navigator.getGamepads();
     for (let i = 0; i < pads.length; i++) {
       const pad = pads[i];
       if (!pad?.connected) continue;
-      const pressed = Boolean(pad.buttons[9]?.pressed);
-      const wasPressed = Boolean(this.gamepadPrevButtons[9]);
-      this.gamepadPrevButtons[9] = pressed;
-      if (pressed && !wasPressed) {
+      const modalOpen =
+        typeof document !== 'undefined' && document.querySelector('[role="dialog"]') !== null;
+      const pressedStart = Boolean(pad.buttons[9]?.pressed);
+      const wasPressedStart = Boolean(this.gamepadPrevButtons[9]);
+      for (let b = 0; b < pad.buttons.length; b++) {
+        this.gamepadPrevButtons[b] = Boolean(pad.buttons[b]?.pressed);
+      }
+      // If a sub-modal (like ChoiceModal, GearShowcaseModal, etc.) other than PauseModal is open, let React gamepadUi handle buttons.
+      if (pressedStart && !wasPressedStart && (!modalOpen || document.querySelector('[data-pause-modal="true"]'))) {
         this.lastDevice = 'gamepad';
         this.options.onAction?.('pause', 'gamepad');
       }
@@ -235,7 +240,7 @@ export class SharedInputController {
     }
   }
 
-  /** Polls the first connected standard Gamepad for movement, right-stick aim, and rising-edge actions. */
+  /** Polls the first connected standard Gamepad for movement (Left Stick + D-pad), right-stick aim, and rising-edge actions. */
   private pollGamepad(): { moveX: number; moveY: number; aimX: number; aimY: number; active: boolean } {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
       return { moveX: 0, moveY: 0, aimX: 0, aimY: 0, active: false };
@@ -250,15 +255,38 @@ export class SharedInputController {
     }
     if (!pad) return { moveX: 0, moveY: 0, aimX: 0, aimY: 0, active: false };
 
-    const left = applyStickCurve(pad.axes[0] ?? 0, pad.axes[1] ?? 0, 1, 0.14, 0.85);
+    const modalOpen =
+      typeof document !== 'undefined' && document.querySelector('[role="dialog"]') !== null;
+    if (modalOpen) {
+      for (let b = 0; b < pad.buttons.length; b++) {
+        this.gamepadPrevButtons[b] = Boolean(pad.buttons[b]?.pressed);
+      }
+      return { moveX: 0, moveY: 0, aimX: 0, aimY: 0, active: false };
+    }
+
+    let left = applyStickCurve(pad.axes[0] ?? 0, pad.axes[1] ?? 0, 1, 0.14, 0.85);
+    if (left.mag === 0) {
+      const dUp = pad.buttons[12]?.pressed ? -1 : 0;
+      const dDown = pad.buttons[13]?.pressed ? 1 : 0;
+      const dLeft = pad.buttons[14]?.pressed ? -1 : 0;
+      const dRight = pad.buttons[15]?.pressed ? 1 : 0;
+      const dx = dLeft + dRight;
+      const dy = dUp + dDown;
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        left = { x: dx / len, y: dy / len, mag: 1 };
+      }
+    }
     const right = applyStickCurve(pad.axes[2] ?? 0, pad.axes[3] ?? 0, 1, 0.18, 0.9);
     const active = left.mag > 0 || right.mag > 0;
     if (active) this.lastDevice = 'gamepad';
 
-    // Standard Gamepad button map: 0=A(dash), 2=X(skill1), 3=Y(skill2), 1=B(skill3), 4=LB(heal), 9=Start(pause)
+    // Standard Gamepad button map: 0=A(dash), 5=RB(dash), 2=X(skill1), 7=RT(skill1), 3=Y(skill2), 1=B(skill3), 4=LB(heal), 9=Start(pause)
     const buttonMap: readonly [number, ActionId][] = [
       [0, 'dash'],
+      [5, 'dash'],
       [2, 'skill1'],
+      [7, 'skill1'],
       [3, 'skill2'],
       [1, 'skill3'],
       [4, 'heal'],

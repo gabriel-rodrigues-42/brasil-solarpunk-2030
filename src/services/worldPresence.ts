@@ -4,6 +4,7 @@ import type { GearRarity } from '../data/gear';
 import type { LocalizedText } from '../i18n/translations';
 import type { ExpeditionTierIndex, WorldCommunityState, WorldPresenceGhost } from '../game/expedition/types';
 import { getExpedition } from '../data/expeditions';
+import { apiUrl } from './apiOrigin';
 
 export const BUILDER_EMOTES: LocalizedText[] = [
   { pt: 'Bora iluminar esse terraço!', en: 'Let’s light up this terrace!' },
@@ -62,7 +63,7 @@ export async function fetchWorldCommunityState(mapId: MapId): Promise<WorldCommu
   try {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 2500);
-    const res = await fetch(`/api/world/state?map=${encodeURIComponent(mapId)}`, {
+    const res = await fetch(apiUrl(`/api/world/state?map=${encodeURIComponent(mapId)}`), {
       signal: ctrl.signal,
       headers: { accept: 'application/json' },
     });
@@ -104,7 +105,7 @@ export async function publishWorldPresence(update: WorldPresenceUpdate): Promise
   if (import.meta.env.DEV && !location.search.includes('liveApi=1')) return;
   if (!/^[a-f0-9]{32}$/i.test(update.playerKey)) return;
   try {
-    await fetch('/api/world/presence', {
+    await fetch(apiUrl('/api/world/presence'), {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

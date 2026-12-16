@@ -15,6 +15,8 @@ import type {
 import { getTodayKey, isArenaUnlocked, loadProfile, saveProfile, type PlayerProfile } from './services/storage';
 import { soundEngine } from './services/audio';
 import { haptics } from './services/haptics';
+import { useGamepadUiNavigation } from './services/gamepadUi';
+import { toggleAppFullscreen } from './services/desktopBridge';
 import { track } from './services/analytics';
 import { TitleScreen } from './components/TitleScreen';
 import { getMap, ENDING_PANELS, MAP_LADDER, type MapId } from './data/maps';
@@ -127,6 +129,18 @@ export function App() {
   });
 
   const [screen, setScreen] = useState<ScreenState>('title');
+  const gamepadActive = useGamepadUiNavigation(screen === 'playing');
+
+  useEffect(() => {
+    const onF11 = (e: KeyboardEvent) => {
+      if (e.key === 'F11') {
+        e.preventDefault();
+        void toggleAppFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onF11);
+    return () => window.removeEventListener('keydown', onF11);
+  }, []);
   const [paused, setPaused] = useState(false);
   const [choice, setChoice] = useState<ChoiceModalPayload | null>(null);
   const [relicModal, setRelicModal] = useState<RelicModalPayload | null>(null);
@@ -1090,6 +1104,7 @@ export function App() {
             setDailyLeaderboardOpen(true);
           }}
           onHeroLoad={scheduleWarmup}
+          gamepadActive={gamepadActive}
         />
       )}
 

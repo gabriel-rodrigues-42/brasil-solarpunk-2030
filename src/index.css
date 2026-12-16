@@ -75,6 +75,15 @@ input:focus-visible,
   box-shadow: 0 0 0 5px #0d261e;
 }
 
+.gp-focus {
+  outline: 3.5px solid #facc15 !important;
+  outline-offset: 2px !important;
+  box-shadow:
+    0 0 0 6px #0d261e,
+    0 0 18px rgba(250, 204, 21, 0.78) !important;
+  z-index: 15;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

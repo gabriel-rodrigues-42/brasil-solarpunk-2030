@@ -184,6 +184,7 @@ interface TitleScreenProps {
   onPlayDaily: () => void;
   onOpenDailyLeaderboard: () => void;
   onHeroLoad?: () => void;
+  gamepadActive?: boolean;
 }
 
 const FLOATING_PETALS = [
@@ -270,6 +271,7 @@ export function TitleScreen({
   onPlayDaily,
   onOpenDailyLeaderboard,
   onHeroLoad,
+  gamepadActive = false,
 }: TitleScreenProps) {
   const layoutMode = useTitleLayoutMode();
   const isCompactLandscape = layoutMode === 'short-landscape';
@@ -340,6 +342,7 @@ export function TitleScreen({
         <button
           type="button"
           data-loadout-pill
+          data-gp-x="true"
           onClick={() => setSheet('loadout')}
           aria-haspopup="dialog"
           className={`${pillClass} flex-[1.5]`}
@@ -409,8 +412,11 @@ export function TitleScreen({
     ? 'comic-btn-cream rounded-xl w-10 shrink-0 inline-flex items-center justify-center cursor-pointer'
     : 'comic-btn-cream rounded-xl w-11 shrink-0 inline-flex items-center justify-center cursor-pointer';
 
-  const hotkeysHintText =
-    selectedAct === 'expedition'
+  const hotkeysHintText = gamepadActive
+    ? lang === 'pt'
+      ? '🎮 D-Pad/Stick: Navegar • A: Confirmar • B: Voltar • X: Capítulos • LB/RB: Ato I/II'
+      : '🎮 D-Pad/Stick: Navigate • A: Confirm • B: Back • X: Chapters • LB/RB: Act I/II'
+    : selectedAct === 'expedition'
       ? lang === 'pt'
         ? 'WASD/Setas: Mover • Espaço: Dash • 1/2/3: Habilidades • 4: Vida • M: Mapa'
         : 'WASD/Arrows: Move • Space: Dash • 1/2/3: Skills • 4: Heal • M: Map'
@@ -447,6 +453,8 @@ export function TitleScreen({
         <button
           type="button"
           data-act-tab="expedition"
+          data-gp-tab="true"
+          data-gp-tab-active={selectedAct === 'expedition' ? 'true' : 'false'}
           onClick={() => onSelectAct('expedition')}
           className={`rounded-xl ${
             isCompactLandscape ? 'px-2 py-1' : 'px-2.5 py-1.5'
@@ -470,6 +478,8 @@ export function TitleScreen({
         <button
           type="button"
           data-act-tab="arena"
+          data-gp-tab="true"
+          data-gp-tab-active={selectedAct === 'arena' ? 'true' : 'false'}
           disabled={!arenaUnlocked}
           title={!arenaUnlocked ? tText(UI_STRINGS.unlockActTwoHint, lang) : undefined}
           onClick={() => {
@@ -504,6 +514,7 @@ export function TitleScreen({
       <button
         type="button"
         data-primary-play-btn
+        data-gp-default="true"
         onClick={selectedAct === 'expedition' ? onPlayExpedition : onPlay}
         className={`w-full btn-shine animate-cta-pulse rounded-2xl ${
           isCompactLandscape
@@ -609,7 +620,7 @@ export function TitleScreen({
         onClick={() => setDesktopMenuOpen(false)}
         className="fixed inset-0 z-20 cursor-default"
       />
-      <div className="absolute right-0 top-full mt-2 z-30 w-64 sm:w-72">
+      <div data-gp-popover="true" className="absolute right-0 top-full mt-2 z-30 w-64 sm:w-72">
         <div className="comic-panel rounded-2xl overflow-hidden text-left animate-modal-pop">
           <div className="comic-azulejo-strip" />
           <div className="p-3 space-y-2">

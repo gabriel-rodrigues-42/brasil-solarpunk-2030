@@ -16,6 +16,7 @@ import {
 } from '../data/gear';
 
 import type { UiSize } from './uiScale';
+import { getDesktopBridge } from './desktopBridge';
 
 const STORAGE_KEY = 'brasil_solarpunk_profile_v2';
 export const PROFILE_SCHEMA_VERSION = 3;
@@ -331,7 +332,19 @@ export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] =
 
 export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('brasil_solarpunk_profile_v1');
+    let raw =
+      localStorage.getItem(STORAGE_KEY) || localStorage.getItem('brasil_solarpunk_profile_v1');
+    if (!raw) {
+      const desktopRaw = getDesktopBridge()?.readProfileSync?.() ?? null;
+      if (desktopRaw) {
+        raw = desktopRaw;
+        try {
+          localStorage.setItem(STORAGE_KEY, desktopRaw);
+        } catch {
+          // ignore
+        }
+      }
+    }
     if (!raw) return freshProfile();
     return migrateProfile(JSON.parse(raw), extraCleared);
   } catch {
@@ -340,9 +353,15 @@ export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile 
 }
 
 export function saveProfile(profile: PlayerProfile): void {
+  const json = JSON.stringify(profile);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    localStorage.setItem(STORAGE_KEY, json);
   } catch {
     // ignore storage quota errors
+  }
+  try {
+    void getDesktopBridge()?.writeProfile?.(json);
+  } catch {
+    // ignore desktop bridge write errors
   }
 }

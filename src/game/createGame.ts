@@ -64,6 +64,8 @@ export function createSolarpunkGame(
     },
     // Joystick finger + a second finger on DASH/skill buttons (+1 spare).
     input: { activePointers: 3 },
+    // All game audio runs through our Web Audio SoundEngine; prevent Phaser from allocating a competing AudioContext.
+    audio: { noAudio: true },
     physics: {
       default: 'arcade',
       arcade: {

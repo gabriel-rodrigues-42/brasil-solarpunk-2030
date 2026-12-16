@@ -1,10 +1,21 @@
 import { useEffect } from 'react';
-import { Keyboard, X } from 'lucide-react';
+import { Gamepad2, Keyboard, X } from 'lucide-react';
 import { ComicModal } from './ComicModal';
 import { CONTROLS } from '../data/controls';
 import { tText, type Lang } from '../i18n/translations';
 
-/** "Controles" settings tab: every keyboard shortcut on one card. Esc closes it (before the pause toggle). */
+const GAMEPAD_CONTROLS = [
+  { action: { pt: 'Mover / Navegar Menus', en: 'Move / Navigate Menus' }, keys: ['L-Stick', 'D-Pad'] },
+  { action: { pt: 'Mirar Habilidades (Ato I)', en: 'Aim Skills (Act I)' }, keys: ['R-Stick'] },
+  { action: { pt: 'Dash / Confirmar', en: 'Dash / Confirm' }, keys: ['A', 'RB'] },
+  { action: { pt: 'Habilidade 1 / Aliado', en: 'Skill 1 / Ally' }, keys: ['X', 'RT'] },
+  { action: { pt: 'Habilidade 2 / Leis', en: 'Skill 2 / Laws' }, keys: ['Y'] },
+  { action: { pt: 'Impacto Cívico / Mutirão / Voltar', en: 'Civic Slam / Mutirão / Back' }, keys: ['B'] },
+  { action: { pt: 'Cantil / Curar / Trocar Aba', en: 'Flask / Heal / Switch Tab' }, keys: ['LB'] },
+  { action: { pt: 'Pausar / Retomar', en: 'Pause / Resume' }, keys: ['Start'] },
+] as const;
+
+/** "Controles" settings tab: keyboard + SteamOS/gamepad shortcuts on one card. Esc/B closes it. */
 export function ControlsModal({ lang, onClose }: { lang: Lang; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -33,7 +44,34 @@ export function ControlsModal({ lang, onClose }: { lang: Lang; onClose: () => vo
           <X className="w-4 h-4" />
         </button>
       </div>
-      <div className="overflow-y-auto px-4 pb-4 space-y-1.5">
+      <div className="overflow-y-auto px-4 pb-4 space-y-2">
+        <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900 flex items-center gap-1 pt-0.5">
+          <Gamepad2 className="w-3.5 h-3.5 text-emerald-700" />
+          <span>{lang === 'pt' ? 'Steam Deck / Legion Go / Controle' : 'Steam Deck / Legion Go / Controller'}</span>
+        </div>
+        {GAMEPAD_CONTROLS.map((c) => (
+          <div
+            key={tText(c.action, 'en')}
+            className="flex items-center justify-between gap-3 rounded-xl border-2 border-emerald-900/20 bg-emerald-50/60 px-2.5 py-1.5"
+          >
+            <span className="text-xs font-extrabold text-[#0d261e]">{tText(c.action, lang)}</span>
+            <span className="flex flex-wrap justify-end gap-1">
+              {c.keys.map((k) => (
+                <kbd
+                  key={k}
+                  className="inline-flex items-center rounded-md border-[1.5px] border-[#0d261e] bg-[#fde047] px-1.5 py-0.5 text-[11px] font-black text-[#0d261e] shadow-[0_1.5px_0_#0d261e] whitespace-nowrap"
+                >
+                  {k}
+                </kbd>
+              ))}
+            </span>
+          </div>
+        ))}
+
+        <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900 flex items-center gap-1 pt-1.5">
+          <Keyboard className="w-3.5 h-3.5 text-emerald-700" />
+          <span>{lang === 'pt' ? 'Teclado & Mouse' : 'Keyboard & Mouse'}</span>
+        </div>
         {CONTROLS.map((c) => (
           <div
             key={tText(c.action, 'en')}

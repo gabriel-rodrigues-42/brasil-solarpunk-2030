@@ -10,3 +10,6 @@ coverage/
 .claude/settings.local.json
 playtest-out/
 .wrangler/
+desktop/node_modules/
+desktop/app-dist/
+desktop/release/

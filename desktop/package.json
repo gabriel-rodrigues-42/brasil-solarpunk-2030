@@ -1,0 +1,52 @@
+{
+  "name": "brasil-solarpunk-2030-desktop",
+  "productName": "Brasil Solarpunk 2030",
+  "version": "0.7.1",
+  "private": true,
+  "description": "Standalone SteamOS / Linux handheld edition of Brasil Solarpunk 2030.",
+  "author": "Gabriel Rodrigues <https://gabriel-rodrigues.com>",
+  "homepage": "https://brasil-solarpunk-2030.gabrielr47.workers.dev",
+  "desktopName": "brasil-solarpunk-2030.desktop",
+  "main": "main.cjs",
+  "scripts": {
+    "sync-dist": "node -e \"const fs=require('fs'),path=require('path');const src=path.resolve(__dirname,'../dist'),dst=path.resolve(__dirname,'app-dist');fs.rmSync(dst,{recursive:true,force:true});fs.cpSync(src,dst,{recursive:true});\"",
+    "start": "npm run sync-dist && electron .",
+    "dist": "npm run sync-dist && electron-builder --linux AppImage --x64"
+  },
+  "build": {
+    "appId": "br.solarpunk2030.game",
+    "productName": "Brasil Solarpunk 2030",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "icon.png",
+      "app-dist/**/*"
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.png",
+      "category": "Game",
+      "syncDesktopName": true,
+      "synopsis": "2-Act Brazilian Solarpunk action-RPG & roguelite",
+      "artifactName": "Brasil-Solarpunk-2030-${arch}.${ext}",
+      "executableArgs": [
+        "--no-sandbox",
+        "--autoplay-policy=no-user-gesture-required"
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  }
+}

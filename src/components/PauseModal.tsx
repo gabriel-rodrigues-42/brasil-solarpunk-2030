@@ -135,7 +135,7 @@ function ExpeditionPauseModalView({
       onClose={onResume}
       ariaLabel={tText(UI_STRINGS.paused, lang)}
     >
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
+      <div data-pause-modal="true" className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
         {/* Header with Gabriel Coach Portrait + Utility Buttons */}
         <div className="flex items-center gap-3">
           <HeroPortraitBadge mood="coach" className="w-16 h-16 short-landscape:w-11 short-landscape:h-11" />
@@ -286,6 +286,8 @@ function ExpeditionPauseModalView({
         <div className="flex flex-col gap-2 short-landscape:flex-row short-landscape:items-stretch">
           <button
             type="button"
+            data-gp-default="true"
+            data-gp-back="true"
             onClick={onResume}
             className="comic-btn-gold w-full short-landscape:w-auto short-landscape:flex-[2] inline-flex items-center justify-center gap-2 rounded-2xl font-display py-3 short-landscape:py-2 short-landscape:px-3 text-lg short-landscape:text-base cursor-pointer"
           >
@@ -350,7 +352,7 @@ function PauseModalView({
       onClose={onResume}
       ariaLabel={tText(UI_STRINGS.paused, lang)}
     >
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
+      <div data-pause-modal="true" className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
         {/* Comic Header with Gabriel Coach Portrait + Utility Buttons */}
         <div className="flex items-center gap-3">
           <HeroPortraitBadge mood="coach" className="w-16 h-16 short-landscape:w-11 short-landscape:h-11" />
@@ -752,6 +754,8 @@ function PauseModalView({
         <div className="flex flex-col gap-2 short-landscape:flex-row short-landscape:items-stretch">
           <button
             type="button"
+            data-gp-default="true"
+            data-gp-back="true"
             onClick={onResume}
             className="comic-btn-gold w-full short-landscape:w-auto short-landscape:flex-[2] inline-flex items-center justify-center gap-2 rounded-2xl font-display py-3 short-landscape:py-2 short-landscape:px-3 text-lg short-landscape:text-base cursor-pointer"
           >

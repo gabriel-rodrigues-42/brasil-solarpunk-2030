@@ -243,6 +243,9 @@ export function RunHistoryModal({ lang, onClose }: RunHistoryModalProps) {
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={lang === 'pt' ? 'Histórico de Mandatos' : 'Run History'}
       className="fixed inset-0 app-viewport w-full z-50 text-[#0d261e] animate-modal-pop overflow-hidden"
       style={{
         backgroundColor: '#fbf4e2',
