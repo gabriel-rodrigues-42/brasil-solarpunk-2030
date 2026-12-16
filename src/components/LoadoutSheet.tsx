@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, Infinity as InfinityIcon, Lock, Play, Skull, Swords, Wind } from 'lucide-react';
+import { AlertTriangle, Infinity as InfinityIcon, Lock, Play, Skull, Swords, Wind } from 'lucide-react';
 import { ComicSheet } from './ComicSheet';
 import { WeaponEmblem } from './GameIcons';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
@@ -35,18 +35,15 @@ export function LoadoutSheet({
   onClose,
 }: LoadoutSheetProps) {
   const [lockedPreviewId, setLockedPreviewId] = useState<StarterWeaponId | null>(null);
+  const [lockedMapHint, setLockedMapHint] = useState<MapId | null>(null);
 
   const mapDef = MAPS[profile.selectedMap] ?? MAPS.goiania;
-  const openMaps = MAP_LADDER.filter((id) => isMapUnlocked(id, clearedMaps));
-  const cycleMap = (dir: 1 | -1) => {
-    const i = Math.max(0, openMaps.indexOf(mapDef.id));
-    onSelectMap(openMaps[(i + dir + openMaps.length) % openMaps.length]);
-  };
-
   const isMapCleared = clearedMaps.includes(mapDef.id);
-  const crowns = profile.mapCrowns[mapDef.id] ?? 0;
   const pacts = isMapCleared ? profile.selectedPactsByMap[mapDef.id] ?? [] : [];
   const bonusPct = pactBonusPct(pacts);
+
+  const part1Maps = MAP_LADDER.slice(0, 4);
+  const part2Maps = MAP_LADDER.slice(4, 8);
 
   const firstLocked = STARTER_WEAPONS.find((k) => !isStarterWeaponUnlocked(k.id, clearedMaps)) ?? null;
   const lockedDef =
@@ -57,6 +54,76 @@ export function LoadoutSheet({
   const unlockText = (reqMapId: MapId) => {
     const req = MAPS[reqMapId];
     return lang === 'pt' ? `Vença ${req.mandate.pt} para liberar` : `Clear ${req.mandate.en} to unlock`;
+  };
+
+  const renderChapterCard = (id: MapId) => {
+    const def = MAPS[id];
+    const unlocked = isMapUnlocked(id, clearedMaps);
+    const selected = mapDef.id === id;
+    const act1Done = profile.clearedExpeditions.includes(id);
+    const act2Done = clearedMaps.includes(id);
+    const c = profile.mapCrowns[id] ?? 0;
+
+    return (
+      <button
+        key={id}
+        type="button"
+        data-map-card={id}
+        data-crowns={c}
+        aria-pressed={selected}
+        aria-disabled={!unlocked}
+        onClick={() => {
+          if (unlocked) {
+            setLockedMapHint(null);
+            onSelectMap(id);
+          } else {
+            setLockedMapHint(id);
+          }
+        }}
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgba(13,38,30,${unlocked ? 0.25 : 0.72}), rgba(13,38,30,0.92)), url(${def.card})`,
+        }}
+        className={`relative min-h-[68px] rounded-xl bg-cover bg-center px-2 py-1.5 text-left flex flex-col justify-between transition ${
+          selected
+            ? 'border-[3px] border-[#fde047] ring-2 ring-[#0d261e] shadow-[0_3px_0_#0d261e] cursor-pointer'
+            : unlocked
+              ? 'border-2 border-[#0d261e] hover:border-[#fde047] shadow-[0_2px_0_#0d261e] cursor-pointer'
+              : 'border-2 border-[#0d261e]/50 grayscale opacity-75 cursor-not-allowed'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-1">
+          <span className="rounded bg-[#0d261e]/85 px-1.5 py-[1px] text-[9px] font-black uppercase tracking-wider text-[#fde68a]">
+            {def.order}/8
+          </span>
+          <span className="inline-flex items-center gap-0.5 text-[9px] font-black">
+            {!unlocked ? (
+              <Lock className="w-3 h-3 text-[#fde047]" />
+            ) : (
+              <>
+                {act1Done && (
+                  <span className="rounded bg-emerald-400/95 px-1 text-[#0d261e]" title="Act I">
+                    I✓
+                  </span>
+                )}
+                {act2Done && (
+                  <span className="rounded bg-amber-300/95 px-1 text-[#0d261e]" title="Act II">
+                    {c > 0 ? crownsText(c) : 'II★'}
+                  </span>
+                )}
+              </>
+            )}
+          </span>
+        </div>
+        <div className="min-w-0">
+          <div className="font-display text-[12px] leading-tight text-white truncate drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
+            {def.cityName}
+          </div>
+          <div className="text-[9px] font-extrabold text-emerald-100/90 truncate leading-tight">
+            {def.mandate[lang]}
+          </div>
+        </div>
+      </button>
+    );
   };
 
   return (
@@ -88,60 +155,40 @@ export function LoadoutSheet({
         </>
       }
     >
-      {/* Map */}
-      <div className="flex items-stretch gap-1.5">
-        {openMaps.length > 1 && (
-          <button
-            type="button"
-            onClick={() => cycleMap(-1)}
-            aria-label={tText(UI_STRINGS.previousMap, lang)}
-            className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-        )}
-        <div
-          data-map-card={mapDef.id}
-          data-crowns={crowns}
-          style={{ backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.92), rgba(13,38,30,0.38)), url(${mapDef.card})` }}
-          className="flex-1 min-w-0 min-h-[60px] rounded-xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-3 py-2 flex items-center justify-between gap-2"
-        >
-          <div className="min-w-0">
-            <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a] leading-none">
-              {tText(UI_STRINGS.map, lang)} {mapDef.order}
-              {profile.clearedExpeditions.includes(mapDef.id) ? (lang === 'pt' ? ' • Ato I ✓' : ' • Act I ✓') : ''}
-              {isMapCleared && crowns === 0 ? (lang === 'pt' ? ' • Ato II ✓' : ' • Act II ✓') : ''}
-              {openMaps.length > 1 ? ` • ${openMaps.indexOf(mapDef.id) + 1}/${openMaps.length}` : ''}
-            </div>
-            <div className="font-display text-lg leading-tight text-white truncate">{mapDef.mandate[lang]}</div>
+      {/* 8-Chapter Brazilian Biome Grid (Part I: Maps 1–4 & Part II: Maps 5–8) */}
+      <div className="space-y-2">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-emerald-950/80">
+            <span>{lang === 'pt' ? 'Parte I • O Mandato (Mapas 1–4)' : 'Part I • The Mandate (Maps 1–4)'}</span>
+            <span className="text-[#0d261e]">{mapDef.cityName}</span>
           </div>
-          {crowns > 0 && (
-            <span
-              data-map-crowns={crowns}
-              title={
-                lang === 'pt'
-                  ? `Mandato Difícil concluído com ${crowns}/3 pactos`
-                  : `Hard Mandate cleared with ${crowns}/3 pacts`
-              }
-              className="shrink-0 rounded-lg bg-[#0d261e]/90 border-2 border-[#fde047] px-2 py-0.5 text-sm font-black tracking-wider text-[#fde047] leading-none shadow-[0_2px_0_#0d261e]"
-            >
-              {crownsText(crowns)}
-            </span>
-          )}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">{part1Maps.map(renderChapterCard)}</div>
         </div>
-        {openMaps.length > 1 && (
-          <button
-            type="button"
-            onClick={() => cycleMap(1)}
-            aria-label={tText(UI_STRINGS.nextMap, lang)}
-            className="comic-btn-cream rounded-xl w-11 inline-flex items-center justify-center cursor-pointer"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-amber-900/85">
+            <span>
+              {lang === 'pt' ? 'Parte II • Brasil 2030 nos Biomas (Mapas 5–8)' : 'Part II • Brasil 2030 Biomes (Maps 5–8)'}
+            </span>
+            <span>
+              {clearedMaps.length}/{MAP_LADDER.length} ★
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">{part2Maps.map(renderChapterCard)}</div>
+        </div>
+
+        {lockedMapHint && !isMapUnlocked(lockedMapHint, clearedMaps) && (
+          <div className="flex items-center justify-center gap-1 text-[11px] font-extrabold text-[#365246] leading-tight text-center">
+            <Lock className="w-3 h-3 shrink-0 text-amber-700" />
+            <span>
+              {MAPS[lockedMapHint].cityName}:{' '}
+              {unlockText(MAP_LADDER[Math.max(0, MAP_LADDER.indexOf(lockedMapHint) - 1)])}
+            </span>
+          </div>
         )}
       </div>
 
-      {/* Hard Mandate pacts, per cleared map */}
+      {/* Hard Mandate pacts (7 combinable pacts), per cleared map */}
       {isMapCleared && (
         <div
           data-pact-panel={mapDef.id}
@@ -160,11 +207,11 @@ export function LoadoutSheet({
               {bonusPct > 0
                 ? `${crownsText(pacts.length)} +${bonusPct}% ${lang === 'pt' ? 'pts & ✦' : 'score & ✦'}`
                 : lang === 'pt'
-                  ? '0/3 pactos'
-                  : '0/3 pacts'}
+                  ? `0/${PACTS.length} pactos`
+                  : `0/${PACTS.length} pacts`}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
             {PACTS.map((pact) => {
               const active = pacts.includes(pact.id);
               return (
@@ -175,16 +222,22 @@ export function LoadoutSheet({
                   aria-pressed={active}
                   title={tText(pact.description, lang)}
                   onClick={() => onTogglePact(mapDef.id, pact.id)}
-                  className={`min-h-[40px] rounded-lg border-2 px-1 py-1 text-[10px] font-black leading-tight flex items-center justify-center gap-1 transition cursor-pointer ${
+                  className={`min-h-[36px] rounded-lg border-2 px-1.5 py-1 text-[10px] font-black leading-tight flex items-center justify-center gap-1 transition cursor-pointer ${
                     active
                       ? 'border-[#0d261e] bg-rose-600 text-white shadow-[0_2px_0_#0d261e]'
                       : 'border-[#0d261e]/45 bg-[#f4ebd4] text-[#1e3d31] hover:bg-[#fef3c7]'
                   }`}
                 >
-                  {pact.id === 'fast_enemies' && <Wind className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-                  {pact.id === 'tough_bosses' && <Skull className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-                  {pact.id === 'no_revive_hazards' && <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-                  <span>{tText(pact.shortLabel, lang)}</span>
+                  {pact.id === 'fast_enemies' ? (
+                    <Wind className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : pact.id === 'tough_bosses' ? (
+                    <Skull className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : pact.id === 'no_revive_hazards' ? (
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <span aria-hidden="true">{pact.icon}</span>
+                  )}
+                  <span className="truncate">{tText(pact.shortLabel, lang)}</span>
                 </button>
               );
             })}
@@ -192,7 +245,7 @@ export function LoadoutSheet({
         </div>
       )}
 
-      {/* Starting weapon */}
+      {/* Starting weapon (8 unlockable starters across the 8 chapters) */}
       <div className="rounded-2xl border-[2.5px] border-[#0d261e] bg-[#fffaf0]/95 shadow-[0_3px_0_#0d261e] px-2.5 py-2 space-y-1.5">
         <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider leading-none">
           <span className="text-emerald-900/80">{tText(UI_STRINGS.startingWeapon, lang)}</span>
@@ -222,7 +275,7 @@ export function LoadoutSheet({
                     setLockedPreviewId(kit.id);
                   }
                 }}
-                className={`relative rounded-xl border-2 px-1 py-1.5 min-h-[60px] flex flex-col items-center justify-center gap-0.5 transition ${
+                className={`relative rounded-xl border-2 px-1 py-1.5 min-h-[56px] flex flex-col items-center justify-center gap-0.5 transition ${
                   selected
                     ? 'border-[#0d261e] bg-[#fde047] text-[#0d261e] shadow-[0_2px_0_#0d261e] ring-2 ring-[#0d261e]/25 cursor-pointer'
                     : unlocked
@@ -233,7 +286,7 @@ export function LoadoutSheet({
                 <div className="relative">
                   <WeaponEmblem
                     id={kit.id}
-                    className={`w-8 h-8 rounded-lg border-[1.5px] shadow-none p-0.5 ${unlocked ? '' : 'grayscale opacity-55'}`}
+                    className={`w-7 h-7 rounded-lg border-[1.5px] shadow-none p-0.5 ${unlocked ? '' : 'grayscale opacity-55'}`}
                   />
                   {!unlocked && (
                     <span
@@ -244,7 +297,7 @@ export function LoadoutSheet({
                     </span>
                   )}
                 </div>
-                <span className={`text-[10px] font-black leading-[1.05] text-center max-w-full ${unlocked ? '' : 'opacity-70'}`}>
+                <span className={`text-[9.5px] font-black leading-[1.05] text-center max-w-full truncate ${unlocked ? '' : 'opacity-70'}`}>
                   {tText(kit.shortName, lang)}
                 </span>
               </button>

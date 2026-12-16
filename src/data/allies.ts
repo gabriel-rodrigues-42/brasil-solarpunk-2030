@@ -1,7 +1,22 @@
 import type { LocalizedText } from '../i18n/translations';
 import { assetUrl } from '../services/assetUrl';
 
-export type AllyTypeId = 'bodyguard' | 'solar_volunteer' | 'audit_drone' | 'journalist' | 'boto' | 'rede' | 'brigadista';
+export type AllyTypeId =
+  | 'bodyguard'
+  | 'solar_volunteer'
+  | 'audit_drone'
+  | 'journalist'
+  | 'boto'
+  | 'rede'
+  | 'brigadista'
+  // Phase 5 — 7 new allies (7 -> 14: 3 general civic + 4 Maps 5–8 unlocks)
+  | 'bike_courier'
+  | 'public_teacher'
+  | 'solar_tech'
+  | 'eng_cisterna'
+  | 'biologa_campo'
+  | 'eng_cooperado'
+  | 'cientista_aberta';
 
 export interface AllyDef {
   id: AllyTypeId;
@@ -22,14 +37,8 @@ export const ALLIES: AllyDef[] = [
     id: 'bodyguard',
     icon: '🛡️',
     color: 0x10b981,
-    name: {
-      pt: 'Guarda-Costas Cívico',
-      en: 'Civic Bodyguard',
-    },
-    role: {
-      pt: 'Bloqueia tiros de mercenários e revida de perto.',
-      en: 'Intercepts mercenary bullets and strikes close threats.',
-    },
+    name: { pt: 'Guarda-Costas Cívico', en: 'Civic Bodyguard' },
+    role: { pt: 'Bloqueia tiros de mercenários e revida de perto.', en: 'Intercepts mercenary bullets and strikes close threats.' },
     fireCooldownMs: 900,
     damage: 24,
     orbitRadius: 54,
@@ -39,14 +48,8 @@ export const ALLIES: AllyDef[] = [
     id: 'solar_volunteer',
     icon: '🌻',
     color: 0xfacc15,
-    name: {
-      pt: 'Voluntário Solar',
-      en: 'Solar Volunteer',
-    },
-    role: {
-      pt: 'Dispara raios solares e acelera consertos cívicos.',
-      en: 'Fires solar bolts and speeds up civic fixes.',
-    },
+    name: { pt: 'Voluntário Solar', en: 'Solar Volunteer' },
+    role: { pt: 'Dispara raios solares e acelera consertos cívicos.', en: 'Fires solar bolts and speeds up civic fixes.' },
     fireCooldownMs: 760,
     damage: 20,
     orbitRadius: 72,
@@ -56,14 +59,8 @@ export const ALLIES: AllyDef[] = [
     id: 'audit_drone',
     icon: '📡',
     color: 0x38bdf8,
-    name: {
-      pt: 'Drone de Auditoria',
-      en: 'Audit Drone',
-    },
-    role: {
-      pt: 'Rajada laser de longo alcance contra lobistas.',
-      en: 'Long-range precision laser bursts against lobbyists.',
-    },
+    name: { pt: 'Drone de Auditoria', en: 'Audit Drone' },
+    role: { pt: 'Rajada laser de longo alcance contra lobistas.', en: 'Long-range precision laser bursts against lobbyists.' },
     fireCooldownMs: 560,
     damage: 18,
     orbitRadius: 88,
@@ -73,25 +70,48 @@ export const ALLIES: AllyDef[] = [
     id: 'journalist',
     icon: '📸',
     color: 0xa78bfa,
-    name: {
-      pt: 'Jornalista Investigativo',
-      en: 'Investigative Journalist',
-    },
-    role: {
-      pt: 'Flashes que expõem e empurram inimigos em área.',
-      en: 'Exposing flashes that stagger and push back enemies.',
-    },
+    name: { pt: 'Jornalista Investigativo', en: 'Investigative Journalist' },
+    role: { pt: 'Flashes que expõem e empurram inimigos em área.', en: 'Exposing flashes that stagger and push back enemies.' },
     fireCooldownMs: 1150,
     damage: 30,
     orbitRadius: 64,
     blocksBullets: true,
   },
+  {
+    id: 'bike_courier',
+    icon: '🚲',
+    color: 0xf59e0b,
+    name: { pt: 'Ciclista do Mutirão', en: 'Mutirão Bike Courier' },
+    role: { pt: 'Órbita rápida que corta cercos com rajadas ágeis.', en: 'Fast orbit slicing through crowds with quick bursts.' },
+    fireCooldownMs: 540,
+    damage: 19,
+    orbitRadius: 96,
+    blocksBullets: false,
+  },
+  {
+    id: 'public_teacher',
+    icon: '📚',
+    color: 0x34d399,
+    name: { pt: 'Professora da Rede', en: 'Public School Teacher' },
+    role: { pt: 'Pulso de clareza que desacelera hordas e protege Gabriel.', en: 'Clarity pulse that slows crowds and shields Gabriel.' },
+    fireCooldownMs: 920,
+    damage: 25,
+    orbitRadius: 68,
+    blocksBullets: true,
+  },
+  {
+    id: 'solar_tech',
+    icon: '🔋',
+    color: 0xfde047,
+    name: { pt: 'Técnico Fotovoltaico', en: 'Solar Grid Tech' },
+    role: { pt: 'Dispara raios em cadeia que atingem múltiplos alvos.', en: 'Fires chaining solar arcs hitting multiple foes.' },
+    fireCooldownMs: 820,
+    damage: 23,
+    orbitRadius: 82,
+    blocksBullets: false,
+  },
 ];
 
-/**
- * Allies earned by clearing Map 2 (river capital). Once unlocked they join the hiring rotation on
- * every map. Until their own sheets land they wear the drone / volunteer sprites, tinted.
- */
 export const RIVER_ALLIES: AllyDef[] = [
   {
     id: 'boto',
@@ -119,7 +139,6 @@ export const RIVER_ALLIES: AllyDef[] = [
   },
 ];
 
-/** Earned by clearing Map 3 (and freed from the mining camps while playing it): puts out nearby fires. */
 export const BRIGADISTA: AllyDef = {
   id: 'brigadista',
   icon: '🚒',
@@ -133,11 +152,74 @@ export const BRIGADISTA: AllyDef = {
   sheet: { key: 'fire_ally_brigadista', path: assetUrl('/assets/maps/fire/ally_brigadista_sheet.webp') },
 };
 
-/** Hiring rotation for a run: the base four, plus map-clear unlocks. */
+/** Phase 5 — Maps 5–8 biome reward allies (1 per chapter). */
+export const CAATINGA_ALLY: AllyDef = {
+  id: 'eng_cisterna',
+  icon: '🌵',
+  color: 0xf59e0b,
+  name: { pt: 'Engenheira de Cisternas', en: 'Cistern Engineer' },
+  role: { pt: 'Lança jatos de vapor refrescante que curam e afastam cercos.', en: 'Fires cooling mist jets that push back crowds and steady morale.' },
+  fireCooldownMs: 780,
+  damage: 28,
+  orbitRadius: 74,
+  blocksBullets: true,
+};
+
+export const PANTANAL_ALLY: AllyDef = {
+  id: 'biologa_campo',
+  icon: '🦢',
+  color: 0x2dd4bf,
+  name: { pt: 'Bióloga do Pantanal', en: 'Pantanal Biologist' },
+  role: { pt: 'Aciona drones-tuiuiú perfurantes que expõem invasores.', en: 'Deploys piercing jabiru drones that expose invaders.' },
+  fireCooldownMs: 660,
+  damage: 27,
+  orbitRadius: 86,
+  blocksBullets: false,
+};
+
+export const ATLANTICA_ALLY: AllyDef = {
+  id: 'eng_cooperado',
+  icon: '🚊',
+  color: 0x10b981,
+  name: { pt: 'Operador VLT Cooperado', en: 'Co-op VLT Engineer' },
+  role: { pt: 'Dispara arcos elétricos explosivos e intercepta projéteis.', en: 'Fires explosive rail-arcs and intercepts enemy shots.' },
+  fireCooldownMs: 860,
+  damage: 32,
+  orbitRadius: 66,
+  blocksBullets: true,
+};
+
+export const ARAUCARIA_ALLY: AllyDef = {
+  id: 'cientista_aberta',
+  icon: '🔬',
+  color: 0x38bdf8,
+  name: { pt: 'Cientista da Cúpula 2030', en: 'Summit 2030 Scientist' },
+  role: { pt: 'Relâmpagos hidrossolares em cadeia de alta potência.', en: 'High-output chaining hydro-solar lightning arcs.' },
+  fireCooldownMs: 620,
+  damage: 34,
+  orbitRadius: 90,
+  blocksBullets: true,
+};
+
+export const ALL_ALLIES: readonly AllyDef[] = [
+  ...ALLIES,
+  ...RIVER_ALLIES,
+  BRIGADISTA,
+  CAATINGA_ALLY,
+  PANTANAL_ALLY,
+  ATLANTICA_ALLY,
+  ARAUCARIA_ALLY,
+];
+
+/** Hiring rotation for a run: the base allies, plus map-clear unlocks. */
 export function allyPool(clearedMaps: readonly string[]): AllyDef[] {
   const pool = [...ALLIES];
   if (clearedMaps.includes('river')) pool.push(...RIVER_ALLIES);
   if (clearedMaps.includes('fire')) pool.push(BRIGADISTA);
+  if (clearedMaps.includes('caatinga')) pool.push(CAATINGA_ALLY);
+  if (clearedMaps.includes('pantanal')) pool.push(PANTANAL_ALLY);
+  if (clearedMaps.includes('atlantica')) pool.push(ATLANTICA_ALLY);
+  if (clearedMaps.includes('araucaria')) pool.push(ARAUCARIA_ALLY);
   return pool;
 }
 

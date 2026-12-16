@@ -246,17 +246,9 @@ export class ArenaScene extends Phaser.Scene {
   areaMult = 1;
   armor = 0;
   evolvedWeapons = new Set<WeaponId>();
-  weaponCooldowns: Record<WeaponId, number> = {
-    solar_pulse: 0,
-    transparency_beam: 0,
-    dumont_blades: 0,
-    civic_nova: 0,
-    photovoltaic_cannon: 0,
-    ciclovia_solar: 0,
-    seed_bomb: 0,
-    aviao_tanque: 0,
-    caneta_reforma: 0,
-  };
+  weaponCooldowns: Record<WeaponId, number> = Object.fromEntries(
+    Object.keys(WEAPONS_BY_ID).map((id) => [id, 0]),
+  ) as Record<WeaponId, number>;
   orbitBladeSprites: Phaser.GameObjects.Image[] = [];
   /** Ciclovia Solar trail segments, drawn into one ground-level Graphics. */
   trailSegs: { x: number; y: number; lifeMs: number }[] = [];
@@ -1036,7 +1028,7 @@ export class ArenaScene extends Phaser.Scene {
 
     this.freeRerollsLeft = freeRerollLv;
     this.levelUpCardCount = 3 + (extraCardLv > 0 ? 1 : 0);
-    this.lawCostMult = Math.max(0.5, 1 - cheaperLawsLv * 0.15);
+    this.lawCostMult = Math.max(0.5, 1 - cheaperLawsLv * 0.15) * (this.hasPact('austerity_budget') ? 1.35 : 1);
 
     this.player.setPosition(HALF_WORLD, HALF_WORLD);
     this.player.setAlpha(1).setScale(this.playerBaseScale).setFlipX(false);
@@ -1057,7 +1049,8 @@ export class ArenaScene extends Phaser.Scene {
     const gearMagPct = gp ? Math.min(12, Math.max(0, gp.magnetBonusPct)) : 0;
 
     const baseMaxHp = 130 + clinicLv * 15 + gearHp;
-    this.maxHp = this.hasDailyTwist('glass_cannon') ? Math.round(baseMaxHp * 0.75) : baseMaxHp;
+    const hpMult = (this.hasDailyTwist('glass_cannon') ? 0.75 : 1) * (this.hasPact('fragile_mandate') ? 0.75 : 1);
+    this.maxHp = Math.max(40, Math.round(baseMaxHp * hpMult));
     this.hp = this.maxHp;
     this.shieldSec = 2.6;
     this.invulnMs = 0;
@@ -1147,6 +1140,7 @@ export class ArenaScene extends Phaser.Scene {
     this.armor = 0;
     this.evolvedWeapons.clear();
     this.weaponCooldowns = {
+      ...(Object.fromEntries(Object.keys(WEAPONS_BY_ID).map((id) => [id, 900])) as Record<WeaponId, number>),
       solar_pulse: 220,
       transparency_beam: 600,
       dumont_blades: 0,
@@ -1156,6 +1150,7 @@ export class ArenaScene extends Phaser.Scene {
       seed_bomb: 800,
       aviao_tanque: 2500,
       caneta_reforma: 1800,
+      bonde_solar: 2100,
     };
     this.weaponCooldowns[starter] = Math.min(this.weaponCooldowns[starter], 220);
     if (starter === 'dumont_blades') this.progression.syncOrbitBlades();
@@ -1330,7 +1325,8 @@ export class ArenaScene extends Phaser.Scene {
       return;
     }
     if (this.freeMandate && this.timeSurvivedSec >= 300) this.checkMedal('free_mandate_5m');
-    this.mandate.advanceThreat(dtSec);
+    if (this.freeMandate && this.timeSurvivedSec >= 600) this.checkMedal('free_mandate_10m');
+    this.mandate.advanceThreat(dtSec * (this.hasPact('rapid_escalation') ? 1.25 : 1));
     this.score += dtSec * 4 * this.comboMult * this.pactRewardMult;
 
     if (this.shieldSec > 0) this.shieldSec = Math.max(0, this.shieldSec - dtSec);

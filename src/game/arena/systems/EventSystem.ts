@@ -425,6 +425,10 @@ export class EventSystem {
     if (eff.fixSpeedMult) this.s.fixSpeedMult *= eff.fixSpeedMult;
     if (eff.xpMult) this.s.xpMult *= eff.xpMult;
     if (eff.damageMult) this.s.damageMult *= eff.damageMult;
+    if (eff.areaBonus) this.s.areaMult += eff.areaBonus;
+    if (eff.hpRegenPerSec) this.s.hpRegenPerSec += eff.hpRegenPerSec;
+    if (eff.allyDamageMult) this.s.allyDamageMult *= eff.allyDamageMult;
+    if (this.s.ownedRelics.length >= 3) this.s.checkMedal('relics_3');
 
     const sx = this.active.x;
     const sy = this.active.y;

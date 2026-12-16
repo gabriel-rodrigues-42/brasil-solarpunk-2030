@@ -13,10 +13,19 @@ import {
   validateEffectSpecs,
 } from '../../src/game/shared/effects/EffectEngine.ts';
 
-test('MAP_IDS: exports all 4 core maps and rejects unknown ids', () => {
-  assert.deepEqual([...MAP_IDS], ['goiania', 'river', 'fire', 'congress']);
+test('MAP_IDS: exports all 8 canonical maps and rejects unknown ids', () => {
+  assert.deepEqual([...MAP_IDS], [
+    'goiania',
+    'river',
+    'fire',
+    'congress',
+    'caatinga',
+    'pantanal',
+    'atlantica',
+    'araucaria',
+  ]);
   assert.equal(isValidMapId('goiania'), true);
-  assert.equal(isValidMapId('congress'), true);
+  assert.equal(isValidMapId('araucaria'), true);
   assert.equal(isValidMapId('atlantis'), false);
   assert.equal(isValidMapId(42), false);
 });

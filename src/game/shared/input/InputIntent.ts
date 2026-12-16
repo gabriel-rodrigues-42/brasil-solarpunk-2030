@@ -32,7 +32,7 @@ export interface InputIntent {
   device: InputDevice;
 }
 
-export const DEFAULT_BUFFER_WINDOW_MS = 145;
+export const DEFAULT_BUFFER_WINDOW_MS = 160;
 export const DEFAULT_STICK_DEADZONE = 0.08;
 export const DEFAULT_STICK_CURVE = 0.85;
 export const DEFAULT_JOYSTICK_CSS_RADIUS = 56;

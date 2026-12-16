@@ -858,6 +858,679 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
       guaranteedGearId: 'emblem_republica_solar',
     },
   },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // CHAPTER 5 — CHAPADA DO SOL (Caatinga • Wind Pads + Sun-Glare Vents)
+  // ═══════════════════════════════════════════════════════════════════════════
+  caatinga: {
+    mapId: 'caatinga',
+    chapterNum: 5,
+    title: { pt: 'Ato I: Trilha da Chapada do Sol', en: 'Act I: Chapada do Sol Trail' },
+    subtitle: { pt: 'Reconhecimento na Caatinga • 4 Terraços', en: 'Caatinga Field Recon • 4 Terraces' },
+    introBrief: {
+      pt: 'Suba a chapada, abra cisternas comunitárias, enfrente o Capataz da Seca e libere o Consórcio do Semiárido!',
+      en: 'Climb the sandstone mesa, open rainwater cisterns, defeat the Drought Foreman & unlock the Semi-Arid Consortium!',
+    },
+    victoryBrief: {
+      pt: 'O Capataz da Seca recuou! Cisternas e turbinas comunitárias já iluminam a Chapada do Sol (Ato II).',
+      en: 'The Drought Foreman retreated! Cisterns and community turbines now power Chapada do Sol (Act II).',
+    },
+    worldWidth: EXPEDITION_WORLD_W,
+    worldHeight: EXPEDITION_WORLD_H,
+    palette: {
+      bgHex: '#2b1808',
+      cliffTint: 0xd97706,
+      floorTint: 0xfde68a,
+      ambientColor: 0xf59e0b,
+      ambientAlpha: 0.1,
+      pathColor: 0xc2955b,
+      accentColor: 0xf59e0b,
+    },
+    tiers: [
+      {
+        index: 1,
+        name: { pt: 'Terraço 1 • Estrada do Carro-Pipa', en: 'Terrace 1 • Water-Truck Road' },
+        storyBeat: {
+          pt: 'Atravessadores bloqueiam a cisterna da vila. Abra caminho pela chapada!',
+          en: 'Water speculators block the village cistern. Clear a path up the mesa!',
+        },
+        yMin: 3320,
+        yMax: 4250,
+        campPos: { x: 640, y: 4040 },
+        ladderUp: { id: 'caa_lad_1', x: 1090, bottomY: 3340, topY: 3110 },
+        landmarks: [
+          { x: 340, y: 3790, kind: 'bldgA', colR: 46 },
+          { x: 1120, y: 3820, kind: 'bldgB', colR: 46 },
+        ],
+        hazards: [
+          { kind: 'wind_pad', x: 520, y: 3680, r: 58 },
+          { kind: 'wind_pad', x: 960, y: 3560, r: 58 },
+        ],
+        nodes: [
+          { id: 'caa_n1', name: { pt: 'Cisterna de Placas', en: 'Rainwater Cistern' }, x: 300, y: 3560, shards: 18, xp: 85, gratitude: 22 },
+          { id: 'caa_n2', name: { pt: 'Mandacaru Solar', en: 'Solar Mandacaru' }, x: 1220, y: 3520, shards: 18, xp: 85, gratitude: 22 },
+        ],
+        mobs: [
+          { kind: 'lobbyist', x: 580, y: 3760, hpMult: 1.55 },
+          { kind: 'lobbyist', x: 880, y: 3720, hpMult: 1.55 },
+          { kind: 'mercenary', x: 740, y: 3540, hpMult: 1.55 },
+          { kind: 'disinfo_bot', x: 1060, y: 3480, hpMult: 1.55 },
+        ],
+      },
+      {
+        index: 2,
+        name: { pt: 'Terraço 2 • Vale Agrivoltaico', en: 'Terrace 2 • Agrivoltaic Valley' },
+        storyBeat: {
+          pt: 'Pérgolas solares protegem as hortas do calor extremo. Vença o Elite da Cerca!',
+          en: 'Solar pergolas shelter crops from scorching glare. Defeat the Fence Elite!',
+        },
+        yMin: 2240,
+        yMax: 3170,
+        campPos: { x: 960, y: 3050 },
+        ladderUp: { id: 'caa_lad_2', x: 390, bottomY: 2260, topY: 2030 },
+        landmarks: [
+          { x: 420, y: 2740, kind: 'bldgB', colR: 48 },
+          { x: 1080, y: 2660, kind: 'bldgA', colR: 48 },
+        ],
+        hazards: [
+          { kind: 'ember_vent', x: 640, y: 2640, r: 64, phaseOffsetSec: 0 },
+          { kind: 'ember_vent', x: 920, y: 2520, r: 64, phaseOffsetSec: 2.1 },
+          { kind: 'wind_pad', x: 740, y: 2880, r: 58 },
+        ],
+        nodes: [
+          { id: 'caa_n3', name: { pt: 'Pérgola Solar', en: 'Agrivoltaic Shade' }, x: 1240, y: 2480, shards: 22, xp: 100, gratitude: 26 },
+          { id: 'caa_c2', name: { pt: 'Baú da Chapada', en: 'Chapada Chest' }, x: 260, y: 2440, shards: 34, xp: 120, gratitude: 36, isChest: true },
+        ],
+        mobs: [
+          { kind: 'mercenary', x: 540, y: 2820, hpMult: 1.65 },
+          { kind: 'influencer', x: 880, y: 2740, hpMult: 1.65 },
+          { kind: 'enforcer', x: 520, y: 2440, isElite: true, hpMult: 1.9 },
+          { kind: 'lobbyist', x: 740, y: 2400, hpMult: 1.65 },
+        ],
+      },
+      {
+        index: 3,
+        name: { pt: 'Terraço 3 • Escarpa das Turbinas', en: 'Terrace 3 • Turbine Ridge' },
+        storyBeat: {
+          pt: 'Os ventos da serra giram as pás comunitárias. Fure o bloqueio rumo ao cume!',
+          en: 'Highland trade winds spin the community blades. Break through to the summit!',
+        },
+        yMin: 1160,
+        yMax: 2090,
+        campPos: { x: 520, y: 1960 },
+        ladderUp: { id: 'caa_lad_3', x: 740, bottomY: 1180, topY: 950 },
+        landmarks: [
+          { x: 350, y: 1620, kind: 'bldgA', colR: 48 },
+          { x: 1130, y: 1580, kind: 'bldgB', colR: 48 },
+        ],
+        hazards: [
+          { kind: 'wind_pad', x: 460, y: 1760, r: 58 },
+          { kind: 'wind_pad', x: 1020, y: 1460, r: 58 },
+          { kind: 'ember_vent', x: 740, y: 1580, r: 72, phaseOffsetSec: 1.2 },
+        ],
+        nodes: [
+          { id: 'caa_n5', name: { pt: 'Rotor Eólico', en: 'Wind Rotor Node' }, x: 1250, y: 1440, shards: 24, xp: 115, gratitude: 30 },
+          { id: 'caa_c3', name: { pt: 'Baú dos Ventos', en: 'Gale Chest' }, x: 250, y: 1440, shards: 38, xp: 135, gratitude: 42, isChest: true },
+        ],
+        mobs: [
+          { kind: 'disinfo_bot', x: 520, y: 1720, hpMult: 1.75 },
+          { kind: 'mercenary', x: 960, y: 1680, hpMult: 1.75 },
+          { kind: 'enforcer', x: 740, y: 1400, isElite: true, hpMult: 2.0 },
+          { kind: 'influencer', x: 920, y: 1380, hpMult: 1.75 },
+        ],
+      },
+      {
+        index: 4,
+        name: { pt: 'Terraço 4 • Mirante da Chapada', en: 'Terrace 4 • Chapada Overlook' },
+        storyBeat: {
+          pt: 'O Capataz da Seca guarda as comportas da serra. Vença-o para abrir o Consórcio do Semiárido!',
+          en: 'The Drought Foreman guards the mesa sluices. Defeat him to open the Semi-Arid Consortium!',
+        },
+        yMin: 150,
+        yMax: 970,
+        campPos: { x: 625, y: 880 },
+        landmarks: [
+          { x: 350, y: 615, kind: 'bldgA', colR: 50 },
+          { x: 1130, y: 615, kind: 'bldgB', colR: 50 },
+        ],
+        hazards: [
+          { kind: 'wind_pad', x: 460, y: 720, r: 58 },
+          { kind: 'wind_pad', x: 1020, y: 720, r: 58 },
+          { kind: 'ember_vent', x: 740, y: 520, r: 74, phaseOffsetSec: 0.6 },
+        ],
+        nodes: [
+          { id: 'caa_n7', name: { pt: 'Fonte da Chapada', en: 'Chapada Spring' }, x: 1245, y: 740, shards: 28, xp: 130, gratitude: 38 },
+          { id: 'caa_c4', name: { pt: 'Baú do Semiárido', en: 'Semi-Arid Chest' }, x: 235, y: 740, shards: 46, xp: 160, gratitude: 50, isChest: true },
+        ],
+        mobs: [
+          { kind: 'enforcer', x: 520, y: 650, hpMult: 1.9 },
+          { kind: 'influencer', x: 740, y: 610, hpMult: 1.9 },
+          { kind: 'mercenary', x: 960, y: 650, hpMult: 1.9 },
+        ],
+        lieutenant: {
+          name: { pt: 'Capataz da Seca', en: 'The Drought Foreman' },
+          subtitle: { pt: 'Guardião da Chapada • Chefe do Ato I', en: 'Mesa Guardian • Act I Boss' },
+          textureKey: 'enemy_boss',
+          tint: 0xf59e0b,
+          x: 740,
+          y: 340,
+          maxHp: 2680,
+          damage: 36,
+          speed: 96,
+          guaranteedDropId: 'tool_manopla_sertaneja',
+        },
+      },
+    ],
+    clearReward: {
+      metaGratitude: 150,
+      solarShards: 96,
+      guaranteedGearId: 'tool_manopla_sertaneja',
+    },
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // CHAPTER 6 — CORUMBÁ DAS ÁGUAS (Pantanal • Tidal Channels & Bridges)
+  // ═══════════════════════════════════════════════════════════════════════════
+  pantanal: {
+    mapId: 'pantanal',
+    chapterNum: 6,
+    title: { pt: 'Ato I: Águas de Corumbá', en: 'Act I: Corumbá Wetlands' },
+    subtitle: { pt: 'Reconhecimento no Pantanal • 4 Terraços', en: 'Pantanal Field Recon • 4 Terraces' },
+    introBrief: {
+      pt: 'Atravesse os canais pantaneiros, limpe rejeitos e vença o Engenheiro do Veneno para liberar o Pacto das Águas!',
+      en: 'Cross wetland boardwalks, clear agro-toxins & defeat the Toxin Engineer to unlock the Waters Pact!',
+    },
+    victoryBrief: {
+      pt: 'A comporta clandestina foi fechada! O Pantanal está pronto para o Pacto das Águas (Ato II).',
+      en: 'The illegal sluice is sealed! The Pantanal is ready for the Waters Pact (Act II).',
+    },
+    worldWidth: EXPEDITION_WORLD_W,
+    worldHeight: EXPEDITION_WORLD_H,
+    palette: {
+      bgHex: '#062625',
+      cliffTint: 0x0f766e,
+      floorTint: 0x99f6e4,
+      ambientColor: 0x2dd4bf,
+      ambientAlpha: 0.09,
+      pathColor: 0x5ea39d,
+      accentColor: 0x2dd4bf,
+    },
+    tiers: [
+      {
+        index: 1,
+        name: { pt: 'Terraço 1 • Baía das Vitórias-Régias', en: 'Terrace 1 • Lily-Pad Bay' },
+        storyBeat: {
+          pt: 'A correnteza carrega rejeito químico. Atravesse a passarela e limpe a margem!',
+          en: 'Chemical runoff fouls the lagoon. Cross the boardwalk and clear the bank!',
+        },
+        yMin: 3320,
+        yMax: 4250,
+        campPos: { x: 640, y: 4040 },
+        ladderUp: { id: 'pan_lad_1', x: 1090, bottomY: 3340, topY: 3110 },
+        landmarks: [
+          { x: 340, y: 3820, kind: 'bldgA', colR: 46 },
+          { x: 1120, y: 3820, kind: 'bldgB', colR: 46 },
+        ],
+        hazards: [
+          { kind: 'tidal_water', x: 740, y: 3650, w: 1180, h: 115, bridgeX: 740, bridgeW: 165 },
+        ],
+        nodes: [
+          { id: 'pan_n1', name: { pt: 'Aguapé Purificador', en: 'Aguapé Biofilter' }, x: 300, y: 3520, shards: 20, xp: 92, gratitude: 24 },
+          { id: 'pan_n2', name: { pt: 'Ninho de Tuiuiú', en: 'Jabiru Perch' }, x: 1220, y: 3500, shards: 20, xp: 92, gratitude: 24 },
+        ],
+        mobs: [
+          { kind: 'lobbyist', x: 560, y: 3820, hpMult: 1.65 },
+          { kind: 'mercenary', x: 920, y: 3800, hpMult: 1.65 },
+          { kind: 'disinfo_bot', x: 680, y: 3480, hpMult: 1.65 },
+          { kind: 'lobbyist', x: 960, y: 3480, hpMult: 1.65 },
+        ],
+      },
+      {
+        index: 2,
+        name: { pt: 'Terraço 2 • Passarela das Nascentes', en: 'Terrace 2 • Headwater Boardwalk' },
+        storyBeat: {
+          pt: 'Comportas clandestinas desviam o rio. Vença o Elite da Comporta!',
+          en: 'Illegal sluices divert the watershed. Defeat the Sluice Elite!',
+        },
+        yMin: 2240,
+        yMax: 3170,
+        campPos: { x: 960, y: 3050 },
+        ladderUp: { id: 'pan_lad_2', x: 390, bottomY: 2260, topY: 2030 },
+        landmarks: [
+          { x: 420, y: 2740, kind: 'bldgB', colR: 48 },
+          { x: 1080, y: 2660, kind: 'bldgA', colR: 48 },
+        ],
+        hazards: [
+          { kind: 'tidal_water', x: 740, y: 2620, w: 1200, h: 120, bridgeX: 480, bridgeW: 160 },
+          { kind: 'wind_pad', x: 980, y: 2860, r: 58 },
+        ],
+        nodes: [
+          { id: 'pan_n3', name: { pt: 'Sensor de Nascente', en: 'Headwater Sensor' }, x: 1240, y: 2450, shards: 24, xp: 108, gratitude: 28 },
+          { id: 'pan_c2', name: { pt: 'Baú das Águas', en: 'Wetland Chest' }, x: 260, y: 2420, shards: 36, xp: 130, gratitude: 38, isChest: true },
+        ],
+        mobs: [
+          { kind: 'mercenary', x: 560, y: 2840, hpMult: 1.75 },
+          { kind: 'influencer', x: 900, y: 2780, hpMult: 1.75 },
+          { kind: 'enforcer', x: 490, y: 2420, isElite: true, hpMult: 2.0 },
+          { kind: 'disinfo_bot', x: 820, y: 2420, hpMult: 1.75 },
+        ],
+      },
+      {
+        index: 3,
+        name: { pt: 'Terraço 3 • Corredor dos Tuiuiús', en: 'Terrace 3 • Jabiru Corridor' },
+        storyBeat: {
+          pt: 'As aves voltaram a sobrevoar a várzea. Limpe o último canal antes do porto!',
+          en: 'Storks are circling above the floodplains again. Clear the last canal before the harbor!',
+        },
+        yMin: 1160,
+        yMax: 2090,
+        campPos: { x: 520, y: 1960 },
+        ladderUp: { id: 'pan_lad_3', x: 740, bottomY: 1180, topY: 950 },
+        landmarks: [
+          { x: 350, y: 1620, kind: 'bldgA', colR: 48 },
+          { x: 1130, y: 1580, kind: 'bldgB', colR: 48 },
+        ],
+        hazards: [
+          { kind: 'tidal_water', x: 740, y: 1580, w: 1200, h: 120, bridgeX: 980, bridgeW: 160 },
+          { kind: 'wind_pad', x: 460, y: 1760, r: 58 },
+        ],
+        nodes: [
+          { id: 'pan_n5', name: { pt: 'Jardim Flutuante', en: 'Floating Garden' }, x: 1250, y: 1410, shards: 26, xp: 122, gratitude: 34 },
+          { id: 'pan_c3', name: { pt: 'Baú do Tuiuiú', en: 'Jabiru Chest' }, x: 250, y: 1410, shards: 40, xp: 142, gratitude: 44, isChest: true },
+        ],
+        mobs: [
+          { kind: 'disinfo_bot', x: 520, y: 1740, hpMult: 1.85 },
+          { kind: 'mercenary', x: 960, y: 1720, hpMult: 1.85 },
+          { kind: 'enforcer', x: 740, y: 1380, isElite: true, hpMult: 2.1 },
+          { kind: 'influencer', x: 940, y: 1380, hpMult: 1.85 },
+        ],
+      },
+      {
+        index: 4,
+        name: { pt: 'Terraço 4 • Comporta de Corumbá', en: 'Terrace 4 • Corumbá Sluice' },
+        storyBeat: {
+          pt: 'O Engenheiro do Veneno controla o despejo na baía. Derrote-o para liberar o Pacto das Águas!',
+          en: 'The Toxin Engineer controls the lagoon dump. Defeat him to unlock the Waters Pact!',
+        },
+        yMin: 150,
+        yMax: 970,
+        campPos: { x: 625, y: 880 },
+        landmarks: [
+          { x: 350, y: 615, kind: 'bldgA', colR: 50 },
+          { x: 1130, y: 615, kind: 'bldgB', colR: 50 },
+        ],
+        hazards: [
+          { kind: 'tidal_water', x: 740, y: 690, w: 1180, h: 105, bridgeX: 740, bridgeW: 200 },
+          { kind: 'wind_pad', x: 460, y: 490, r: 58 },
+          { kind: 'wind_pad', x: 1020, y: 490, r: 58 },
+        ],
+        nodes: [
+          { id: 'pan_n7', name: { pt: 'Balsa Solar', en: 'Solar Eco-Boat' }, x: 1245, y: 740, shards: 30, xp: 138, gratitude: 40 },
+          { id: 'pan_c4', name: { pt: 'Baú do Pacto das Águas', en: 'Waters Pact Chest' }, x: 235, y: 740, shards: 48, xp: 168, gratitude: 54, isChest: true },
+        ],
+        mobs: [
+          { kind: 'enforcer', x: 520, y: 580, hpMult: 2.0 },
+          { kind: 'influencer', x: 740, y: 550, hpMult: 2.0 },
+          { kind: 'mercenary', x: 960, y: 580, hpMult: 2.0 },
+        ],
+        lieutenant: {
+          name: { pt: 'Engenheiro do Veneno', en: 'The Toxin Engineer' },
+          subtitle: { pt: 'Guardião da Comporta • Chefe do Ato I', en: 'Sluice Warden • Act I Boss' },
+          textureKey: 'enemy_boss',
+          tint: 0x2dd4bf,
+          x: 740,
+          y: 340,
+          maxHp: 2920,
+          damage: 38,
+          speed: 98,
+          guaranteedDropId: 'tool_lanca_tuiuiu',
+        },
+      },
+    ],
+    clearReward: {
+      metaGratitude: 165,
+      solarShards: 104,
+      guaranteedGearId: 'tool_lanca_tuiuiu',
+    },
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // CHAPTER 7 — PORTO VERDE (Mata Atlântica • Coastal Rail Lasers & Wind)
+  // ═══════════════════════════════════════════════════════════════════════════
+  atlantica: {
+    mapId: 'atlantica',
+    chapterNum: 7,
+    title: { pt: 'Ato I: Encosta de Porto Verde', en: 'Act I: Green Harbor Ascent' },
+    subtitle: { pt: 'Reconhecimento na Mata Atlântica • 4 Terraços', en: 'Atlantic Coast Recon • 4 Terraces' },
+    introBrief: {
+      pt: 'Suba os terraços da Serra do Mar, desative os bloqueios do diesel e vença o Capitão do Diesel!',
+      en: 'Climb Atlantic coastal terraces, disable toll lasers & defeat the Diesel Captain!',
+    },
+    victoryBrief: {
+      pt: 'O viaduto VLT está livre! Porto Verde está aberto para o Mandato de Mobilidade Limpa (Ato II).',
+      en: 'The VLT viaduct is open! Green Harbor is ready for the Clean Transit Mandate (Act II).',
+    },
+    worldWidth: EXPEDITION_WORLD_W,
+    worldHeight: EXPEDITION_WORLD_H,
+    palette: {
+      bgHex: '#05241c',
+      cliffTint: 0x065f46,
+      floorTint: 0xa7f3d0,
+      ambientColor: 0x10b981,
+      ambientAlpha: 0.08,
+      pathColor: 0x6ea895,
+      accentColor: 0x10b981,
+    },
+    tiers: [
+      {
+        index: 1,
+        name: { pt: 'Terraço 1 • Orla do Pedágio', en: 'Terrace 1 • Toll Bayfront' },
+        storyBeat: {
+          pt: 'Cancelas e fumaça bloqueiam a ciclovia da baía. Libere o acesso ao viaduto VLT!',
+          en: 'Toll gates and diesel haze block the bay bikeway. Clear the road to the VLT viaduct!',
+        },
+        yMin: 3320,
+        yMax: 4250,
+        campPos: { x: 640, y: 4040 },
+        ladderUp: { id: 'atl_lad_1', x: 1090, bottomY: 3340, topY: 3110 },
+        landmarks: [
+          { x: 340, y: 3790, kind: 'bldgA', colR: 46 },
+          { x: 1120, y: 3820, kind: 'bldgB', colR: 46 },
+        ],
+        hazards: [
+          { kind: 'wind_pad', x: 520, y: 3680, r: 58 },
+          { kind: 'laser_pillar', x: 860, y: 3600, length: 140, rotSpeed: 0.68, startAngle: 0.4 },
+        ],
+        nodes: [
+          { id: 'atl_n1', name: { pt: 'Estação VLT', en: 'VLT Stop' }, x: 300, y: 3540, shards: 22, xp: 100, gratitude: 26 },
+          { id: 'atl_n2', name: { pt: 'Cais Solar', en: 'Solar Pier' }, x: 1220, y: 3500, shards: 22, xp: 100, gratitude: 26 },
+        ],
+        mobs: [
+          { kind: 'lobbyist', x: 560, y: 3780, hpMult: 1.75 },
+          { kind: 'mercenary', x: 900, y: 3760, hpMult: 1.75 },
+          { kind: 'disinfo_bot', x: 700, y: 3520, hpMult: 1.75 },
+          { kind: 'influencer', x: 1020, y: 3480, hpMult: 1.75 },
+        ],
+      },
+      {
+        index: 2,
+        name: { pt: 'Terraço 2 • Viaduto Jardim', en: 'Terrace 2 • Garden Viaduct' },
+        storyBeat: {
+          pt: 'O bonde elétrico espera energia limpa na plataforma. Derrube o Elite do Cais!',
+          en: 'The solar VLT waits for clean rail power. Take down the Harbor Elite!',
+        },
+        yMin: 2240,
+        yMax: 3170,
+        campPos: { x: 960, y: 3050 },
+        ladderUp: { id: 'atl_lad_2', x: 390, bottomY: 2260, topY: 2030 },
+        landmarks: [
+          { x: 420, y: 2740, kind: 'bldgB', colR: 48 },
+          { x: 1080, y: 2660, kind: 'bldgA', colR: 48 },
+        ],
+        hazards: [
+          { kind: 'laser_pillar', x: 600, y: 2640, length: 145, rotSpeed: -0.74, startAngle: 1.1 },
+          { kind: 'laser_pillar', x: 940, y: 2540, length: 145, rotSpeed: 0.74, startAngle: 2.4 },
+          { kind: 'wind_pad', x: 740, y: 2880, r: 58 },
+        ],
+        nodes: [
+          { id: 'atl_n3', name: { pt: 'Trilho Regenerativo', en: 'Regen Rail Node' }, x: 1240, y: 2450, shards: 26, xp: 118, gratitude: 32 },
+          { id: 'atl_c2', name: { pt: 'Baú da Orla', en: 'Bayfront Chest' }, x: 260, y: 2420, shards: 38, xp: 138, gratitude: 42, isChest: true },
+        ],
+        mobs: [
+          { kind: 'mercenary', x: 540, y: 2820, hpMult: 1.85 },
+          { kind: 'influencer', x: 880, y: 2740, hpMult: 1.85 },
+          { kind: 'enforcer', x: 520, y: 2440, isElite: true, hpMult: 2.1 },
+          { kind: 'lobbyist', x: 780, y: 2400, hpMult: 1.85 },
+        ],
+      },
+      {
+        index: 3,
+        name: { pt: 'Terraço 3 • Encosta da Mata Atlântica', en: 'Terrace 3 • Atlantic Canopy Slope' },
+        storyBeat: {
+          pt: 'A floresta costeira abraça os prédios verdes. Suba até a torre de controle do porto!',
+          en: 'Coastal rainforest embraces terraced green towers. Climb toward the port control deck!',
+        },
+        yMin: 1160,
+        yMax: 2090,
+        campPos: { x: 520, y: 1960 },
+        ladderUp: { id: 'atl_lad_3', x: 740, bottomY: 1180, topY: 950 },
+        landmarks: [
+          { x: 350, y: 1620, kind: 'bldgA', colR: 48 },
+          { x: 1130, y: 1580, kind: 'bldgB', colR: 48 },
+        ],
+        hazards: [
+          { kind: 'wind_pad', x: 460, y: 1760, r: 58 },
+          { kind: 'wind_pad', x: 1020, y: 1460, r: 58 },
+          { kind: 'laser_pillar', x: 740, y: 1560, length: 160, rotSpeed: 0.8, startAngle: 0 },
+        ],
+        nodes: [
+          { id: 'atl_n5', name: { pt: 'Viveiro da Serra', en: 'Hillside Nursery' }, x: 1250, y: 1410, shards: 28, xp: 130, gratitude: 36 },
+          { id: 'atl_c3', name: { pt: 'Baú da Serra do Mar', en: 'Serra do Mar Chest' }, x: 250, y: 1410, shards: 42, xp: 150, gratitude: 48, isChest: true },
+        ],
+        mobs: [
+          { kind: 'disinfo_bot', x: 520, y: 1720, hpMult: 1.95 },
+          { kind: 'mercenary', x: 960, y: 1680, hpMult: 1.95 },
+          { kind: 'enforcer', x: 740, y: 1380, isElite: true, hpMult: 2.2 },
+          { kind: 'influencer', x: 940, y: 1380, hpMult: 1.95 },
+        ],
+      },
+      {
+        index: 4,
+        name: { pt: 'Terraço 4 • Mirante Porto Verde', en: 'Terrace 4 • Green Harbor Overlook' },
+        storyBeat: {
+          pt: 'O Capitão do Diesel tranca a subestação do cais. Derrote-o para eletrificar Porto Verde!',
+          en: 'The Diesel Captain locks the harbor substation. Defeat him to electrify Green Harbor!',
+        },
+        yMin: 150,
+        yMax: 970,
+        campPos: { x: 625, y: 880 },
+        landmarks: [
+          { x: 350, y: 615, kind: 'bldgA', colR: 50 },
+          { x: 1130, y: 615, kind: 'bldgB', colR: 50 },
+        ],
+        hazards: [
+          { kind: 'laser_pillar', x: 500, y: 470, length: 150, rotSpeed: 0.85, startAngle: 0.2 },
+          { kind: 'laser_pillar', x: 980, y: 470, length: 150, rotSpeed: -0.85, startAngle: 2.9 },
+          { kind: 'wind_pad', x: 740, y: 740, r: 58 },
+        ],
+        nodes: [
+          { id: 'atl_n7', name: { pt: 'Subestação Tarifa Zero', en: 'Zero-Fare Substation' }, x: 1245, y: 740, shards: 32, xp: 146, gratitude: 44 },
+          { id: 'atl_c4', name: { pt: 'Baú Porto Verde', en: 'Green Harbor Chest' }, x: 235, y: 740, shards: 50, xp: 176, gratitude: 58, isChest: true },
+        ],
+        mobs: [
+          { kind: 'enforcer', x: 515, y: 650, hpMult: 2.1 },
+          { kind: 'influencer', x: 740, y: 610, hpMult: 2.1 },
+          { kind: 'mercenary', x: 965, y: 650, hpMult: 2.1 },
+        ],
+        lieutenant: {
+          name: { pt: 'Capitão do Diesel', en: 'The Diesel Captain' },
+          subtitle: { pt: 'Guardião do Cais • Chefe do Ato I', en: 'Dock Warden • Act I Boss' },
+          textureKey: 'enemy_boss',
+          tint: 0x10b981,
+          x: 740,
+          y: 340,
+          maxHp: 3180,
+          damage: 40,
+          speed: 100,
+          guaranteedDropId: 'tool_arco_vlt',
+        },
+      },
+    ],
+    clearReward: {
+      metaGratitude: 185,
+      solarShards: 115,
+      guaranteedGearId: 'tool_arco_vlt',
+    },
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // CHAPTER 8 — SERRA GERAL: CÚPULA 2030 (Araucária • Grand Finale)
+  // ═══════════════════════════════════════════════════════════════════════════
+  araucaria: {
+    mapId: 'araucaria',
+    chapterNum: 8,
+    title: { pt: 'Ato I Final: Cúpula 2030', en: 'Final Act I: Summit 2030' },
+    subtitle: { pt: 'Serra Geral & Araucárias • 4 Terraços', en: 'Serra Geral Highlands • 4 Terraces' },
+    introBrief: {
+      pt: 'Suba os cânions das Araucárias, religue os arcos hidrossolares e vença o Arquiteto do Apagão!',
+      en: 'Scale the Araucária canyons, reconnect the hydro-solar arches & defeat the Blackout Architect!',
+    },
+    victoryBrief: {
+      pt: 'A Cúpula 2030 está aberta! Prepare-se para o Grande Mandato Continental (Ato II Final).',
+      en: 'Summit 2030 is open! Prepare for the Grand Continental Mandate (Final Act II).',
+    },
+    worldWidth: EXPEDITION_WORLD_W,
+    worldHeight: EXPEDITION_WORLD_H,
+    palette: {
+      bgHex: '#0f172a',
+      cliffTint: 0x475569,
+      floorTint: 0xbae6fd,
+      ambientColor: 0x38bdf8,
+      ambientAlpha: 0.09,
+      pathColor: 0x8da4bd,
+      accentColor: 0x38bdf8,
+    },
+    tiers: [
+      {
+        index: 1,
+        name: { pt: 'Terraço 1 • Portal das Araucárias', en: 'Terrace 1 • Araucária Gate' },
+        storyBeat: {
+          pt: 'Torres de apagão cercam a entrada do cânion. Religando o primeiro arco hidrossolar!',
+          en: 'Blackout towers surround the canyon gate. Reconnecting the first hydro-solar arch!',
+        },
+        yMin: 3320,
+        yMax: 4250,
+        campPos: { x: 640, y: 4040 },
+        ladderUp: { id: 'ara_lad_1', x: 1090, bottomY: 3340, topY: 3110 },
+        landmarks: [
+          { x: 340, y: 3790, kind: 'bldgA', colR: 46 },
+          { x: 1120, y: 3820, kind: 'bldgB', colR: 46 },
+        ],
+        hazards: [
+          { kind: 'laser_pillar', x: 620, y: 3640, length: 145, rotSpeed: 0.72, startAngle: 0.3 },
+          { kind: 'ember_vent', x: 960, y: 3560, r: 68, phaseOffsetSec: 1.0 },
+        ],
+        nodes: [
+          { id: 'ara_n1', name: { pt: 'Arco Hidrossolar I', en: 'Hydro-Solar Arch I' }, x: 300, y: 3540, shards: 26, xp: 115, gratitude: 30 },
+          { id: 'ara_n2', name: { pt: 'Pinhão da Serra', en: 'Highland Pine Grove' }, x: 1220, y: 3500, shards: 26, xp: 115, gratitude: 30 },
+        ],
+        mobs: [
+          { kind: 'enforcer', x: 560, y: 3780, hpMult: 1.9 },
+          { kind: 'mercenary', x: 900, y: 3760, hpMult: 1.9 },
+          { kind: 'disinfo_bot', x: 700, y: 3520, hpMult: 1.9 },
+          { kind: 'influencer', x: 1020, y: 3480, hpMult: 1.9 },
+        ],
+      },
+      {
+        index: 2,
+        name: { pt: 'Terraço 2 • Ponte das Cachoeiras', en: 'Terrace 2 • Waterfall Bridge' },
+        storyBeat: {
+          pt: 'A névoa se abre sobre as pontes douradas. Quebre o cerco do Cartel Termelétrico!',
+          en: 'Highland mist parts over the golden arches. Break the Coal Syndicate blockade!',
+        },
+        yMin: 2240,
+        yMax: 3170,
+        campPos: { x: 960, y: 3050 },
+        ladderUp: { id: 'ara_lad_2', x: 390, bottomY: 2260, topY: 2030 },
+        landmarks: [
+          { x: 420, y: 2740, kind: 'bldgB', colR: 48 },
+          { x: 1080, y: 2660, kind: 'bldgA', colR: 48 },
+        ],
+        hazards: [
+          { kind: 'laser_pillar', x: 560, y: 2640, length: 150, rotSpeed: -0.78, startAngle: 0.9 },
+          { kind: 'ember_vent', x: 920, y: 2540, r: 72, phaseOffsetSec: 2.0 },
+          { kind: 'wind_pad', x: 740, y: 2880, r: 58 },
+        ],
+        nodes: [
+          { id: 'ara_n3', name: { pt: 'Observatório Climático', en: 'Climate Observatory' }, x: 1240, y: 2450, shards: 30, xp: 132, gratitude: 36 },
+          { id: 'ara_c2', name: { pt: 'Baú da Serra Geral', en: 'Serra Geral Chest' }, x: 260, y: 2420, shards: 44, xp: 155, gratitude: 48, isChest: true },
+        ],
+        mobs: [
+          { kind: 'mercenary', x: 540, y: 2820, hpMult: 2.0 },
+          { kind: 'influencer', x: 880, y: 2740, hpMult: 2.0 },
+          { kind: 'enforcer', x: 520, y: 2440, isElite: true, hpMult: 2.3 },
+          { kind: 'disinfo_bot', x: 820, y: 2400, hpMult: 2.0 },
+        ],
+      },
+      {
+        index: 3,
+        name: { pt: 'Terraço 3 • Escadaria da Ciência Aberta', en: 'Terrace 3 • Open Science Ascent' },
+        storyBeat: {
+          pt: 'Delegações dos 8 biomas aguardam no topo. Rompa a última linha de defesa!',
+          en: 'Delegates from all 8 biomes await at the summit. Breach the final defense line!',
+        },
+        yMin: 1160,
+        yMax: 2090,
+        campPos: { x: 520, y: 1960 },
+        ladderUp: { id: 'ara_lad_3', x: 740, bottomY: 1180, topY: 950 },
+        landmarks: [
+          { x: 350, y: 1620, kind: 'bldgA', colR: 48 },
+          { x: 1130, y: 1580, kind: 'bldgB', colR: 48 },
+        ],
+        hazards: [
+          { kind: 'laser_pillar', x: 480, y: 1580, length: 155, rotSpeed: 0.84, startAngle: 0.4 },
+          { kind: 'laser_pillar', x: 1000, y: 1580, length: 155, rotSpeed: -0.84, startAngle: 2.6 },
+          { kind: 'ember_vent', x: 740, y: 1700, r: 74, phaseOffsetSec: 1.5 },
+        ],
+        nodes: [
+          { id: 'ara_n5', name: { pt: 'Nó Continental 2030', en: 'Continental Grid Node' }, x: 1250, y: 1410, shards: 34, xp: 145, gratitude: 42 },
+          { id: 'ara_c3', name: { pt: 'Baú da Ciência Aberta', en: 'Open Science Chest' }, x: 250, y: 1410, shards: 48, xp: 168, gratitude: 54, isChest: true },
+        ],
+        mobs: [
+          { kind: 'disinfo_bot', x: 520, y: 1720, hpMult: 2.1 },
+          { kind: 'mercenary', x: 960, y: 1680, hpMult: 2.1 },
+          { kind: 'enforcer', x: 740, y: 1380, isElite: true, hpMult: 2.4 },
+          { kind: 'influencer', x: 940, y: 1380, hpMult: 2.1 },
+        ],
+      },
+      {
+        index: 4,
+        name: { pt: 'Terraço 4 • Pavilhão Cúpula 2030', en: 'Terrace 4 • Summit 2030 Dome' },
+        storyBeat: {
+          pt: 'O Arquiteto do Apagão bloqueia a Cúpula 2030. Vença-o para iniciar o Grande Mandato Final!',
+          en: 'The Blackout Architect seals Summit 2030. Defeat him to launch the Grand Finale Mandate!',
+        },
+        yMin: 150,
+        yMax: 970,
+        campPos: { x: 625, y: 880 },
+        landmarks: [
+          { x: 350, y: 615, kind: 'bldgA', colR: 50 },
+          { x: 1130, y: 615, kind: 'bldgB', colR: 50 },
+        ],
+        hazards: [
+          { kind: 'laser_pillar', x: 485, y: 465, length: 155, rotSpeed: 0.88, startAngle: 0.3 },
+          { kind: 'laser_pillar', x: 995, y: 465, length: 155, rotSpeed: -0.88, startAngle: 2.8 },
+          { kind: 'ember_vent', x: 740, y: 720, r: 76, phaseOffsetSec: 0.7 },
+        ],
+        nodes: [
+          { id: 'ara_n7', name: { pt: 'Núcleo Brasil 2030', en: 'Brasil 2030 Core' }, x: 1245, y: 740, shards: 40, xp: 170, gratitude: 52 },
+          { id: 'ara_c4', name: { pt: 'Baú Soberano 2030', en: 'Sovereign 2030 Chest' }, x: 235, y: 740, shards: 60, xp: 210, gratitude: 70, isChest: true },
+        ],
+        mobs: [
+          { kind: 'enforcer', x: 515, y: 650, hpMult: 2.25 },
+          { kind: 'influencer', x: 740, y: 610, hpMult: 2.25 },
+          { kind: 'mercenary', x: 965, y: 650, hpMult: 2.25 },
+        ],
+        lieutenant: {
+          name: { pt: 'Arquiteto do Apagão', en: 'The Blackout Architect' },
+          subtitle: { pt: 'Guardião da Cúpula • Chefe Final do Ato I', en: 'Summit Warden • Final Act I Boss' },
+          textureKey: 'enemy_boss',
+          tint: 0x38bdf8,
+          x: 740,
+          y: 340,
+          maxHp: 3600,
+          damage: 44,
+          speed: 102,
+          guaranteedDropId: 'tool_arco_continental',
+        },
+      },
+    ],
+    clearReward: {
+      metaGratitude: 220,
+      solarShards: 140,
+      guaranteedGearId: 'tool_arco_continental',
+    },
+  },
 };
 
 /**

@@ -173,28 +173,56 @@ export const MAP_REGISTRY = new MapPackageRegistry();
 MAP_REGISTRY.register('goiania', async () => ({
   id: 'goiania',
   order: 1,
-  worldSize: 2520,
+  worldSize: 3600,
   districtCount: 4,
   mechanics: ['wind_pad'],
 }));
 MAP_REGISTRY.register('river', async () => ({
   id: 'river',
   order: 2,
-  worldSize: 2520,
+  worldSize: 3600,
   districtCount: 4,
   mechanics: ['flood', 'tidal_water'],
 }));
 MAP_REGISTRY.register('fire', async () => ({
   id: 'fire',
   order: 3,
-  worldSize: 2520,
+  worldSize: 3600,
   districtCount: 4,
   mechanics: ['fire', 'ember_vent'],
 }));
 MAP_REGISTRY.register('congress', async () => ({
   id: 'congress',
   order: 4,
-  worldSize: 2520,
+  worldSize: 3600,
   districtCount: 4,
   mechanics: ['vote', 'laser_pillar'],
+}));
+MAP_REGISTRY.register('caatinga', async () => ({
+  id: 'caatinga',
+  order: 5,
+  worldSize: 3600,
+  districtCount: 4,
+  mechanics: ['wind_pad', 'ember_vent'],
+}));
+MAP_REGISTRY.register('pantanal', async () => ({
+  id: 'pantanal',
+  order: 6,
+  worldSize: 3600,
+  districtCount: 4,
+  mechanics: ['flood', 'tidal_water'],
+}));
+MAP_REGISTRY.register('atlantica', async () => ({
+  id: 'atlantica',
+  order: 7,
+  worldSize: 3600,
+  districtCount: 4,
+  mechanics: ['wind_pad', 'laser_pillar'],
+}));
+MAP_REGISTRY.register('araucaria', async () => ({
+  id: 'araucaria',
+  order: 8,
+  worldSize: 3600,
+  districtCount: 4,
+  mechanics: ['vote', 'laser_pillar', 'ember_vent'],
 }));

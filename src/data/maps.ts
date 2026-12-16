@@ -3,8 +3,28 @@ import type { DistrictId } from '../game/types';
 import { MAP_IDS, isValidMapId, type MapId } from './mapIds';
 export { MAP_IDS, isValidMapId, type MapId };
 import { DISTRICTS, type DistrictDef } from './districts';
-import { CIVIC_PROBLEMS, RIVER_CIVIC_PROBLEMS, FIRE_CIVIC_PROBLEMS, CONGRESS_CIVIC_PROBLEMS, type CivicProblemDef } from './civicProblems';
-import { BOSS_ROSTER, RIVER_BOSS_ROSTER, FIRE_BOSS_ROSTER, CONGRESS_BOSS_ROSTER, type BossStageDef } from './barks';
+import {
+  CIVIC_PROBLEMS,
+  RIVER_CIVIC_PROBLEMS,
+  FIRE_CIVIC_PROBLEMS,
+  CONGRESS_CIVIC_PROBLEMS,
+  CAATINGA_CIVIC_PROBLEMS,
+  PANTANAL_CIVIC_PROBLEMS,
+  ATLANTICA_CIVIC_PROBLEMS,
+  ARAUCARIA_CIVIC_PROBLEMS,
+  type CivicProblemDef,
+} from './civicProblems';
+import {
+  BOSS_ROSTER,
+  RIVER_BOSS_ROSTER,
+  FIRE_BOSS_ROSTER,
+  CONGRESS_BOSS_ROSTER,
+  CAATINGA_BOSS_ROSTER,
+  PANTANAL_BOSS_ROSTER,
+  ATLANTICA_BOSS_ROSTER,
+  ARAUCARIA_BOSS_ROSTER,
+  type BossStageDef,
+} from './barks';
 import { TEXTURE_KEYS } from '../game/assetManifest';
 import { MAP1_ATLAS_DATA, MAP1_ATLAS_KEY, MAP1_ATLAS_PATH } from '../game/map1Atlas';
 import type { MusicStyle } from '../services/audio';
@@ -161,6 +181,34 @@ const CONGRESS_DISTRICTS = withDistrictNames({
   ne: { name: { pt: 'Congresso (Plenário)', en: 'Congress (Floor)' }, shortName: { pt: 'Plenário', en: 'Floor' } },
   sw: { name: { pt: 'Rodoviária do Povo', en: "People's Bus Station" }, shortName: { pt: 'Rodoviária', en: 'Bus Station' } },
   se: { name: { pt: 'Praça dos Três Poderes', en: 'Three Powers Square' }, shortName: { pt: '3 Poderes', en: '3 Powers' } },
+});
+
+const CAATINGA_DISTRICTS = withDistrictNames({
+  nw: { name: { pt: 'Serra das Turbinas', en: 'Turbine Mesa' }, shortName: { pt: 'Turbinas', en: 'Mesa' } },
+  ne: { name: { pt: 'Praça das Cisternas', en: 'Cistern Plaza' }, shortName: { pt: 'Cisternas', en: 'Cisterns' } },
+  sw: { name: { pt: 'Vale Agrivoltaico', en: 'Agrivoltaic Valley' }, shortName: { pt: 'Vale', en: 'Valley' } },
+  se: { name: { pt: 'Feira do Mandacaru', en: 'Mandacaru Market' }, shortName: { pt: 'Mandacaru', en: 'Market' } },
+});
+
+const PANTANAL_DISTRICTS = withDistrictNames({
+  nw: { name: { pt: 'Baía das Vitórias-Régias', en: 'Lily-Pad Bay' }, shortName: { pt: 'Vitórias', en: 'Lily Bay' } },
+  ne: { name: { pt: 'Porto dos Tuiuiús', en: 'Jabiru Harbor' }, shortName: { pt: 'Tuiuiús', en: 'Harbor' } },
+  sw: { name: { pt: 'Corredor das Nascentes', en: 'Headwater Corridor' }, shortName: { pt: 'Nascentes', en: 'Springs' } },
+  se: { name: { pt: 'Jardins de Aguapé', en: 'Aguapé Gardens' }, shortName: { pt: 'Aguapé', en: 'Gardens' } },
+});
+
+const ATLANTICA_DISTRICTS = withDistrictNames({
+  nw: { name: { pt: 'Viaduto VLT Solar', en: 'Solar VLT Viaduct' }, shortName: { pt: 'VLT', en: 'VLT' } },
+  ne: { name: { pt: 'Cais Eletrificado', en: 'Electrified Docks' }, shortName: { pt: 'Cais', en: 'Docks' } },
+  sw: { name: { pt: 'Encosta da Serra', en: 'Atlantic Hillside' }, shortName: { pt: 'Encosta', en: 'Hillside' } },
+  se: { name: { pt: 'Orla Tarifa Zero', en: 'Zero-Fare Bayfront' }, shortName: { pt: 'Orla', en: 'Bayfront' } },
+});
+
+const ARAUCARIA_DISTRICTS = withDistrictNames({
+  nw: { name: { pt: 'Cânion das Araucárias', en: 'Araucária Canyon' }, shortName: { pt: 'Cânion', en: 'Canyon' } },
+  ne: { name: { pt: 'Arcos Hidrossolares', en: 'Hydro-Solar Arches' }, shortName: { pt: 'Arcos', en: 'Arches' } },
+  sw: { name: { pt: 'Observatório Aberto', en: 'Open Observatory' }, shortName: { pt: 'Observat.', en: 'Observat.' } },
+  se: { name: { pt: 'Pavilhão Cúpula 2030', en: 'Summit 2030 Dome' }, shortName: { pt: 'Cúpula', en: 'Summit' } },
 });
 
 const C = '/assets/maps/congress/';
@@ -417,10 +465,10 @@ export const MAPS: Record<MapId, MapDef> = {
       en: 'The reform passed! We took down the Lobby Boss and the floor voted with the people (+3,000 pts)!',
     },
     rewardLine: {
-      pt: 'Recompensa em todos os mapas: a arma Caneta da Reforma! E agora: Mandato Livre (modo sem fim) na tela inicial.',
-      en: 'Reward on every map: the Reform Pen weapon! And now: Free Mandate (endless mode) on the title screen.',
+      pt: 'Recompensa em todos os mapas: a arma Caneta da Reforma! E agora: Parte II (Mapas 5–8) + Mandato Livre!',
+      en: 'Reward on every map: the Reform Pen weapon! Plus Part II (Maps 5–8) & Free Mandate!',
     },
-    nextMap: null,
+    nextMap: 'caatinga',
     enemyNames: {
       lobbyist: { pt: 'Assessor', en: 'Staffer' },
       mercenary: { pt: 'Drone atirador', en: 'Shooter Drone' },
@@ -429,9 +477,173 @@ export const MAPS: Record<MapId, MapDef> = {
       enforcer: { pt: 'Segurança de gabinete', en: 'Office Guard' },
     },
   },
+  // ── Campaign Part II: "Construindo o Brasil 2030 no Território" (Maps 5–8) ──
+  caatinga: {
+    id: 'caatinga',
+    order: 5,
+    mandate: { pt: 'Consórcio do Semiárido', en: 'Semi-Arid Consortium' },
+    cityName: 'Chapada do Sol',
+    progressLabel: { pt: 'Energia & Água', en: 'Solar & Water' },
+    districts: CAATINGA_DISTRICTS,
+    districtsById: byId(CAATINGA_DISTRICTS),
+    civicProblems: CAATINGA_CIVIC_PROBLEMS,
+    bosses: CAATINGA_BOSS_ROSTER,
+    threatMult: 1.34,
+    fallbackTint: 0xfde68a,
+    skins: {},
+    art: MAP1_CORE_ART,
+    deferredArt: MAP1_DEFERRED_ART,
+    hazard: null,
+    startPct: 0,
+    music: 'xote',
+    card: assetUrl('/assets/maps/caatinga/map_card_caatinga.webp'),
+    victoryLine: {
+      pt: 'Fim da indústria da seca! Cisternas cheias e turbinas comunitárias iluminam {city} (+3.500 pts)!',
+      en: 'Drought racket ended! Full cisterns and community wind turbines illuminate {city} (+3,500 pts)!',
+    },
+    rewardLine: {
+      pt: 'Recompensa: arma Turbina Sertaneja, aliada Eng. de Cisternas e +2 vagas de aliados (até 10)!',
+      en: 'Reward: Sertão Wind Turbine weapon, Cistern Engineer ally & +2 ally slots (up to 10)!',
+    },
+    nextMap: 'pantanal',
+    enemyNames: {
+      lobbyist: { pt: 'Atravessador de Pipa', en: 'Water Speculator' },
+      mercenary: { pt: 'Jagunço da Cerca', en: 'Fence Enforcer' },
+      disinfo_bot: { pt: 'Drone da Seca', en: 'Drought-Spin Drone' },
+      influencer: { pt: 'Coronel de Microfone', en: 'Spin Broadcaster' },
+      enforcer: { pt: 'Blindado do Pipa', en: 'Tanker Bruiser' },
+    },
+  },
+  pantanal: {
+    id: 'pantanal',
+    order: 6,
+    mandate: { pt: 'Pacto das Águas', en: 'Waters Pact' },
+    cityName: 'Corumbá das Águas',
+    progressLabel: { pt: 'Águas Limpas', en: 'Clean Waters' },
+    districts: PANTANAL_DISTRICTS,
+    districtsById: byId(PANTANAL_DISTRICTS),
+    civicProblems: PANTANAL_CIVIC_PROBLEMS,
+    bosses: PANTANAL_BOSS_ROSTER,
+    threatMult: 1.4,
+    fallbackTint: 0x99f6e4,
+    skins: {},
+    art: [
+      ...MAP1_CORE_ART,
+      { key: 'river_flood_water', path: assetUrl(`${R}tile_flood_water.webp`) },
+      { key: 'river_walkway', path: assetUrl(`${R}prop_stilt_walkway.webp`) },
+      { key: 'river_walkway_v', path: assetUrl(`${R}prop_stilt_walkway_v.webp`) },
+    ],
+    deferredArt: MAP1_DEFERRED_ART,
+    hazard: 'flood',
+    startPct: 0,
+    music: 'guarania',
+    card: assetUrl('/assets/maps/pantanal/map_card_pantanal.webp'),
+    victoryLine: {
+      pt: 'Pacto das Águas selado! Os tuiuiús sobrevoam {city} com rios cristalinos (+4.000 pts)!',
+      en: 'Waters Pact sealed! Jabiru storks soar above {city}\'s crystal rivers (+4,000 pts)!',
+    },
+    rewardLine: {
+      pt: 'Recompensa: arma Esquadrão Tuiuiú, aliada Bióloga do Pantanal e 6º espaço de item!',
+      en: 'Reward: Tuiuiú Wing Swarm weapon, Pantanal Biologist ally & 6th item slot!',
+    },
+    nextMap: 'atlantica',
+    enemyNames: {
+      lobbyist: { pt: 'Operador de Veneno', en: 'Toxin Handler' },
+      mercenary: { pt: 'Pulverizador Ilegal', en: 'Illegal Sprayer' },
+      disinfo_bot: { pt: 'Drone de Represa', en: 'Dam-Lock Drone' },
+      influencer: { pt: 'Lobista da Bacia', en: 'Basin Lobbyist' },
+      enforcer: { pt: 'Guarda da Comporta', en: 'Sluice Enforcer' },
+    },
+  },
+  atlantica: {
+    id: 'atlantica',
+    order: 7,
+    mandate: { pt: 'Porto Verde', en: 'Green Harbor' },
+    cityName: 'Porto Verde',
+    progressLabel: { pt: 'Mobilidade Limpa', en: 'Clean Transit' },
+    districts: ATLANTICA_DISTRICTS,
+    districtsById: byId(ATLANTICA_DISTRICTS),
+    civicProblems: ATLANTICA_CIVIC_PROBLEMS,
+    bosses: ATLANTICA_BOSS_ROSTER,
+    threatMult: 1.46,
+    fallbackTint: 0xa7f3d0,
+    skins: {},
+    art: MAP1_CORE_ART,
+    deferredArt: MAP1_DEFERRED_ART,
+    hazard: null,
+    startPct: 0,
+    music: 'samba_funk',
+    card: assetUrl('/assets/maps/atlantica/map_card_atlantica.webp'),
+    victoryLine: {
+      pt: 'Porto Verde eletrificado! Bondes VLT Tarifa Zero cruzam a baía sob a Mata Atlântica (+4.500 pts)!',
+      en: 'Green Harbor electrified! Zero-Fare solar trams glide across the bay beneath Atlantic rainforest (+4,500 pts)!',
+    },
+    rewardLine: {
+      pt: 'Recompensa: arma Bonde VLT Solar, aliado Operador Cooperado e +10% de dano global!',
+      en: 'Reward: Solar VLT Tram weapon, Co-op VLT Engineer ally & +10% global damage!',
+    },
+    nextMap: 'araucaria',
+    enemyNames: {
+      lobbyist: { pt: 'Cobrador de Pedágio', en: 'Toll Collector' },
+      mercenary: { pt: 'Capanga do Cais', en: 'Dock Bruiser' },
+      disinfo_bot: { pt: 'Drone de Fumaça', en: 'Smog Drone' },
+      influencer: { pt: 'Corretor de Concreto', en: 'Sprawl Broker' },
+      enforcer: { pt: 'Blindado do Diesel', en: 'Diesel Tank' },
+    },
+  },
+  araucaria: {
+    id: 'araucaria',
+    order: 8,
+    mandate: { pt: 'Cúpula 2030', en: 'Summit 2030' },
+    cityName: 'Serra Geral',
+    progressLabel: { pt: 'Rede 2030', en: '2030 Grid' },
+    districts: ARAUCARIA_DISTRICTS,
+    districtsById: byId(ARAUCARIA_DISTRICTS),
+    civicProblems: ARAUCARIA_CIVIC_PROBLEMS,
+    bosses: ARAUCARIA_BOSS_ROSTER,
+    threatMult: 1.54,
+    fallbackTint: 0xbae6fd,
+    skins: {},
+    art: [
+      ...MAP1_CORE_ART,
+      { key: 'congress_zone_neutral', path: assetUrl(`${C}zone_bancada_neutral.webp`) },
+      { key: 'congress_zone_ours', path: assetUrl(`${C}zone_bancada_ours.webp`) },
+      { key: 'congress_zone_lobby', path: assetUrl(`${C}zone_bancada_lobby.webp`) },
+    ],
+    deferredArt: MAP1_DEFERRED_ART,
+    hazard: 'vote',
+    startPct: 25,
+    music: 'milonga_epica',
+    card: assetUrl('/assets/maps/araucaria/map_card_araucaria.webp'),
+    victoryLine: {
+      pt: 'BRASIL SOLARPUNK 2030 CONQUISTADO! Os 8 biomas brilham integrados na Rede Limpa Continental (+6.000 pts)!',
+      en: 'BRASIL SOLARPUNK 2030 ACHIEVED! All 8 biomes shine united on the Continental Clean Grid (+6,000 pts)!',
+    },
+    rewardLine: {
+      pt: 'Recompensa Final: arma Arco Hidrossolar, aliada Cientista 2030 e +10% de dano supremo!',
+      en: 'Final Reward: Hydro-Solar Arc weapon, Summit 2030 Scientist ally & +10% supreme damage!',
+    },
+    nextMap: null,
+    enemyNames: {
+      lobbyist: { pt: 'Lobista Fóssil', en: 'Fossil Lobbyist' },
+      mercenary: { pt: 'Mercenário do Carvão', en: 'Coal Mercenary' },
+      disinfo_bot: { pt: 'Drone de Apagão', en: 'Blackout Drone' },
+      influencer: { pt: 'Negacionista Pago', en: 'Paid Denier' },
+      enforcer: { pt: 'Executor do Cartel', en: 'Cartel Enforcer' },
+    },
+  },
 };
 
-export const MAP_LADDER: MapId[] = ['goiania', 'river', 'fire', 'congress'];
+export const MAP_LADDER: MapId[] = [
+  'goiania',
+  'river',
+  'fire',
+  'congress',
+  'caatinga',
+  'pantanal',
+  'atlantica',
+  'araucaria',
+];
 
 /** Ladder entries that aren't playable yet, shown on the map select. */
 export const MAP_TEASERS: { order: number; mandate: LocalizedText; name: LocalizedText; style: 'silhouette' | 'locked'; card?: string }[] = [

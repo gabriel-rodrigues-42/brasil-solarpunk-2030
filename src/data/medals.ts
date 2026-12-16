@@ -1,8 +1,8 @@
 import type { LocalizedText } from '../i18n/translations';
 
 /**
- * Achievement medals ("Mural de Conquistas", v6.4).
- * Each medal awards a one-off meta Gratitude bonus (25–150 ✦) when earned.
+ * Achievement medals ("Mural de Conquistas", v7.0 — 36 medals across all 8 maps & both acts).
+ * Each medal awards a one-off meta Gratitude bonus (25–250 ✦) when earned.
  */
 export type MedalId =
   | 'first_ole'
@@ -22,7 +22,26 @@ export type MedalId =
   | 'no_revive_clear'
   | 'win_all_kits'
   | 'free_mandate_5m'
-  | 'pacts_3_clear';
+  | 'pacts_3_clear'
+  // Phase 5 — 18 new medals (18 -> 36)
+  | 'boss_caatinga'
+  | 'boss_pantanal'
+  | 'boss_atlantica'
+  | 'boss_araucaria'
+  | 'clear_caatinga'
+  | 'clear_pantanal'
+  | 'clear_atlantica'
+  | 'clear_araucaria'
+  | 'clear_all_8_maps'
+  | 'laws_8'
+  | 'evolve_4'
+  | 'relics_3'
+  | 'pacts_5_clear'
+  | 'pacts_7_clear'
+  | 'free_mandate_10m'
+  | 'expedition_clear_4'
+  | 'expedition_clear_8'
+  | 'full_set_4pc';
 
 export interface MedalDef {
   id: MedalId;
@@ -160,7 +179,7 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🎯',
     accent: 'from-pink-300 via-amber-300 to-emerald-400',
     name: { pt: 'Mestre do Arsenal', en: 'Kit Master' },
-    condition: { pt: 'Vença um mapa com cada uma das 4 armas iniciais.', en: 'Win a map with each of the 4 starting weapons.' },
+    condition: { pt: 'Vença um mapa com cada uma das 4 armas iniciais clássicas.', en: 'Win a map with each of the 4 classic starting weapons.' },
     gratitudeBonus: 125,
   },
   {
@@ -176,8 +195,153 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '👑',
     accent: 'from-rose-400 via-amber-400 to-yellow-300',
     name: { pt: 'Mandato Lendário ★★★', en: 'Legendary Mandate ★★★' },
-    condition: { pt: 'Vença qualquer mapa com os 3 pactos do Mandato Difícil ativos.', en: 'Clear any map with all 3 Hard Mandate pacts active.' },
+    condition: { pt: 'Vença qualquer mapa com 3+ pactos do Mandato Difícil ativos.', en: 'Clear any map with 3+ Hard Mandate pacts active.' },
     gratitudeBonus: 150,
+  },
+  // ── Phase 5: 18 New Medals (Maps 5–8 + Mastery) ────────────────────────────
+  {
+    id: 'boss_caatinga',
+    icon: '🌵',
+    accent: 'from-amber-400 via-orange-400 to-yellow-300',
+    name: { pt: 'Fim da Seca Fabricada', en: 'Drought Racket Ended' },
+    condition: { pt: 'Derrote o Coronel da Seca (chefe final do Mapa 5).', en: 'Defeat the Drought Colonel (Map 5 final boss).' },
+    gratitudeBonus: 125,
+  },
+  {
+    id: 'boss_pantanal',
+    icon: '🦢',
+    accent: 'from-teal-300 via-cyan-400 to-emerald-400',
+    name: { pt: 'Águas Limpas', en: 'Clear Wetlands' },
+    condition: { pt: 'Derrote o Barão do Veneno (chefe final do Mapa 6).', en: 'Defeat the Toxin Baron (Map 6 final boss).' },
+    gratitudeBonus: 150,
+  },
+  {
+    id: 'boss_atlantica',
+    icon: '🚊',
+    accent: 'from-emerald-300 via-green-400 to-sky-400',
+    name: { pt: 'Porto Eletrificado', en: 'Electrified Harbor' },
+    condition: { pt: 'Derrote o Magnata do Diesel (chefe final do Mapa 7).', en: 'Defeat the Diesel Tycoon (Map 7 final boss).' },
+    gratitudeBonus: 175,
+  },
+  {
+    id: 'boss_araucaria',
+    icon: '⚡',
+    accent: 'from-sky-300 via-indigo-400 to-amber-300',
+    name: { pt: 'Luz Continental', en: 'Continental Light' },
+    condition: { pt: 'Derrote o Consórcio Fóssil Global (chefe final do Mapa 8).', en: 'Defeat the Global Fossil Consortium (Map 8 final boss).' },
+    gratitudeBonus: 225,
+  },
+  {
+    id: 'clear_caatinga',
+    icon: '🌬️',
+    accent: 'from-amber-300 via-yellow-400 to-orange-400',
+    name: { pt: 'Chapada do Sol', en: 'Sunlit Chapada' },
+    condition: { pt: 'Conclua o Consórcio do Semiárido (Mapa 5).', en: 'Clear the Semi-Arid Consortium (Map 5).' },
+    gratitudeBonus: 125,
+  },
+  {
+    id: 'clear_pantanal',
+    icon: '🕊️',
+    accent: 'from-cyan-300 via-teal-400 to-lime-300',
+    name: { pt: 'Pacto das Águas', en: 'Waters Pact' },
+    condition: { pt: 'Conclua Corumbá das Águas (Mapa 6).', en: 'Clear Corumbá das Águas (Map 6).' },
+    gratitudeBonus: 150,
+  },
+  {
+    id: 'clear_atlantica',
+    icon: '🌿',
+    accent: 'from-emerald-400 via-teal-400 to-cyan-300',
+    name: { pt: 'Porto Verde', en: 'Green Harbor' },
+    condition: { pt: 'Conclua a Autoridade Portuária Verde (Mapa 7).', en: 'Clear Green Port Authority (Map 7).' },
+    gratitudeBonus: 175,
+  },
+  {
+    id: 'clear_araucaria',
+    icon: '🏔️',
+    accent: 'from-yellow-200 via-amber-400 to-sky-400',
+    name: { pt: 'Brasil 2030 Realizado', en: 'Brasil 2030 Fulfilled' },
+    condition: { pt: 'Conclua a Cúpula 2030 na Serra Geral (Mapa 8).', en: 'Clear Summit 2030 in Serra Geral (Map 8).' },
+    gratitudeBonus: 250,
+  },
+  {
+    id: 'clear_all_8_maps',
+    icon: '🇧🇷',
+    accent: 'from-emerald-400 via-yellow-300 to-sky-400',
+    name: { pt: 'Oito Biomas Solares', en: 'Eight Solar Biomes' },
+    condition: { pt: 'Conclua todos os 8 mapas da campanha Solarpunk.', en: 'Clear all 8 campaign maps.' },
+    gratitudeBonus: 250,
+  },
+  {
+    id: 'laws_8',
+    icon: '🏛️',
+    accent: 'from-yellow-300 via-amber-400 to-emerald-400',
+    name: { pt: 'Constituição Solar', en: 'Solar Constitution' },
+    condition: { pt: 'Aprove 8 leis em uma única partida.', en: 'Pass 8 laws in a single run.' },
+    gratitudeBonus: 100,
+  },
+  {
+    id: 'evolve_4',
+    icon: '🌟',
+    accent: 'from-amber-200 via-yellow-400 to-orange-400',
+    name: { pt: 'Quarteto Evoluído', en: 'Quad Evolution' },
+    condition: { pt: 'Evolua todas as 4 armas na mesma partida.', en: 'Evolve all 4 weapon slots in a single run.' },
+    gratitudeBonus: 150,
+  },
+  {
+    id: 'relics_3',
+    icon: '🧺',
+    accent: 'from-orange-300 via-amber-400 to-lime-300',
+    name: { pt: 'Colecionador da Feira', en: 'Market Collector' },
+    condition: { pt: 'Adquira 3 relíquias da Feira Livre na mesma partida.', en: 'Buy 3 Street-Market relics in one run.' },
+    gratitudeBonus: 75,
+  },
+  {
+    id: 'pacts_5_clear',
+    icon: '🔥',
+    accent: 'from-rose-400 via-orange-400 to-amber-300',
+    name: { pt: 'Mandato Titânico', en: 'Titanic Mandate' },
+    condition: { pt: 'Vença qualquer mapa com 5+ pactos ativos.', en: 'Clear any map with 5+ Hard Mandate pacts active.' },
+    gratitudeBonus: 200,
+  },
+  {
+    id: 'pacts_7_clear',
+    icon: '💎',
+    accent: 'from-fuchsia-400 via-amber-300 to-cyan-300',
+    name: { pt: 'Soberania Absoluta', en: 'Absolute Sovereignty' },
+    condition: { pt: 'Vença qualquer mapa com todos os 7 pactos ativos.', en: 'Clear any map with all 7 Hard Mandate pacts active.' },
+    gratitudeBonus: 250,
+  },
+  {
+    id: 'free_mandate_10m',
+    icon: '⏳',
+    accent: 'from-indigo-400 via-violet-400 to-amber-300',
+    name: { pt: 'Década Solar', en: 'Solar Decade' },
+    condition: { pt: 'Sobreviva 10 minutos no modo Mandato Livre.', en: 'Survive 10 minutes in Free Mandate mode.' },
+    gratitudeBonus: 175,
+  },
+  {
+    id: 'expedition_clear_4',
+    icon: '🧭',
+    accent: 'from-emerald-300 via-teal-400 to-amber-300',
+    name: { pt: 'Batedor da Parte I', en: 'Part I Pathfinder' },
+    condition: { pt: 'Conclua o Ato I (Expedição) em 4 mapas diferentes.', en: 'Clear Act I (Expedition) on 4 different maps.' },
+    gratitudeBonus: 125,
+  },
+  {
+    id: 'expedition_clear_8',
+    icon: '🗺️',
+    accent: 'from-amber-300 via-emerald-400 to-sky-400',
+    name: { pt: 'Explorador do Brasil 2030', en: 'Brasil 2030 Explorer' },
+    condition: { pt: 'Conclua o Ato I (Expedição) em todos os 8 biomas.', en: 'Clear Act I (Expedition) across all 8 biomes.' },
+    gratitudeBonus: 250,
+  },
+  {
+    id: 'full_set_4pc',
+    icon: '✨',
+    accent: 'from-yellow-300 via-emerald-300 to-cyan-300',
+    name: { pt: 'Conjunto do Bioma 4/4', en: 'Full 4/4 Biome Set' },
+    condition: { pt: 'Equipe 4 peças de equipamento do mesmo bioma.', en: 'Equip 4 gear pieces from the same biome.' },
+    gratitudeBonus: 100,
   },
 ];
 

@@ -397,8 +397,9 @@ export class EnemySystem {
     }
 
     // Energetic opening melee density (18–24 lobbyists by 0:30, Mercenary shooters still delayed until 0:45!)
-    const maxEnemies = Math.min(95, 30 + Math.floor(this.s.threatSec / 5));
-    this.s.enemySpawnTimerMs -= dtMs;
+    const swarmMult = this.s.hasPact('elite_swarm') ? 1.3 : 1;
+    const maxEnemies = Math.min(115, Math.round((30 + Math.floor(this.s.threatSec / 5)) * swarmMult));
+    this.s.enemySpawnTimerMs -= dtMs * swarmMult;
     if (this.s.enemySpawnTimerMs <= 0 && this.s.enemies.length < maxEnemies) {
       const interval = Math.max(200, 740 - this.s.threatSec * 3.8);
       this.s.enemySpawnTimerMs = interval;

@@ -4,14 +4,7 @@ import type { WeaponId } from './weapons';
 import { MAX_PASSIVE_SLOTS } from './passives';
 
 /**
- * The mandate ladder's rewards: every first clear makes Gabriel stronger on EVERY map.
- *
- * | Clear | Ally slots | Perk                                   | ✦ to the Proposals shop |
- * | ---   | 2 at start |                                        |                         |
- * | Map 1 | 4          | Every run starts with the revive ready | +150                    |
- * | Map 2 | 6          | 5th item slot (+ Boto & Rede allies)   | +250                    |
- * | Map 3 | 8          | +10% damage (+ Avião-Tanque, Brigadista)| +400                   |
- * | Map 4 | —          | Caneta da Reforma, Mandato Livre, golden outfit | +600           |
+ * The 8-map mandate ladder rewards: every first clear permanently strengthens Gabriel on EVERY map.
  */
 export interface RewardChip {
   icon: string;
@@ -23,15 +16,25 @@ export interface MapReward {
   chips: RewardChip[];
 }
 
-const ALLY_MAPS: MapId[] = ['goiania', 'river', 'fire'];
+const ALLY_MAPS: MapId[] = ['goiania', 'river', 'fire', 'caatinga'];
 
 export const allyCapFor = (cleared: readonly string[]) => 2 + 2 * ALLY_MAPS.filter((m) => cleared.includes(m)).length;
-export const passiveSlotsFor = (cleared: readonly string[]) => MAX_PASSIVE_SLOTS + (cleared.includes('river') ? 1 : 0);
-export const damageBonusFor = (cleared: readonly string[]) => (cleared.includes('fire') ? 1.1 : 1);
+export const passiveSlotsFor = (cleared: readonly string[]) =>
+  MAX_PASSIVE_SLOTS + (cleared.includes('river') ? 1 : 0) + (cleared.includes('pantanal') ? 1 : 0);
+export const damageBonusFor = (cleared: readonly string[]) =>
+  1 + (cleared.includes('fire') ? 0.1 : 0) + (cleared.includes('atlantica') ? 0.1 : 0) + (cleared.includes('araucaria') ? 0.1 : 0);
 export const startsWithRevive = (cleared: readonly string[]) => cleared.includes('goiania');
 
-/** Chooseable starting weapons (v6.2): Solar Pulse is always open; clearing Maps 1–3 unlocks the other three. */
-export type StarterWeaponId = 'solar_pulse' | 'transparency_beam' | 'dumont_blades' | 'ciclovia_solar';
+/** Chooseable starting weapons (v7.0 — 8 starters across the 8-chapter campaign). */
+export type StarterWeaponId =
+  | 'solar_pulse'
+  | 'transparency_beam'
+  | 'dumont_blades'
+  | 'ciclovia_solar'
+  | 'catavento_cerrado'
+  | 'rede_mangue'
+  | 'escudo_prisma'
+  | 'coro_popular';
 
 export interface StarterWeaponDef {
   id: StarterWeaponId;
@@ -45,6 +48,10 @@ export const STARTER_WEAPONS: readonly StarterWeaponDef[] = [
   { id: 'transparency_beam', shortName: { pt: 'Transparência', en: 'Transp. Beam' }, unlockedBy: 'goiania' },
   { id: 'dumont_blades', shortName: { pt: 'Drones Dumont', en: 'Dumont Drones' }, unlockedBy: 'river' },
   { id: 'ciclovia_solar', shortName: { pt: 'Ciclovia Solar', en: 'Solar Bike' }, unlockedBy: 'fire' },
+  { id: 'catavento_cerrado', shortName: { pt: 'Cata-Vento', en: 'Pinwheel' }, unlockedBy: 'congress' },
+  { id: 'rede_mangue', shortName: { pt: 'Rede Mangue', en: 'Snare Net' }, unlockedBy: 'caatinga' },
+  { id: 'escudo_prisma', shortName: { pt: 'Prisma Cívico', en: 'Civic Prism' }, unlockedBy: 'pantanal' },
+  { id: 'coro_popular', shortName: { pt: 'Tambor Mutirão', en: 'Drumbeat' }, unlockedBy: 'atlantica' },
 ];
 
 export const isStarterWeaponId = (id: unknown): id is StarterWeaponId =>
@@ -95,6 +102,38 @@ export const MAP_REWARDS: Record<MapId, MapReward> = {
       { icon: '♾️', text: { pt: 'Mandato Livre (modo sem fim)', en: 'Free Mandate (endless)' } },
       { icon: '🥇', text: { pt: 'Traje Dourado do Mandato', en: 'Golden Mandate Suit' } },
       { icon: '✦', text: { pt: '+600 Gratidão', en: '+600 Gratitude' } },
+    ],
+  },
+  caatinga: {
+    gratitude: 700,
+    chips: [
+      { icon: '🤝', text: { pt: '+2 aliados (até 10)', en: '+2 allies (up to 10)' } },
+      { icon: '🌬️', text: { pt: 'Turbina Sertaneja & Eng. Cisternas', en: 'Wind Turbine & Cistern Eng.' } },
+      { icon: '✦', text: { pt: '+700 Gratidão', en: '+700 Gratitude' } },
+    ],
+  },
+  pantanal: {
+    gratitude: 800,
+    chips: [
+      { icon: '🎒', text: { pt: '6º espaço de item', en: '6th item slot' } },
+      { icon: '🕊️', text: { pt: 'Esquadrão Tuiuiú & Bióloga', en: 'Tuiuiú Swarm & Biologist' } },
+      { icon: '✦', text: { pt: '+800 Gratidão', en: '+800 Gratitude' } },
+    ],
+  },
+  atlantica: {
+    gratitude: 900,
+    chips: [
+      { icon: '⚔️', text: { pt: '+10% dano global', en: '+10% global damage' } },
+      { icon: '🚊', text: { pt: 'Bonde VLT Solar & Op. Cooperado', en: 'Solar VLT Tram & Co-op Eng.' } },
+      { icon: '✦', text: { pt: '+900 Gratidão', en: '+900 Gratitude' } },
+    ],
+  },
+  araucaria: {
+    gratitude: 1200,
+    chips: [
+      { icon: '⚡', text: { pt: 'Arco Hidrossolar & Cientista 2030', en: 'Hydro-Solar Arc & 2030 Scientist' } },
+      { icon: '⚔️', text: { pt: '+10% dano final (+30% total)', en: '+10% final damage (+30% total)' } },
+      { icon: '✦', text: { pt: '+1200 Gratidão', en: '+1200 Gratitude' } },
     ],
   },
 };

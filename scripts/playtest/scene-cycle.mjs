@@ -95,14 +95,15 @@ await cdp('Page.enable');
 await cdp('Runtime.enable');
 await setViewport(1440, 900, 1, false);
 
-// Unlock all 4 maps & Act II in localStorage before loading so all buttons are live
+// Unlock all 8 maps & Act II in localStorage before loading so all buttons are live
 await cdp('Page.navigate', { url: 'http://127.0.0.1:5173/?mute=1&seed=1' });
 await waitFor(`document.readyState === 'complete'`, 15000, 'page load');
 await evalJs(`(() => {
   const key = 'brasil_solarpunk_profile_v1';
   const cur = JSON.parse(localStorage.getItem(key) || '{}');
-  cur.clearedMaps = ['goiania', 'river', 'fire', 'congress'];
-  cur.clearedExpeditions = ['goiania', 'river', 'fire', 'congress'];
+  const all8 = ['goiania', 'river', 'fire', 'congress', 'caatinga', 'pantanal', 'atlantica', 'araucaria'];
+  cur.clearedMaps = all8;
+  cur.clearedExpeditions = all8;
   cur.selectedMap = 'goiania';
   cur.lang = 'pt';
   localStorage.setItem(key, JSON.stringify(cur));
@@ -137,13 +138,15 @@ await evalJs(`(() => {
 })()`);
 await sleep(200);
 
-// 2. Verify LoadoutSheet launches Act I when Act I is selected
+// 2. Verify LoadoutSheet 8-chapter grid & launch Act I when Act I is selected
 await evalJs(`(() => {
   document.querySelector('[data-act-tab="expedition"]')?.click();
   document.querySelector('[data-loadout-pill]')?.click();
   return true;
 })()`);
 await waitFor(`Boolean(document.querySelector('[role="dialog"]'))`, 8000, 'LoadoutSheet open');
+await sleep(350);
+await snap('07_loadout_8chapters_desktop.png');
 await evalJs(`(() => {
   const btns = [...document.querySelectorAll('[role="dialog"] button')];
   const playBtn = btns.find((b) => /Jogar Agora|Play Now/i.test(b.innerText));
@@ -252,8 +255,8 @@ const hitFlashCheck = await evalJs(`(() => {
 
 await returnToTitle();
 
-// 4. Full 3-cycle Arena <-> Expedition stress test across all 4 maps
-const maps = ['goiania', 'river', 'fire', 'congress'];
+// 4. Full Arena <-> Expedition stress test across ALL 8 Brazilian biomes!
+const maps = ['goiania', 'river', 'fire', 'congress', 'caatinga', 'pantanal', 'atlantica', 'araucaria'];
 const cycleLog = [];
 
 const selectMap = async (mapId) => {
@@ -262,16 +265,12 @@ const selectMap = async (mapId) => {
     return true;
   })()`);
   await waitFor(`Boolean(document.querySelector('[role="dialog"]'))`, 6000, 'Loadout open for map select');
-  const mapOrder = { goiania: 1, river: 2, fire: 3, congress: 4 }[mapId];
   await evalJs(`(() => {
     const dialog = document.querySelector('[role="dialog"]');
+    const card = dialog.querySelector('[data-map-card="${mapId}"]');
+    if (!card) throw new Error('Map card not found: ${mapId}');
+    card.click();
     const btns = [...dialog.querySelectorAll('button')];
-    const nextBtn = btns.find((b) => /próximo|next/i.test(b.getAttribute('aria-label') || '') || b.innerText.trim() === '›' || b.innerText.trim() === '>');
-    const prevBtn = btns.find((b) => /anterior|prev/i.test(b.getAttribute('aria-label') || '') || b.innerText.trim() === '‹' || b.innerText.trim() === '<');
-    for (let i = 0; i < 6; i++) {
-      if (dialog.innerText.includes('${mapOrder}/4')) break;
-      if (nextBtn) nextBtn.click();
-    }
     const closeBtn = btns.find((b) => /Pronto|Done|Fechar|Close/i.test(b.getAttribute('aria-label') || b.innerText || ''));
     if (closeBtn) closeBtn.click();
     return true;
@@ -279,8 +278,9 @@ const selectMap = async (mapId) => {
   await sleep(200);
 };
 
-for (let cycle = 0; cycle < 3; cycle++) {
-  const mapId = maps[cycle % maps.length];
+// Cycle pairs: (goiania/river), (fire/congress), (caatinga/pantanal), (atlantica/araucaria)
+for (let cycle = 0; cycle < 4; cycle++) {
+  const mapId = maps[cycle * 2];
   await selectMap(mapId);
 
   // Enter Arena
@@ -294,13 +294,17 @@ for (let cycle = 0; cycle < 3; cycle++) {
   await sleep(500);
   const arenaStats = await inspectEngine();
   cycleLog.push({ cycle: cycle + 1, mode: 'arena', mapId, ...arenaStats });
-  if (cycle === 2) {
+  if (mapId === 'fire') {
     await snap('02_arena_reentry_cycle3_desktop.png');
+  } else if (mapId === 'caatinga') {
+    await snap('08_arena_caatinga_desktop.png');
+  } else if (mapId === 'atlantica') {
+    await snap('10_arena_atlantica_desktop.png');
   }
   await returnToTitle();
 
-  // Enter Expedition on next map in list
-  const expMapId = maps[(cycle + 1) % maps.length];
+  // Enter Expedition on paired map
+  const expMapId = maps[cycle * 2 + 1];
   await selectMap(expMapId);
   await evalJs(`(() => {
     document.querySelector('[data-act-tab="expedition"]')?.click();
@@ -313,8 +317,9 @@ for (let cycle = 0; cycle < 3; cycle++) {
   const expStats = await inspectEngine();
   cycleLog.push({ cycle: cycle + 1, mode: 'expedition', mapId: expMapId, ...expStats });
 
-  // Capture Fire Tier 4 summit framing screenshot during fire expedition!
-  if (expMapId === 'fire') {
+  if (expMapId === 'pantanal') {
+    await snap('09_exp_pantanal_desktop.png');
+  } else if (expMapId === 'araucaria') {
     await evalJs(`(() => {
       const exp = window.__game.scene.getScene('ExpeditionScene');
       const t4 = exp.expDef.tiers[3];
@@ -329,11 +334,23 @@ for (let cycle = 0; cycle < 3; cycle++) {
       return true;
     })()`);
     await sleep(300);
-    await snap('03_exp_fire_summit_offset_desktop.png');
+    await snap('11_exp_araucaria_summit_desktop.png');
   }
 
   await returnToTitle();
 }
+
+// Also enter Arena on Map 8 (araucaria — Cúpula 2030) to verify Summit Grid zones + capture live shot!
+await selectMap('araucaria');
+await evalJs(`document.querySelector('[data-act-tab="arena"]')?.click()`);
+await sleep(100);
+await evalJs(`document.querySelector('[data-primary-play-btn]')?.click()`);
+await waitFor(`Boolean(window.__game?.scene?.isActive('ArenaScene') && window.__game.scene.getScene('ArenaScene')?.running)`, 15000, 'Arena Map 8 (araucaria)');
+await sleep(500);
+const araArenaStats = await inspectEngine();
+cycleLog.push({ cycle: 5, mode: 'arena', mapId: 'araucaria', ...araArenaStats });
+await snap('12_arena_araucaria_cupula2030_desktop.png');
+await returnToTitle();
 
 // 5. Mobile @2x verification (crisp antialiasing + real chest_mandato sprite)
 await setViewport(390, 844, 2, true);

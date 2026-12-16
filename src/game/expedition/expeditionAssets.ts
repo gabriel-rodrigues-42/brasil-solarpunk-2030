@@ -25,6 +25,11 @@ export const EXPEDITION_BIOME_KEYS: Record<MapId, { tile: string; cliff: string;
   river: { tile: EXP_TEX.tileRiver, cliff: EXP_TEX.cliffRiver, hasDedicatedArt: true },
   fire: { tile: EXP_TEX.tileFire, cliff: EXP_TEX.cliffFire, hasDedicatedArt: true },
   congress: { tile: EXP_TEX.tileCongress, cliff: EXP_TEX.cliffCongress, hasDedicatedArt: true },
+  // Phase 5 — Maps 5–8 reuse crisp high-res biome terrace sets with distinct chapter palette tints
+  caatinga: { tile: EXP_TEX.tileStone, cliff: EXP_TEX.cliff, hasDedicatedArt: false },
+  pantanal: { tile: EXP_TEX.tileRiver, cliff: EXP_TEX.cliffRiver, hasDedicatedArt: false },
+  atlantica: { tile: EXP_TEX.tileStone, cliff: EXP_TEX.cliff, hasDedicatedArt: false },
+  araucaria: { tile: EXP_TEX.tileCongress, cliff: EXP_TEX.cliffCongress, hasDedicatedArt: false },
 };
 
 const BIOME_ART_FILES: Record<MapId, MapArtFile[]> = {
@@ -41,6 +46,22 @@ const BIOME_ART_FILES: Record<MapId, MapArtFile[]> = {
     { key: EXP_TEX.cliffFire, path: assetUrl('/assets/expedition/cliff_terrace_fire.webp') },
   ],
   congress: [
+    { key: EXP_TEX.tileCongress, path: assetUrl('/assets/expedition/tile_terrace_congress.webp') },
+    { key: EXP_TEX.cliffCongress, path: assetUrl('/assets/expedition/cliff_terrace_congress.webp') },
+  ],
+  caatinga: [
+    { key: EXP_TEX.tileStone, path: assetUrl('/assets/expedition/tile_terrace_stone.webp') },
+    { key: EXP_TEX.cliff, path: assetUrl('/assets/expedition/cliff_terrace_stone.webp') },
+  ],
+  pantanal: [
+    { key: EXP_TEX.tileRiver, path: assetUrl('/assets/expedition/tile_terrace_river.webp') },
+    { key: EXP_TEX.cliffRiver, path: assetUrl('/assets/expedition/cliff_terrace_river.webp') },
+  ],
+  atlantica: [
+    { key: EXP_TEX.tileStone, path: assetUrl('/assets/expedition/tile_terrace_stone.webp') },
+    { key: EXP_TEX.cliff, path: assetUrl('/assets/expedition/cliff_terrace_stone.webp') },
+  ],
+  araucaria: [
     { key: EXP_TEX.tileCongress, path: assetUrl('/assets/expedition/tile_terrace_congress.webp') },
     { key: EXP_TEX.cliffCongress, path: assetUrl('/assets/expedition/cliff_terrace_congress.webp') },
   ],

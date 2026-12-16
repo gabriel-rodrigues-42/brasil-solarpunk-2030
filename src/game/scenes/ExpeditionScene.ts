@@ -603,18 +603,33 @@ export class ExpeditionScene extends Phaser.Scene {
 
   private recomputeStats(): void {
     const base = computeExpeditionStats(this.equippedGear, this.ownedGear, this.heroLevel);
-    const hasteBonus = this.activeBlessings.has('ember_haste') ? 22 : 0;
-    const speedBonus = this.activeBlessings.has('ember_haste') ? 14 : 0;
-    const critBonus = this.activeBlessings.has('prism_crit') ? 18 : 0;
-    const hpBonus = this.activeBlessings.has('solar_vanguard') ? 45 : 0;
-    const armorBonus = this.activeBlessings.has('solar_vanguard') ? 4 : 0;
+    let atkPct = 0;
+    let hpBonus = 0;
+    let armorBonus = this.activeBlessings.has('solar_vanguard') ? 4 : 0;
+    let critBonus = 0;
+    let hasteBonus = 0;
+    let speedBonus = this.activeBlessings.has('ember_haste') ? 14 : 0;
+    let gatherBonus = 0;
+    for (const bId of this.activeBlessings) {
+      const st = EXPEDITION_BLESSINGS_BY_ID[bId]?.stats;
+      if (!st) continue;
+      if (st.atkPct) atkPct += st.atkPct;
+      if (st.maxHpBonus) hpBonus += st.maxHpBonus;
+      if (st.armorBonus) armorBonus += st.armorBonus;
+      if (st.critPct) critBonus += st.critPct;
+      if (st.hastePct) hasteBonus += st.hastePct;
+      if (st.speedPct) speedBonus += st.speedPct;
+      if (st.gatherPct) gatherBonus += st.gatherPct;
+    }
     this.stats = {
       ...base,
+      atk: Math.round(base.atk * (1 + atkPct / 100)),
       maxHp: base.maxHp + hpBonus,
       armor: base.armor + armorBonus,
-      critPct: Math.min(80, base.critPct + critBonus),
-      hastePct: base.hastePct + hasteBonus,
-      speedPct: base.speedPct + speedBonus,
+      critPct: Math.min(85, base.critPct + critBonus),
+      hastePct: Math.min(70, base.hastePct + hasteBonus),
+      speedPct: Math.min(60, base.speedPct + speedBonus),
+      gatherPct: base.gatherPct + gatherBonus,
     };
   }
 
@@ -632,6 +647,9 @@ export class ExpeditionScene extends Phaser.Scene {
       const healAmt = Math.round(this.maxHp * 0.35);
       this.hp = Math.min(this.maxHp, this.hp + healAmt);
       this.flaskCharges = Math.min(EXP_FLASK_MAX_CHARGES, this.flaskCharges + 1);
+    } else if (blessingId === 'slam_sanctuary') {
+      const healAmt = Math.round(this.maxHp * 0.3) + maxDelta;
+      this.hp = Math.min(this.maxHp, this.hp + healAmt);
     } else if (maxDelta > 0) {
       this.hp = Math.min(this.maxHp, this.hp + maxDelta);
     }

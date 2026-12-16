@@ -21,6 +21,8 @@ export class WeaponSystem {
     this.s.dmgSource = 'aviao_tanque';
     this.updateAviaoTanque(dtMs, rate);
     this.updateCanetaReforma(dtMs, rate);
+    // Phase 5 — 9 new weapons (Maps 5–8 rewards + 5 national Solarpunk weapons)
+    this.updatePhase5Weapons(dtMs, rate);
 
     this.s.dmgSource = 'solar_pulse';
     // 1. Pulso Solar (smooth extra bolts at L2 & L4 + Evolution: Rede Elétrica Nacional chain lightning!)
@@ -273,18 +275,33 @@ export class WeaponSystem {
           if (a.def.id === 'rede') this.castCommunityNet();
           // Brigadista: the water jet also puts out any fire around them.
           if (a.def.id === 'brigadista') this.s.fire.extinguishAround(a.sprite.x, a.sprite.y, 150, true);
+          // Engenheira de Cisternas: gently restores +1 HP per volley if hurt.
+          if (a.def.id === 'eng_cisterna' && this.s.hp < this.s.maxHp) {
+            this.s.hp = Math.min(this.s.maxHp, this.s.hp + 1);
+          }
           const ang = Math.atan2(enemy.sprite.y - a.sprite.y, enemy.sprite.x - a.sprite.x);
+          const pierce =
+            a.def.id === 'journalist' || a.def.id === 'biologa_campo' || a.def.id === 'public_teacher'
+              ? 2
+              : a.def.id === 'cientista_aberta'
+                ? 3
+                : 1;
+          const blast = a.def.id === 'journalist' || a.def.id === 'eng_cooperado' ? 50 : 0;
+          const chains = a.def.id === 'solar_tech' || a.def.id === 'cientista_aberta';
+          const exposes = a.def.id === 'biologa_campo';
           this.firePlayerProjectile(
             TEXTURE_KEYS.projAlly,
             a.sprite.x,
             a.sprite.y - 6,
             ang,
-            510,
+            a.def.id === 'bike_courier' ? 620 : 510,
             a.def.damage * tide * this.s.allyDamageMult * this.s.damageMult,
             8,
             950,
-            a.def.id === 'journalist' ? 2 : 1,
-            a.def.id === 'journalist' ? 48 : 0,
+            pierce,
+            blast,
+            chains,
+            exposes,
           );
         }
       }
@@ -678,6 +695,337 @@ export class WeaponSystem {
       this.launchBomberStrafe(tx, ty, ang + Math.PI / 4, dmg, halfWidth, true);
     } else {
       this.launchBomberStrafe(tx, ty, ang, dmg, halfWidth, false);
+    }
+  }
+
+  /**
+   * Phase 5 — 9 new weapons (4 Maps 5–8 reward weapons + 5 national Solarpunk weapons).
+   * Each has a distinct firing pattern, visual flourish, and Lv 5 evolution behavior.
+   */
+  private updatePhase5Weapons(dtMs: number, rate: number) {
+    // 10. Turbina Sertaneja (Map 5 reward) — sweeping wind blades that surge out and curve back
+    const turbLv = this.s.weaponLevels.turbina_sertaneja ?? 0;
+    if (turbLv > 0) {
+      this.s.dmgSource = 'turbina_sertaneja';
+      this.s.weaponCooldowns.turbina_sertaneja -= dtMs * rate;
+      if (this.s.weaponCooldowns.turbina_sertaneja <= 0) {
+        const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 620);
+        if (target) {
+          const def = WEAPONS_BY_ID.turbina_sertaneja;
+          const evolved = this.s.evolvedWeapons.has('turbina_sertaneja');
+          this.s.weaponCooldowns.turbina_sertaneja = def.baseCooldownMs * Math.pow(0.91, turbLv - 1);
+          const count = (evolved ? 4 : 1 + (turbLv >= 3 ? 1 : 0) + (turbLv >= 5 ? 1 : 0)) + this.s.extraProjectiles;
+          const hand = this.handPoint(target.sprite.x);
+          const baseAng = Math.atan2(target.sprite.y - hand.y, target.sprite.x - hand.x);
+          const dmg = def.baseDamage * (1 + (turbLv - 1) * 0.24) * this.s.damageMult * (evolved ? 1.3 : 1);
+          soundEngine.playShot();
+          for (let i = 0; i < count; i++) {
+            const ang = evolved ? baseAng + (i * Math.PI * 2) / count : baseAng + (i - (count - 1) / 2) * 0.26;
+            this.firePlayerProjectile(
+              TEXTURE_KEYS.droneBladeGold,
+              hand.x,
+              hand.y,
+              ang,
+              490,
+              dmg,
+              15 * this.s.areaMult,
+              1250,
+              4 + turbLv,
+              evolved ? 54 * this.s.areaMult : 0,
+              false,
+              false,
+            );
+          }
+          if (evolved) {
+            this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 130 * this.s.areaMult, 0xf59e0b, 260);
+          }
+        }
+      }
+    }
+
+    // 11. Esquadrão Tuiuiú (Map 6 reward) — V-wing piercing drone swarm
+    const tuiLv = this.s.weaponLevels.drones_tuiuiu ?? 0;
+    if (tuiLv > 0) {
+      this.s.dmgSource = 'drones_tuiuiu';
+      this.s.weaponCooldowns.drones_tuiuiu -= dtMs * rate;
+      if (this.s.weaponCooldowns.drones_tuiuiu <= 0) {
+        const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 680);
+        if (target) {
+          const def = WEAPONS_BY_ID.drones_tuiuiu;
+          const evolved = this.s.evolvedWeapons.has('drones_tuiuiu');
+          this.s.weaponCooldowns.drones_tuiuiu = def.baseCooldownMs * Math.pow(0.91, tuiLv - 1);
+          const count = (evolved ? 6 : 2 + Math.floor(tuiLv / 2)) + this.s.extraProjectiles;
+          const baseAng = Math.atan2(target.sprite.y - this.s.player.y, target.sprite.x - this.s.player.x);
+          const dmg = def.baseDamage * (1 + (tuiLv - 1) * 0.22) * this.s.damageMult * (evolved ? 1.25 : 1);
+          if (evolved) this.s.hp = Math.min(this.s.maxHp, this.s.hp + 2);
+          soundEngine.playShot();
+          for (let i = 0; i < count; i++) {
+            const offset = i - (count - 1) / 2;
+            const perp = baseAng + Math.PI / 2;
+            const sx = this.s.player.x + Math.cos(perp) * offset * 18 - Math.cos(baseAng) * Math.abs(offset) * 14;
+            const sy = this.s.player.y + Math.sin(perp) * offset * 18 - Math.sin(baseAng) * Math.abs(offset) * 14;
+            this.firePlayerProjectile(
+              TEXTURE_KEYS.projBeam,
+              sx,
+              sy,
+              baseAng + offset * 0.05,
+              760,
+              dmg,
+              11,
+              1100,
+              3 + tuiLv,
+              0,
+              false,
+              evolved,
+            );
+          }
+        }
+      }
+    }
+
+    // 12. Bonde VLT Solar (Map 7 reward) — charging rail tram sweeping straight across the crowd
+    const vltLv = this.s.weaponLevels.bonde_solar ?? 0;
+    if (vltLv > 0) {
+      this.s.dmgSource = 'bonde_solar';
+      this.s.weaponCooldowns.bonde_solar -= dtMs * rate;
+      if (this.s.weaponCooldowns.bonde_solar <= 0) {
+        const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 640);
+        if (target) {
+          const def = WEAPONS_BY_ID.bonde_solar;
+          const evolved = this.s.evolvedWeapons.has('bonde_solar');
+          this.s.weaponCooldowns.bonde_solar = def.baseCooldownMs * Math.pow(0.9, vltLv - 1);
+          const dmg = def.baseDamage * (1 + (vltLv - 1) * 0.28) * this.s.damageMult * (evolved ? 1.3 : 1);
+          const halfW = (44 + vltLv * 6) * this.s.areaMult;
+          const ang = Math.atan2(target.sprite.y - this.s.player.y, target.sprite.x - this.s.player.x);
+          const lanes = evolved ? [-36, 36] : [0];
+          soundEngine.playCivicSlam();
+          for (const laneOff of lanes) {
+            const perp = ang + Math.PI / 2;
+            const ox = Math.cos(perp) * laneOff;
+            const oy = Math.sin(perp) * laneOff;
+            const x1 = this.s.player.x + ox - Math.cos(ang) * 420;
+            const y1 = this.s.player.y + oy - Math.sin(ang) * 420;
+            const x2 = this.s.player.x + ox + Math.cos(ang) * 620;
+            const y2 = this.s.player.y + oy + Math.sin(ang) * 620;
+            const tram = this.s.add.rectangle(x1, y1, 88, 28, evolved ? 0x34d399 : 0x10b981, 0.92).setStrokeStyle(3, 0xfacc15).setDepth(58).setRotation(ang);
+            const hit = new Set<number>();
+            this.s.tweens.add({
+              targets: tram,
+              x: x2,
+              y: y2,
+              duration: 780,
+              ease: 'Linear',
+              onUpdate: () => {
+                if (!this.s.running || this.s.paused) return;
+                const prev = this.s.dmgSource;
+                this.s.dmgSource = 'bonde_solar';
+                for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+                  const e = this.s.enemies[i];
+                  if (hit.has(e.id)) continue;
+                  if (Math.hypot(e.sprite.x - tram.x, e.sprite.y - tram.y) <= halfW + e.radius) {
+                    hit.add(e.id);
+                    e.vxKnock += Math.cos(ang) * 260;
+                    e.vyKnock += Math.sin(ang) * 260;
+                    this.s.enemySys.damageEnemy(e, i, dmg);
+                  }
+                }
+                this.s.dmgSource = prev;
+              },
+              onComplete: () => tram.destroy(),
+            });
+          }
+        }
+      }
+    }
+
+    // 13. Arco Hidrossolar (Map 8 reward) — high-voltage chaining hydro-solar arcs
+    const arcLv = this.s.weaponLevels.arco_hidrossolar ?? 0;
+    if (arcLv > 0) {
+      this.s.dmgSource = 'arco_hidrossolar';
+      this.s.weaponCooldowns.arco_hidrossolar -= dtMs * rate;
+      if (this.s.weaponCooldowns.arco_hidrossolar <= 0) {
+        const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 640);
+        if (target) {
+          const def = WEAPONS_BY_ID.arco_hidrossolar;
+          const evolved = this.s.evolvedWeapons.has('arco_hidrossolar');
+          this.s.weaponCooldowns.arco_hidrossolar = def.baseCooldownMs * Math.pow(0.9, arcLv - 1);
+          const count = (evolved ? 4 : 1 + (arcLv >= 3 ? 1 : 0)) + this.s.extraProjectiles;
+          const hand = this.handPoint(target.sprite.x);
+          const baseAng = Math.atan2(target.sprite.y - hand.y, target.sprite.x - hand.x);
+          const dmg = def.baseDamage * (1 + (arcLv - 1) * 0.26) * this.s.damageMult * (evolved ? 1.35 : 1);
+          soundEngine.playLanceBeam();
+          for (let i = 0; i < count; i++) {
+            const spread = (i - (count - 1) / 2) * 0.22;
+            this.firePlayerProjectile(
+              TEXTURE_KEYS.projBeam,
+              hand.x,
+              hand.y,
+              baseAng + spread,
+              800,
+              dmg,
+              12,
+              1050,
+              2 + arcLv,
+              evolved ? 64 * this.s.areaMult : 0,
+              true,
+              evolved,
+            );
+          }
+        }
+      }
+    }
+
+    // 14. Cata-Vento do Cerrado — 360° golden pinwheel spiral burst
+    const cataLv = this.s.weaponLevels.catavento_cerrado ?? 0;
+    if (cataLv > 0) {
+      this.s.dmgSource = 'catavento_cerrado';
+      this.s.weaponCooldowns.catavento_cerrado -= dtMs * rate;
+      if (this.s.weaponCooldowns.catavento_cerrado <= 0) {
+        const def = WEAPONS_BY_ID.catavento_cerrado;
+        const evolved = this.s.evolvedWeapons.has('catavento_cerrado');
+        this.s.weaponCooldowns.catavento_cerrado = def.baseCooldownMs * Math.pow(0.91, cataLv - 1) * (evolved ? 0.8 : 1);
+        const count = (evolved ? 8 : 3 + cataLv) + this.s.extraProjectiles;
+        const dmg = def.baseDamage * (1 + (cataLv - 1) * 0.22) * this.s.damageMult * (evolved ? 1.25 : 1);
+        const spin = this.s.timeSurvivedSec * 1.9;
+        soundEngine.playShot();
+        for (let i = 0; i < count; i++) {
+          const ang = spin + (i * Math.PI * 2) / count;
+          this.firePlayerProjectile(
+            TEXTURE_KEYS.projSolar,
+            this.s.player.x,
+            this.s.player.y - 8,
+            ang,
+            450,
+            dmg,
+            10,
+            1150,
+            evolved ? 4 : 2,
+            0,
+            false,
+            false,
+          );
+        }
+      }
+    }
+
+    // 15. Rede de Mangue — cast living snare net on enemy clusters
+    const redeLv = this.s.weaponLevels.rede_mangue ?? 0;
+    if (redeLv > 0) {
+      this.s.dmgSource = 'rede_mangue';
+      this.s.weaponCooldowns.rede_mangue -= dtMs * rate;
+      if (this.s.weaponCooldowns.rede_mangue <= 0) {
+        const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 500);
+        if (target) {
+          const def = WEAPONS_BY_ID.rede_mangue;
+          const evolved = this.s.evolvedWeapons.has('rede_mangue');
+          this.s.weaponCooldowns.rede_mangue = def.baseCooldownMs * Math.pow(0.91, redeLv - 1);
+          const radius = (92 + redeLv * 12) * this.s.areaMult * (evolved ? 1.25 : 1);
+          const dmg = def.baseDamage * (1 + (redeLv - 1) * 0.25) * this.s.damageMult * (evolved ? 1.3 : 1);
+          const rootMs = evolved ? 2200 : 1200 + redeLv * 150;
+          const spots = [{ x: target.sprite.x, y: target.sprite.y }];
+          if (evolved) spots.push({ x: this.s.player.x, y: this.s.player.y });
+          soundEngine.playShot();
+          for (const sp of spots) {
+            this.s.fx.spawnRing(sp.x, sp.y, radius, 0x14b8a6, 420);
+            for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+              const e = this.s.enemies[i];
+              if (Math.hypot(e.sprite.x - sp.x, e.sprite.y - sp.y) <= radius + e.radius) {
+                e.rootedMs = Math.max(e.rootedMs, rootMs);
+                this.s.enemySys.damageEnemy(e, i, dmg);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 16. Pulso Agroflorestal — blooming grove pulse damaging nearby swarms & healing when evolved
+    const agroLv = this.s.weaponLevels.pulso_agrofloresta ?? 0;
+    if (agroLv > 0) {
+      this.s.dmgSource = 'pulso_agrofloresta';
+      this.s.weaponCooldowns.pulso_agrofloresta -= dtMs * rate;
+      if (this.s.weaponCooldowns.pulso_agrofloresta <= 0) {
+        const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 460);
+        const def = WEAPONS_BY_ID.pulso_agrofloresta;
+        const evolved = this.s.evolvedWeapons.has('pulso_agrofloresta');
+        this.s.weaponCooldowns.pulso_agrofloresta = def.baseCooldownMs * Math.pow(0.91, agroLv - 1);
+        const cx = target ? target.sprite.x : this.s.player.x;
+        const cy = target ? target.sprite.y : this.s.player.y;
+        const radius = (110 + agroLv * 15) * this.s.areaMult * (evolved ? 1.25 : 1);
+        const dmg = def.baseDamage * (1 + (agroLv - 1) * 0.26) * this.s.damageMult * (evolved ? 1.3 : 1);
+        if (evolved) this.s.hp = Math.min(this.s.maxHp, this.s.hp + 5);
+        this.s.fx.spawnRing(cx, cy, radius, 0x22c55e, 520);
+        this.s.fx.spawnDebrisBurst(cx, cy, 0x4ade80, 10, 140);
+        for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+          const e = this.s.enemies[i];
+          if (Math.hypot(e.sprite.x - cx, e.sprite.y - cy) <= radius + e.radius) {
+            if (evolved) e.rootedMs = Math.max(e.rootedMs, 1100);
+            this.s.enemySys.damageEnemy(e, i, dmg);
+          }
+        }
+      }
+    }
+
+    // 17. Prisma Cívico — refracted chaining light beams
+    const prisLv = this.s.weaponLevels.escudo_prisma ?? 0;
+    if (prisLv > 0) {
+      this.s.dmgSource = 'escudo_prisma';
+      this.s.weaponCooldowns.escudo_prisma -= dtMs * rate;
+      if (this.s.weaponCooldowns.escudo_prisma <= 0) {
+        const target = this.s.enemySys.findTargetEnemy(this.s.player.x, this.s.player.y, 620);
+        if (target) {
+          const def = WEAPONS_BY_ID.escudo_prisma;
+          const evolved = this.s.evolvedWeapons.has('escudo_prisma');
+          this.s.weaponCooldowns.escudo_prisma = def.baseCooldownMs * Math.pow(0.91, prisLv - 1);
+          const count = (evolved ? 3 : 1 + (prisLv >= 4 ? 1 : 0)) + this.s.extraProjectiles;
+          const hand = this.handPoint(target.sprite.x);
+          const baseAng = Math.atan2(target.sprite.y - hand.y, target.sprite.x - hand.x);
+          const dmg = def.baseDamage * (1 + (prisLv - 1) * 0.24) * this.s.damageMult * (evolved ? 1.25 : 1);
+          soundEngine.playShot();
+          for (let i = 0; i < count; i++) {
+            const spread = (i - (count - 1) / 2) * 0.18;
+            this.firePlayerProjectile(
+              TEXTURE_KEYS.projBeam,
+              hand.x,
+              hand.y,
+              baseAng + spread,
+              710,
+              dmg,
+              10,
+              1100,
+              2 + Math.floor(prisLv / 2),
+              0,
+              true,
+              evolved,
+            );
+          }
+        }
+      }
+    }
+
+    // 18. Tambor do Mutirão — rhythmic sonic shockwave echoing around Gabriel (double echo when evolved)
+    const drumLv = this.s.weaponLevels.coro_popular ?? 0;
+    if (drumLv > 0) {
+      this.s.dmgSource = 'coro_popular';
+      this.s.weaponCooldowns.coro_popular -= dtMs * rate;
+      if (this.s.weaponCooldowns.coro_popular <= 0) {
+        const def = WEAPONS_BY_ID.coro_popular;
+        const evolved = this.s.evolvedWeapons.has('coro_popular');
+        this.s.weaponCooldowns.coro_popular = def.baseCooldownMs * Math.pow(0.9, drumLv - 1);
+        const radius = (145 + drumLv * 20) * this.s.areaMult * (evolved ? 1.2 : 1);
+        const dmg = def.baseDamage * (1 + (drumLv - 1) * 0.28) * this.s.damageMult;
+        const kb = (evolved ? 420 : 240) + drumLv * 25;
+        this.s.fx.triggerShockwave(this.s.player.x, this.s.player.y, radius, dmg, kb, 0xfb7185, false);
+        if (evolved) {
+          this.s.time.delayedCall(260, () => {
+            if (!this.s.running) return;
+            const prev = this.s.dmgSource;
+            this.s.dmgSource = 'coro_popular';
+            this.s.fx.triggerShockwave(this.s.player.x, this.s.player.y, radius * 1.15, dmg * 0.85, kb, 0xfacc15, false);
+            this.s.dmgSource = prev;
+          });
+        }
+      }
     }
   }
 }

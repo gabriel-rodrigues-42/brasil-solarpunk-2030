@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
 import { PASSIVES_BY_ID, type PassiveId } from '../data/passives';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
-import type { LawId } from '../data/laws';
+import { LAWS_BY_ID, type LawId } from '../data/laws';
 import type { CosmeticId } from '../data/cosmetics';
 import { assetUrl } from '../services/assetUrl';
 
@@ -120,7 +120,7 @@ export function HudActionComicIcon({
   );
 }
 
-const WEAPON_ICON_META: Record<WeaponId, { src: string; tray: string }> = {
+const WEAPON_ICON_META: Record<WeaponId, { src?: string; tray: string }> = {
   solar_pulse: { src: assetUrl('/assets/icons/weapon_solar_pulse.webp'), tray: 'bg-amber-200' },
   transparency_beam: { src: assetUrl('/assets/icons/weapon_transparency_beam.webp'), tray: 'bg-sky-200' },
   dumont_blades: { src: assetUrl('/assets/icons/weapon_dumont_blades.webp'), tray: 'bg-emerald-200' },
@@ -130,21 +130,41 @@ const WEAPON_ICON_META: Record<WeaponId, { src: string; tray: string }> = {
   seed_bomb: { src: assetUrl('/assets/icons/weapon_seed_bomb.webp'), tray: 'bg-lime-200' },
   aviao_tanque: { src: assetUrl('/assets/icons/weapon_aviao_tanque.webp'), tray: 'bg-sky-200' },
   caneta_reforma: { src: assetUrl('/assets/icons/weapon_caneta_reforma.webp'), tray: 'bg-emerald-200' },
+  // Phase 5 — 9 new weapons (crisp comic icon trays with emoji emblem)
+  turbina_sertaneja: { tray: 'bg-amber-200' },
+  drones_tuiuiu: { tray: 'bg-teal-200' },
+  bonde_solar: { tray: 'bg-emerald-200' },
+  arco_hidrossolar: { tray: 'bg-sky-200' },
+  catavento_cerrado: { tray: 'bg-yellow-200' },
+  rede_mangue: { tray: 'bg-cyan-200' },
+  pulso_agrofloresta: { tray: 'bg-lime-200' },
+  escudo_prisma: { tray: 'bg-violet-200' },
+  coro_popular: { tray: 'bg-rose-200' },
 };
 
 export function WeaponEmblem({ id, className = 'w-12 h-12' }: { id: WeaponId; className?: string }) {
+  const [failed, setFailed] = useState(false);
   const meta = WEAPON_ICON_META[id];
+  const def = WEAPONS_BY_ID[id];
+  const showEmoji = !meta.src || failed;
   return (
     <div
       className={`shrink-0 rounded-2xl ${meta.tray} border-[2.5px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] p-1 flex items-center justify-center ${className}`}
     >
-      <img
-        src={meta.src}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        className="w-full h-full object-contain select-none"
-      />
+      {showEmoji ? (
+        <span aria-hidden="true" className="text-[1.15em] leading-none select-none">
+          {def.icon}
+        </span>
+      ) : (
+        <img
+          src={meta.src}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          onError={() => setFailed(true)}
+          className="w-full h-full object-contain select-none"
+        />
+      )}
     </div>
   );
 }
@@ -177,7 +197,7 @@ export function WeaponChip({
   );
 }
 
-const LAW_ICON_META: Record<LawId, { src: string; tray: string }> = {
+const LAW_ICON_META: Record<LawId, { src?: string; tray: string }> = {
   cartorio_digital: { src: assetUrl('/assets/icons/law_digital_gov.webp'), tray: 'bg-emerald-200' },
   sistema_brasil: { src: assetUrl('/assets/icons/law_civic_shield.webp'), tray: 'bg-sky-200' },
   desafio_dumont: { src: assetUrl('/assets/icons/law_metro_mobility.webp'), tray: 'bg-amber-200' },
@@ -186,7 +206,6 @@ const LAW_ICON_META: Record<LawId, { src: string; tray: string }> = {
   reindustrializacao_verde: { src: assetUrl('/assets/icons/law_green_industry.webp'), tray: 'bg-teal-200' },
   educacao_aberta: { src: assetUrl('/assets/icons/law_housing.webp'), tray: 'bg-indigo-200' },
   cerrado_vivo: { src: assetUrl('/assets/icons/law_green_street.webp'), tray: 'bg-lime-200' },
-  // v6.5 Map-specific laws
   orcamento_participativo: { src: assetUrl('/assets/icons/law_orcamento_participativo.webp'), tray: 'bg-amber-200' },
   corredores_verdes: { src: assetUrl('/assets/icons/law_corredores_verdes.webp'), tray: 'bg-emerald-200' },
   drenagem_urbana: { src: assetUrl('/assets/icons/law_drenagem_urbana.webp'), tray: 'bg-sky-200' },
@@ -195,21 +214,48 @@ const LAW_ICON_META: Record<LawId, { src: string; tray: string }> = {
   rastreabilidade_mineral: { src: assetUrl('/assets/icons/law_rastreabilidade_mineral.webp'), tray: 'bg-amber-200' },
   transparencia_ativa: { src: assetUrl('/assets/icons/law_transparencia_ativa.webp'), tray: 'bg-yellow-200' },
   regulacao_lobby: { src: assetUrl('/assets/icons/law_regulacao_lobby.webp'), tray: 'bg-violet-200' },
+  // Phase 5 — Maps 5–8 + 8 national laws
+  cisternas_agrivoltaicas: { tray: 'bg-amber-200' },
+  arrendamento_eolico: { tray: 'bg-yellow-200' },
+  estatuto_pantanal: { tray: 'bg-teal-200' },
+  corredores_ecologicos: { tray: 'bg-cyan-200' },
+  tarifa_zero_vlt: { tray: 'bg-emerald-200' },
+  encostas_vivas: { tray: 'bg-lime-200' },
+  rede_limpa_integrada: { tray: 'bg-sky-200' },
+  ciencia_aberta: { tray: 'bg-violet-200' },
+  agricultura_regenerativa: { tray: 'bg-yellow-200' },
+  saneamento_universal: { tray: 'bg-cyan-200' },
+  bioeconomia_nativa: { tray: 'bg-emerald-200' },
+  dados_abertos_ia: { tray: 'bg-indigo-200' },
+  cultura_viva: { tray: 'bg-rose-200' },
+  cooperativas_solares: { tray: 'bg-amber-200' },
+  saude_preventiva: { tray: 'bg-teal-200' },
+  ferrovias_verdes: { tray: 'bg-sky-200' },
 };
 
 export function LawEmblem({ id, className = 'w-11 h-11' }: { id: LawId; className?: string }) {
+  const [failed, setFailed] = useState(false);
   const meta = LAW_ICON_META[id];
+  const def = LAWS_BY_ID[id];
+  const showEmoji = !meta.src || failed;
   return (
     <div
       className={`shrink-0 rounded-2xl ${meta.tray} border-[2.5px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] p-1 flex items-center justify-center ${className}`}
     >
-      <img
-        src={meta.src}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        className="w-full h-full object-contain select-none"
-      />
+      {showEmoji ? (
+        <span aria-hidden="true" className="text-[1.15em] leading-none select-none">
+          {def.icon}
+        </span>
+      ) : (
+        <img
+          src={meta.src}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          onError={() => setFailed(true)}
+          className="w-full h-full object-contain select-none"
+        />
+      )}
     </div>
   );
 }
@@ -221,6 +267,12 @@ const PASSIVE_TRAY: Record<PassiveId, string> = {
   espirito_mutirao: 'bg-yellow-200',
   havaianas: 'bg-sky-200',
   colete: 'bg-orange-200',
+  chapeu_solar: 'bg-amber-200',
+  terere: 'bg-emerald-200',
+  bussola_cerrado: 'bg-sky-200',
+  fita_bonfim: 'bg-pink-200',
+  rede_balanco: 'bg-teal-200',
+  chimarrao: 'bg-lime-200',
 };
 
 /** Hand-drawn comic passive emblem (96×96 WebP) with graceful emoji fallback if the image fails. */
@@ -236,8 +288,9 @@ export function PassiveEmblem({
 }) {
   const [failed, setFailed] = useState(false);
   const def = PASSIVES_BY_ID[id];
+  const showEmoji = !def.iconSrc || failed;
   if (bare) {
-    return failed ? (
+    return showEmoji ? (
       <span aria-hidden="true" className={className}>
         {def.icon}
       </span>
@@ -257,7 +310,7 @@ export function PassiveEmblem({
     <div
       className={`shrink-0 rounded-2xl ${PASSIVE_TRAY[id]} border-[2.5px] border-[#0d261e] shadow-[2px_3px_0_#0d261e] p-1 flex items-center justify-center ${className}`}
     >
-      {failed ? (
+      {showEmoji ? (
         <span aria-hidden="true" className="text-2xl leading-none select-none">
           {def.icon}
         </span>

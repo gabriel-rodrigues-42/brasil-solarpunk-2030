@@ -8,7 +8,16 @@ export type RelicId =
   | 'moeda_solidaria'
   | 'botas_cerrado'
   | 'chave_oficina'
-  | 'lupa_cidada';
+  | 'lupa_cidada'
+  // Phase 5 — 8 new regional relics (8 -> 16)
+  | 'cantil_cisterna'
+  | 'semente_mandacaru'
+  | 'binoculo_pantanal'
+  | 'bilhete_tarifa_zero'
+  | 'pinhao_serra'
+  | 'radio_comunitario'
+  | 'painel_dobravel'
+  | 'caderno_atas';
 
 export interface RelicEffects {
   magnetBonus?: number;
@@ -22,6 +31,9 @@ export interface RelicEffects {
   fixSpeedMult?: number;
   xpMult?: number;
   damageMult?: number;
+  areaBonus?: number;
+  hpRegenPerSec?: number;
+  allyDamageMult?: number;
 }
 
 export interface RelicDef {
@@ -35,7 +47,7 @@ export interface RelicDef {
   effects: RelicEffects;
 }
 
-/** 8 run-only Feira Livre relics: small, stack-free perks bought with Gratitude (✦). */
+/** 16 run-only Feira Livre relics: stack-free perks bought with Gratitude (✦). */
 export const RELICS: RelicDef[] = [
   {
     id: 'sacola_feira',
@@ -164,6 +176,135 @@ export const RELICS: RelicDef[] = [
       en: 'Not a single line item slips past review.',
     },
     effects: { xpMult: 1.12, damageMult: 1.08 },
+  },
+  // ── Phase 5: 8 new regional relics ─────────────────────────────────────────
+  {
+    id: 'cantil_cisterna',
+    icon: '🫗',
+    accent: 'bg-cyan-200',
+    baseCost: 50,
+    name: { pt: 'Cantil da Cisterna', en: 'Cistern Canteen' },
+    shortEffect: {
+      pt: 'Regenera +1,0 HP/s e +10 Vida Máxima.',
+      en: 'Regenerates +1.0 HP/s & +10 Max HP.',
+    },
+    flavor: {
+      pt: 'Água de chuva fresquinha guardada no semiárido.',
+      en: 'Cool rainwater saved from the semi-arid sky.',
+    },
+    effects: { hpRegenPerSec: 1.0, maxHpBonus: 10 },
+  },
+  {
+    id: 'semente_mandacaru',
+    icon: '🌵',
+    accent: 'bg-emerald-200',
+    baseCost: 50,
+    name: { pt: 'Flor de Mandacaru', en: 'Mandacaru Bloom' },
+    shortEffect: {
+      pt: '+12% área das armas e +1 armadura.',
+      en: '+12% weapon area & +1 armour.',
+    },
+    flavor: {
+      pt: 'Quando floresce na seca, anuncia tempo de chuva boa.',
+      en: 'When it blooms in drought, good rain is on the way.',
+    },
+    effects: { areaBonus: 0.12, armorBonus: 1 },
+  },
+  {
+    id: 'binoculo_pantanal',
+    icon: '🔭',
+    accent: 'bg-sky-200',
+    baseCost: 50,
+    name: { pt: 'Binóculo do Pantanal', en: 'Pantanal Binoculars' },
+    shortEffect: {
+      pt: '+20% dano dos aliados e +10% alcance do ímã.',
+      en: '+20% ally damage & +10% pickup magnet.',
+    },
+    flavor: {
+      pt: 'Avista o tuiuiú e a balsa clandestina a quilômetros.',
+      en: 'Spots jabiru storks and illegal dredges miles away.',
+    },
+    effects: { allyDamageMult: 1.2, magnetBonus: 0.1 },
+  },
+  {
+    id: 'bilhete_tarifa_zero',
+    icon: '🚊',
+    accent: 'bg-amber-200',
+    baseCost: 45,
+    name: { pt: 'Passe Tarifa Zero', en: 'Zero-Fare Transit Pass' },
+    shortEffect: {
+      pt: '+12% velocidade de movimento e +10% XP.',
+      en: '+12% move speed & +10% XP gained.',
+    },
+    flavor: {
+      pt: 'Catraca livre pra cruzar o porto inteiro num pulo.',
+      en: 'Open turnstiles to zip across the whole harbor.',
+    },
+    effects: { moveSpeedMult: 1.12, xpMult: 1.1 },
+  },
+  {
+    id: 'pinhao_serra',
+    icon: '🌰',
+    accent: 'bg-orange-200',
+    baseCost: 55,
+    name: { pt: 'Pinhão da Serra', en: 'Araucária Pine Nut' },
+    shortEffect: {
+      pt: '+25 Vida Máxima e +8% dano das armas.',
+      en: '+25 Max HP & +8% weapon damage.',
+    },
+    flavor: {
+      pt: 'Energia quente das alturas contra o vento minuano.',
+      en: 'Warm highland fuel against the southern gale.',
+    },
+    effects: { maxHpBonus: 25, damageMult: 1.08 },
+  },
+  {
+    id: 'radio_comunitario',
+    icon: '📻',
+    accent: 'bg-violet-200',
+    baseCost: 50,
+    name: { pt: 'Rádio Comunitária', en: 'Community Radio' },
+    shortEffect: {
+      pt: '+18% dano dos aliados e +12% Gratidão em consertos.',
+      en: '+18% ally damage & +12% Gratitude from fixes.',
+    },
+    flavor: {
+      pt: 'A voz do bairro chega mais rápido que qualquer fake news.',
+      en: 'The neighborhood frequency travels faster than rumors.',
+    },
+    effects: { allyDamageMult: 1.18, fixGratitudeMult: 1.12 },
+  },
+  {
+    id: 'painel_dobravel',
+    icon: '🔋',
+    accent: 'bg-yellow-200',
+    baseCost: 55,
+    name: { pt: 'Painel Solar Dobrável', en: 'Folding Solar Panel' },
+    shortEffect: {
+      pt: '+12% cadência e −10% recarga do Dash.',
+      en: '+12% fire rate & −10% Dash cooldown.',
+    },
+    flavor: {
+      pt: 'Cabe na mochila e carrega a praça inteira.',
+      en: 'Folds into a backpack and powers the whole block.',
+    },
+    effects: { fireRateMult: 1.12, dashCooldownMult: 0.9 },
+  },
+  {
+    id: 'caderno_atas',
+    icon: '📓',
+    accent: 'bg-teal-200',
+    baseCost: 50,
+    name: { pt: 'Caderno de Atas Abertas', en: 'Open Minutes Ledger' },
+    shortEffect: {
+      pt: '+15% velocidade de consertos e 4% chance de inimigos soltarem +3 ✦.',
+      en: '+15% Civic Fix speed & 4% chance enemies drop +3 ✦.',
+    },
+    flavor: {
+      pt: 'Cada compromisso registrado vira obra entregue.',
+      en: 'Every recorded pledge turns into delivered work.',
+    },
+    effects: { fixSpeedMult: 1.15, enemyGratDropChance: 0.04 },
   },
 ];
 

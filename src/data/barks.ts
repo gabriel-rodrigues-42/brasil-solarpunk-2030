@@ -158,3 +158,127 @@ export const CONGRESS_BOSS_ROSTER: BossStageDef[] = [
     tint: 0xc4b5fd,
   },
 ];
+
+/** Map 5 (Caatinga — Chapada do Sol) bosses. */
+export const CAATINGA_BOSS_ROSTER: BossStageDef[] = [
+  {
+    stage: 1,
+    spawnAtSec: 95,
+    isFinalBoss: false,
+    name: { pt: 'Barão do Carro-Pipa', en: 'Water-Truck Baron' },
+    subtitle: { pt: 'CHEFE 1/3 • Lucra mantendo vilas sem cisterna!', en: 'BOSS 1/3 • Profits by keeping towns dry!' },
+    baseHp: 2100,
+    tint: 0xf59e0b,
+  },
+  {
+    stage: 2,
+    spawnAtSec: 235,
+    isFinalBoss: false,
+    name: { pt: 'Grileiro dos Ventos', en: 'Wind-Lease Grabber' },
+    subtitle: { pt: 'CHEFE 2/3 • Quer roubar os royalties eólicos da comunidade!', en: 'BOSS 2/3 • Tries to seize community wind royalties!' },
+    baseHp: 5600,
+    tint: 0xfb923c,
+  },
+  {
+    stage: 3,
+    spawnAtSec: 390,
+    isFinalBoss: true,
+    name: { pt: 'Coronel da Seca', en: 'The Drought Colonel' },
+    subtitle: { pt: 'CHEFE FINAL • Dono da velha indústria da seca. Derrube-o para iluminar a Chapada!', en: 'FINAL BOSS • Master of the manufactured drought. Defeat him to light the Chapada!' },
+    baseHp: 14500,
+    tint: 0xd97706,
+  },
+];
+
+/** Map 6 (Pantanal — Corumbá das Águas) bosses. */
+export const PANTANAL_BOSS_ROSTER: BossStageDef[] = [
+  {
+    stage: 1,
+    spawnAtSec: 95,
+    isFinalBoss: false,
+    name: { pt: 'Desviador de Nascentes', en: 'Headwater Diverter' },
+    subtitle: { pt: 'CHEFE 1/3 • Represa os rios antes de chegarem ao Pantanal!', en: 'BOSS 1/3 • Dams headwaters before they reach the wetlands!' },
+    baseHp: 2350,
+    tint: 0x2dd4bf,
+  },
+  {
+    stage: 2,
+    spawnAtSec: 235,
+    isFinalBoss: false,
+    name: { pt: 'Piloto da Pulverização', en: 'Toxic Spray Pilot' },
+    subtitle: { pt: 'CHEFE 2/3 • Despeja agrotóxicos ilegais sobre as baías!', en: 'BOSS 2/3 • Dumps illegal agro-toxins over the lagoons!' },
+    baseHp: 6200,
+    tint: 0x14b8a6,
+  },
+  {
+    stage: 3,
+    spawnAtSec: 395,
+    isFinalBoss: true,
+    name: { pt: 'Barão do Veneno', en: 'The Toxin Baron' },
+    subtitle: { pt: 'CHEFE FINAL • Contamina as águas do Pantanal. Derrote para selar o Pacto das Águas!', en: 'FINAL BOSS • Poisons the wetland arteries. Defeat him to seal the Waters Pact!' },
+    baseHp: 15800,
+    tint: 0x0d9488,
+  },
+];
+
+/** Map 7 (Mata Atlântica — Porto Verde) bosses. */
+export const ATLANTICA_BOSS_ROSTER: BossStageDef[] = [
+  {
+    stage: 1,
+    spawnAtSec: 90,
+    isFinalBoss: false,
+    name: { pt: 'Senhor do Pedágio', en: 'Tollway Overlord' },
+    subtitle: { pt: 'CHEFE 1/3 • Cobra tarifas abusivas e trava o transporte público!', en: 'BOSS 1/3 • Gouges commuters and blocks clean transit!' },
+    baseHp: 2600,
+    tint: 0x10b981,
+  },
+  {
+    stage: 2,
+    spawnAtSec: 230,
+    isFinalBoss: false,
+    name: { pt: 'Especulador de Encosta', en: 'Hillside Speculator' },
+    subtitle: { pt: 'CHEFE 2/3 • Desmata a Serra do Mar para torres de concreto!', en: 'BOSS 2/3 • Clears Atlantic Forest slopes for grey towers!' },
+    baseHp: 6900,
+    tint: 0x059669,
+  },
+  {
+    stage: 3,
+    spawnAtSec: 395,
+    isFinalBoss: true,
+    name: { pt: 'Magnata do Diesel', en: 'The Diesel Tycoon' },
+    subtitle: { pt: 'CHEFE FINAL • Controla frotas poluentes do cais. Derrote para eletrificar Porto Verde!', en: 'FINAL BOSS • Controls smog-belching port fleets. Defeat him to electrify Green Harbor!' },
+    baseHp: 17200,
+    tint: 0x047857,
+  },
+];
+
+/** Map 8 (Serra Geral: Cúpula 2030 — Araucária) Grand Finale bosses. */
+export const ARAUCARIA_BOSS_ROSTER: BossStageDef[] = [
+  {
+    stage: 1,
+    spawnAtSec: 90,
+    isFinalBoss: false,
+    name: { pt: 'Sabotador do Apagão', en: 'Blackout Saboteur' },
+    subtitle: { pt: 'CHEFE 1/3 • Corta linhas de transmissão renovável na Serra Geral!', en: 'BOSS 1/3 • Cuts renewable transmission lines in the highlands!' },
+    baseHp: 2900,
+    tint: 0x38bdf8,
+  },
+  {
+    stage: 2,
+    spawnAtSec: 230,
+    isFinalBoss: false,
+    name: { pt: 'Cartel Termelétrico', en: 'Coal-Grid Syndicate' },
+    subtitle: { pt: 'CHEFE 2/3 • Impõe usinas fósseis caras durante a Cúpula 2030!', en: 'BOSS 2/3 • Pushes dirty backup plants during Summit 2030!' },
+    baseHp: 7800,
+    tint: 0x6366f1,
+  },
+  {
+    stage: 3,
+    spawnAtSec: 400,
+    isFinalBoss: true,
+    name: { pt: 'Consórcio Fóssil Global', en: 'Global Fossil Consortium' },
+    subtitle: { pt: 'CHEFE FINAL DA CAMPANHA • A última barreira antes do Brasil Solarpunk 2030!', en: 'CAMPAIGN FINAL BOSS • The last barrier before Brasil Solarpunk 2030!' },
+    baseHp: 19500,
+    tint: 0x818cf8,
+  },
+];

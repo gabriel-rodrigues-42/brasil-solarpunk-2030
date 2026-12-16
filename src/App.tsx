@@ -17,13 +17,15 @@ import { soundEngine } from './services/audio';
 import { haptics } from './services/haptics';
 import { track } from './services/analytics';
 import { TitleScreen } from './components/TitleScreen';
-import { getMap, ENDING_PANELS, type MapId } from './data/maps';
+import { getMap, ENDING_PANELS, MAP_LADDER, type MapId } from './data/maps';
 import { getPlayerKey, recordRun, syncPending } from './services/runHistory';
 import {
   GEAR_BY_ID,
   MAX_GEAR_LEVEL,
   computeArenaGearPerks,
+  computeExpeditionStats,
   getGearUpgradeCost,
+  type EquippedGearMap,
   type GearSlot,
 } from './data/gear';
 import { getExpedition } from './data/expeditions';
@@ -280,6 +282,14 @@ export function App() {
         grantMedal(`clear_${runSummary.mapId}` as MedalId, mapOrder);
         if (!runSummary.reviveUsed) grantMedal('no_revive_clear', mapOrder);
         if (runSummary.activePacts.length >= 3) grantMedal('pacts_3_clear', mapOrder);
+        if (runSummary.activePacts.length >= 5) grantMedal('pacts_5_clear', mapOrder);
+        if (runSummary.activePacts.length >= 7) grantMedal('pacts_7_clear', mapOrder);
+        const clearedAfter = profileRef.current.clearedMaps.includes(runSummary.mapId)
+          ? profileRef.current.clearedMaps
+          : [...profileRef.current.clearedMaps, runSummary.mapId];
+        if (MAP_LADDER.every((id) => clearedAfter.includes(id))) {
+          grantMedal('clear_all_8_maps', mapOrder);
+        }
         const starter = runSummary.startingWeapon;
         if (isStarterWeaponId(starter)) {
           const prevWon = profileRef.current.wonStarterWeapons;
@@ -291,15 +301,19 @@ export function App() {
                 : { ...prev, wonStarterWeapons: [...prev.wonStarterWeapons, starter] },
             );
           }
-          if (STARTER_WEAPONS.every((w) => nextWon.includes(w.id))) {
+          if (STARTER_WEAPONS.slice(0, 4).every((w) => nextWon.includes(w.id))) {
             grantMedal('win_all_kits', mapOrder);
           }
         }
       }
       if (runSummary.freeMandate && runSummary.timeSurvivedSec >= 300) grantMedal('free_mandate_5m', mapOrder);
+      if (runSummary.freeMandate && runSummary.timeSurvivedSec >= 600) grantMedal('free_mandate_10m', mapOrder);
       if (runSummary.lawsPassed.length >= 4) grantMedal('laws_4', mapOrder);
+      if (runSummary.lawsPassed.length >= 8) grantMedal('laws_8', mapOrder);
       if (runSummary.problemsFixed >= 20) grantMedal('fixes_20', mapOrder);
-      if (runSummary.arsenal.filter((a) => a.evolved).length >= 3) grantMedal('evolve_3', mapOrder);
+      const evolvedCount = runSummary.arsenal.filter((a) => a.evolved).length;
+      if (evolvedCount >= 3) grantMedal('evolve_3', mapOrder);
+      if (evolvedCount >= 4) grantMedal('evolve_4', mapOrder);
     },
     [grantMedal, updateProfile],
   );
@@ -430,6 +444,11 @@ export function App() {
             expeditionXp: res.newHeroXp,
           };
         });
+        const nextClearedExp = profileRef.current.clearedExpeditions.includes(res.mapId)
+          ? profileRef.current.clearedExpeditions
+          : [...profileRef.current.clearedExpeditions, res.mapId];
+        if (nextClearedExp.length >= 4) grantMedal('expedition_clear_4', getMap(res.mapId).order);
+        if (nextClearedExp.length >= 8) grantMedal('expedition_clear_8', getMap(res.mapId).order);
         setSelectedAct('arena');
         setExpBlessingModal(null);
         setPaused(false);
@@ -858,12 +877,20 @@ export function App() {
 
   const handleEquipGear = (slot: GearSlot, gearId: string) => {
     haptics.trigger('tap');
+    let nextEquipped: EquippedGearMap | null = null;
     updateProfile((prev) => {
       if (!prev.ownedGear.some((o) => o.id === gearId)) return prev;
       const equippedGear = { ...prev.equippedGear, [slot]: gearId };
+      nextEquipped = equippedGear;
       gameBus.emit('exp:cmd_gear_updated', { equippedGear, ownedGear: prev.ownedGear });
       return { ...prev, equippedGear };
     });
+    if (nextEquipped) {
+      const stats = computeExpeditionStats(nextEquipped, profileRef.current.ownedGear, profileRef.current.expeditionLevel);
+      if (stats.activeSetBonus?.count === 4) {
+        grantMedal('full_set_4pc', getMap(profileRef.current.selectedMap).order);
+      }
+    }
   };
 
   const handleUpgradeGear = (gearId: string) => {

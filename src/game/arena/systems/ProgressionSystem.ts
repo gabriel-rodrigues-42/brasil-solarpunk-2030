@@ -156,6 +156,7 @@ export class ProgressionSystem {
         haptics.trigger('law');
         this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 200, 0xfacc15, 480);
         if (this.s.evolvedWeapons.size >= 3) this.s.checkMedal('evolve_3');
+        if (this.s.evolvedWeapons.size >= 4) this.s.checkMedal('evolve_4');
       }
     }
   }
@@ -202,6 +203,13 @@ export class ProgressionSystem {
       boto: TEXTURE_KEYS.allyDrone,
       rede: TEXTURE_KEYS.allyVolunteer,
       brigadista: TEXTURE_KEYS.allyVolunteer,
+      bike_courier: TEXTURE_KEYS.allyVolunteer,
+      public_teacher: TEXTURE_KEYS.allyJournalist,
+      solar_tech: TEXTURE_KEYS.allyDrone,
+      eng_cisterna: TEXTURE_KEYS.allyVolunteer,
+      biologa_campo: TEXTURE_KEYS.allyDrone,
+      eng_cooperado: TEXTURE_KEYS.allyBodyguard,
+      cientista_aberta: TEXTURE_KEYS.allyJournalist,
     };
     const animMap: Record<AllyDef['id'], string> = {
       bodyguard: 'ally_bodyguard_act',
@@ -211,6 +219,13 @@ export class ProgressionSystem {
       boto: 'ally_drone_act',
       rede: 'ally_volunteer_act',
       brigadista: 'ally_volunteer_act',
+      bike_courier: 'ally_volunteer_act',
+      public_teacher: 'ally_journalist_act',
+      solar_tech: 'ally_drone_act',
+      eng_cisterna: 'ally_volunteer_act',
+      biologa_campo: 'ally_drone_act',
+      eng_cooperado: 'ally_bodyguard_act',
+      cientista_aberta: 'ally_journalist_act',
     };
     // Map-reward allies wear their own sheet once it's loaded, else base ally sheet (or tinted player while deferred sheets stream).
     const ownSheet = def.sheet?.key ?? null;
@@ -252,6 +267,13 @@ export class ProgressionSystem {
       boto: TEXTURE_KEYS.allyDrone,
       rede: TEXTURE_KEYS.allyVolunteer,
       brigadista: TEXTURE_KEYS.allyVolunteer,
+      bike_courier: TEXTURE_KEYS.allyVolunteer,
+      public_teacher: TEXTURE_KEYS.allyJournalist,
+      solar_tech: TEXTURE_KEYS.allyDrone,
+      eng_cisterna: TEXTURE_KEYS.allyVolunteer,
+      biologa_campo: TEXTURE_KEYS.allyDrone,
+      eng_cooperado: TEXTURE_KEYS.allyBodyguard,
+      cientista_aberta: TEXTURE_KEYS.allyJournalist,
     };
     const animMap: Record<AllyDef['id'], string> = {
       bodyguard: 'ally_bodyguard_act',
@@ -261,6 +283,13 @@ export class ProgressionSystem {
       boto: 'ally_drone_act',
       rede: 'ally_volunteer_act',
       brigadista: 'ally_volunteer_act',
+      bike_courier: 'ally_volunteer_act',
+      public_teacher: 'ally_journalist_act',
+      solar_tech: 'ally_drone_act',
+      eng_cisterna: 'ally_volunteer_act',
+      biologa_campo: 'ally_drone_act',
+      eng_cooperado: 'ally_bodyguard_act',
+      cientista_aberta: 'ally_journalist_act',
     };
     for (const a of this.s.allies) {
       const ownSheet = a.def.sheet?.key ?? null;
@@ -423,6 +452,7 @@ export class ProgressionSystem {
     const law = LAWS_BY_ID[lawId];
     this.s.passedLaws.push(lawId);
     if (this.s.passedLaws.length >= 4) this.s.checkMedal('laws_4');
+    if (this.s.passedLaws.length >= 8) this.s.checkMedal('laws_8');
     const eff = law.effects;
 
     if (eff.fixSpeedMult) this.s.fixSpeedMult *= eff.fixSpeedMult;
@@ -668,6 +698,27 @@ export class ProgressionSystem {
         break;
       case 'colete':
         this.s.armor += step;
+        break;
+      case 'chapeu_solar':
+        this.s.damageMult *= 1 + step;
+        break;
+      case 'terere':
+        this.s.xpMult *= 1 + step;
+        break;
+      case 'bussola_cerrado':
+        this.s.fixSpeedMult *= 1 + step;
+        break;
+      case 'fita_bonfim':
+        this.s.allyDamageMult *= 1 + step;
+        break;
+      case 'rede_balanco':
+        this.s.hpRegenPerSec += step;
+        this.s.maxHp += 8;
+        this.s.hp = Math.min(this.s.maxHp, this.s.hp + 8);
+        break;
+      case 'chimarrao':
+        this.s.dashCooldownMaxMs = Math.max(800, Math.round(this.s.dashCooldownMaxMs * (1 - step)));
+        this.s.areaMult += 0.05;
         break;
     }
     this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 120, 0xfacc15, 360);
