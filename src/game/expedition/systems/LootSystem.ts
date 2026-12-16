@@ -12,6 +12,8 @@ export interface LootPillarEntity {
   shards: number;
   gratitude: number;
   pill: Phaser.GameObjects.Container;
+  /** Persistent vertical offset computed by de-overlapper so animated bobbing never re-stacks labels. */
+  labelOffsetY: number;
   spawnAgeSec: number;
   collected: boolean;
 }
@@ -98,6 +100,7 @@ export class LootSystem {
       shards: 4,
       gratitude: 8,
       pill,
+      labelOffsetY: pillY - y,
       spawnAgeSec: 0,
       collected: false,
     });
@@ -119,6 +122,7 @@ export class LootSystem {
       shards,
       gratitude,
       pill,
+      labelOffsetY: pillY - y,
       spawnAgeSec: 0,
       collected: false,
     });
@@ -220,7 +224,7 @@ export class LootSystem {
       this.gfx.fillStyle(0xffffff, 0.95);
       this.gfx.fillCircle(p.x, p.y - 6 + Math.sin(this.time * 4 + p.id) * 3, p.gearId ? 4 : 2.5);
 
-      p.pill.setPosition(p.x, p.y - (p.gearId ? 56 : 44) + Math.sin(this.time * 3 + p.id) * 3);
+      p.pill.setPosition(p.x, p.y + p.labelOffsetY + Math.sin(this.time * 3 + p.id) * 3);
       drewAny = true;
     }
     this.gfxDirty = drewAny;

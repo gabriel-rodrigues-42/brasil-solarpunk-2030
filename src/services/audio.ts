@@ -1018,6 +1018,6 @@ class SoundEngine {
 
 export const soundEngine = new SoundEngine();
 
-if (import.meta.env.DEV && typeof window !== 'undefined') {
+if (import.meta.env?.DEV && typeof window !== 'undefined') {
   Object.assign(window, { __soundEngine: soundEngine });
 }

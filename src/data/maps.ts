@@ -75,6 +75,8 @@ export interface MapDef {
   music: MusicStyle;
   /** Map-select card art (16:9). */
   card: string;
+  /** Score bonus awarded on hitting 100% (used in MandateSystem + matches victoryLine). */
+  victoryScoreBonus?: number;
   victoryLine: LocalizedText;
   /** What clearing it unlocks for every map (shown on the victory card); null = nothing. */
   rewardLine: LocalizedText | null;
@@ -497,6 +499,7 @@ export const MAPS: Record<MapId, MapDef> = {
     startPct: 0,
     music: 'xote',
     card: assetUrl('/assets/maps/caatinga/map_card_caatinga.webp'),
+    victoryScoreBonus: 3500,
     victoryLine: {
       pt: 'Fim da indústria da seca! Cisternas cheias e turbinas comunitárias iluminam {city} (+3.500 pts)!',
       en: 'Drought racket ended! Full cisterns and community wind turbines illuminate {city} (+3,500 pts)!',
@@ -538,6 +541,7 @@ export const MAPS: Record<MapId, MapDef> = {
     startPct: 0,
     music: 'guarania',
     card: assetUrl('/assets/maps/pantanal/map_card_pantanal.webp'),
+    victoryScoreBonus: 4000,
     victoryLine: {
       pt: 'Pacto das Águas selado! Os tuiuiús sobrevoam {city} com rios cristalinos (+4.000 pts)!',
       en: 'Waters Pact sealed! Jabiru storks soar above {city}\'s crystal rivers (+4,000 pts)!',
@@ -574,6 +578,7 @@ export const MAPS: Record<MapId, MapDef> = {
     startPct: 0,
     music: 'samba_funk',
     card: assetUrl('/assets/maps/atlantica/map_card_atlantica.webp'),
+    victoryScoreBonus: 4500,
     victoryLine: {
       pt: 'Porto Verde eletrificado! Bondes VLT Tarifa Zero cruzam a baía sob a Mata Atlântica (+4.500 pts)!',
       en: 'Green Harbor electrified! Zero-Fare solar trams glide across the bay beneath Atlantic rainforest (+4,500 pts)!',
@@ -615,6 +620,7 @@ export const MAPS: Record<MapId, MapDef> = {
     startPct: 25,
     music: 'milonga_epica',
     card: assetUrl('/assets/maps/araucaria/map_card_araucaria.webp'),
+    victoryScoreBonus: 6000,
     victoryLine: {
       pt: 'BRASIL SOLARPUNK 2030 CONQUISTADO! Os 8 biomas brilham integrados na Rede Limpa Continental (+6.000 pts)!',
       en: 'BRASIL SOLARPUNK 2030 ACHIEVED! All 8 biomes shine united on the Continental Clean Grid (+6,000 pts)!',

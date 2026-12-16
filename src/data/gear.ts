@@ -848,6 +848,10 @@ export interface ComputedExpeditionStats {
   highestRarity: GearRarity;
   /** Active biome set bonus count (2pc = +12% ATK/+8% Crit; 4pc = +20% ATK/+12% Crit + Arena OLÉ wind burst). */
   activeSetBonus: { setMap: MapId; count: 2 | 4 } | null;
+  /** Multiplier for Act I 3rd-hit combo finisher damage (default 1, boosted by Expedition blessings). */
+  finisherMult?: number;
+  /** Multiplier for Act I Pressure/Stagger buildup (default 1, boosted by Expedition blessings). */
+  staggerMult?: number;
 }
 
 const RARITY_ORDER: GearRarity[] = ['common', 'rare', 'epic', 'solar'];
@@ -968,7 +972,9 @@ export function computeArenaGearPerks(
 
 /** Returns loot pool candidates appropriate for a given map and rarity tier. */
 export function getLootPoolForMap(mapId: MapId): GearItemDef[] {
-  const mapItems = GEAR_CATALOG.filter((g) => g.mapOrigin === mapId);
+  const mapItems = GEAR_CATALOG.filter(
+    (g) => g.mapOrigin === mapId || (mapId === 'goiania' && g.mapOrigin === 'starter' && g.id !== 'tool_manopla_base'),
+  );
   if (mapItems.length > 0) return mapItems;
   return GEAR_CATALOG.filter((g) => g.rarity === 'common' || g.rarity === 'rare');
 }

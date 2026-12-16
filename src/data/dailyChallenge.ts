@@ -21,12 +21,25 @@ export const DAILY_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
  */
 export const MAX_DAILY_SCORE = 250_000;
 
-export const DAILY_MAP_IDS: readonly MapId[] = ['goiania', 'river', 'fire', 'congress'];
+export const DAILY_MAP_IDS: readonly MapId[] = [
+  'goiania',
+  'river',
+  'fire',
+  'congress',
+  'caatinga',
+  'pantanal',
+  'atlantica',
+  'araucaria',
+];
 export const DAILY_STARTER_IDS: readonly StarterWeaponId[] = [
   'solar_pulse',
   'transparency_beam',
   'dumont_blades',
   'ciclovia_solar',
+  'catavento_cerrado',
+  'rede_mangue',
+  'escudo_prisma',
+  'coro_popular',
 ];
 
 /** Energy / beam-type weapon pool for the `beam_only` twist. */
@@ -35,6 +48,8 @@ export const BEAM_ONLY_WEAPONS: readonly WeaponId[] = [
   'transparency_beam',
   'photovoltaic_cannon',
   'civic_nova',
+  'escudo_prisma',
+  'arco_hidrossolar',
 ];
 
 export type DailyTwistId =
@@ -81,7 +96,7 @@ export const DAILY_TWISTS: readonly DailyTwistDef[] = [
       pt: 'Ofertas de armas oferecem apenas raios e pulsos de energia.',
       en: 'Weapon level-ups only offer beam, bolt, and pulse energy weapons.',
     },
-    onlyStarters: ['solar_pulse', 'transparency_beam'],
+    onlyStarters: ['solar_pulse', 'transparency_beam', 'escudo_prisma'],
   },
   {
     id: 'fast_tide',
@@ -92,7 +107,7 @@ export const DAILY_TWISTS: readonly DailyTwistDef[] = [
       pt: 'A maré de Maré Alta sobe e cicla 2× mais rápido.',
       en: 'The flood tide in Maré Alta cycles twice as fast.',
     },
-    onlyMaps: ['river'],
+    onlyMaps: ['river', 'pantanal'],
   },
   {
     id: 'fast_enemies',

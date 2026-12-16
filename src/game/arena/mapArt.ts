@@ -35,7 +35,7 @@ export const BASE_ANIMS: readonly BaseAnimDef[] = [
   { key: 'enemy_mercenary_run', texture: TEXTURE_KEYS.enemyMercenary, frames: [0], frameRate: 4, repeat: -1 },
   { key: 'enemy_mercenary_walk_4f', texture: TEXTURE_KEYS.enemyMercenaryWalk, frames: [0, 1, 2, 3], frameRate: 9, repeat: -1 },
   { key: 'enemy_bot_hover', texture: TEXTURE_KEYS.enemyBot, frames: [0, 1], frameRate: 6, repeat: -1 },
-  { key: 'enemy_boss_walk', texture: TEXTURE_KEYS.enemyBoss, frames: [0], frameRate: 4, repeat: -1 },
+  { key: 'enemy_boss_walk', texture: TEXTURE_KEYS.enemyBoss, frames: [0, 1], frameRate: 4.5, repeat: -1 },
   { key: 'enemy_influencer_run', texture: TEXTURE_KEYS.enemyInfluencer, frames: [0], frameRate: 4, repeat: -1 },
   { key: 'enemy_influencer_walk_4f', texture: TEXTURE_KEYS.enemyInfluencerWalk, frames: [0, 1, 2, 3], frameRate: 9, repeat: -1 },
   { key: 'enemy_enforcer_run', texture: TEXTURE_KEYS.enemyEnforcer, frames: [0], frameRate: 4, repeat: -1 },

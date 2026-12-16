@@ -416,6 +416,14 @@ export function App() {
           };
         });
       }),
+      gameBus.on('ui:toggle_pause', () => {
+        setPaused((prev) => {
+          const next = !prev;
+          if (activePhaserModeRef.current === 'expedition') gameBus.emit('exp:cmd_pause', next);
+          else gameBus.emit('cmd:pause', next);
+          return next;
+        });
+      }),
       gameBus.on('exp:modal_blessing', (payload) => {
         setExpBlessingModal(payload);
       }),
@@ -1246,10 +1254,16 @@ export function App() {
                 )}
               </div>
             </div>
-            {victorySummary.mapId === 'congress' && (
+            {(victorySummary.mapId === 'congress' || victorySummary.mapId === 'araucaria') && (
               <div className="space-y-2">
                 <div className="text-center text-[11px] font-black uppercase tracking-widest text-emerald-800">
-                  {profile.lang === 'pt' ? 'Fim do mandato' : 'The end of the mandate'}
+                  {victorySummary.mapId === 'araucaria'
+                    ? profile.lang === 'pt'
+                      ? 'Grande Final • Brasil Solarpunk 2030'
+                      : 'Grand Finale • Brasil Solarpunk 2030'
+                    : profile.lang === 'pt'
+                      ? 'Parte I Concluída • Parte II (Biomas 5–8) Liberada!'
+                      : 'Part I Complete • Part II (Biomes 5–8) Unlocked!'}
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {ENDING_PANELS.map((src, i) => (
@@ -1263,9 +1277,13 @@ export function App() {
                   ))}
                 </div>
                 <p className="text-center text-[11px] font-bold text-[#2b5244] leading-snug">
-                  {profile.lang === 'pt'
-                    ? 'Brasil Solarpunk 2030 — um jogo de Gabriel Rodrigues. Obrigado por jogar até o fim!'
-                    : 'Brasil Solarpunk 2030 — a game by Gabriel Rodrigues. Thanks for playing to the end!'}
+                  {victorySummary.mapId === 'araucaria'
+                    ? profile.lang === 'pt'
+                      ? 'Brasil Solarpunk 2030 — todos os 8 biomas brilham integrados. Obrigado por jogar até o grande final!'
+                      : 'Brasil Solarpunk 2030 — all 8 biomes united in clean energy. Thanks for playing to the grand finale!'
+                    : profile.lang === 'pt'
+                      ? 'A reforma passou em Brasília! Agora leve a transformação para Caatinga, Pantanal, Mata Atlântica e Serra Geral!'
+                      : 'Reform passed in Brasília! Now carry the transformation across Caatinga, Pantanal, Atlantic Forest & Serra Geral!'}
                 </p>
               </div>
             )}

@@ -72,7 +72,7 @@ export class MandateSystem {
     if (allowFinalUnlock && this.s.solarpunkPct >= 100 && !this.s.reachedSolarpunk100) {
       this.s.reachedSolarpunk100 = true;
       this.s.buildings.forEach((b) => this.s.world.transformBuilding(b));
-      this.s.addScore(3000);
+      this.s.addScore(this.s.mapDef.victoryScoreBonus ?? 3000);
       soundEngine.playLawPassed();
       haptics.trigger('law');
       this.s.cameras.main.flash(420, 250, 235, 130);

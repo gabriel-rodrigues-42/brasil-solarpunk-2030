@@ -115,12 +115,14 @@ export class CombatSystem {
     const baseStepCd = step === 2 ? 580 : step === 1 ? 440 : 480;
     this.basicCdMs = Math.round(baseStepCd * hasteMult);
 
-    const dmgMult = step === 2 ? 1.55 : step === 1 ? 0.95 : 0.8;
+    const finisherBonus = stats.finisherMult ?? 1;
+    const staggerBonus = stats.staggerMult ?? 1;
+    const dmgMult = step === 2 ? 1.55 * finisherBonus : step === 1 ? 0.95 : 0.8;
     const slashRad = step === 2 ? 136 : step === 1 ? 106 : 94;
     const slashSpread = step === 2 ? Math.PI * 0.92 : step === 1 ? Math.PI * 0.68 : Math.PI * 0.56;
     const slashColor = step === 2 ? 0xfacc15 : step === 1 ? 0x6ee7b7 : 0x34d399;
     const slashWidth = step === 2 ? 16 : step === 1 ? 11 : 9;
-    const staggerGain = step === 2 ? 24 : step === 1 ? 12 : 9;
+    const staggerGain = Math.round((step === 2 ? 24 : step === 1 ? 12 : 9) * staggerBonus);
     const knockPower = step === 2 ? 220 : 135;
 
     const ang = Math.atan2(target.y - py, target.x - px);
@@ -212,6 +214,7 @@ export class CombatSystem {
     const gauntletX = px + (flipLeft ? -20 : 20);
     const gauntletY = py - 34;
 
+    const staggerBonus = stats.staggerMult ?? 1;
     if (skillId === 'solar_arc') {
       const hasSolarCleave = Boolean(blessings?.has('solar_cleave'));
       const arcVfxRadius = hasSolarCleave ? 205 : 152;
@@ -239,7 +242,7 @@ export class CombatSystem {
         const dealt = encounters.damageEnemy(
           e,
           dmg,
-          { knockX: Math.cos(ang) * 280, knockY: Math.sin(ang) * 280, stagger: 32, attackerX: px, attackerY: py },
+          { knockX: Math.cos(ang) * 280, knockY: Math.sin(ang) * 280, stagger: Math.round(32 * staggerBonus), attackerX: px, attackerY: py },
           callbacks,
         );
         if (dealt > 0) {
@@ -282,7 +285,7 @@ export class CombatSystem {
           {
             pierceShield: true,
             exposeMs: 4500,
-            stagger: 38,
+            stagger: Math.round(38 * staggerBonus),
             attackerX: px,
             attackerY: py,
             knockX: Math.cos(ang) * 160,
@@ -329,7 +332,7 @@ export class CombatSystem {
         {
           pierceShield: true,
           stunMs: 1350,
-          stagger: 55,
+          stagger: Math.round(55 * staggerBonus),
           attackerX: px,
           attackerY: py,
           knockX: nx * 310,

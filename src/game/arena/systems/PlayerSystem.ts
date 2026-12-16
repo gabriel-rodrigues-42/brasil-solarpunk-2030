@@ -75,6 +75,17 @@ export class PlayerSystem {
     this.s.fx.spawnDebrisBurst(this.s.player.x, this.s.player.y, 0xfde047, 8, 165);
     this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 46, 'OLÉ!', '#fde047', 23);
     this.s.fx.spawnFloatingText(this.s.player.x + 28, this.s.player.y - 22, `+${gained} ✦`, '#fef08a', 14);
+    if (this.s.oleWindBurst) {
+      this.s.fx.triggerShockwave(
+        this.s.player.x,
+        this.s.player.y,
+        155 * this.s.areaMult,
+        36 * this.s.damageMult,
+        310,
+        0x34d399,
+        false,
+      );
+    }
     soundEngine.playRicochet();
     soundEngine.playGratitudeBurst();
     haptics.trigger('crit');

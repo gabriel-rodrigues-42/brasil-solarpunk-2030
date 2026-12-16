@@ -37,6 +37,7 @@ export interface ExpeditionEnemy {
   kind: EnemyKind;
   isElite: boolean;
   isLieutenant: boolean;
+  optional: boolean;
   phase2: boolean;
   lieutenantDef?: ExpeditionLieutenantDef;
   namePt: string;
@@ -175,6 +176,7 @@ export class EncounterSystem {
           kind: m.kind,
           isElite,
           isLieutenant: false,
+          optional: Boolean(m.optional),
           namePt: isElite ? `★ ${nameObj.pt}` : nameObj.pt,
           nameEn: isElite ? `★ ${nameObj.en}` : nameObj.en,
           texKey: tex,
@@ -199,6 +201,7 @@ export class EncounterSystem {
           kind: 'boss_baron',
           isElite: false,
           isLieutenant: true,
+          optional: false,
           lieutenantDef: lt,
           namePt: lt.name.pt,
           nameEn: lt.name.en,
@@ -222,6 +225,7 @@ export class EncounterSystem {
     kind: Exclude<EnemyKind, 'camp'>;
     isElite: boolean;
     isLieutenant: boolean;
+    optional: boolean;
     lieutenantDef?: ExpeditionLieutenantDef;
     namePt: string;
     nameEn: string;
@@ -300,6 +304,7 @@ export class EncounterSystem {
       kind: opts.kind,
       isElite: opts.isElite,
       isLieutenant: opts.isLieutenant,
+      optional: opts.optional,
       phase2: false,
       lieutenantDef: opts.lieutenantDef,
       namePt: opts.namePt,
@@ -353,7 +358,7 @@ export class EncounterSystem {
     let count = 0;
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
-      if (e.tierIndex === tierIndex && e.hp > 0) count++;
+      if (e.tierIndex === tierIndex && e.hp > 0 && !e.optional) count++;
     }
     return count;
   }

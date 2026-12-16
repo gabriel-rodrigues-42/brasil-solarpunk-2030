@@ -211,16 +211,19 @@ export const ALL_ALLIES: readonly AllyDef[] = [
   ARAUCARIA_ALLY,
 ];
 
-/** Hiring rotation for a run: the base allies, plus map-clear unlocks. */
+/**
+ * Hiring rotation for a run: unlocked map-reward allies lead the rotation (newest biome first)
+ * so every earned biome ally is guaranteed reachable within the squad cap, followed by base allies.
+ */
 export function allyPool(clearedMaps: readonly string[]): AllyDef[] {
-  const pool = [...ALLIES];
-  if (clearedMaps.includes('river')) pool.push(...RIVER_ALLIES);
-  if (clearedMaps.includes('fire')) pool.push(BRIGADISTA);
-  if (clearedMaps.includes('caatinga')) pool.push(CAATINGA_ALLY);
-  if (clearedMaps.includes('pantanal')) pool.push(PANTANAL_ALLY);
-  if (clearedMaps.includes('atlantica')) pool.push(ATLANTICA_ALLY);
-  if (clearedMaps.includes('araucaria')) pool.push(ARAUCARIA_ALLY);
-  return pool;
+  const unlockedSpecial: AllyDef[] = [];
+  if (clearedMaps.includes('araucaria')) unlockedSpecial.push(ARAUCARIA_ALLY);
+  if (clearedMaps.includes('atlantica')) unlockedSpecial.push(ATLANTICA_ALLY);
+  if (clearedMaps.includes('pantanal')) unlockedSpecial.push(PANTANAL_ALLY);
+  if (clearedMaps.includes('caatinga')) unlockedSpecial.push(CAATINGA_ALLY);
+  if (clearedMaps.includes('fire')) unlockedSpecial.push(BRIGADISTA);
+  if (clearedMaps.includes('river')) unlockedSpecial.push(...RIVER_ALLIES);
+  return [...unlockedSpecial, ...ALLIES];
 }
 
 /** Every ally that has its own sheet (for loading and animation setup). */

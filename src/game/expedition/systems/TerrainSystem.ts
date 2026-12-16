@@ -491,6 +491,8 @@ export class TerrainSystem {
       b.broken = true;
       b.sprite.setVisible(false);
       b.shadow.setVisible(false);
+      // Remove destroyed barricade & shadow from frustum culling so scrolling away/back never restores them
+      this.cullables = this.cullables.filter((c) => c.obj !== b.sprite && c.obj !== b.shadow);
       return true;
     }
     b.sprite.setTintFill(0xffffff);

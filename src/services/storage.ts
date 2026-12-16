@@ -241,7 +241,7 @@ function sanitizeMapCrowns(raw: unknown): Partial<Record<MapId, number>> {
   const out: Partial<Record<MapId, number>> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (k in MAPS && typeof v === 'number' && Number.isFinite(v)) {
-      const c = Math.max(0, Math.min(3, Math.floor(v)));
+      const c = Math.max(0, Math.min(7, Math.floor(v)));
       if (c > 0) out[k as MapId] = c;
     }
   }

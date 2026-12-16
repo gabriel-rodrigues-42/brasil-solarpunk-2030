@@ -340,7 +340,7 @@ for (let cycle = 0; cycle < 4; cycle++) {
   await returnToTitle();
 }
 
-// Also enter Arena on Map 8 (araucaria — Cúpula 2030) to verify Summit Grid zones + capture live shot!
+// Also enter Arena on Map 8 (araucaria — Cúpula 2030) to verify Summit Grid zones + paused-restart tween recovery!
 await selectMap('araucaria');
 await evalJs(`document.querySelector('[data-act-tab="arena"]')?.click()`);
 await sleep(100);
@@ -348,6 +348,12 @@ await evalJs(`document.querySelector('[data-primary-play-btn]')?.click()`);
 await waitFor(`Boolean(window.__game?.scene?.isActive('ArenaScene') && window.__game.scene.getScene('ArenaScene')?.running)`, 15000, 'Arena Map 8 (araucaria)');
 await sleep(500);
 const araArenaStats = await inspectEngine();
+// Astra P0 #3 regression check: confirm tween manager is NOT paused after returning from a paused previous Arena run!
+const pausedRestartTweenOk = await evalJs(`(() => {
+  const s = window.__game.scene.getScene('ArenaScene');
+  return Boolean(s && !s.tweens.paused && !s.time.paused);
+})()`);
+if (!pausedRestartTweenOk) throw new Error('Arena tween manager remained paused after returning from a paused run!');
 cycleLog.push({ cycle: 5, mode: 'arena', mapId: 'araucaria', ...araArenaStats });
 await snap('12_arena_araucaria_cupula2030_desktop.png');
 await returnToTitle();

@@ -9,6 +9,8 @@ export interface ExpeditionMobSpawn {
   y: number;
   hpMult?: number;
   isElite?: boolean;
+  /** Optional side-clearing shrine guards: never block main terrace ladder unlock. */
+  optional?: boolean;
 }
 
 export interface ExpeditionLieutenantDef {
@@ -1588,8 +1590,8 @@ function expandAndEnrichExpedition(base: ExpeditionDef): ExpeditionDef {
         isChest: true,
       });
       mobs.push(
-        { kind: 'enforcer', x: 340, y: midY + 40, isElite: true, hpMult: 1.55 + base.chapterNum * 0.15 },
-        { kind: 'mercenary', x: 1960, y: midY - 40, hpMult: 1.2 + base.chapterNum * 0.1 },
+        { kind: 'enforcer', x: 340, y: midY + 40, isElite: true, optional: true, hpMult: 1.55 + base.chapterNum * 0.15 },
+        { kind: 'mercenary', x: 1960, y: midY - 40, optional: true, hpMult: 1.2 + base.chapterNum * 0.1 },
       );
     } else if (t.index === 3) {
       nodes.push({
@@ -1603,11 +1605,11 @@ function expandAndEnrichExpedition(base: ExpeditionDef): ExpeditionDef {
         isChest: true,
       });
       mobs.push(
-        { kind: 'influencer', x: EXPEDITION_WORLD_W - 340, y: midY + 50, isElite: true, hpMult: 1.65 + base.chapterNum * 0.15 },
-        { kind: 'disinfo_bot', x: 320, y: midY - 80, hpMult: 1.25 + base.chapterNum * 0.1 },
+        { kind: 'influencer', x: EXPEDITION_WORLD_W - 340, y: midY + 50, isElite: true, optional: true, hpMult: 1.65 + base.chapterNum * 0.15 },
+        { kind: 'disinfo_bot', x: 320, y: midY - 80, optional: true, hpMult: 1.25 + base.chapterNum * 0.1 },
       );
     } else if (t.index === 1) {
-      mobs.push({ kind: 'lobbyist', x: 1940, y: midY + 80, hpMult: 1.15 + base.chapterNum * 0.1 });
+      mobs.push({ kind: 'lobbyist', x: 1940, y: midY + 80, optional: true, hpMult: 1.15 + base.chapterNum * 0.1 });
     }
 
     return {

@@ -190,6 +190,10 @@ export interface ProjectileEntity {
   /** Map 3: the Solar Pulse shoots water — it puts out the fire it crosses. */
   water?: boolean;
   exposesEnemies?: boolean;
+  /** Boomerang projectile (Turbina Sertaneja): decelerates and curves back to Gabriel mid-flight. */
+  boomerang?: boolean;
+  maxLifeMs?: number;
+  boomerangReversed?: boolean;
   /** Who gets credit for this projectile's damage ("Seu arsenal" panel). */
   source: DamageSource;
 }

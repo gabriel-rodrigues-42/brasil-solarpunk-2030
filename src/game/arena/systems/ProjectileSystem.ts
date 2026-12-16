@@ -3,7 +3,10 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Projectile movement and hits (player and enemy). */
 export class ProjectileSystem {
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   /** A small water splash (sprite if loaded, else a blue ring). */
   private splash(x: number, y: number) {
@@ -24,6 +27,30 @@ export class ProjectileSystem {
       p.lifeMs -= dtMs;
       const prevPx = p.sprite.x;
       const prevPy = p.sprite.y;
+      // Boomerang curve (Turbina Sertaneja): decelerates outbound, then returns smoothly toward Gabriel
+      if (p.boomerang && p.maxLifeMs) {
+        const elapsed = p.maxLifeMs - p.lifeMs;
+        const halfLife = p.maxLifeMs * 0.45;
+        if (elapsed >= halfLife) {
+          if (!p.boomerangReversed) {
+            p.boomerangReversed = true;
+            p.hitIds.clear(); // returning sweep can hit enemies on the way back
+          }
+          const toX = this.s.player.x - p.sprite.x;
+          const toY = this.s.player.y - p.sprite.y;
+          const dist = Math.max(1, Math.hypot(toX, toY));
+          const retSpeed = 540;
+          p.vx += ((toX / dist) * retSpeed - p.vx) * Math.min(1, dtSec * 8);
+          p.vy += ((toY / dist) * retSpeed - p.vy) * Math.min(1, dtSec * 8);
+          if (dist < 26) {
+            p.lifeMs = 0;
+          }
+        } else {
+          p.vx *= Math.max(0.5, 1 - dtSec * 0.85);
+          p.vy *= Math.max(0.5, 1 - dtSec * 0.85);
+        }
+        p.sprite.rotation += dtSec * 14;
+      }
       p.sprite.x += p.vx * dtSec;
       p.sprite.y += p.vy * dtSec;
 
@@ -143,9 +170,14 @@ export class ProjectileSystem {
       }
 
       if (!consumed) {
-        for (let ei = this.s.enemies.length - 1; ei >= 0; ei--) {
-          const e = this.s.enemies[ei];
-          if (p.hitIds.has(e.id)) continue;
+        // Iterate a snapshot so kills (including chain lightning) shrinking `this.s.enemies`
+        // mid-loop can never index an undefined slot or skip remaining enemies.
+        const candidates = [...this.s.enemies];
+        for (let ci0 = candidates.length - 1; ci0 >= 0; ci0--) {
+          const e = candidates[ci0];
+          if (!e || e.hp <= 0 || p.hitIds.has(e.id)) continue;
+          const liveIdx = this.s.enemies.indexOf(e);
+          if (liveIdx < 0) continue;
           const r = e.radius + p.radius;
           const dx = e.sprite.x - px;
           if (dx > r || dx < -r) continue;
@@ -153,20 +185,25 @@ export class ProjectileSystem {
           if (dy > r || dy < -r) continue;
           if (dx * dx + dy * dy <= r * r) {
             p.hitIds.add(e.id);
+            const hitX = e.sprite.x;
+            const hitY = e.sprite.y;
+
+            if (p.exposesEnemies) {
+              e.exposedSec = Math.max(e.exposedSec, 4.0);
+            }
+
             if (p.explosiveRadius > 0) {
               this.s.fx.triggerShockwave(px, py, p.explosiveRadius, p.damage, 220, 0xfb923c, p.explosiveRadius >= 70);
+              if (p.chainLightning) {
+                this.triggerChainLightning(e.id, hitX, hitY, p.damage * 0.35, Boolean(p.water));
+              }
               consumed = true;
               break;
             } else {
-              if (p.exposesEnemies) {
-                e.exposedSec = Math.max(e.exposedSec, 4.0);
-              }
               const kbResist = e.isBoss ? 0.05 : e.isElite ? 0.35 : 1;
               const spd = Math.max(1, Math.hypot(p.vx, p.vy));
               e.vxKnock += (p.vx / spd) * 170 * kbResist;
               e.vyKnock += (p.vy / spd) * 170 * kbResist;
-              const hitX = e.sprite.x;
-              const hitY = e.sprite.y;
               let projDmg = p.damage;
               if (e.kind === 'enforcer') {
                 // Riot shield faces the player: shots arriving from the player's side are mostly blocked.
@@ -179,25 +216,12 @@ export class ProjectileSystem {
                   this.s.fx.spawnDebrisBurst(hitX, hitY, 0x93c5fd, 3, 110);
                 }
               }
-              this.s.enemySys.damageEnemy(e, ei, projDmg);
+              this.s.enemySys.damageEnemy(e, liveIdx, projDmg);
               if (p.water) this.splash(hitX, hitY);
 
-              // Evolution: Rede Elétrica Nacional chain lightning jumps to 2 nearby enemies!
+              // Chain lightning jumps safely to up to 2 nearby living enemies (snapshot-safe)
               if (p.chainLightning) {
-                let chained = 0;
-                for (let ci = this.s.enemies.length - 1; ci >= 0 && chained < 2; ci--) { // v5.9: chain hits 0.35× (was 0.65×)
-                  const target2 = this.s.enemies[ci];
-                  if (target2.id === e.id) continue;
-                  const cdx = target2.sprite.x - hitX;
-                  if (cdx > 170 || cdx < -170) continue;
-                  const cdy = target2.sprite.y - hitY;
-                  if (cdy > 170 || cdy < -170) continue;
-                  if (cdx * cdx + cdy * cdy <= 170 * 170) {
-                    this.s.fx.spawnLightningBolt(hitX, hitY, target2.sprite.x, target2.sprite.y, p.water ? 0x7dd3fc : undefined);
-                    this.s.enemySys.damageEnemy(target2, ci, p.damage * 0.35);
-                    chained++;
-                  }
-                }
+                this.triggerChainLightning(e.id, hitX, hitY, p.damage * 0.35, Boolean(p.water));
               }
 
               p.pierceLeft--;
@@ -211,8 +235,30 @@ export class ProjectileSystem {
       }
 
       if (consumed) {
+        const pIdx = this.s.projectiles.indexOf(p);
         p.sprite.destroy();
-        this.s.projectiles.splice(i, 1);
+        if (pIdx >= 0) this.s.projectiles.splice(pIdx, 1);
+      }
+    }
+  }
+
+  /** Snapshot-safe chain lightning jump to up to 2 nearby living enemies. */
+  private triggerChainLightning(sourceEnemyId: number, hitX: number, hitY: number, chainDamage: number, water: boolean) {
+    let chained = 0;
+    const chainCandidates = [...this.s.enemies];
+    for (let ci = chainCandidates.length - 1; ci >= 0 && chained < 2; ci--) {
+      const target2 = chainCandidates[ci];
+      if (!target2 || target2.hp <= 0 || target2.id === sourceEnemyId) continue;
+      const liveIdx2 = this.s.enemies.indexOf(target2);
+      if (liveIdx2 < 0) continue;
+      const cdx = target2.sprite.x - hitX;
+      if (cdx > 170 || cdx < -170) continue;
+      const cdy = target2.sprite.y - hitY;
+      if (cdy > 170 || cdy < -170) continue;
+      if (cdx * cdx + cdy * cdy <= 170 * 170) {
+        this.s.fx.spawnLightningBolt(hitX, hitY, target2.sprite.x, target2.sprite.y, water ? 0x7dd3fc : undefined);
+        this.s.enemySys.damageEnemy(target2, liveIdx2, chainDamage);
+        chained++;
       }
     }
   }

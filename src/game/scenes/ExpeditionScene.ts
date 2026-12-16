@@ -215,14 +215,7 @@ export class ExpeditionScene extends Phaser.Scene {
         onAction: (action: ActionId, source) => {
           if (action === 'pause') {
             if (this.running && !this.completed && !this.defeated) {
-              this.paused = !this.paused;
-              if (this.paused) {
-                this.inputCtrl.reset();
-                this.actionBuffer.clear();
-                soundEngine.stopMusic();
-              } else {
-                soundEngine.startMusic();
-              }
+              gameBus.emit('ui:toggle_pause');
             }
             return;
           }
@@ -610,6 +603,8 @@ export class ExpeditionScene extends Phaser.Scene {
     let hasteBonus = 0;
     let speedBonus = this.activeBlessings.has('ember_haste') ? 14 : 0;
     let gatherBonus = 0;
+    let finisherMult = 1;
+    let staggerMult = 1;
     for (const bId of this.activeBlessings) {
       const st = EXPEDITION_BLESSINGS_BY_ID[bId]?.stats;
       if (!st) continue;
@@ -620,6 +615,8 @@ export class ExpeditionScene extends Phaser.Scene {
       if (st.hastePct) hasteBonus += st.hastePct;
       if (st.speedPct) speedBonus += st.speedPct;
       if (st.gatherPct) gatherBonus += st.gatherPct;
+      if (st.finisherMult) finisherMult *= st.finisherMult;
+      if (st.staggerMult) staggerMult *= st.staggerMult;
     }
     this.stats = {
       ...base,
@@ -630,6 +627,8 @@ export class ExpeditionScene extends Phaser.Scene {
       hastePct: Math.min(70, base.hastePct + hasteBonus),
       speedPct: Math.min(60, base.speedPct + speedBonus),
       gatherPct: base.gatherPct + gatherBonus,
+      finisherMult,
+      staggerMult,
     };
   }
 
@@ -851,8 +850,15 @@ export class ExpeditionScene extends Phaser.Scene {
     // Queue skills pressed mid-dash until the dash completes
     if (this.dashTimerMs > 0) return false;
     const pointerAim = usePointerAim ? this.getDesktopPointerAim() : null;
-    const aimX = this.lastIntentAim?.source === 'stick' ? this.lastIntentAim.x : this.lastAimX;
-    const aimY = this.lastIntentAim?.source === 'stick' ? this.lastIntentAim.y : this.lastAimY;
+    const hasExplicitStickAim =
+      this.lastIntentAim?.source === 'stick' && Math.hypot(this.lastIntentAim.x, this.lastIntentAim.y) > 0.15;
+    const explicitAim =
+      pointerAim ??
+      (hasExplicitStickAim
+        ? { x: this.px + this.lastIntentAim!.x * 240, y: this.py + this.lastIntentAim!.y * 240 }
+        : null);
+    const aimX = hasExplicitStickAim ? this.lastIntentAim!.x : this.lastAimX;
+    const aimY = hasExplicitStickAim ? this.lastIntentAim!.y : this.lastAimY;
     const fired = this.combat.triggerSkill(
       skillId,
       this.currentTier,
@@ -887,7 +893,7 @@ export class ExpeditionScene extends Phaser.Scene {
         if (shake) safeCameraShake(this, 130, shake, this.reduceShake);
       },
       this.activeBlessings,
-      pointerAim,
+      explicitAim,
     );
     if (fired) this.emitHud();
     return fired;
@@ -1195,7 +1201,8 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   private handleGatherComplete(ev: GatherCompleteEvent): void {
-    const shardGain = ev.node.shards * (this.heroic ? 2 : 1);
+    const yieldMult = 1 + Math.max(0, this.stats.gatherPct) / 100;
+    const shardGain = Math.max(1, Math.round(ev.node.shards * (this.heroic ? 2 : 1) * yieldMult));
     this.shardsEarned += shardGain;
     this.gratitudeEarned += ev.node.gratitude;
     this.awardXp(ev.node.xp);
@@ -1279,6 +1286,9 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    if (this.running && this.paused && !this.defeated && !this.completed) {
+      this.inputCtrl?.pollPauseOnly();
+    }
     if (!this.running || this.paused || this.defeated) return;
     const rawDtMs = Math.min(50, delta);
 

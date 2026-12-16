@@ -36,6 +36,7 @@ export function LoadoutSheet({
 }: LoadoutSheetProps) {
   const [lockedPreviewId, setLockedPreviewId] = useState<StarterWeaponId | null>(null);
   const [lockedMapHint, setLockedMapHint] = useState<MapId | null>(null);
+  const [activePactInfoId, setActivePactInfoId] = useState<PactId | null>(null);
 
   const mapDef = MAPS[profile.selectedMap] ?? MAPS.goiania;
   const isMapCleared = clearedMaps.includes(mapDef.id);
@@ -211,7 +212,7 @@ export function LoadoutSheet({
                   : `0/${PACTS.length} pacts`}
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {PACTS.map((pact) => {
               const active = pacts.includes(pact.id);
               return (
@@ -221,8 +222,13 @@ export function LoadoutSheet({
                   data-pact-toggle={pact.id}
                   aria-pressed={active}
                   title={tText(pact.description, lang)}
-                  onClick={() => onTogglePact(mapDef.id, pact.id)}
-                  className={`min-h-[36px] rounded-lg border-2 px-1.5 py-1 text-[10px] font-black leading-tight flex items-center justify-center gap-1 transition cursor-pointer ${
+                  onMouseEnter={() => setActivePactInfoId(pact.id)}
+                  onFocus={() => setActivePactInfoId(pact.id)}
+                  onClick={() => {
+                    setActivePactInfoId(pact.id);
+                    onTogglePact(mapDef.id, pact.id);
+                  }}
+                  className={`min-h-[38px] rounded-lg border-2 px-2 py-1 text-[10.5px] font-black leading-tight flex items-center justify-start gap-1.5 text-left transition cursor-pointer ${
                     active
                       ? 'border-[#0d261e] bg-rose-600 text-white shadow-[0_2px_0_#0d261e]'
                       : 'border-[#0d261e]/45 bg-[#f4ebd4] text-[#1e3d31] hover:bg-[#fef3c7]'
@@ -235,13 +241,23 @@ export function LoadoutSheet({
                   ) : pact.id === 'no_revive_hazards' ? (
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   ) : (
-                    <span aria-hidden="true">{pact.icon}</span>
+                    <span aria-hidden="true" className="shrink-0">{pact.icon}</span>
                   )}
-                  <span className="truncate">{tText(pact.shortLabel, lang)}</span>
+                  <span className="whitespace-normal break-words">{tText(pact.shortLabel, lang)}</span>
                 </button>
               );
             })}
           </div>
+          {(() => {
+            const infoId = activePactInfoId ?? pacts[pacts.length - 1] ?? null;
+            const info = infoId ? PACTS.find((p) => p.id === infoId) : null;
+            if (!info) return null;
+            return (
+              <div className="rounded-lg bg-[#f4ebd4]/80 border border-[#0d261e]/25 px-2 py-1 text-[10.5px] font-bold text-[#1e3d31] leading-snug">
+                <span className="font-black text-[#0d261e]">{tText(info.name, lang)}:</span> {tText(info.description, lang)}
+              </div>
+            );
+          })()}
         </div>
       )}
 

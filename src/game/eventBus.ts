@@ -33,6 +33,7 @@ type EventMap = {
   'scene:ready': void;
   'mode:ready': GameMode;
   'medal:earned': { id: MedalId; mapOrder: number };
+  'ui:toggle_pause': void;
 
   // Phaser -> React (Expedition Act I)
   'exp:hud': ExpeditionHudSnapshot;

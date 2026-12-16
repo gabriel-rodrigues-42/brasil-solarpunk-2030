@@ -217,6 +217,24 @@ export class SharedInputController {
     this.joyGfx.strokeCircle(knobX, knobY, Math.max(15, worldMaxR * 0.34));
   }
 
+  /** Polls ONLY Gamepad Start (button 9) so controllers can resume a paused game cleanly. */
+  pollPauseOnly(): void {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+    const pads = navigator.getGamepads();
+    for (let i = 0; i < pads.length; i++) {
+      const pad = pads[i];
+      if (!pad?.connected) continue;
+      const pressed = Boolean(pad.buttons[9]?.pressed);
+      const wasPressed = Boolean(this.gamepadPrevButtons[9]);
+      this.gamepadPrevButtons[9] = pressed;
+      if (pressed && !wasPressed) {
+        this.lastDevice = 'gamepad';
+        this.options.onAction?.('pause', 'gamepad');
+      }
+      break;
+    }
+  }
+
   /** Polls the first connected standard Gamepad for movement, right-stick aim, and rising-edge actions. */
   private pollGamepad(): { moveX: number; moveY: number; aimX: number; aimY: number; active: boolean } {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {

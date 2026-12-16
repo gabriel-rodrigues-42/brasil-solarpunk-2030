@@ -412,7 +412,7 @@ async function handleDaily(req: Request, url: URL, db: D1Database): Promise<Resp
   if (!isFiniteIntInRange(body.defeated, 0, 4000)) {
     return json({ error: 'invalid defeated' }, 400);
   }
-  if (!isFiniteIntInRange(body.laws, 0, 12)) {
+  if (!isFiniteIntInRange(body.laws, 0, 32)) {
     return json({ error: 'invalid laws' }, 400);
   }
   if (typeof body.completed !== 'boolean') {
@@ -554,8 +554,8 @@ async function handleWorldState(req: Request, url: URL, db: D1Database): Promise
       gearRarity: VALID_RARITIES.has(r.gear_rarity) ? r.gear_rarity : 'common',
       cosmetic: VALID_COSMETICS.has(r.cosmetic) ? r.cosmetic : 'default',
       emoteId: Math.max(0, Math.min(12, Math.round(r.emote_id))),
-      x: Math.max(90, Math.min(1390, Math.round(r.x))),
-      y: Math.max(140, Math.min(4320, Math.round(r.y))),
+      x: Math.max(90, Math.min(2190, Math.round(r.x))),
+      y: Math.max(140, Math.min(5880, Math.round(r.y))),
     })),
   });
 }
@@ -598,8 +598,8 @@ async function handleWorldPresence(req: Request, db: D1Database): Promise<Respon
   const gearRarity = VALID_RARITIES.has(str(body.gearRarity, 16)) ? str(body.gearRarity, 16) : 'common';
   const cosmetic = VALID_COSMETICS.has(str(body.cosmetic, 24)) ? str(body.cosmetic, 24) : 'default';
   const emoteId = isFiniteIntInRange(body.emoteId, 0, 12) ? Math.round(body.emoteId) : 0;
-  const x = isFiniteIntInRange(body.x, 80, 1400) ? Math.round(body.x) : 740;
-  const y = isFiniteIntInRange(body.y, 120, 4340) ? Math.round(body.y) : 4180;
+  const x = isFiniteIntInRange(body.x, 80, 2200) ? Math.round(body.x) : 1140;
+  const y = isFiniteIntInRange(body.y, 120, 5900) ? Math.round(body.y) : 5660;
   const nodesDelta = isFiniteIntInRange(body.nodesDelta, 0, 12) ? Math.round(body.nodesDelta) : 0;
 
   const stmts: D1PreparedStatement[] = [

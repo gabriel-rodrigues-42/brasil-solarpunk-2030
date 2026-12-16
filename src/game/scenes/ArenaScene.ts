@@ -203,6 +203,8 @@ export class ArenaScene extends Phaser.Scene {
   fireRateMult = 1;
   moveSpeedMult = 1;
   dashShockwave = false;
+  /** 4-piece Biome Set bonus (disabled in Daily Challenge): OLÉ! unleashes a wind knockback pulse. */
+  oleWindBurst = false;
   damageMult = 1;
   /** Ladder rewards (see data/rewards.ts): ally slots and item slots grow with every map cleared. */
   maxAllies = 2;
@@ -250,6 +252,8 @@ export class ArenaScene extends Phaser.Scene {
     Object.keys(WEAPONS_BY_ID).map((id) => [id, 0]),
   ) as Record<WeaponId, number>;
   orbitBladeSprites: Phaser.GameObjects.Image[] = [];
+  /** Transient tweened weapon visuals (trams, planes, bombs) destroyed on run reset/restart. */
+  transientObjects: Set<Phaser.GameObjects.GameObject> = new Set();
   /** Ciclovia Solar trail segments, drawn into one ground-level Graphics. */
   trailSegs: { x: number; y: number; lifeMs: number }[] = [];
   trailGfx!: Phaser.GameObjects.Graphics;
@@ -495,14 +499,7 @@ export class ArenaScene extends Phaser.Scene {
         onAction: (action: ActionId) => {
           if (action === 'pause') {
             if (this.running && !this.victoryHold) {
-              this.paused = !this.paused;
-              if (this.paused) {
-                this.inputCtrl?.reset();
-                this.actionBuffer.clear();
-                soundEngine.stopMusic();
-              } else {
-                soundEngine.startMusic();
-              }
+              gameBus.emit('ui:toggle_pause');
             }
             return;
           }
@@ -846,6 +843,14 @@ export class ArenaScene extends Phaser.Scene {
     this.bosses.endArenaLock(false);
     this.eventSys.clearActive();
     this.orbitBladeHitCooldowns.clear();
+    // Explicitly kill any previous-run tweens (planes, trams, bombs, stamps), destroy transient objects,
+    // and unpause the tween manager so restarting while paused never leaves the new run's tweens frozen.
+    this.tweens.killAll();
+    this.tweens.resumeAll();
+    for (const obj of this.transientObjects) {
+      if (obj && obj.scene) obj.destroy();
+    }
+    this.transientObjects.clear();
     this.time.removeAllEvents();
     this.time.paused = false;
     this.pauseSynced = false;
@@ -1047,6 +1052,7 @@ export class ArenaScene extends Phaser.Scene {
     const gearDashPct = gp ? Math.min(12, Math.max(0, gp.dashCdReductionPct)) : 0;
     const gearGrat = gp ? Math.min(15, Math.max(0, gp.startGratitude)) : 0;
     const gearMagPct = gp ? Math.min(12, Math.max(0, gp.magnetBonusPct)) : 0;
+    this.oleWindBurst = Boolean(gp?.oleWindBurst);
 
     const baseMaxHp = 130 + clinicLv * 15 + gearHp;
     const hpMult = (this.hasDailyTwist('glass_cannon') ? 0.75 : 1) * (this.hasPact('fragile_mandate') ? 0.75 : 1);
@@ -1283,6 +1289,9 @@ export class ArenaScene extends Phaser.Scene {
       this.time.paused = freeze;
     }
 
+    if (this.running && this.paused) {
+      this.inputCtrl?.pollPauseOnly();
+    }
     if (!this.running || this.paused) return;
 
     // Brief OLÉ! slow-mo flash (~120 ms at 0.4×) and light golden screen flash.

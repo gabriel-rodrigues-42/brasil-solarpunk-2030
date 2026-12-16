@@ -220,6 +220,7 @@ export class WeaponSystem {
     explosiveRadius: number,
     chainLightning = false,
     exposesEnemies = false,
+    boomerang = false,
   ) {
     // Map 3 (Serra do Fogo): the Solar Pulse becomes a water bolt that puts fires out.
     const water = texKey === TEXTURE_KEYS.projSolar && this.s.fire.active;
@@ -244,6 +245,8 @@ export class WeaponSystem {
       trailTimer: 0,
       chainLightning,
       exposesEnemies,
+      boomerang,
+      maxLifeMs: boomerang ? lifeMs : undefined,
       water,
       source: this.s.dmgSource,
     });
@@ -390,6 +393,7 @@ export class WeaponSystem {
         .circle(this.s.player.x, this.s.player.y - 20, 9, 0xa16207)
         .setStrokeStyle(3, 0x0d261e)
         .setDepth(60);
+      this.s.transientObjects.add(bomb);
       this.s.tweens.add({ targets: bomb, x: tx, y: ty, duration: 520, ease: 'Quad.easeIn' });
       this.s.tweens.add({
         targets: bomb,
@@ -398,6 +402,7 @@ export class WeaponSystem {
         yoyo: true,
         ease: 'Sine.easeOut',
         onComplete: () => {
+          this.s.transientObjects.delete(bomb);
           bomb.destroy();
           if (!this.s.running) return;
           this.s.fx.spawnRing(tx, ty, radius, 0x84cc16, 320);
@@ -586,6 +591,7 @@ export class WeaponSystem {
     const plane = hasArt
       ? this.s.add.image(x1, y1, 'fire_water_bomber').setScale(evolved ? 1.12 : 1.05).setDepth(88).setFlipX(right).setRotation(right ? ang : ang - Math.PI)
       : this.s.add.image(x1, y1, '__WHITE').setDisplaySize(70, 30).setTint(0xef4444).setDepth(88).setRotation(ang);
+    this.s.transientObjects.add(plane);
     const hit = new Set<number>();
     let dropAcc = 0;
     let puddleAcc = 0;
@@ -665,7 +671,10 @@ export class WeaponSystem {
         }
         this.s.dmgSource = prevSource;
       },
-      onComplete: () => plane.destroy(),
+      onComplete: () => {
+        this.s.transientObjects.delete(plane);
+        plane.destroy();
+      },
     });
   }
 
@@ -729,11 +738,12 @@ export class WeaponSystem {
               490,
               dmg,
               15 * this.s.areaMult,
-              1250,
+              1400,
               4 + turbLv,
               evolved ? 54 * this.s.areaMult : 0,
               false,
               false,
+              true,
             );
           }
           if (evolved) {
@@ -808,6 +818,7 @@ export class WeaponSystem {
             const x2 = this.s.player.x + ox + Math.cos(ang) * 620;
             const y2 = this.s.player.y + oy + Math.sin(ang) * 620;
             const tram = this.s.add.rectangle(x1, y1, 88, 28, evolved ? 0x34d399 : 0x10b981, 0.92).setStrokeStyle(3, 0xfacc15).setDepth(58).setRotation(ang);
+            this.s.transientObjects.add(tram);
             const hit = new Set<number>();
             this.s.tweens.add({
               targets: tram,
@@ -831,7 +842,10 @@ export class WeaponSystem {
                 }
                 this.s.dmgSource = prev;
               },
-              onComplete: () => tram.destroy(),
+              onComplete: () => {
+                this.s.transientObjects.delete(tram);
+                tram.destroy();
+              },
             });
           }
         }
