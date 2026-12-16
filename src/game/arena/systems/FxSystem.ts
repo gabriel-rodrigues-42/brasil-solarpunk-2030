@@ -95,7 +95,7 @@ export class FxSystem {
       ? pooled.setPosition(x, spawnY).setColor(color).setFontSize(size).setText(msg).setAlpha(1).setVisible(true)
       : this.s.add
           .text(x, spawnY, msg, {
-            fontFamily: 'Lilita One, Fredoka, system-ui, sans-serif',
+            fontFamily: 'Chakra Petch, Plus Jakarta Sans, system-ui, sans-serif',
             fontSize: `${size}px`,
             fontStyle: '900',
             color,

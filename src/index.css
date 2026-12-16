@@ -17,15 +17,16 @@
     overflow: hidden;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
-    font-family: 'Fredoka', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   h1,
   h2,
   h3,
   .font-display {
-    font-family: 'Lilita One', 'Fredoka', system-ui, sans-serif;
-    letter-spacing: 0.015em;
+    font-family: 'Chakra Petch', 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.02em;
   }
 }
 
@@ -329,14 +330,16 @@ input:focus-visible,
 
 /* Chunky Comic-Book Logo Outline & Hard Ink Extrusion */
 .game-logo-text {
-  font-family: 'Lilita One', system-ui, sans-serif;
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+  font-weight: 700;
   -webkit-text-stroke: 2.5px #0d261e;
   paint-order: stroke fill;
   filter: drop-shadow(0 5px 0 #0d261e) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
 }
 
 .game-logo-light {
-  font-family: 'Lilita One', system-ui, sans-serif;
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+  font-weight: 700;
   color: #ffffff;
   -webkit-text-stroke: 3px #047857;
   paint-order: stroke fill;

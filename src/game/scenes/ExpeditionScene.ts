@@ -11,6 +11,7 @@ import {
   type EquippedGearMap,
   type OwnedGearItem,
 } from '../../data/gear';
+import { resolveEquippedVisualRig, type EquippedVisualRig } from '../../data/gearVisuals';
 import {
   EXPEDITION_BLESSINGS_BY_ID,
   pickRandomBlessings,
@@ -113,6 +114,9 @@ export class ExpeditionScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   private playerShadow!: Phaser.GameObjects.Image;
   private playerAura!: Phaser.GameObjects.Graphics;
+  private playerCapeGfx!: Phaser.GameObjects.Graphics;
+  private playerGearGfx!: Phaser.GameObjects.Graphics;
+  private equippedVisualRig: EquippedVisualRig = resolveEquippedVisualRig({});
   private playerAuraKey = '';
   private playerLabel!: Phaser.GameObjects.Text;
   private px = 480;
@@ -219,6 +223,10 @@ export class ExpeditionScene extends Phaser.Scene {
             }
             return;
           }
+          if (action === 'map') {
+            if (this.running && !this.paused) gameBus.emit('ui:toggle_map');
+            return;
+          }
           const usePtr = source === 'mouse';
           if (action === 'dash') this.bufferAction('dash');
           else if (action === 'skill1') this.bufferSkill('solar_arc', usePtr);
@@ -232,14 +240,16 @@ export class ExpeditionScene extends Phaser.Scene {
     // Hero visual rig
     this.playerShadow = this.add.image(480, 2260, TEXTURE_KEYS.shadowOval).setScale(1.15, 0.85).setDepth(9);
     this.playerAura = this.add.graphics().setDepth(9);
+    this.playerCapeGfx = this.add.graphics().setDepth(19);
     this.player = this.add
       .sprite(480, 2240, TEXTURE_KEYS.player, 0)
       .setScale(0.41)
       .setOrigin(0.5, 0.72)
       .setDepth(20);
+    this.playerGearGfx = this.add.graphics().setDepth(21);
     this.playerLabel = this.add
       .text(480, 2185, 'Gabriel • Lv.1', {
-        fontFamily: 'Fredoka, system-ui, sans-serif',
+        fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
         fontSize: '12px',
         fontStyle: '800',
         color: '#a7f3d0',
@@ -596,6 +606,12 @@ export class ExpeditionScene extends Phaser.Scene {
 
   private recomputeStats(): void {
     const base = computeExpeditionStats(this.equippedGear, this.ownedGear, this.heroLevel);
+    this.equippedVisualRig = resolveEquippedVisualRig({
+      visor: this.equippedGear.visor ? GEAR_BY_ID[this.equippedGear.visor] : undefined,
+      mantle: this.equippedGear.mantle ? GEAR_BY_ID[this.equippedGear.mantle] : undefined,
+      tool: this.equippedGear.tool ? GEAR_BY_ID[this.equippedGear.tool] : undefined,
+      emblem: this.equippedGear.emblem ? GEAR_BY_ID[this.equippedGear.emblem] : undefined,
+    });
     let atkPct = 0;
     let hpBonus = 0;
     let armorBonus = this.activeBlessings.has('solar_vanguard') ? 4 : 0;
@@ -1550,10 +1566,12 @@ export class ExpeditionScene extends Phaser.Scene {
     this.player.setRotation(speedMag > 24 && this.dashTimerMs <= 0 ? Math.sin(this.stridePhase) * 0.035 : 0);
 
     // Sync hero rig, boots shadow & overhead nameplate cleanly ABOVE Gabriel's hair!
-    this.player.setPosition(this.px, this.py).setDepth(10 + this.py / 400);
+    const playerDepth = 10 + this.py / 400;
+    this.player.setPosition(this.px, this.py).setDepth(playerDepth);
     this.player.setAlpha(this.invulnMs > 0 && Math.floor(this.invulnMs / 65) % 2 === 0 ? 0.55 : 1);
     this.playerShadow.setPosition(this.px, this.py + 26);
     this.playerLabel.setPosition(this.px, this.py - 88);
+    this.drawInGameGearRig(playerDepth, speedMag);
 
     const rMeta = RARITY_META[this.stats.highestRarity];
     const windBoost = this.hazards.hasWindBoost();
@@ -1690,6 +1708,101 @@ export class ExpeditionScene extends Phaser.Scene {
     if (this.hudTimerMs >= 100) {
       this.hudTimerMs = 0;
       this.emitHud();
+    }
+  }
+
+  /** Renders live equipped Mantle cape, Visor glint, Solar Gauntlet glow, and orbiting Emblem right onto Gabriel. */
+  private drawInGameGearRig(playerDepth: number, speedMag: number): void {
+    const rig = this.equippedVisualRig;
+    const facing = this.player.flipX ? -1 : 1;
+    const x = this.px;
+    const y = this.py;
+
+    this.playerCapeGfx.clear();
+    this.playerCapeGfx.setDepth(playerDepth - 0.08);
+    if (rig.mantle) {
+      const flutter = Math.sin(this.timeSec * (speedMag > 20 ? 11 : 3.2)) * (speedMag > 20 ? 7 : 3);
+      const backX = -facing * (speedMag > 20 ? 11 : 4);
+      this.playerCapeGfx.fillStyle(rig.mantle.primaryHex, 0.9);
+      this.playerCapeGfx.lineStyle(2, 0x061511, 0.85);
+      this.playerCapeGfx.beginPath();
+      this.playerCapeGfx.moveTo(x - 12, y - 34);
+      this.playerCapeGfx.lineTo(x + 12, y - 34);
+      this.playerCapeGfx.lineTo(x + 18 + backX + flutter, y + 12);
+      this.playerCapeGfx.lineTo(x - 18 + backX + flutter, y + 12);
+      this.playerCapeGfx.closePath();
+      this.playerCapeGfx.fillPath();
+      this.playerCapeGfx.strokePath();
+      // Mantle trim band along cape hem
+      this.playerCapeGfx.lineStyle(3, rig.mantle.secondaryHex, 0.95);
+      this.playerCapeGfx.lineBetween(
+        x - 15 + backX + flutter,
+        y + 8,
+        x + 15 + backX + flutter,
+        y + 8,
+      );
+    }
+
+    this.playerGearGfx.clear();
+    this.playerGearGfx.setDepth(playerDepth + 0.08);
+
+    // 1. Equipped VISOR — glowing tactical visor band across Gabriel's eyes
+    if (rig.visor) {
+      const vx = x + facing * 3;
+      const vy = y - 56;
+      this.playerGearGfx.fillStyle(rig.visor.primaryHex, 0.92);
+      this.playerGearGfx.lineStyle(1.8, 0x061511, 0.9);
+      this.playerGearGfx.fillRoundedRect(vx - 11, vy - 3.5, 22, 7, 3);
+      this.playerGearGfx.strokeRoundedRect(vx - 11, vy - 3.5, 22, 7, 3);
+      this.playerGearGfx.lineStyle(1.6, 0xffffff, 0.85);
+      this.playerGearGfx.lineBetween(vx - 7, vy - 1.2, vx + 6, vy - 1.2);
+    }
+
+    // 2. Equipped TOOL — pulsing Solar Gauntlet energy halo on Gabriel's weapon hand
+    if (rig.tool) {
+      const gx = x + facing * 17;
+      const gy = y - 22;
+      const pulse = 0.72 + 0.28 * Math.sin(this.timeSec * 6.5);
+      this.playerGearGfx.fillStyle(rig.tool.primaryHex, 0.32 * pulse);
+      this.playerGearGfx.fillCircle(gx, gy, rig.toolTier >= 3 ? 11 : 8);
+      this.playerGearGfx.lineStyle(2.2, rig.tool.secondaryHex, 0.95);
+      this.playerGearGfx.strokeCircle(gx, gy, rig.toolTier >= 3 ? 7 : 5.5);
+      this.playerGearGfx.fillStyle(0xffffff, 0.9);
+      this.playerGearGfx.fillCircle(gx, gy, 2.5);
+    }
+
+    // 3. Equipped EMBLEM — orbiting holographic diamond crest circling Gabriel's shoulders
+    if (rig.emblem) {
+      const ang = this.timeSec * 2.4;
+      const ex = x + Math.cos(ang) * 27;
+      const ey = y - 42 + Math.sin(ang) * 7;
+      this.playerGearGfx.fillStyle(rig.emblem.primaryHex, 0.95);
+      this.playerGearGfx.lineStyle(1.6, 0x061511, 0.9);
+      this.playerGearGfx.fillPoints(
+        [
+          new Phaser.Geom.Point(ex, ey - 6),
+          new Phaser.Geom.Point(ex + 5, ey),
+          new Phaser.Geom.Point(ex, ey + 6),
+          new Phaser.Geom.Point(ex - 5, ey),
+        ],
+        true,
+      );
+      this.playerGearGfx.strokePoints(
+        [
+          new Phaser.Geom.Point(ex, ey - 6),
+          new Phaser.Geom.Point(ex + 5, ey),
+          new Phaser.Geom.Point(ex, ey + 6),
+          new Phaser.Geom.Point(ex - 5, ey),
+        ],
+        true,
+      );
+    }
+
+    // 4. Full 4-Piece Set Bonus radiant ring around boots
+    if (rig.setActive) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.timeSec * 4.5);
+      this.playerGearGfx.lineStyle(2.4, rig.accentHex, 0.55 + pulse * 0.35);
+      this.playerGearGfx.strokeEllipse(x, y + 20, 62 + pulse * 6, 28 + pulse * 3);
     }
   }
 

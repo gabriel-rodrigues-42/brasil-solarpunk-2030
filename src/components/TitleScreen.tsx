@@ -185,6 +185,13 @@ interface TitleScreenProps {
   onOpenDailyLeaderboard: () => void;
   onHeroLoad?: () => void;
   gamepadActive?: boolean;
+  suspendedRun?: {
+    mode: GameMode;
+    mapId: MapId;
+    labelPt: string;
+    labelEn: string;
+  } | null;
+  onResumeSuspendedRun?: () => void;
 }
 
 const FLOATING_PETALS = [
@@ -272,6 +279,8 @@ export function TitleScreen({
   onOpenDailyLeaderboard,
   onHeroLoad,
   gamepadActive = false,
+  suspendedRun = null,
+  onResumeSuspendedRun,
 }: TitleScreenProps) {
   const layoutMode = useTitleLayoutMode();
   const isCompactLandscape = layoutMode === 'short-landscape';
@@ -511,10 +520,32 @@ export function TitleScreen({
         </button>
       </div>
 
+      {suspendedRun && onResumeSuspendedRun && (
+        <button
+          type="button"
+          data-resume-run-btn
+          data-gp-default="true"
+          onClick={onResumeSuspendedRun}
+          className={`w-full comic-btn-gold rounded-2xl ${
+            isCompactLandscape ? 'py-1.5 px-3 text-sm' : 'py-2.5 px-4 text-base'
+          } font-display inline-flex items-center justify-between gap-2 cursor-pointer`}
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Play className="w-4 h-4 fill-[#0d261e] shrink-0" />
+            <span className="truncate">
+              {lang === 'pt' ? 'Continuar Partida' : 'Resume Current Run'}
+            </span>
+          </span>
+          <span className="rounded-lg bg-[#0d261e] text-[#fde047] px-2 py-0.5 text-[10px] font-black shrink-0 max-w-[54%] truncate">
+            {lang === 'pt' ? suspendedRun.labelPt : suspendedRun.labelEn}
+          </span>
+        </button>
+      )}
+
       <button
         type="button"
         data-primary-play-btn
-        data-gp-default="true"
+        data-gp-default={suspendedRun ? undefined : 'true'}
         onClick={selectedAct === 'expedition' ? onPlayExpedition : onPlay}
         className={`w-full btn-shine animate-cta-pulse rounded-2xl ${
           isCompactLandscape

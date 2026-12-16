@@ -3,15 +3,18 @@ const fs = require('fs');
 const path = require('path');
 
 // SteamOS / Gamescope & handheld controller optimizations:
-// 1. AppImages mounted via FUSE inside SteamOS Gamescope lack SUID root on chrome-sandbox.
+// 1. AppImages mounted via FUSE inside SteamOS Gamescope lack SUID root on chrome-sandbox,
+//    and SteamOS /dev/shm can be small enough to trigger renderer OOM crashes after ~10 minutes.
 if (process.platform === 'linux') {
   app.commandLine.appendSwitch('no-sandbox');
+  app.commandLine.appendSwitch('disable-dev-shm-usage');
 }
 // 2. Allow procedural Web Audio music & SFX immediately when navigating purely with controller buttons.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-gamepad-button-axis-events');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -103,6 +106,22 @@ function createWindow() {
       if (/^https?:\/\//i.test(url)) {
         void shell.openExternal(url);
       }
+    }
+  });
+
+  // Auto-recover & log renderer crashes so SteamOS long sessions never silently die
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    try {
+      const logPath = path.join(app.getPath('userData'), 'crash.log');
+      fs.appendFileSync(
+        logPath,
+        `[${new Date().toISOString()}] render-process-gone: ${JSON.stringify(details)}\n`,
+      );
+    } catch {
+      // ignore log errors
+    }
+    if (mainWindow && !mainWindow.isDestroyed() && details.reason !== 'clean-exit') {
+      void mainWindow.loadURL('app://solarpunk/index.html');
     }
   });
 

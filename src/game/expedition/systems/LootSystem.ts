@@ -47,7 +47,7 @@ export class LootSystem {
   private createPill(x: number, y: number, text: string, color: string, hex: number, iconKey: string): Phaser.GameObjects.Container {
     const label = this.scene.add
       .text(0, 0, text, {
-        fontFamily: 'Fredoka, system-ui, sans-serif',
+        fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
         fontSize: '12px',
         fontStyle: '800',
         color,

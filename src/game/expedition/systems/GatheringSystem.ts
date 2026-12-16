@@ -89,7 +89,7 @@ export class GatheringSystem {
         const initialLabelY = n.y - 68;
         const label = this.scene.add
           .text(n.x, initialLabelY, initialText, {
-            fontFamily: 'Fredoka, system-ui, sans-serif',
+            fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
             fontSize: '12px',
             fontStyle: '800',
             color: initialColor,
@@ -102,7 +102,7 @@ export class GatheringSystem {
 
         const pctText = this.scene.add
           .text(n.x, n.y - 84, '0%', {
-            fontFamily: 'Fredoka, system-ui, sans-serif',
+            fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
             fontSize: '13px',
             fontStyle: '900',
             color: '#ecfdf5',

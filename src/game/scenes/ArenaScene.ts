@@ -503,6 +503,10 @@ export class ArenaScene extends Phaser.Scene {
             }
             return;
           }
+          if (action === 'map') {
+            if (this.running && !this.paused) gameBus.emit('ui:toggle_map');
+            return;
+          }
           if (action === 'dash') this.bufferDash();
           else if (action === 'heal') this.progression.tryBuyHeal();
           else if (action === 'skill1') this.progression.tryBuyAlly();

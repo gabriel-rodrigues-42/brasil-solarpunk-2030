@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Flame, Globe, Map as MapIcon, ShieldAlert, Sparkles, X, Zap } from 'lucide-react';
 import { RARITY_META } from '../data/gear';
+import { getMap } from '../data/maps';
 import type { Lang } from '../i18n/translations';
 import { assetUrl } from '../services/assetUrl';
 import { formatTime } from '../services/shareCard';
+import { gameBus } from '../game/eventBus';
 import { useExpeditionHudSnapshot } from '../game/expeditionHudStore';
 import type { ExpeditionSkillId } from '../game/expedition/types';
 import { HudActionComicIcon } from './GameIcons';
@@ -19,6 +21,7 @@ import {
 interface ExpeditionHudProps {
   lang: Lang;
   hasNewGear?: boolean;
+  gamepadActive?: boolean;
   onPause: () => void;
   onDash: () => void;
   onHeal: () => void;
@@ -35,6 +38,7 @@ const SKILL_STYLE: Record<
   {
     iconSrc: string;
     key: string;
+    gpKey: string;
     shortPt: string;
     shortEn: string;
     activeClass: string;
@@ -44,6 +48,7 @@ const SKILL_STYLE: Record<
   solar_arc: {
     iconSrc: assetUrl('/assets/expedition/icons/icon_skill_solar_arc.webp'),
     key: '1',
+    gpKey: 'X',
     shortPt: 'Corte',
     shortEn: 'Slash',
     activeClass: 'comic-btn-gold',
@@ -52,6 +57,7 @@ const SKILL_STYLE: Record<
   transparency_lance: {
     iconSrc: assetUrl('/assets/icons/weapon_transparency_beam.webp'),
     key: '2',
+    gpKey: 'Y',
     shortPt: 'Lança',
     shortEn: 'Lance',
     activeClass: 'comic-btn-cream',
@@ -60,6 +66,7 @@ const SKILL_STYLE: Record<
   civic_slam: {
     iconSrc: assetUrl('/assets/icons/weapon_civic_nova.webp'),
     key: '3',
+    gpKey: 'B',
     shortPt: 'Impacto',
     shortEn: 'Slam',
     activeClass: 'comic-btn-emerald',
@@ -70,6 +77,7 @@ const SKILL_STYLE: Record<
 export function ExpeditionHud({
   lang,
   hasNewGear = false,
+  gamepadActive = false,
   onPause,
   onDash,
   onHeal,
@@ -94,14 +102,18 @@ export function ExpeditionHud({
     return () => window.clearTimeout(t);
   }, [flaskTip]);
 
-  // Press 'M' on desktop to toggle the 4-Terrace Map Legend
+  // Press 'M' on desktop or Select/View on controller to toggle the 4-Terrace Map Legend
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTypingTarget(e)) return;
       if (e.key === 'm' || e.key === 'M') setMapOpen((prev) => !prev);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const unsubMap = gameBus.on('ui:toggle_map', () => setMapOpen((prev) => !prev));
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unsubMap();
+    };
   }, []);
 
   // Render terraces top-to-bottom on minimap (Tier 4 summit at top, Tier 1 start at bottom)
@@ -309,6 +321,22 @@ export function ExpeditionHud({
                 }
                 subRow={
                   <div className="flex items-center flex-wrap gap-1 sm:gap-1.5 min-w-0 text-[11px] sm:text-xs lg:text-sm short-landscape:text-[10px]">
+                    <button
+                      type="button"
+                      data-hud-map-badge
+                      onClick={() => setMapOpen((v) => !v)}
+                      className="pointer-events-auto inline-flex items-center gap-1 rounded-md bg-[#0d261e]/90 border border-[#fde047]/65 px-1.5 py-[1px] text-[10px] sm:text-[11px] font-black text-[#fef08a] [text-shadow:none] cursor-pointer hover:bg-[#14392d] max-w-[175px] sm:max-w-[240px] truncate"
+                      title={lang === 'pt' ? 'Mapa e Fase atual (clique para abrir o mapa)' : 'Current Map & Phase (click to open map)'}
+                    >
+                      <span className="truncate">
+                        {(() => {
+                          const m = getMap(hud.mapId);
+                          return lang === 'pt'
+                            ? `M${m.order} • ${m.cityName} • Ato I`
+                            : `M${m.order} • ${m.cityName} • Act I`;
+                        })()}
+                      </span>
+                    </button>
                     <span className="whitespace-nowrap text-lime-200">
                       T{hud.tierIndex}/{hud.totalTiers}
                     </span>
@@ -468,8 +496,8 @@ export function ExpeditionHud({
                   : `cooldown ${cdSec}s`;
               return (
                 <div key={sk.id} className={`relative flex items-center ${st.landscapeCell}`}>
-                  <KeyCap className="absolute top-1/2 -left-4 -translate-y-1/2 z-10 h-5 px-1.5 text-[10px] short-landscape:!hidden">
-                    {st.key}
+                  <KeyCap gamepad={gamepadActive} className="absolute top-1/2 -left-4 -translate-y-1/2 z-10 h-5 px-1.5 text-[10px] short-landscape:!hidden">
+                    {gamepadActive ? st.gpKey : st.key}
                   </KeyCap>
                   <button
                     type="button"
@@ -507,8 +535,8 @@ export function ExpeditionHud({
 
             {/* Refillable Solar Flask Heart (VIDA) — 3 charges per terrace, refills at Camp! */}
             <div className="relative flex items-center short-landscape:col-start-1 short-landscape:row-start-2">
-              <KeyCap className="absolute top-1/2 -left-4 -translate-y-1/2 z-20 pointer-events-none h-5 px-1.5 text-[10px] short-landscape:!hidden">
-                4
+              <KeyCap gamepad={gamepadActive} className="absolute top-1/2 -left-4 -translate-y-1/2 z-20 pointer-events-none h-5 px-1.5 text-[10px] short-landscape:!hidden">
+                {gamepadActive ? 'LB' : '4'}
               </KeyCap>
               <span className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none rounded-full border border-[#fde047]/70 bg-[#0d261e] px-1.5 py-[1px] text-[9px] short-landscape:text-[8px] font-black text-[#fde047] leading-none tabular-nums">
                 {hud.flask.charges}/{hud.flask.maxCharges}
@@ -560,8 +588,8 @@ export function ExpeditionHud({
 
             {/* Golden DASH button */}
             <div className="relative mt-1 short-landscape:mt-0 short-landscape:col-start-3 short-landscape:row-start-2">
-              <KeyCap className="absolute top-1/2 -left-12 -translate-y-1/2 z-10 h-6 px-1.5 text-[11px] short-landscape:!hidden">
-                {lang === 'pt' ? 'Espaço' : 'Space'}
+              <KeyCap gamepad={gamepadActive} className={`absolute top-1/2 ${gamepadActive ? '-left-6' : '-left-12'} -translate-y-1/2 z-10 h-6 px-1.5 text-[11px] short-landscape:!hidden`}>
+                {gamepadActive ? 'A' : lang === 'pt' ? 'Espaço' : 'Space'}
               </KeyCap>
               <button
                 type="button"

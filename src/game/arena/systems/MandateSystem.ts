@@ -190,7 +190,7 @@ export class MandateSystem {
     const beacon = this.s.add.image(x, y, def.beaconKey).setScale(0.76).setDepth(8);
     const label = this.s.add
       .text(x, y - 54, hotspotLabelText(dDef, def, this.s.lang), {
-        fontFamily: 'Fredoka, system-ui, sans-serif',
+        fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#0d261e',

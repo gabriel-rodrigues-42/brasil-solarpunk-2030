@@ -211,3 +211,4 @@ fi
 
 echo ""
 echo "🎉 Done! Return to Steam Gaming Mode and launch '$GAME_NAME'!"
+echo "🎮 SteamOS Controller Tip: Before pressing Play in Steam, open the Controller icon -> Current Button Layout -> select 'Gamepad with Joystick Trackpad' so A=Dash, X/Y/B=Skills, LB=Heal, View=Map, Start=Pause!"

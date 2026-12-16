@@ -309,7 +309,7 @@ export class EventSystem {
     const ring = this.s.add.graphics().setDepth(6.5);
     const label = this.s.add
       .text(sx, sy - 76, this.feiraLabelText(FEIRA_DURATION_SEC), {
-        fontFamily: 'Fredoka, system-ui, sans-serif',
+        fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#0d261e',
@@ -507,7 +507,7 @@ export class EventSystem {
     const hpGfx = this.s.add.graphics().setDepth(66);
     const label = this.s.add
       .text(start.x, start.y - 68, this.escoltaLabelText(ESCOLTA_DURATION_SEC, false), {
-        fontFamily: 'Fredoka, system-ui, sans-serif',
+        fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#0d261e',

@@ -23,6 +23,10 @@ function subscribe(notify: () => void) {
 
 const getSnapshot = () => latest;
 
+export function getExpeditionHudSnapshot(): ExpeditionHudSnapshot | null {
+  return latest;
+}
+
 export function clearExpeditionHudSnapshot() {
   latest = null;
   listeners.forEach((notify) => notify());

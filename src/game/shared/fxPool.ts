@@ -114,7 +114,7 @@ export class SharedFxPool {
           .setVisible(true)
       : this.scene.add
           .text(x, spawnY, msg, {
-            fontFamily: 'Lilita One, Fredoka, system-ui, sans-serif',
+            fontFamily: 'Chakra Petch, Plus Jakarta Sans, system-ui, sans-serif',
             fontSize: `${size}px`,
             fontStyle: '900',
             color,
@@ -127,6 +127,7 @@ export class SharedFxPool {
   }
 
   spawnRing(x: number, y: number, maxRadius: number, color: number, durationMs = 280): void {
+    if (this.rings.length >= 32) this.rings.shift();
     this.rings.push({ x, y, maxRadius, color, lifeMs: durationMs, maxLifeMs: durationMs });
   }
 
@@ -140,10 +141,12 @@ export class SharedFxPool {
     width = 12,
     durationMs = 220,
   ): void {
+    if (this.slashes.length >= 24) this.slashes.shift();
     this.slashes.push({ x, y, angle, spread, radius, color, width, lifeMs: durationMs, maxLifeMs: durationMs });
   }
 
   spawnBeam(x1: number, y1: number, x2: number, y2: number, color = 0x38bdf8, width = 14, durationMs = 260): void {
+    if (this.beams.length >= 16) this.beams.shift();
     this.beams.push({ x1, y1, x2, y2, color, width, lifeMs: durationMs, maxLifeMs: durationMs });
   }
 
@@ -231,8 +234,12 @@ export class SharedFxPool {
       const f = this.texts[i];
       f.lifeMs -= dtMs;
       if (f.lifeMs <= 0) {
-        f.text.setVisible(false);
-        this.textPool.push(f.text);
+        if (this.textPool.length < 48) {
+          f.text.setVisible(false);
+          this.textPool.push(f.text);
+        } else {
+          f.text.destroy();
+        }
         this.texts.splice(i, 1);
       } else {
         f.text.y += f.vy * dtSec;
@@ -245,8 +252,12 @@ export class SharedFxPool {
       const s = this.sparks[i];
       s.lifeMs -= dtMs;
       if (s.lifeMs <= 0) {
-        s.obj.setVisible(false);
-        this.sparkPool.push(s.obj);
+        if (this.sparkPool.length < 96) {
+          s.obj.setVisible(false);
+          this.sparkPool.push(s.obj);
+        } else {
+          s.obj.destroy();
+        }
         this.sparks.splice(i, 1);
       } else {
         s.obj.x += s.vx * dtSec;
@@ -261,8 +272,12 @@ export class SharedFxPool {
       const d = this.decals[i];
       d.lifeMs -= dtMs;
       if (d.lifeMs <= 0) {
-        d.obj.setVisible(false);
-        this.decalPool.push(d.obj);
+        if (this.decalPool.length < 24) {
+          d.obj.setVisible(false);
+          this.decalPool.push(d.obj);
+        } else {
+          d.obj.destroy();
+        }
         this.decals.splice(i, 1);
       } else {
         d.obj.setAlpha(d.baseAlpha * Math.min(1, (d.lifeMs / d.maxLifeMs) * 1.6));
@@ -273,8 +288,12 @@ export class SharedFxPool {
       const g = this.ghosts[i];
       g.lifeMs -= dtMs;
       if (g.lifeMs <= 0) {
-        g.sprite.setVisible(false);
-        this.ghostPool.push(g.sprite);
+        if (this.ghostPool.length < 24) {
+          g.sprite.setVisible(false);
+          this.ghostPool.push(g.sprite);
+        } else {
+          g.sprite.destroy();
+        }
         this.ghosts.splice(i, 1);
       } else {
         g.sprite.setAlpha((g.lifeMs / g.maxLifeMs) * 0.52);

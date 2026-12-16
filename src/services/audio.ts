@@ -103,6 +103,7 @@ class SoundEngine {
   private breezeSource: AudioBufferSourceNode | null = null;
   private breezeFilter: BiquadFilterNode | null = null;
   private lfoOsc: OscillatorNode | null = null;
+  private lfoGain: GainNode | null = null;
   private schedulerTimerId: number | null = null;
   private nextNoteTime = 0;
   private grooveStep = 0;
@@ -489,6 +490,7 @@ class SoundEngine {
     this.breezeSource = src;
     this.breezeFilter = filter;
     this.lfoOsc = lfo;
+    this.lfoGain = lfoGain;
 
     // Lookahead scheduler: schedule notes ~100 ms ahead against AudioContext.currentTime, ticking every 25 ms.
     this.nextNoteTime = now + 0.04;
@@ -526,17 +528,42 @@ class SoundEngine {
         this.bossLayerGain.gain.linearRampToValueAtTime(0.0001, now + 0.06);
       }
     }
+    const oldBreeze = this.breezeSource;
+    const oldFilter = this.breezeFilter;
+    const oldLfo = this.lfoOsc;
+    const oldLfoGain = this.lfoGain;
     try {
-      // Stop after the gain fade (an instant stop clicked).
+      // Stop after the gain fade (an instant stop clicked) and disconnect nodes so C++ Web Audio graph stays leak-free.
       const at = this.ctx ? this.ctx.currentTime + 0.6 : 0;
-      this.breezeSource?.stop(at);
-      this.lfoOsc?.stop(at);
+      if (oldBreeze) {
+        oldBreeze.onended = () => {
+          try {
+            oldBreeze.disconnect();
+            oldFilter?.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+        oldBreeze.stop(at);
+      }
+      if (oldLfo) {
+        oldLfo.onended = () => {
+          try {
+            oldLfo.disconnect();
+            oldLfoGain?.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+        oldLfo.stop(at);
+      }
     } catch {
       // ignore
     }
     this.breezeSource = null;
     this.breezeFilter = null;
     this.lfoOsc = null;
+    this.lfoGain = null;
   }
 
   private schedulerTick() {
@@ -811,6 +838,14 @@ class SoundEngine {
 
       osc.connect(g);
       g.connect(this.musicRunGain);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          g.disconnect();
+        } catch {
+          // ignore
+        }
+      };
       osc.start(start);
       osc.stop(start + 0.1);
     }
@@ -856,6 +891,22 @@ class SoundEngine {
     g1.connect(target);
     g2.connect(target);
 
+    osc1.onended = () => {
+      try {
+        osc1.disconnect();
+        g1.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+    osc2.onended = () => {
+      try {
+        osc2.disconnect();
+        g2.disconnect();
+      } catch {
+        // ignore
+      }
+    };
     osc1.start(now);
     osc2.start(now);
     osc1.stop(now + duration + 0.02);
@@ -899,6 +950,15 @@ class SoundEngine {
     src.connect(filter);
     filter.connect(g);
     g.connect(target);
+    src.onended = () => {
+      try {
+        src.disconnect();
+        filter.disconnect();
+        g.disconnect();
+      } catch {
+        // ignore
+      }
+    };
     src.start(now, Math.random() * 1.2);
     src.stop(now + duration + 0.02);
   }
@@ -946,6 +1006,22 @@ class SoundEngine {
     bodyOsc.connect(bodyGain);
     g.connect(target);
     bodyGain.connect(target);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        g.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+    bodyOsc.onended = () => {
+      try {
+        bodyOsc.disconnect();
+        bodyGain.disconnect();
+      } catch {
+        // ignore
+      }
+    };
     osc.start(now);
     bodyOsc.start(now);
     osc.stop(now + duration + 0.02);
@@ -1112,6 +1188,14 @@ class SoundEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
     osc.connect(g);
     g.connect(this.sfxGain);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        g.disconnect();
+      } catch {
+        // ignore
+      }
+    };
     osc.start(now);
     osc.stop(now + 0.21);
   }
@@ -1141,6 +1225,14 @@ class SoundEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
     osc.connect(g);
     g.connect(this.sfxGain);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        g.disconnect();
+      } catch {
+        // ignore
+      }
+    };
     osc.start(now);
     osc.stop(now + 0.26);
     this.playFilteredNoise(0.14, 1800, 3600, 'bandpass', 0.09, 2.4);

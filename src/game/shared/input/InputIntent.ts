@@ -12,6 +12,7 @@ export type ActionId =
   | 'ally'
   | 'law'
   | 'mutirao'
+  | 'map'
   | 'pause';
 
 export type InputDevice = 'touch' | 'keyboard' | 'gamepad';

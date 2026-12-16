@@ -3,6 +3,8 @@ import { KeyCap, isTypingTarget } from './KeyCap';
 import { UiScale } from './UiScale';
 import { Zap, Check, Map as MapIcon, X, Skull, Store, Package } from 'lucide-react';
 import { useHudSnapshot } from '../game/hudStore';
+import { gameBus } from '../game/eventBus';
+import { getMap } from '../data/maps';
 import type { DistrictId, HudSnapshot } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import type { MedalDef } from '../data/medals';
@@ -33,6 +35,8 @@ interface GameHudProps {
   showSkillLabels?: boolean;
   /** Compact in-run medal earned toast (top-left, never covers hero). */
   medalToast?: MedalDef | null;
+  /** True when a gamepad/SteamOS controller is actively in use (swaps KeyCap glyphs to X/Y/B/LB/A). */
+  gamepadActive?: boolean;
 }
 
 const QUADRANT_ORDER: DistrictId[] = ['nw', 'ne', 'sw', 'se'];
@@ -47,7 +51,8 @@ function CrestCost({ n }: { n: number }) {
 }
 
 interface SkillSlotProps {
-  hotkey: number;
+  hotkey: number | string;
+  gamepad?: boolean;
   kind: HudActionIconKind;
   label: string;
   enabled: boolean;
@@ -71,7 +76,7 @@ interface SkillSlotProps {
  * One skill-bar slot (MMORPG style): a finger-sized square icon with its cost as a badge. Locked
  * slots grey out and fill from the bottom as you get closer to affording them.
  */
-function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, progress, corner, showLabel, hint, className = '' }: SkillSlotProps) {
+function SkillSlot({ hotkey, gamepad = false, kind, label, enabled, activeClass, onPress, badge, progress, corner, showLabel, hint, className = '' }: SkillSlotProps) {
   const fill = Math.max(0, Math.min(1, progress));
   // Tapping a locked slot explains it instead of doing nothing.
   const [tip, setTip] = useState(false);
@@ -83,7 +88,7 @@ function SkillSlot({ hotkey, kind, label, enabled, activeClass, onPress, badge, 
   return (
     <div className={`relative flex flex-col items-center ${className}`}>
     {/* Badges live on the wrapper, not the button: the comic-btn styles clip their overflow. */}
-    <KeyCap className="absolute top-1/2 -left-4 -translate-y-1/2 z-20 pointer-events-none short-landscape:!hidden">{String(hotkey)}</KeyCap>
+    <KeyCap gamepad={gamepad} className="absolute top-1/2 -left-4 -translate-y-1/2 z-20 pointer-events-none short-landscape:!hidden">{String(hotkey)}</KeyCap>
     {corner && (
       <span className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none rounded-full border border-[#fde047]/60 bg-[#0d261e] px-1.5 py-[1px] text-[9px] lg:text-[10px] short-landscape:text-[8px] font-black text-[#fde047] leading-none tabular-nums">
         {corner}
@@ -252,6 +257,7 @@ function GameHudView({
   compactNotifs = false,
   showSkillLabels = false,
   medalToast = null,
+  gamepadActive = false,
 }: GameHudProps & { hud: HudSnapshot }) {
   const [mapOpen, setMapOpen] = useState(false);
   const [dismissedHint, setDismissedHint] = useState<string | null>(null);
@@ -263,7 +269,7 @@ function GameHudView({
     return () => window.clearTimeout(t);
   }, [newsOpen]);
 
-  // Press 'M' on desktop to toggle the expanded 4-District Map Legend!
+  // Press 'M' on desktop or Select/View on controller to toggle the expanded 4-District Map Legend!
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTypingTarget(e)) return;
@@ -272,7 +278,11 @@ function GameHudView({
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const unsubMap = gameBus.on('ui:toggle_map', () => setMapOpen((prev) => !prev));
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unsubMap();
+    };
   }, []);
 
   const xpPct = Math.max(0, Math.min(100, (hud.xp / Math.max(1, hud.xpToNext)) * 100));
@@ -495,6 +505,24 @@ function GameHudView({
             }
             subRow={
               <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 overflow-hidden text-[11px] sm:text-xs lg:text-sm short-landscape:text-[10px]">
+                <button
+                  type="button"
+                  data-hud-map-badge
+                  onClick={() => setMapOpen((v) => !v)}
+                  className="pointer-events-auto inline-flex items-center gap-1 rounded-md bg-[#0d261e]/90 border border-[#fde047]/65 px-1.5 py-[1px] text-[10px] sm:text-[11px] font-black text-[#fef08a] [text-shadow:none] cursor-pointer hover:bg-[#14392d] max-w-[130px] sm:max-w-[185px] truncate shrink-0"
+                  title={lang === 'pt' ? 'Mapa e Fase atual (clique para abrir o mapa)' : 'Current Map & Phase (click to open map)'}
+                >
+                  <span className="truncate">
+                    {(() => {
+                      const m = getMap(hud.mapId);
+                      return hud.daily
+                        ? `M${m.order} • ${hud.cityName}`
+                        : lang === 'pt'
+                          ? `M${m.order} • ${hud.cityName} • Ato II`
+                          : `M${m.order} • ${hud.cityName} • Act II`;
+                    })()}
+                  </span>
+                </button>
                 <span
                   className={`inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 ${
                     hud.meter.icon === 'forest' && solarPct < 25 ? 'text-rose-300 animate-pulse' : 'text-lime-200'
@@ -833,7 +861,7 @@ function GameHudView({
       {/* RIGHT-HAND ACTION STACK — vertical on portrait/desktop, 2-row thumb-arc L-cluster in short-landscape */}
       <div className="safe-bottom relative flex items-end justify-end w-full">
         <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-2.5 mb-0.5 short-landscape:grid short-landscape:grid-cols-3 short-landscape:grid-rows-2 short-landscape:items-end short-landscape:justify-items-center short-landscape:gap-1.5 short-landscape:mb-0">
-          <SkillSlot hotkey={2} kind="allies" enabled={canAlly} activeClass="comic-btn-emerald" onPress={onBuyAlly}
+          <SkillSlot hotkey={gamepadActive ? 'X' : 2} gamepad={gamepadActive} kind="allies" enabled={canAlly} activeClass="comic-btn-emerald" onPress={onBuyAlly}
             className="short-landscape:col-start-1 short-landscape:row-start-1"
             label={lang === 'pt' ? 'Apoio' : 'Ally'}
             showLabel={showSkillLabels}
@@ -842,7 +870,7 @@ function GameHudView({
             badge={hud.shop.maxAlliesReached ? 'MAX' : <CrestCost n={hud.shop.allyCost} />}
             progress={hud.shop.maxAlliesReached ? 0 : hud.gratitude / Math.max(1, hud.shop.allyCost)}
           />
-          <SkillSlot hotkey={3} kind="law" enabled={canLaw} activeClass="comic-btn-gold animate-gold-glow" onPress={onOpenLawShop}
+          <SkillSlot hotkey={gamepadActive ? 'Y' : 3} gamepad={gamepadActive} kind="law" enabled={canLaw} activeClass="comic-btn-gold animate-gold-glow" onPress={onOpenLawShop}
             className="short-landscape:col-start-2 short-landscape:row-start-1"
             label={lang === 'pt' ? 'Lei' : 'Law'}
             showLabel={showSkillLabels}
@@ -850,7 +878,7 @@ function GameHudView({
             badge={hud.shop.canPassMoreLaws ? <CrestCost n={hud.shop.lawCost} /> : 'MAX'}
             progress={hud.shop.canPassMoreLaws ? hud.gratitude / Math.max(1, hud.shop.lawCost) : 0}
           />
-          <SkillSlot hotkey={4} kind="mutirao" enabled={canMutirao} activeClass="comic-btn-gold animate-gold-glow" onPress={onTriggerMutirao}
+          <SkillSlot hotkey={gamepadActive ? 'B' : 4} gamepad={gamepadActive} kind="mutirao" enabled={canMutirao} activeClass="comic-btn-gold animate-gold-glow" onPress={onTriggerMutirao}
             className="short-landscape:col-start-2 short-landscape:row-start-2"
             label="Mutirão"
             showLabel={showSkillLabels}
@@ -862,7 +890,7 @@ function GameHudView({
             }
             progress={Math.min(hud.shop.mutiraoCooldownRatio, hud.gratitude / Math.max(1, hud.shop.mutiraoCost))}
           />
-          <SkillSlot hotkey={1} kind="heal" enabled={canHeal} activeClass="comic-btn-emerald" onPress={onBuyHeal}
+          <SkillSlot hotkey={gamepadActive ? 'LB' : 1} gamepad={gamepadActive} kind="heal" enabled={canHeal} activeClass="comic-btn-emerald" onPress={onBuyHeal}
             className="short-landscape:col-start-1 short-landscape:row-start-2"
             label={lang === 'pt' ? 'Vida' : 'Heal'}
             showLabel={showSkillLabels}
@@ -893,8 +921,8 @@ function GameHudView({
             progress={!hud.shop.healDisabled && hud.shop.healUseful ? hud.gratitude / Math.max(1, hud.shop.healCost) : 0}
           />
           <div className="relative mt-1 short-landscape:mt-0 short-landscape:col-start-3 short-landscape:row-start-2">
-            <KeyCap className="absolute top-1/2 -left-12 -translate-y-1/2 z-10 h-6 px-1.5 text-[11px] short-landscape:!hidden">
-              {lang === 'pt' ? 'Espaço' : 'Space'}
+            <KeyCap gamepad={gamepadActive} className={`absolute top-1/2 ${gamepadActive ? '-left-6' : '-left-12'} -translate-y-1/2 z-10 h-6 px-1.5 text-[11px] short-landscape:!hidden`}>
+              {gamepadActive ? 'A' : lang === 'pt' ? 'Espaço' : 'Space'}
             </KeyCap>
             <button
               type="button"

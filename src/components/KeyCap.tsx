@@ -1,11 +1,23 @@
 import { useEffect } from 'react';
 
-/** Small keyboard-key badge; only shown on devices with a fine pointer (desktop). */
-export function KeyCap({ children, className = '' }: { children: string; className?: string }) {
+/** Small keyboard-key or controller button badge; always shown when `gamepad` is true (SteamOS / handhelds). */
+export function KeyCap({
+  children,
+  className = '',
+  gamepad = false,
+}: {
+  children: string;
+  className?: string;
+  gamepad?: boolean;
+}) {
   return (
     <kbd
       aria-hidden
-      className={`hidden pointer-fine:inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-md border-[1.5px] border-[#0d261e] bg-white text-[10px] font-black text-[#0d261e] shadow-[0_1.5px_0_#0d261e] leading-none ${className}`}
+      className={`${
+        gamepad
+          ? 'inline-flex bg-[#0d261e] text-[#fde047] border-[#facc15] rounded-full shadow-[0_2px_0_#051410]'
+          : 'hidden pointer-fine:inline-flex bg-white text-[#0d261e] border-[#0d261e] rounded-md shadow-[0_1.5px_0_#0d261e]'
+      } items-center justify-center min-w-[1.35rem] h-5 px-1.5 border-[1.5px] font-display text-[10px] font-bold leading-none ${className}`}
     >
       {children}
     </kbd>

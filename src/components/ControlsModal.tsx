@@ -12,6 +12,7 @@ const GAMEPAD_CONTROLS = [
   { action: { pt: 'Habilidade 2 / Leis', en: 'Skill 2 / Laws' }, keys: ['Y'] },
   { action: { pt: 'Impacto Cívico / Mutirão / Voltar', en: 'Civic Slam / Mutirão / Back' }, keys: ['B'] },
   { action: { pt: 'Cantil / Curar / Trocar Aba', en: 'Flask / Heal / Switch Tab' }, keys: ['LB'] },
+  { action: { pt: 'Abrir Mapa', en: 'Toggle Map' }, keys: ['Select', 'View'] },
   { action: { pt: 'Pausar / Retomar', en: 'Pause / Resume' }, keys: ['Start'] },
 ] as const;
 
@@ -67,6 +68,12 @@ export function ControlsModal({ lang, onClose }: { lang: Lang; onClose: () => vo
             </span>
           </div>
         ))}
+
+        <div className="rounded-xl border-2 border-amber-500/60 bg-amber-50 px-2.5 py-2 text-[11px] font-bold text-[#0d261e] leading-snug">
+          {lang === 'pt'
+            ? '💡 Dica SteamOS / Legion Go S / Steam Deck: se B abrir a Pausa e Y der Dash, aperte o botão Steam → Controle → mude o layout para "Gamepad with Joystick Trackpad".'
+            : '💡 SteamOS / Legion Go S / Steam Deck Tip: if B opens Pause and Y dashes, press the Steam button → Controller Settings → switch layout to "Gamepad with Joystick Trackpad".'}
+        </div>
 
         <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900 flex items-center gap-1 pt-1.5">
           <Keyboard className="w-3.5 h-3.5 text-emerald-700" />

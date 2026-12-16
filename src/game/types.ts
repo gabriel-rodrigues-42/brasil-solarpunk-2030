@@ -135,6 +135,7 @@ export interface HudSnapshot {
   alerts: HudAlert[];
   /** Every story line shown this run (newest last), for the pause-menu News list. */
   news: string[];
+  mapId: MapId;
   cityName: string;
   radar: RadarState;
   districts: DistrictHudState[];

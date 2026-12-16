@@ -38,7 +38,8 @@ import type {
   GameMode,
   StartExpeditionConfig,
 } from './game/expedition/types';
-import { clearExpeditionHudSnapshot } from './game/expeditionHudStore';
+import { clearExpeditionHudSnapshot, getExpeditionHudSnapshot } from './game/expeditionHudStore';
+import { getHudSnapshot } from './game/hudStore';
 import { HeroPortraitBadge } from './components/GameIcons';
 import { LAWS_BY_ID, type LawId } from './data/laws';
 import type { WeaponId } from './data/weapons';
@@ -129,6 +130,12 @@ export function App() {
   });
 
   const [screen, setScreen] = useState<ScreenState>('title');
+  const [suspendedRun, setSuspendedRun] = useState<{
+    mode: GameMode;
+    mapId: MapId;
+    labelPt: string;
+    labelEn: string;
+  } | null>(null);
   const gamepadActive = useGamepadUiNavigation(screen === 'playing');
 
   useEffect(() => {
@@ -337,16 +344,31 @@ export function App() {
     return getMap(devMap ?? selected).id;
   }, []);
 
-  /** Lazy-loads the Phaser chunk and boots BootScene (or switches mode cleanly if already booted). */
+  /** Lazy-loads the Phaser chunk and boots BootScene (or switches/re-arms mode cleanly if already booted). */
   const ensureGame = useCallback((mapId: MapId, targetMode: GameMode = 'arena') => {
     if (gameRef.current) {
-      if (activePhaserModeRef.current !== targetMode) {
+      const targetKey = targetMode === 'expedition' ? 'ExpeditionScene' : 'ArenaScene';
+      const isSceneAlive = gameRef.current.scene.isActive(targetKey);
+      if (activePhaserModeRef.current !== targetMode || !isSceneAlive) {
         sceneReadyRef.current = false;
         void import('./game/createGame').then(({ switchGameMode }) => {
           if (!gameRef.current) return;
           switchGameMode(gameRef.current, targetMode, pendingExpeditionConfigRef.current ?? undefined);
           pendingExpeditionConfigRef.current = null;
         });
+      } else {
+        // Same scene is already active: guarantee pending start configs are never silently dropped!
+        sceneReadyRef.current = true;
+        setEngineReady(true);
+        if (targetMode === 'expedition' && pendingExpeditionConfigRef.current) {
+          const cfg = pendingExpeditionConfigRef.current;
+          pendingExpeditionConfigRef.current = null;
+          gameBus.emit('exp:cmd_start', cfg);
+        } else if (targetMode === 'arena' && pendingStartConfigRef.current) {
+          const cfg = pendingStartConfigRef.current;
+          pendingStartConfigRef.current = null;
+          gameBus.emit('cmd:start', cfg);
+        }
       }
       return;
     }
@@ -473,6 +495,7 @@ export function App() {
         if (nextClearedExp.length >= 8) grantMedal('expedition_clear_8', getMap(res.mapId).order);
         setSelectedAct('arena');
         setExpBlessingModal(null);
+        setSuspendedRun(null);
         setPaused(false);
         setExpeditionSummary({
           ...res,
@@ -488,6 +511,7 @@ export function App() {
           expeditionXp: res.newHeroXp,
         }));
         setExpBlessingModal(null);
+        setSuspendedRun(null);
         setPaused(false);
         setExpeditionSummary(res);
       }),
@@ -537,6 +561,7 @@ export function App() {
         setChoice(null);
         setRelicModal(null);
         setVictorySummary(null);
+        setSuspendedRun(null);
         setPaused(false);
         setSummary(runSummary);
         setScreen('gameover');
@@ -616,9 +641,10 @@ export function App() {
     isBotOrDevMap || isArenaUnlocked(profile.selectedMap, { clearedMaps: effectiveClearedMaps, clearedExpeditions: profile.clearedExpeditions });
 
   const startExpedition = (overrideMapId?: MapId) => {
-    soundEngine.unlock();
+    soundEngine.unlock(true);
     soundEngine.playUiClick();
     haptics.trigger('tap');
+    setSuspendedRun(null);
     clearExpeditionHudSnapshot();
     setChoice(null);
     setRelicModal(null);
@@ -661,9 +687,10 @@ export function App() {
 
   const startRun = (overrideMapId?: MapId) => {
     activeRunModeRef.current = 'campaign';
-    soundEngine.unlock();
+    soundEngine.unlock(true);
     soundEngine.playUiClick();
     haptics.trigger('tap');
+    setSuspendedRun(null);
     setPrevBestBeforeRun(profile.bestScore);
     updateProfile((p) => ({ ...p, runsStarted: (p.runsStarted ?? 0) + 1 }));
     setChoice(null);
@@ -745,6 +772,7 @@ export function App() {
     setDailyLeaderboardOpen(false);
     setExpeditionSummary(null);
     setExpBlessingModal(null);
+    setSuspendedRun(null);
     setPaused(false);
     setActiveGameMode('arena');
     setScreen('playing');
@@ -1030,6 +1058,32 @@ export function App() {
     gameBus.emit('cmd:set_cosmetic', id);
   };
 
+  const resumeSuspendedRun = () => {
+    if (!suspendedRun) return;
+    soundEngine.unlock(true);
+    soundEngine.playUiClick();
+    haptics.trigger('tap');
+    const { mode, mapId } = suspendedRun;
+    const targetKey = mode === 'expedition' ? 'ExpeditionScene' : 'ArenaScene';
+    const sceneAlive =
+      Boolean(gameRef.current) &&
+      activePhaserModeRef.current === mode &&
+      Boolean(gameRef.current?.scene.isActive(targetKey));
+
+    setSuspendedRun(null);
+    if (sceneAlive) {
+      setActiveGameMode(mode);
+      setPaused(false);
+      setScreen('playing');
+      if (mode === 'expedition') gameBus.emit('exp:cmd_pause', false);
+      else gameBus.emit('cmd:pause', false);
+    } else if (mode === 'expedition') {
+      startExpedition(mapId);
+    } else {
+      startRun(mapId);
+    }
+  };
+
   return (
     <div className="relative w-full app-viewport overflow-hidden bg-[#061511]">
       <div ref={containerRef} className="w-full h-full" />
@@ -1105,18 +1159,30 @@ export function App() {
           }}
           onHeroLoad={scheduleWarmup}
           gamepadActive={gamepadActive}
+          suspendedRun={suspendedRun}
+          onResumeSuspendedRun={resumeSuspendedRun}
         />
       )}
 
       {screen === 'playing' && !engineReady && (
         <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#061511] text-emerald-100">
-          <div className="comic-panel rounded-2xl px-6 py-4 text-center space-y-1.5">
+          <div className="comic-panel rounded-2xl px-6 py-4 text-center space-y-2.5">
             <div className="font-display text-xl text-[#0d261e]">
               {profile.lang === 'pt' ? 'Preparando a cidade...' : 'Preparing the city...'}
             </div>
             <div className="h-2 w-44 mx-auto rounded-full bg-emerald-950/20 overflow-hidden">
               <div className="h-full w-2/3 rounded-full bg-emerald-500 animate-pulse" />
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPaused(false);
+                setScreen('title');
+              }}
+              className="comic-btn-cream rounded-xl px-3 py-1 text-xs font-black cursor-pointer"
+            >
+              {profile.lang === 'pt' ? 'Voltar ao Início' : 'Back to Title'}
+            </button>
           </div>
         </div>
       )}
@@ -1135,6 +1201,7 @@ export function App() {
           compactNotifs={profile.compactNotifs}
           showSkillLabels={profile.runsStarted <= 3}
           medalToast={medalToast}
+          gamepadActive={gamepadActive}
         />
       )}
 
@@ -1142,6 +1209,7 @@ export function App() {
         <ExpeditionHud
           lang={profile.lang}
           hasNewGear={hasUnseenGearLoot}
+          gamepadActive={gamepadActive}
           onPause={handleHudPause}
           onDash={handleExpDash}
           onHeal={handleExpHeal}
@@ -1450,8 +1518,29 @@ export function App() {
                 : startRun()
           }
           onQuitToTitle={() => {
-            if (activeGameMode === 'expedition') gameBus.emit('exp:cmd_pause', true);
-            else gameBus.emit('cmd:pause', true);
+            if (activeGameMode === 'expedition') {
+              gameBus.emit('exp:cmd_pause', true);
+              const expSnap = getExpeditionHudSnapshot();
+              const m = getMap(expSnap?.mapId ?? profileRef.current.selectedMap);
+              const tierIdx = expSnap?.tierIndex ?? 1;
+              setSuspendedRun({
+                mode: 'expedition',
+                mapId: m.id,
+                labelPt: `Mapa ${m.order} • ${m.cityName} • Ato I • Terraço ${tierIdx}/4`,
+                labelEn: `Map ${m.order} • ${m.cityName} • Act I • Terrace ${tierIdx}/4`,
+              });
+            } else {
+              gameBus.emit('cmd:pause', true);
+              const arenaSnap = getHudSnapshot();
+              const m = getMap(arenaSnap?.mapId ?? profileRef.current.selectedMap);
+              const pct = Math.round(arenaSnap?.solarpunkPct ?? 0);
+              setSuspendedRun({
+                mode: 'arena',
+                mapId: m.id,
+                labelPt: `Mapa ${m.order} • ${m.cityName} • Ato II • ${pct}%`,
+                labelEn: `Map ${m.order} • ${m.cityName} • Act II • ${pct}%`,
+              });
+            }
             setHasUnseenGearLoot(false);
             setExpBlessingModal(null);
             setPaused(false);

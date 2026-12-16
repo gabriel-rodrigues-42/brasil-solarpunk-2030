@@ -23,6 +23,10 @@ function subscribe(notify: () => void) {
 
 const getSnapshot = () => latest;
 
+export function getHudSnapshot(): HudSnapshot | null {
+  return latest;
+}
+
 export function useHudSnapshot(): HudSnapshot | null {
   return useSyncExternalStore(subscribe, getSnapshot);
 }

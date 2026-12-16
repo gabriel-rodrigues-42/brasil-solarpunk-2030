@@ -133,12 +133,23 @@ export function createSolarpunkGame(
   document.addEventListener('focusin', onFocusIn);
   document.addEventListener('focusout', onFocusOut);
 
+  const onContextLost = (ev: Event) => {
+    ev.preventDefault();
+  };
+  const onContextRestored = () => {
+    onResize();
+  };
+  game.canvas?.addEventListener('webglcontextlost', onContextLost, false);
+  game.canvas?.addEventListener('webglcontextrestored', onContextRestored, false);
+
   const origDestroy = game.destroy.bind(game);
   game.destroy = (removeCanvas: boolean, noReturn?: boolean) => {
     window.removeEventListener('resize', onResize);
     window.visualViewport?.removeEventListener('resize', onResize);
     document.removeEventListener('focusin', onFocusIn);
     document.removeEventListener('focusout', onFocusOut);
+    game.canvas?.removeEventListener('webglcontextlost', onContextLost, false);
+    game.canvas?.removeEventListener('webglcontextrestored', onContextRestored, false);
     ro?.disconnect();
     origDestroy(removeCanvas, noReturn);
   };

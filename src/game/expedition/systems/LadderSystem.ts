@@ -81,7 +81,7 @@ export class LadderSystem {
       const badgeIcon = this.scene.add.image(0, 0, EXP_TEX.iconLock).setDisplaySize(16, 16);
       const label = this.scene.add
         .text(0, 0, lang === 'pt' ? 'Derrote o terraço' : 'Clear terrace', {
-          fontFamily: 'Fredoka, system-ui, sans-serif',
+          fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
           fontSize: '11px',
           fontStyle: '800',
           color: '#fde68a',

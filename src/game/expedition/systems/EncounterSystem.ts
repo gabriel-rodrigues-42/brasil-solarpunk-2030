@@ -288,7 +288,7 @@ export class EncounterSystem {
 
     const nameText = this.scene.add
       .text(opts.x, barY - 14, opts.lang === 'pt' ? opts.namePt : opts.nameEn, {
-        fontFamily: 'Fredoka, system-ui, sans-serif',
+        fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
         fontSize: opts.isLieutenant ? '13px' : opts.isElite ? '12px' : '11px',
         fontStyle: '800',
         color: opts.isLieutenant || opts.isElite ? '#fde047' : '#f8fafc',

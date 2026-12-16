@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpCircle, Check, ChevronDown, ChevronUp, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowUpCircle, Check, Lock, Shield, Sparkles, Swords, X } from 'lucide-react';
 import {
-  ARENA_PERK_CAPS,
   GEAR_BY_ID,
   GEAR_CATALOG,
   GEAR_SLOTS,
-  GEAR_SLOT_ICON_URL,
   MAX_GEAR_LEVEL,
   RARITY_META,
   computeArenaGearPerks,
@@ -15,15 +13,16 @@ import {
   scaledItemStats,
   type EquippedGearMap,
   type GearItemDef,
-  type GearRarity,
   type GearSlot,
   type OwnedGearItem,
 } from '../data/gear';
+import { RARITY_FRAME_STYLE } from '../data/gearVisuals';
 import { getMap } from '../data/maps';
 import type { Lang } from '../i18n/translations';
 import { assetUrl } from '../services/assetUrl';
 import { soundEngine } from '../services/audio';
 import { ComicModal } from './ComicModal';
+import { GabrielPaperDoll, GearItemArt } from './GabrielPaperDoll';
 
 interface GearShowcaseModalProps {
   lang: Lang;
@@ -36,10 +35,7 @@ interface GearShowcaseModalProps {
   onClose: () => void;
 }
 
-const ICON_GEAR_BAG = assetUrl('/assets/expedition/icons/icon_gear_bag.webp');
 const ICON_SHARD = assetUrl('/assets/expedition/icons/icon_shard.webp');
-const ICON_LOCK = assetUrl('/assets/expedition/icons/icon_lock.webp');
-const ICON_GRAT = assetUrl('/assets/icons/icon_gratitude.webp');
 
 const SLOT_LABELS: Record<GearSlot, { pt: string; en: string }> = {
   visor: { pt: 'Visor', en: 'Visor' },
@@ -48,72 +44,29 @@ const SLOT_LABELS: Record<GearSlot, { pt: string; en: string }> = {
   emblem: { pt: 'Insígnia', en: 'Emblem' },
 };
 
-const LIGHT_RARITY_STYLE: Record<
-  GearRarity,
-  {
-    cardBg: string;
-    iconBg: string;
-    badgeBg: string;
-    badgeText: string;
-    text: string;
-    ring: string;
-  }
-> = {
-  common: {
-    cardBg: 'bg-emerald-50',
-    iconBg: 'bg-emerald-200',
-    badgeBg: 'bg-emerald-600',
-    badgeText: 'text-white',
-    text: 'text-emerald-900',
-    ring: 'ring-emerald-500',
-  },
-  rare: {
-    cardBg: 'bg-sky-50',
-    iconBg: 'bg-sky-200',
-    badgeBg: 'bg-sky-600',
-    badgeText: 'text-white',
-    text: 'text-sky-900',
-    ring: 'ring-sky-500',
-  },
-  epic: {
-    cardBg: 'bg-purple-50',
-    iconBg: 'bg-purple-200',
-    badgeBg: 'bg-purple-600',
-    badgeText: 'text-white',
-    text: 'text-purple-900',
-    ring: 'ring-purple-500',
-  },
-  solar: {
-    cardBg: 'bg-amber-50',
-    iconBg: 'bg-amber-200',
-    badgeBg: 'bg-amber-400',
-    badgeText: 'text-[#0d261e]',
-    text: 'text-amber-900',
-    ring: 'ring-amber-500',
-  },
-};
-
-const MQ_SHORT_LANDSCAPE = '(orientation: landscape) and (max-height: 500px)';
-
-function useIsShortLandscape(): boolean {
-  const [matches, setMatches] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia(MQ_SHORT_LANDSCAPE).matches
-      : false,
-  );
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia(MQ_SHORT_LANDSCAPE);
-    const update = () => setMatches(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
-  return matches;
+function getPrimaryStatChip(def: GearItemDef, level: number, lang: Lang): string {
+  const s = scaledItemStats(def, level);
+  if (s.atk) return `+${s.atk} ATK`;
+  if (s.maxHp) return `+${s.maxHp} HP`;
+  if (s.critPct) return `+${s.critPct}% CRIT`;
+  if (s.hastePct) return `+${s.hastePct}% ${lang === 'pt' ? 'REC' : 'CDR'}`;
+  if (s.armor) return `+${s.armor} DEF`;
+  if (s.speedPct) return `+${s.speedPct}% ${lang === 'pt' ? 'VEL' : 'SPD'}`;
+  if (s.gatherPct) return `+${s.gatherPct}% ${lang === 'pt' ? 'FRAG' : 'SHD'}`;
+  return 'RPG';
 }
 
-function computeItemPower(def: GearItemDef, level: number): number {
-  return computeGearItemPower(def, level);
+function getAllStatChips(def: GearItemDef, level: number, lang: Lang): { label: string; tone: string }[] {
+  const s = scaledItemStats(def, level);
+  const out: { label: string; tone: string }[] = [];
+  if (s.atk) out.push({ label: `+${s.atk} ATK`, tone: 'bg-amber-500/20 text-amber-200 border-amber-400/50' });
+  if (s.maxHp) out.push({ label: `+${s.maxHp} HP`, tone: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50' });
+  if (s.armor) out.push({ label: `+${s.armor} DEF`, tone: 'bg-slate-400/20 text-slate-200 border-slate-400/50' });
+  if (s.critPct) out.push({ label: `+${s.critPct}% CRIT`, tone: 'bg-rose-500/20 text-rose-200 border-rose-400/50' });
+  if (s.hastePct) out.push({ label: `+${s.hastePct}% ${lang === 'pt' ? 'REC' : 'CDR'}`, tone: 'bg-sky-500/20 text-sky-200 border-sky-400/50' });
+  if (s.speedPct) out.push({ label: `+${s.speedPct}% ${lang === 'pt' ? 'VEL' : 'SPD'}`, tone: 'bg-teal-500/20 text-teal-200 border-teal-400/50' });
+  if (s.gatherPct) out.push({ label: `+${s.gatherPct}% ${lang === 'pt' ? 'COLETA' : 'YIELD'}`, tone: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/50' });
+  return out;
 }
 
 export function GearShowcaseModal({
@@ -126,14 +79,17 @@ export function GearShowcaseModal({
   onUpgrade,
   onClose,
 }: GearShowcaseModalProps) {
-  const isShortLandscape = useIsShortLandscape();
-  const ownedById = useMemo(() => new Map(ownedGear.map((o) => [o.id, o])), [ownedGear]);
+  const [slotFilter, setSlotFilter] = useState<GearSlot | 'all'>('all');
+  const [flashSlot, setFlashSlot] = useState<GearSlot | null>(null);
   const [selectedId, setSelectedId] = useState<string>(
     equippedGear.tool ?? ownedGear[0]?.id ?? 'tool_manopla_base',
   );
-  const [slotFilter, setSlotFilter] = useState<GearSlot | 'all'>('all');
-  const [statsOpen, setStatsOpen] = useState(false);
-  const [flashSlot, setFlashSlot] = useState<GearSlot | null>(null);
+
+  const ownedById = useMemo(() => {
+    const map = new Map<string, OwnedGearItem>();
+    for (const o of ownedGear) map.set(o.id, o);
+    return map;
+  }, [ownedGear]);
 
   const stats = useMemo(
     () => computeExpeditionStats(equippedGear, ownedGear, heroLevel),
@@ -144,408 +100,95 @@ export function GearShowcaseModal({
     [equippedGear, ownedGear],
   );
 
-  const equippedPowerBySlot = useMemo(() => {
-    const map: Record<GearSlot, number> = { visor: 0, mantle: 0, tool: 0, emblem: 0 };
+  const selectedDef: GearItemDef = GEAR_BY_ID[selectedId] ?? GEAR_CATALOG[0];
+  const selectedOwned = ownedById.get(selectedDef.id) ?? null;
+  const selectedLevel = selectedOwned?.level ?? 1;
+  const isSelectedEquipped = equippedGear[selectedDef.slot] === selectedDef.id;
+  const upgradeCost = selectedOwned ? getGearUpgradeCost(selectedDef, selectedOwned.level) : null;
+  const canUpgrade =
+    selectedOwned !== null &&
+    upgradeCost !== null &&
+    selectedOwned.level < MAX_GEAR_LEVEL &&
+    solarShards >= upgradeCost;
+
+  // Count matching biome set pieces currently equipped
+  const activeSetInfo = useMemo(() => {
+    const counts = new Map<string, number>();
     for (const slot of GEAR_SLOTS) {
       const id = equippedGear[slot];
-      if (!id) continue;
-      const def = GEAR_BY_ID[id];
-      const item = ownedById.get(id);
-      if (def) {
-        map[slot] = computeItemPower(def, item?.level ?? 1);
+      const def = id ? GEAR_BY_ID[id] : null;
+      if (!def || def.mapOrigin === 'starter') continue;
+      counts.set(def.mapOrigin, (counts.get(def.mapOrigin) ?? 0) + 1);
+    }
+    let bestMap: string | null = null;
+    let bestCount = 0;
+    for (const [m, c] of counts.entries()) {
+      if (c > bestCount) {
+        bestMap = m;
+        bestCount = c;
       }
     }
-    return map;
-  }, [equippedGear, ownedById]);
+    return bestMap && bestCount >= 2 ? { map: getMap(bestMap), count: bestCount } : null;
+  }, [equippedGear]);
 
-  const visorDef = equippedGear.visor ? GEAR_BY_ID[equippedGear.visor] : null;
-  const mantleDef = equippedGear.mantle ? GEAR_BY_ID[equippedGear.mantle] : null;
-  const toolDef = equippedGear.tool ? GEAR_BY_ID[equippedGear.tool] : null;
-  const emblemDef = equippedGear.emblem ? GEAR_BY_ID[equippedGear.emblem] : null;
-
-  const selectedDef = GEAR_BY_ID[selectedId] ?? GEAR_BY_ID.tool_manopla_base;
-  const selectedOwned = ownedById.get(selectedDef.id) ?? null;
-  const selectedEquipped = equippedGear[selectedDef.slot] === selectedDef.id;
-  const selectedRarityStyle = LIGHT_RARITY_STYLE[selectedDef.rarity];
-  const upgradeCost = selectedOwned ? getGearUpgradeCost(selectedDef, selectedOwned.level) : 0;
-  const canUpgrade = Boolean(selectedOwned && selectedOwned.level < MAX_GEAR_LEVEL && solarShards >= upgradeCost);
-  const selectedScaled = selectedOwned
-    ? scaledItemStats(selectedDef, selectedOwned.level)
-    : scaledItemStats(selectedDef, 1);
-
-  const filteredCatalog = useMemo(() => {
-    const list = slotFilter === 'all' ? GEAR_CATALOG : GEAR_CATALOG.filter((g) => g.slot === slotFilter);
-    return [...list].sort((a, b) => {
-      const ao = ownedById.has(a.id) ? 0 : 1;
-      const bo = ownedById.has(b.id) ? 0 : 1;
-      if (ao !== bo) return ao - bo;
-      return RARITY_META[b.rarity].powerMult - RARITY_META[a.rarity].powerMult;
+  const filteredItems = useMemo(() => {
+    const base =
+      slotFilter === 'all' ? GEAR_CATALOG : GEAR_CATALOG.filter((g) => g.slot === slotFilter);
+    return [...base].sort((a, b) => {
+      const aEq = equippedGear[a.slot] === a.id ? 1 : 0;
+      const bEq = equippedGear[b.slot] === b.id ? 1 : 0;
+      if (aEq !== bEq) return bEq - aEq;
+      const aOwn = ownedById.has(a.id) ? 1 : 0;
+      const bOwn = ownedById.has(b.id) ? 1 : 0;
+      if (aOwn !== bOwn) return bOwn - aOwn;
+      const rDiff = RARITY_META[b.rarity].powerMult - RARITY_META[a.rarity].powerMult;
+      if (rDiff !== 0) return rDiff;
+      return a.id.localeCompare(b.id);
     });
-  }, [slotFilter, ownedById]);
+  }, [slotFilter, equippedGear, ownedById]);
 
-  const triggerEquip = (slot: GearSlot, id: string) => {
-    onEquip(slot, id);
+  const triggerEquip = (def: GearItemDef) => {
+    if (!ownedById.has(def.id)) return;
     soundEngine.playGratitudeBurst();
-    setFlashSlot(slot);
-    window.setTimeout(() => setFlashSlot((cur) => (cur === slot ? null : cur)), 520);
+    onEquip(def.slot, def.id);
+    setFlashSlot(def.slot);
+    window.setTimeout(() => setFlashSlot((cur) => (cur === def.slot ? null : cur)), 540);
   };
 
-  const highestRarityColor = RARITY_META[stats.highestRarity].color;
+  const triggerUpgrade = () => {
+    if (!canUpgrade || !selectedOwned) return;
+    soundEngine.playLawPassed();
+    onUpgrade(selectedDef.id);
+    setFlashSlot(selectedDef.slot);
+    window.setTimeout(() => setFlashSlot((cur) => (cur === selectedDef.slot ? null : cur)), 540);
+  };
 
-  const slotTabsBar = (
-    <div
-      role="tablist"
-      aria-label={lang === 'pt' ? 'Filtrar equipamentos por espaço' : 'Filter gear by slot'}
-      className={`${
-        isShortLandscape
-          ? 'shrink-0 bg-[#f7ebd0] border-b-2 border-[#0d261e]/15 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar'
-          : 'sticky top-0 z-20 bg-[#f7ebd0] border-b-2 border-[#0d261e]/15 px-4 py-2 flex items-center md:flex-wrap gap-1.5 sm:gap-2 overflow-x-auto md:overflow-visible no-scrollbar'
-      }`}
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={slotFilter === 'all'}
-        onClick={() => setSlotFilter('all')}
-        className={`shrink-0 ${
-          isShortLandscape ? 'min-h-[38px] px-2.5 text-xs' : 'min-h-[44px] px-3.5 text-xs sm:text-sm'
-        } rounded-xl font-black whitespace-nowrap cursor-pointer transition ${
-          slotFilter === 'all' ? 'comic-btn-gold' : 'comic-btn-cream'
-        }`}
-      >
-        {lang === 'pt' ? 'Todos' : 'All'} ({ownedGear.length}/{GEAR_CATALOG.length})
-      </button>
-      {GEAR_SLOTS.map((s) => (
-        <button
-          key={s}
-          type="button"
-          role="tab"
-          aria-selected={slotFilter === s}
-          onClick={() => setSlotFilter(s)}
-          className={`shrink-0 ${
-            isShortLandscape ? 'min-h-[38px] px-2.5 text-xs' : 'min-h-[44px] px-3.5 text-xs sm:text-sm'
-          } rounded-xl font-black whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 transition ${
-            slotFilter === s ? 'comic-btn-gold' : 'comic-btn-cream'
-          }`}
-        >
-          <img src={GEAR_SLOT_ICON_URL[s]} alt="" className={`${isShortLandscape ? 'w-4 h-4' : 'w-5 h-5'} object-contain shrink-0`} />
-          <span>{SLOT_LABELS[s][lang]}</span>
-        </button>
-      ))}
-    </div>
-  );
-
-  const inventoryGrid = (
-    <div className={isShortLandscape ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-3 sm:grid-cols-4 gap-2.5'}>
-      {filteredCatalog.map((item) => {
-        const owned = ownedById.get(item.id);
-        const isEq = equippedGear[item.slot] === item.id;
-        const isSel = selectedDef.id === item.id;
-        const rStyle = LIGHT_RARITY_STYLE[item.rarity];
-        const itemLevel = owned ? owned.level : 1;
-        const delta = computeItemPower(item, itemLevel) - equippedPowerBySlot[item.slot];
-
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setSelectedId(item.id)}
-            className={`relative ${
-              isShortLandscape ? 'min-h-[90px] px-1.5 pt-4 pb-1.5' : 'min-h-[108px] px-2 pt-5 pb-2'
-            } rounded-2xl flex flex-col items-center justify-center border-2 border-[#0d261e] shadow-[0_3px_0_#0d261e] transition cursor-pointer active:scale-[0.97] ${
-              owned ? rStyle.cardBg : 'bg-[#e9dfca]'
-            } ${isSel ? 'ring-[3px] ring-[#f59e0b] ring-offset-1 ring-offset-[#fbf4e2] scale-[1.02]' : ''}`}
-          >
-            {/* Top Badge: EQUIPPED or Power Delta */}
-            {isEq ? (
-              <span className="absolute top-1.5 inset-x-1.5 mx-auto w-fit inline-flex items-center gap-0.5 rounded-md bg-emerald-600 text-white border border-[#0d261e] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider leading-none shadow-[0_1px_0_#0d261e]">
-                <Check className="w-2.5 h-2.5 stroke-[3]" />
-                <span>{lang === 'pt' ? 'EQUIPADO' : 'EQUIPPED'}</span>
-              </span>
-            ) : delta > 0 ? (
-              <span className="absolute top-1.5 right-1.5 inline-flex items-center rounded-md bg-emerald-600 text-white border border-[#0d261e] px-1.5 py-0.5 text-[9px] font-black leading-none tabular-nums">
-                +{delta} ▲
-              </span>
-            ) : delta < 0 ? (
-              <span className="absolute top-1.5 right-1.5 inline-flex items-center rounded-md bg-rose-100 text-rose-800 border border-rose-400 px-1.5 py-0.5 text-[9px] font-black leading-none tabular-nums">
-                {delta} ▼
-              </span>
-            ) : null}
-
-            <span
-              className={`${
-                isShortLandscape ? 'w-9 h-9 p-1' : 'w-11 h-11 p-1.5'
-              } rounded-xl border-[1.5px] border-[#0d261e] flex items-center justify-center ${
-                owned ? rStyle.iconBg : 'bg-[#d8ccb0] grayscale opacity-70'
-              }`}
-            >
-              <img
-                src={GEAR_SLOT_ICON_URL[item.slot]}
-                alt={item.name[lang]}
-                className="w-full h-full object-contain"
-              />
-            </span>
-
-            <span className="text-[11px] font-extrabold text-[#0d261e] mt-1 leading-tight text-center line-clamp-2">
-              {item.name[lang]}
-            </span>
-
-            {owned ? (
-              <span className={`text-[10px] font-black mt-0.5 ${rStyle.text}`}>
-                Lv.{owned.level}
-              </span>
-            ) : (
-              <span className="text-[10px] font-bold text-[#1e3d31] mt-0.5">
-                {lang === 'pt' ? 'Bloqueado' : 'Locked'}
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
-
-  const selectedItemDockContent = (
-    <>
-      <div className={`flex items-start gap-2.5 ${isShortLandscape ? 'mb-2' : 'gap-3 mb-2.5'}`}>
-        <div
-          className={`${
-            isShortLandscape ? 'w-10 h-10 p-1' : 'w-12 h-12 p-1.5'
-          } rounded-xl flex items-center justify-center border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] shrink-0 ${selectedRarityStyle.iconBg}`}
-        >
-          <img src={GEAR_SLOT_ICON_URL[selectedDef.slot]} alt="" className="w-full h-full object-contain" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className={`font-display ${isShortLandscape ? 'text-sm' : 'text-base sm:text-lg'} text-[#0d261e] leading-tight`}>
-              {selectedDef.name[lang]}
-            </span>
-            <span
-              className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded-md border border-[#0d261e] leading-none ${selectedRarityStyle.badgeBg} ${selectedRarityStyle.badgeText}`}
-            >
-              {RARITY_META[selectedDef.rarity].label[lang]}
-            </span>
-            {selectedOwned && (
-              <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-[#0d261e] text-[#fde047] leading-none">
-                Lv.{selectedOwned.level}
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-1 mt-1 text-[10px] sm:text-[11px] font-black">
-            {selectedScaled.atk > 0 && (
-              <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-[#0d261e]/25">
-                +{selectedScaled.atk} ATK
-              </span>
-            )}
-            {selectedScaled.maxHp > 0 && (
-              <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 border border-[#0d261e]/25">
-                +{selectedScaled.maxHp} HP
-              </span>
-            )}
-            {selectedScaled.armor > 0 && (
-              <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-sky-100 text-sky-900 border border-[#0d261e]/25">
-                +{selectedScaled.armor} ARM
-              </span>
-            )}
-            {selectedScaled.critPct > 0 && (
-              <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 border border-[#0d261e]/25">
-                +{selectedScaled.critPct}% CRIT
-              </span>
-            )}
-            {selectedScaled.hastePct > 0 && (
-              <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 border border-[#0d261e]/25">
-                +{selectedScaled.hastePct}% HASTE
-              </span>
-            )}
-            {selectedScaled.speedPct > 0 && (
-              <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-cyan-100 text-cyan-900 border border-[#0d261e]/25">
-                +{selectedScaled.speedPct}% SPD
-              </span>
-            )}
-            {selectedScaled.gatherPct > 0 && (
-              <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-lime-100 text-lime-900 border border-[#0d261e]/25">
-                +{selectedScaled.gatherPct}% GATHER
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {selectedOwned ? (
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            disabled={selectedEquipped}
-            onClick={() => triggerEquip(selectedDef.slot, selectedDef.id)}
-            className={`${
-              isShortLandscape ? 'min-h-[42px] px-2.5 text-sm' : 'min-h-[48px] px-4 text-base'
-            } rounded-2xl font-display inline-flex items-center justify-center gap-1.5 ${
-              selectedEquipped ? 'comic-btn-disabled text-emerald-900' : 'comic-btn-gold cursor-pointer'
-            }`}
-          >
-            {selectedEquipped ? (
-              <Check className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 stroke-[2.75]" />
-            ) : (
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-            )}
-            <span>
-              {selectedEquipped
-                ? lang === 'pt'
-                  ? 'Equipado'
-                  : 'Equipped'
-                : lang === 'pt'
-                  ? 'Equipar'
-                  : 'Equip'}
-            </span>
-          </button>
-
-          {selectedOwned.level < MAX_GEAR_LEVEL ? (
-            <button
-              type="button"
-              disabled={!canUpgrade}
-              onClick={() => {
-                onUpgrade(selectedDef.id);
-                soundEngine.playLawPassed();
-              }}
-              className={`${
-                isShortLandscape ? 'min-h-[42px] px-2 text-sm' : 'min-h-[48px] px-3 text-base'
-              } rounded-2xl font-display inline-flex items-center justify-center gap-1.5 ${
-                canUpgrade ? 'comic-btn-emerald cursor-pointer' : 'comic-btn-disabled'
-              }`}
-            >
-              <ArrowUpCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-              <span>{lang === 'pt' ? 'Melhorar' : 'Upgrade'}</span>
-              <span className="inline-flex items-center gap-1 rounded-lg bg-[#0d261e] text-[#38bdf8] px-1.5 py-0.5 text-xs font-black tabular-nums">
-                <img src={ICON_SHARD} alt="" className="w-3.5 h-3.5 object-contain" />
-                {upgradeCost}
-              </span>
-            </button>
-          ) : (
-            <div
-              className={`${
-                isShortLandscape ? 'min-h-[42px]' : 'min-h-[48px]'
-              } rounded-2xl bg-amber-200 border-2 border-[#0d261e] shadow-[0_3px_0_#0d261e] flex items-center justify-center font-display text-sm text-[#0d261e]`}
-            >
-              MAX Lv.{MAX_GEAR_LEVEL}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div
-          className={`${
-            isShortLandscape ? 'min-h-[42px] px-2.5 py-1.5' : 'min-h-[48px] px-3.5 py-2'
-          } rounded-2xl bg-[#f4ebd4] border-2 border-[#0d261e]/40 text-xs font-extrabold text-[#1e3d31] flex items-center gap-2`}
-        >
-          <img src={ICON_LOCK} alt="" className="w-5 h-5 object-contain shrink-0" />
-          <span>
-            {(() => {
-              const originName =
-                selectedDef.mapOrigin === 'starter'
-                  ? lang === 'pt'
-                    ? 'Equipamento Inicial'
-                    : 'Starter Gear'
-                  : getMap(selectedDef.mapOrigin).cityName;
-              return lang === 'pt'
-                ? `Encontre este item em pilares de loot nas Expedições de ${originName}.`
-                : `Find this item from loot pillars in ${originName} Expeditions.`;
-            })()}
-          </span>
-        </div>
-      )}
-    </>
-  );
-
-  const statsDetailPanels = statsOpen && (
-    <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-      <div className="rounded-xl bg-[#fffdf7] border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] p-2">
-        <div className="flex items-center gap-1 font-black text-emerald-800 uppercase text-[10px] tracking-wider mb-1">
-          <Swords className="w-3.5 h-3.5 shrink-0" />
-          <span>{lang === 'pt' ? 'Ato I • Expedição' : 'Act I • Expedition'}</span>
-        </div>
-        <div className="space-y-0.5 text-[#1e3d31]">
-          <div className="flex justify-between">
-            <span>ATK</span>
-            <strong className="text-[#0d261e]">{stats.atk}</strong>
-          </div>
-          <div className="flex justify-between">
-            <span>HP / ARM</span>
-            <strong className="text-[#0d261e]">
-              {stats.maxHp} / {stats.armor}
-            </strong>
-          </div>
-          <div className="flex justify-between">
-            <span>CRIT / HASTE</span>
-            <strong className="text-[#0d261e]">
-              {stats.critPct}% / {stats.hastePct}%
-            </strong>
-          </div>
-          <div className="flex justify-between">
-            <span>SPD / GATHER</span>
-            <strong className="text-[#0d261e]">
-              +{stats.speedPct}% / +{stats.gatherPct}%
-            </strong>
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-xl bg-[#fffbeb] border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] p-2">
-        <div className="flex items-center gap-1 font-black text-amber-800 uppercase text-[10px] tracking-wider mb-1">
-          <Shield className="w-3.5 h-3.5 shrink-0" />
-          <span>{lang === 'pt' ? 'Ato II • Bônus Arena' : 'Act II • Arena Perks'}</span>
-        </div>
-        <div className="space-y-0.5 text-[#422006]">
-          <div className="flex justify-between">
-            <span>Max HP</span>
-            <strong>
-              +{arenaPerks.bonusMaxHp}/{ARENA_PERK_CAPS.bonusMaxHp}
-            </strong>
-          </div>
-          <div className="flex justify-between">
-            <span>{lang === 'pt' ? 'Dano' : 'Damage'}</span>
-            <strong>
-              +{arenaPerks.damageBonusPct}%/{ARENA_PERK_CAPS.damageBonusPct}%
-            </strong>
-          </div>
-          <div className="flex justify-between">
-            <span>Dash CD</span>
-            <strong>
-              -{arenaPerks.dashCdReductionPct}%/{ARENA_PERK_CAPS.dashCdReductionPct}%
-            </strong>
-          </div>
-          <div className="flex justify-between items-center">
-            <span className="inline-flex items-center gap-1">
-              <img src={ICON_GRAT} alt="" className="w-3.5 h-3.5 object-contain" />
-              <span>/ Magnet</span>
-            </span>
-            <strong>
-              +{arenaPerks.startGratitude} / +{arenaPerks.magnetBonusPct}%
-            </strong>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  const selFrame = RARITY_FRAME_STYLE[selectedDef.rarity];
+  const selRarityMeta = RARITY_META[selectedDef.rarity];
 
   return (
     <ComicModal
-      overlayClassName="p-3.5 z-50"
-      panelClassName="max-w-xl md:max-w-5xl flex flex-col"
+      overlayClassName="p-2 sm:p-3.5 z-50"
+      panelClassName="max-w-2xl md:max-w-[1040px] flex flex-col !bg-[#071813] !bg-none !text-emerald-50 !border-[#1e5241]"
       onClose={onClose}
-      ariaLabel={lang === 'pt' ? 'Equipamentos do Herói' : 'Hero Gear'}
+      ariaLabel={lang === 'pt' ? 'Arsenal do Herói' : 'Hero Armory'}
     >
-      {/* TOP HEADER (sticky, bold gold ribbon, solar shards pill, 44x44 close button) */}
-      <div className="shrink-0 border-b-[2.5px] border-[#0d261e]/15 bg-[#fffdf7]/90 px-4 py-2.5 short-landscape:px-3 short-landscape:py-1.5 flex items-center justify-between gap-2">
+      {/* TOP HEADER: Dark-Emerald Armory Ribbon + Shards + Close */}
+      <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 bg-[#0b231c] border-b border-emerald-500/25">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="comic-ribbon-gold rounded-xl px-3 py-1 short-landscape:py-0.5 text-base sm:text-lg short-landscape:text-sm font-display leading-none shrink-0">
-            <img src={ICON_GEAR_BAG} alt="" className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 object-contain shrink-0" />
-            <span>{lang === 'pt' ? 'Equipamentos' : 'Hero Gear'}</span>
+          <div className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#facc15] to-[#eab308] text-[#061511] px-3 py-1 font-display text-base sm:text-lg leading-none shadow-[0_2px_0_#061511]">
+            <Swords className="w-4 h-4 shrink-0" />
+            <span>{lang === 'pt' ? 'ARSENAL DO HERÓI' : 'HERO ARMORY'}</span>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#0d261e] text-[#38bdf8] border-2 border-[#0d261e] shadow-[0_2px_0_rgba(13,38,30,0.35)] px-2.5 py-1 short-landscape:py-0.5 text-xs sm:text-sm font-black tabular-nums shrink-0">
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#061511] border border-sky-400/45 text-sky-200 px-2.5 py-1 text-xs sm:text-sm font-bold tabular-nums">
             <img src={ICON_SHARD} alt="" className="w-4 h-4 object-contain shrink-0" />
             <span>{solarShards}</span>
+          </span>
+
+          <span className="hidden sm:inline-flex items-center gap-1 rounded-xl bg-emerald-950/90 border border-emerald-400/35 text-emerald-200 px-2.5 py-1 text-xs font-bold tabular-nums">
+            <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
+            <span>PWR {stats.powerScore}</span>
           </span>
         </div>
 
@@ -553,307 +196,349 @@ export function GearShowcaseModal({
           type="button"
           onClick={onClose}
           aria-label={lang === 'pt' ? 'Fechar' : 'Close'}
-          className="w-11 h-11 min-w-[44px] min-h-[44px] short-landscape:w-10 short-landscape:h-10 short-landscape:min-w-[40px] short-landscape:min-h-[40px] comic-btn-cream rounded-xl flex items-center justify-center cursor-pointer shrink-0"
+          className="w-10 h-10 rounded-xl bg-[#113328] hover:bg-[#194738] border border-emerald-400/40 text-emerald-100 flex items-center justify-center cursor-pointer transition"
         >
-          <X className="w-5 h-5 text-[#0d261e] stroke-[2.75]" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
-      {isShortLandscape ? (
-        /* SHORT LANDSCAPE 2-COLUMN SPLIT: Left = Tabs + 3-col Grid, Right = Compact Hero + Selected Item + CTA Dock */
-        <div className="flex-1 min-h-0 grid grid-cols-[1.25fr_1fr] overflow-hidden short-landscape:grid short-landscape:grid-cols-[1.25fr_1fr] short-landscape:overflow-hidden">
-          {/* Left Pane: Sticky slot tabs + scrollable 3-col inventory grid */}
-          <div className="flex flex-col min-h-0 border-r-2 border-[#0d261e]/15">
-            {slotTabsBar}
-            <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2">{inventoryGrid}</div>
+      {/* BODY: 2-Column RPG Armory on Desktop/Handheld, Stacked on Portrait Phones */}
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden bg-[#071813]">
+        {/* LEFT COLUMN: Live Layered Gabriel Paper-Doll + 4 Equipped Slots + Compact RPG Stats */}
+        <div className="md:w-[340px] lg:w-[368px] shrink-0 flex flex-col gap-2.5 p-3 sm:p-3.5 bg-gradient-to-b from-[#0b241d] to-[#061511] border-b md:border-b-0 md:border-r border-emerald-500/20 overflow-y-auto">
+          {/* Paper-Doll Pedestal Stage */}
+          <div className="relative rounded-2xl border border-emerald-400/25 bg-[radial-gradient(circle_at_50%_42%,rgba(16,185,129,0.22),rgba(4,16,12,0.92))] p-2.5 flex items-center justify-center">
+            <span className="absolute top-2.5 left-2.5 rounded-lg bg-[#061511]/90 border border-[#facc15]/55 px-2 py-0.5 font-display text-xs text-[#fde047] tabular-nums">
+              Lv.{heroLevel}
+            </span>
+            <span className="absolute top-2.5 right-2.5 rounded-lg bg-[#061511]/90 border border-emerald-400/45 px-2 py-0.5 font-display text-xs text-emerald-200 tabular-nums">
+              PWR {stats.powerScore}
+            </span>
+
+            <GabrielPaperDoll
+              equippedGear={equippedGear}
+              flashSlot={flashSlot}
+              highestRarity={stats.highestRarity}
+              className="h-[155px] sm:h-[190px] md:h-[245px]"
+            />
+
+            {activeSetInfo && (
+              <div className="absolute bottom-2 inset-x-2 flex justify-center">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#061511]/92 border border-[#facc15]/60 px-2.5 py-0.5 text-[11px] font-bold text-[#fde047]">
+                  <Sparkles className="w-3 h-3" />
+                  <span>
+                    {activeSetInfo.map.cityName} ({activeSetInfo.count}/4)
+                  </span>
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Right Pane: Compact Hero Summary + Selected Item Stats + Equip/Upgrade CTA Dock */}
-          <div className="flex flex-col min-h-0 overflow-y-auto bg-[#fffaf0]/95 px-3 py-2 space-y-2">
-            {/* Compact Hero Summary + 4 Mini Equipped Slots */}
-            <div className="rounded-2xl border-2 border-[#0d261e]/20 bg-[#fbf4e2]/85 p-2 space-y-1.5">
-              <div className="flex items-center gap-2">
-                <div
-                  className="relative w-11 h-11 shrink-0 rounded-xl border-2 border-[#0d261e] overflow-hidden flex items-center justify-center p-0.5 select-none"
-                  style={{
-                    background: `radial-gradient(circle at 50% 42%, ${highestRarityColor}30 0%, #ecfdf5 55%, #fef3c7 100%)`,
-                  }}
-                >
-                  <img
-                    src={assetUrl('/assets/expedition/hero_showcase_base.webp')}
-                    alt="Gabriel Solarpunk Showcase"
-                    className={`h-full w-auto object-contain transition-transform duration-300 ${
-                      flashSlot ? 'scale-110' : 'scale-100'
-                    }`}
-                  />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="rounded-md bg-[#0d261e] text-[#fde047] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums">
-                      Lv.{heroLevel}
-                    </span>
-                    <span className="rounded-md bg-[#fffdf7] border border-[#0d261e] text-[#0d261e] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums">
-                      PWR {stats.powerScore}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 mt-1 text-[10px] font-black text-[#1e3d31] tabular-nums">
-                    <span className="text-amber-800">ATK {stats.atk}</span>
-                    <span className="text-emerald-800">HP {stats.maxHp}</span>
-                    <span className="text-rose-700">CRIT {stats.critPct}%</span>
-                  </div>
-                </div>
+          {/* 4 Equipped RPG Armor Slots (2x2 clean grid, zero overlap) */}
+          <div className="grid grid-cols-2 gap-2">
+            {GEAR_SLOTS.map((slot) => {
+              const eqId = equippedGear[slot];
+              const def = eqId ? GEAR_BY_ID[eqId] : null;
+              const owned = eqId ? ownedById.get(eqId) : null;
+              const frame = def ? RARITY_FRAME_STYLE[def.rarity] : null;
+              const isSelected = def?.id === selectedDef.id;
+              return (
                 <button
+                  key={slot}
                   type="button"
-                  aria-expanded={statsOpen}
-                  onClick={() => setStatsOpen((o) => !o)}
-                  className="shrink-0 min-h-[34px] rounded-xl bg-[#fffdf7] border-2 border-[#0d261e] px-2 py-1 text-[10px] font-black text-emerald-900 inline-flex items-center gap-0.5 cursor-pointer"
+                  onClick={() => {
+                    setSlotFilter(slot);
+                    if (def) setSelectedId(def.id);
+                  }}
+                  style={
+                    frame
+                      ? {
+                          borderColor: isSelected ? '#facc15' : frame.border,
+                          background: `linear-gradient(145deg, ${frame.bgFrom}, ${frame.bgTo})`,
+                        }
+                      : undefined
+                  }
+                  className={`relative rounded-xl border-2 p-2 text-left flex items-center gap-2 cursor-pointer transition ${
+                    !frame ? 'border-emerald-500/20 bg-[#0b211a]/70' : ''
+                  } ${isSelected ? 'ring-2 ring-[#facc15]/80' : 'hover:brightness-110'}`}
                 >
-                  <span>{lang === 'pt' ? 'Status' : 'Stats'}</span>
-                  {statsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-
-              {statsDetailPanels}
-
-              {/* 4 Mini Equipped Slot Chips */}
-              <div className="grid grid-cols-4 gap-1">
-                {GEAR_SLOTS.map((slot) => {
-                  const eqId = equippedGear[slot];
-                  const def = eqId ? GEAR_BY_ID[eqId] : null;
-                  const owned = eqId ? ownedById.get(eqId) : null;
-                  const rStyle = def ? LIGHT_RARITY_STYLE[def.rarity] : null;
-                  const isSel = def?.id === selectedDef.id;
-                  return (
-                    <button
-                      key={slot}
-                      type="button"
-                      title={def ? `${SLOT_LABELS[slot][lang]}: ${def.name[lang]}` : SLOT_LABELS[slot][lang]}
-                      onClick={() => {
-                        setSlotFilter(slot);
-                        if (def) setSelectedId(def.id);
-                      }}
-                      className={`relative rounded-xl px-1 py-1 flex flex-col items-center justify-center border-2 border-[#0d261e] cursor-pointer ${
-                        rStyle ? rStyle.cardBg : 'bg-[#f4ebd4]'
-                      } ${isSel ? 'ring-2 ring-[#f59e0b]' : ''}`}
-                    >
-                      <span
-                        className={`w-6 h-6 rounded-lg border border-[#0d261e] flex items-center justify-center p-0.5 ${
-                          rStyle ? rStyle.iconBg : 'bg-[#e5dac0]'
-                        }`}
-                      >
-                        <img
-                          src={GEAR_SLOT_ICON_URL[slot]}
-                          alt={SLOT_LABELS[slot][lang]}
-                          className={`w-full h-full object-contain ${def ? '' : 'opacity-45 grayscale'}`}
-                        />
-                      </span>
-                      <span className="text-[9px] font-black text-[#0d261e] truncate max-w-full mt-0.5 leading-none">
-                        {owned ? `Lv.${owned.level}` : SLOT_LABELS[slot][lang]}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Selected Item + Equip / Upgrade CTA Dock */}
-            <div className="flex-1 flex flex-col justify-end">{selectedItemDockContent}</div>
-          </div>
-        </div>
-      ) : (
-        <div className="flex-1 min-h-0 flex flex-col md:grid md:grid-cols-[360px_1fr] overflow-hidden">
-          {/* LEFT PANE (Desktop) / TOP SECTION (Mobile): Hero Paper-Doll + 2x2 Equipped Slots + Stats */}
-          <div className="shrink-0 md:shrink md:min-h-0 md:overflow-y-auto px-4 pt-3 pb-2.5 space-y-2.5 border-b-2 md:border-b-0 md:border-r-2 border-[#0d261e]/15 bg-[#fbf4e2]/75">
-            <div className="flex md:flex-col items-stretch gap-2.5 sm:gap-3">
-              {/* Framed Standing Gabriel Paper-Doll Showcase */}
-              <div
-                className="relative w-24 sm:w-36 md:w-full shrink-0 rounded-2xl border-2 border-[#0d261e] shadow-[0_3px_0_#0d261e] overflow-hidden flex flex-col items-center justify-between pt-2 pb-2 px-2 select-none"
-                style={{
-                  background: `radial-gradient(circle at 50% 42%, ${highestRarityColor}30 0%, #ecfdf5 55%, #fef3c7 100%)`,
-                }}
-              >
-                {/* Top Lv.X + PWR Badges */}
-                <div className="relative z-20 w-full flex items-center justify-between gap-1">
-                  <span className="rounded-md bg-[#0d261e] text-[#fde047] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums">
-                    Lv.{heroLevel}
-                  </span>
-                  <span className="rounded-md bg-[#fffdf7] border border-[#0d261e] text-[#0d261e] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums">
-                    PWR {stats.powerScore}
-                  </span>
-                </div>
-
-                {/* Paper-Doll Canvas (clean corner gear medallions, no floating CSS circles over Gabriel's legs) */}
-                <div className="relative w-full h-24 sm:h-32 md:h-44 flex items-center justify-center">
-                  {mantleDef && (
-                    <div
-                      className="pointer-events-none absolute top-[14%] left-1/2 -translate-x-1/2 w-20 sm:w-28 md:w-36 h-24 sm:h-28 md:h-36 rounded-full blur-xl transition-all duration-300"
-                      style={{
-                        backgroundColor: mantleDef.accentColor,
-                        opacity: flashSlot === 'mantle' ? 0.58 : 0.3,
-                      }}
-                    />
-                  )}
-                  <div
-                    className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 w-20 sm:w-28 md:w-36 h-4 sm:h-5 rounded-full border-2 transition-all duration-300"
-                    style={{
-                      borderColor: emblemDef ? emblemDef.accentColor : '#059669',
-                      backgroundColor: emblemDef ? `${emblemDef.accentColor}33` : 'rgba(16,185,129,0.18)',
-                    }}
-                  />
-                  <img
-                    src={assetUrl('/assets/expedition/hero_showcase_base.webp')}
-                    alt="Gabriel Solarpunk Showcase"
-                    className={`relative z-10 h-full w-auto object-contain drop-shadow-[0_4px_5px_rgba(13,38,30,0.38)] transition-transform duration-300 ${
-                      flashSlot ? 'scale-105' : 'scale-100'
-                    }`}
-                  />
-                  {toolDef && (
-                    <div
-                      title={toolDef.name[lang]}
-                      className="pointer-events-none absolute z-20 bottom-1.5 left-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 border-[#0d261e] flex items-center justify-center p-1 shadow"
-                      style={{ backgroundColor: toolDef.accentColor }}
-                    >
-                      <img src={GEAR_SLOT_ICON_URL.tool} alt="" className="w-full h-full object-contain" />
+                  {def ? (
+                    <GearItemArt def={def} size={42} />
+                  ) : (
+                    <div className="w-[42px] h-[42px] rounded-lg bg-[#061511]/80 border border-dashed border-emerald-500/30 flex items-center justify-center shrink-0">
+                      <Shield className="w-5 h-5 text-emerald-500/40" />
                     </div>
                   )}
-                  {visorDef && (
-                    <div
-                      title={visorDef.name[lang]}
-                      className="pointer-events-none absolute z-20 top-1.5 right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 border-[#0d261e] flex items-center justify-center p-1 shadow"
-                      style={{ backgroundColor: visorDef.accentColor }}
-                    >
-                      <img src={GEAR_SLOT_ICON_URL.visor} alt="" className="w-full h-full object-contain" />
-                    </div>
-                  )}
-                  {emblemDef && (
-                    <div
-                      title={emblemDef.name[lang]}
-                      className="pointer-events-none absolute z-20 bottom-1.5 right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 border-[#0d261e] flex items-center justify-center p-1 shadow"
-                      style={{ backgroundColor: emblemDef.accentColor }}
-                    >
-                      <img src={GEAR_SLOT_ICON_URL.emblem} alt="" className="w-full h-full object-contain" />
-                    </div>
-                  )}
-                  {flashSlot && (
-                    <div
-                      className="pointer-events-none absolute inset-0 z-30 rounded-full animate-ping opacity-35"
-                      style={{ backgroundColor: highestRarityColor }}
-                    />
-                  )}
-                </div>
-              </div>
-
-              {/* 2x2 Equipped Slot Buttons */}
-              <div className="flex-1 min-w-0 grid grid-cols-2 gap-2">
-                {GEAR_SLOTS.map((slot) => {
-                  const eqId = equippedGear[slot];
-                  const def = eqId ? GEAR_BY_ID[eqId] : null;
-                  const owned = eqId ? ownedById.get(eqId) : null;
-                  const rStyle = def ? LIGHT_RARITY_STYLE[def.rarity] : null;
-                  const isSel = def?.id === selectedDef.id;
-                  return (
-                    <button
-                      key={slot}
-                      type="button"
-                      onClick={() => {
-                        setSlotFilter(slot);
-                        if (def) setSelectedId(def.id);
-                      }}
-                      className={`relative min-h-[58px] rounded-2xl px-1.5 sm:px-2 py-2 flex items-center gap-1.5 sm:gap-2 border-2 border-[#0d261e] shadow-[0_2.5px_0_#0d261e] transition cursor-pointer active:translate-y-0.5 ${
-                        rStyle ? rStyle.cardBg : 'bg-[#f4ebd4]'
-                      } ${isSel ? 'ring-2 ring-[#f59e0b] ring-offset-1 ring-offset-[#fbf4e2]' : ''}`}
-                    >
-                      <span
-                        className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl border-[1.5px] border-[#0d261e] flex items-center justify-center p-1 shrink-0 ${
-                          rStyle ? rStyle.iconBg : 'bg-[#e5dac0]'
-                        }`}
-                      >
-                        <img
-                          src={GEAR_SLOT_ICON_URL[slot]}
-                          alt={SLOT_LABELS[slot][lang]}
-                          className={`w-full h-full object-contain ${def ? '' : 'opacity-45 grayscale'}`}
-                        />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/80">
+                        {SLOT_LABELS[slot][lang]}
                       </span>
-                      <div className="flex-1 min-w-0 text-left">
-                        <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wide text-emerald-900/75 leading-none truncate">
-                          {SLOT_LABELS[slot][lang]}
-                        </div>
-                        <div className="text-xs font-extrabold text-[#0d261e] truncate mt-1">
-                          {def ? def.name[lang] : lang === 'pt' ? 'Vazio' : 'Empty'}
-                        </div>
-                      </div>
                       {owned && (
-                        <span className="absolute -top-1.5 -right-1.5 rounded-lg bg-[#0d261e] border border-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#fde047] leading-none">
+                        <span className="rounded bg-[#061511] px-1.5 py-px font-display text-[10px] text-[#fde047] tabular-nums">
                           Lv.{owned.level}
                         </span>
                       )}
-                    </button>
-                  );
-                })}
+                    </div>
+                    <div className="text-xs font-bold text-white truncate mt-0.5">
+                      {def ? def.name[lang] : lang === 'pt' ? 'Vazio' : 'Empty'}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Crisp RPG Stats Summary (ATK / HP / CRIT / VEL + Act II Bonus) */}
+          <div className="grid grid-cols-4 gap-1.5 text-center">
+            <div className="rounded-xl bg-[#0d2820] border border-emerald-500/20 py-1.5 px-1">
+              <div className="text-[10px] font-bold text-emerald-300/75">ATK</div>
+              <div className="font-display text-sm text-amber-300 tabular-nums">{stats.atk}</div>
+            </div>
+            <div className="rounded-xl bg-[#0d2820] border border-emerald-500/20 py-1.5 px-1">
+              <div className="text-[10px] font-bold text-emerald-300/75">HP</div>
+              <div className="font-display text-sm text-emerald-300 tabular-nums">{stats.maxHp}</div>
+            </div>
+            <div className="rounded-xl bg-[#0d2820] border border-emerald-500/20 py-1.5 px-1">
+              <div className="text-[10px] font-bold text-emerald-300/75">CRIT</div>
+              <div className="font-display text-sm text-rose-300 tabular-nums">{stats.critPct}%</div>
+            </div>
+            <div className="rounded-xl bg-[#0d2820] border border-emerald-500/20 py-1.5 px-1">
+              <div className="text-[10px] font-bold text-emerald-300/75">
+                {lang === 'pt' ? 'VEL' : 'SPD'}
+              </div>
+              <div className="font-display text-sm text-sky-300 tabular-nums">+{stats.speedPct}%</div>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#0a211a] border border-emerald-500/20 px-2.5 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-semibold text-emerald-200/90 tabular-nums">
+            <span className="font-display text-[11px] uppercase tracking-wider text-[#fde047]">
+              {lang === 'pt' ? 'Ato II:' : 'Act II:'}
+            </span>
+            <span>+{arenaPerks.damageBonusPct}% DMG</span>
+            <span>+{arenaPerks.bonusMaxHp} HP</span>
+            <span>-{arenaPerks.dashCdReductionPct}% Dash</span>
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN: Slot Filter Tabs + Big-Icon 3-Column RPG Grid + Inspector Footer */}
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#081b15]">
+          {/* Filter Tabs (LB/RB navigable on SteamOS!) */}
+          <div className="shrink-0 flex items-center gap-1.5 px-3 py-2.5 border-b border-emerald-500/20 overflow-x-auto no-scrollbar">
+            {(['all', ...GEAR_SLOTS] as const).map((tab) => {
+              const active = slotFilter === tab;
+              const label =
+                tab === 'all'
+                  ? `${lang === 'pt' ? 'Todos' : 'All'} (${ownedGear.length}/${GEAR_CATALOG.length})`
+                  : SLOT_LABELS[tab][lang];
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  data-gp-tab="true"
+                  aria-selected={active}
+                  onClick={() => setSlotFilter(tab)}
+                  className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer transition border ${
+                    active
+                      ? 'bg-[#facc15] text-[#061511] border-[#fef08a] shadow-[0_2px_0_#061511]'
+                      : 'bg-[#0e2a21] text-emerald-100/85 border-emerald-500/25 hover:bg-[#153b2f]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 3-Column Big-Icon RPG Inventory Grid (zero clipping!) */}
+          <div className="flex-1 min-h-0 overflow-y-auto p-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {filteredItems.map((def) => {
+                const owned = ownedById.get(def.id) ?? null;
+                const isEquipped = equippedGear[def.slot] === def.id;
+                const isSelected = selectedDef.id === def.id;
+                const frame = RARITY_FRAME_STYLE[def.rarity];
+
+                const equippedInSlotId = equippedGear[def.slot];
+                const equippedInSlotDef = equippedInSlotId ? GEAR_BY_ID[equippedInSlotId] : null;
+                const equippedInSlotLv = equippedInSlotId ? (ownedById.get(equippedInSlotId)?.level ?? 1) : 1;
+                const curSlotPower = equippedInSlotDef
+                  ? computeGearItemPower(equippedInSlotDef, equippedInSlotLv)
+                  : 0;
+                const itemPower = computeGearItemPower(def, owned?.level ?? 1);
+                const powerDelta = itemPower - curSlotPower;
+
+                return (
+                  <button
+                    key={def.id}
+                    type="button"
+                    data-gp-default={isSelected ? 'true' : undefined}
+                    onClick={() => setSelectedId(def.id)}
+                    onDoubleClick={() => triggerEquip(def)}
+                    style={{
+                      borderColor: isSelected ? '#facc15' : owned ? frame.border : 'rgba(148,163,184,0.22)',
+                      background: owned
+                        ? `linear-gradient(160deg, ${frame.bgFrom}, ${frame.bgTo})`
+                        : 'linear-gradient(160deg, #0d1d1a, #081310)',
+                      boxShadow: isSelected ? `0 0 18px ${frame.glow}` : undefined,
+                    }}
+                    className={`relative rounded-2xl border-2 p-2.5 flex flex-col items-center text-center cursor-pointer transition hover:brightness-110 ${
+                      isSelected ? 'scale-[1.01]' : ''
+                    }`}
+                  >
+                    {/* Top micro-badges: Equipped or Lock on left, Delta/Level on right */}
+                    <div className="w-full flex items-center justify-between gap-1 mb-0.5">
+                      {isEquipped ? (
+                        <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-400 text-[#061511] px-1.5 py-0.5 text-[10px] font-extrabold leading-none">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                          <span>{lang === 'pt' ? 'EM USO' : 'ON'}</span>
+                        </span>
+                      ) : !owned ? (
+                        <span className="inline-flex items-center gap-0.5 rounded-md bg-slate-800/90 text-slate-300 px-1.5 py-0.5 text-[10px] font-bold leading-none">
+                          <Lock className="w-2.5 h-2.5" />
+                        </span>
+                      ) : (
+                        <span
+                          className="rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none"
+                          style={{ backgroundColor: frame.badgeBg, color: frame.badgeText }}
+                        >
+                          Lv.{owned.level}
+                        </span>
+                      )}
+
+                      {!isEquipped && powerDelta > 0 && (
+                        <span className="rounded-md bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums">
+                          +{powerDelta} ▲
+                        </span>
+                      )}
+                    </div>
+
+                    {/* BIG 68px RPG Gear Art */}
+                    <GearItemArt def={def} size={68} locked={!owned} className="my-0.5" />
+
+                    {/* Compact 1-line Title + Primary Stat Pill */}
+                    <div className="w-full text-xs font-bold text-white leading-tight truncate mt-0.5">
+                      {def.name[lang]}
+                    </div>
+                    <div className="mt-1 inline-flex items-center rounded-md bg-[#061511]/85 border border-emerald-400/25 px-2 py-0.5 font-display text-[11px] text-[#fde047] leading-none tabular-nums">
+                      {getPrimaryStatChip(def, owned?.level ?? 1, lang)}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* BOTTOM RPG INSPECTOR & ACTION FOOTER */}
+          <div className="shrink-0 border-t border-emerald-500/25 bg-[#0b231c] p-3 space-y-2.5">
+            <div className="flex items-center gap-3">
+              <div
+                className="rounded-xl border-2 p-1 shrink-0"
+                style={{
+                  borderColor: selFrame.border,
+                  background: `linear-gradient(145deg, ${selFrame.bgFrom}, ${selFrame.bgTo})`,
+                }}
+              >
+                <GearItemArt def={selectedDef} size={54} locked={!selectedOwned} />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center flex-wrap gap-1.5">
+                  <span className="font-display text-sm sm:text-base text-white leading-tight truncate">
+                    {selectedDef.name[lang]}
+                  </span>
+                  <span
+                    className="rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider leading-none"
+                    style={{ backgroundColor: selFrame.badgeBg, color: selFrame.badgeText }}
+                  >
+                    {selRarityMeta.label[lang]}
+                  </span>
+                  {selectedOwned && (
+                    <span className="rounded-md bg-[#061511] border border-[#facc15]/50 px-1.5 py-0.5 font-display text-[11px] text-[#fde047] leading-none tabular-nums">
+                      Lv.{selectedLevel}/{MAX_GEAR_LEVEL}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center flex-wrap gap-1.5 mt-1.5">
+                  {getAllStatChips(selectedDef, selectedLevel, lang).map((chip) => (
+                    <span
+                      key={chip.label}
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${chip.tone}`}
+                    >
+                      {chip.label}
+                    </span>
+                  ))}
+                  {!selectedOwned && selectedDef.mapOrigin !== 'starter' && (
+                    <span className="text-[11px] font-semibold text-emerald-200/80">
+                      {lang === 'pt'
+                        ? `Drop: Mapa ${getMap(selectedDef.mapOrigin).order} (${getMap(selectedDef.mapOrigin).cityName})`
+                        : `Drops in Map ${getMap(selectedDef.mapOrigin).order} (${getMap(selectedDef.mapOrigin).cityName})`}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Expandable Stats Strip on Mobile; Always-Visible Full Stats on Desktop */}
-            <div>
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                aria-expanded={statsOpen}
-                onClick={() => setStatsOpen((o) => !o)}
-                className="w-full min-h-[40px] rounded-xl bg-[#fffdf7] border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e] px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-bold text-[#0d261e] cursor-pointer active:translate-y-0.5 md:hidden"
+                disabled={!selectedOwned || isSelectedEquipped}
+                onClick={() => triggerEquip(selectedDef)}
+                className={`rounded-xl py-2.5 px-3 font-display text-sm inline-flex items-center justify-center gap-1.5 transition border-2 ${
+                  !selectedOwned
+                    ? 'bg-slate-800/70 text-slate-400 border-slate-700 cursor-not-allowed'
+                    : isSelectedEquipped
+                      ? 'bg-[#102e25] text-emerald-300 border-emerald-500/40 cursor-default'
+                      : 'bg-gradient-to-b from-[#fde047] to-[#eab308] text-[#061511] border-[#fef08a] cursor-pointer hover:brightness-105 shadow-[0_3px_0_#061511]'
+                }`}
               >
-                <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar whitespace-nowrap">
-                  <span className="text-amber-800 font-black">ATK {stats.atk}</span>
-                  <span className="text-emerald-800 font-black">HP {stats.maxHp}</span>
-                  <span className="text-rose-700 font-black">CRIT {stats.critPct}%</span>
-                  <span className="text-sky-800 font-extrabold">
-                    Arena: +{arenaPerks.damageBonusPct}%
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-900 shrink-0">
-                  {lang === 'pt' ? 'Status' : 'Stats'}
-                  {statsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                <Check className="w-4 h-4 shrink-0" />
+                <span>
+                  {!selectedOwned
+                    ? lang === 'pt'
+                      ? 'Bloqueado'
+                      : 'Locked'
+                    : isSelectedEquipped
+                      ? lang === 'pt'
+                        ? 'Equipado'
+                        : 'Equipped'
+                      : lang === 'pt'
+                        ? 'Equipar'
+                        : 'Equip'}
                 </span>
               </button>
 
-              <div className="md:hidden">{statsDetailPanels}</div>
-              <div className="hidden md:block">
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-xl bg-[#fffdf7] border-2 border-[#0d261e]/25 p-2 space-y-0.5 text-[11px] font-bold text-[#1e3d31]">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900">
-                      {lang === 'pt' ? 'Ato I • Expedição' : 'Act I • Expedition'}
-                    </div>
-                    <div className="flex justify-between"><span>ATK</span><strong className="text-amber-800">{stats.atk}</strong></div>
-                    <div className="flex justify-between"><span>HP</span><strong className="text-emerald-800">{stats.maxHp}</strong></div>
-                    <div className="flex justify-between"><span>CRIT</span><strong className="text-rose-700">{stats.critPct}%</strong></div>
-                    <div className="flex justify-between"><span>{lang === 'pt' ? 'Vel.' : 'Speed'}</span><strong>+{stats.speedPct}%</strong></div>
-                  </div>
-                  <div className="rounded-xl bg-sky-50 border-2 border-sky-700/35 p-2 space-y-0.5 text-[11px] font-bold text-[#0c4a6e]">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-sky-900">
-                      {lang === 'pt' ? 'Bônus Ato II (Arena)' : 'Act II Arena Perks'}
-                    </div>
-                    <div className="flex justify-between"><span>{lang === 'pt' ? 'Dano' : 'Damage'}</span><strong>+{arenaPerks.damageBonusPct}%/{ARENA_PERK_CAPS.damageBonusPct}%</strong></div>
-                    <div className="flex justify-between"><span>HP</span><strong>+{arenaPerks.bonusMaxHp}/{ARENA_PERK_CAPS.bonusMaxHp}</strong></div>
-                    <div className="flex justify-between"><span>Dash CD</span><strong>-{arenaPerks.dashCdReductionPct}%/{ARENA_PERK_CAPS.dashCdReductionPct}%</strong></div>
-                    <div className="flex justify-between"><span>✦ / Mag</span><strong>+{arenaPerks.startGratitude} / +{arenaPerks.magnetBonusPct}%</strong></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT PANE (Desktop) / BOTTOM SCROLL + DOCK (Mobile): Unclipped Tabs + Spacious Grid + Sticky Action Dock */}
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-y-auto">
-              {slotTabsBar}
-              <div className="px-4 py-3">{inventoryGrid}</div>
-            </div>
-
-            <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 pt-3 pb-3">
-              {selectedItemDockContent}
+              <button
+                type="button"
+                disabled={!canUpgrade}
+                onClick={triggerUpgrade}
+                className={`rounded-xl py-2.5 px-3 font-display text-sm inline-flex items-center justify-center gap-1.5 transition border-2 ${
+                  canUpgrade
+                    ? 'bg-gradient-to-b from-[#34d399] to-[#059669] text-[#051410] border-[#6ee7b7] cursor-pointer hover:brightness-105 shadow-[0_3px_0_#061511]'
+                    : 'bg-slate-800/70 text-slate-400 border-slate-700 cursor-not-allowed'
+                }`}
+              >
+                <ArrowUpCircle className="w-4 h-4 shrink-0" />
+                <span>
+                  {selectedOwned && selectedOwned.level >= MAX_GEAR_LEVEL
+                    ? 'MAX'
+                    : lang === 'pt'
+                      ? 'Melhorar'
+                      : 'Upgrade'}
+                </span>
+                {upgradeCost !== null && selectedOwned && selectedOwned.level < MAX_GEAR_LEVEL && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#061511] text-sky-200 px-1.5 py-0.5 text-xs font-bold tabular-nums">
+                    <img src={ICON_SHARD} alt="" className="w-3.5 h-3.5 object-contain" />
+                    {upgradeCost}
+                  </span>
+                )}
+              </button>
             </div>
           </div>
         </div>
-      )}
+      </div>
     </ComicModal>
   );
 }

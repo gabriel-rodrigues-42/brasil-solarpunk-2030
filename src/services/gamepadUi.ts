@@ -238,9 +238,15 @@ export function useGamepadUiNavigation(isGameplayScreen: boolean): boolean {
         clearFocusRing();
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isTrusted) {
+        setGamepadActive(false);
+      }
+    };
     const onGamepadConnected = () => setGamepadActive(true);
 
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('keydown', onKeyDown, { passive: true });
     window.addEventListener('gamepadconnected', onGamepadConnected);
 
     let lastTickAt = 0;
@@ -268,9 +274,17 @@ export function useGamepadUiNavigation(isGameplayScreen: boolean): boolean {
           clearFocusRing();
           lastScope = null;
         }
+        let padMoved =
+          Math.abs(pad.axes[0] ?? 0) > 0.25 ||
+          Math.abs(pad.axes[1] ?? 0) > 0.25 ||
+          Math.abs(pad.axes[2] ?? 0) > 0.25 ||
+          Math.abs(pad.axes[3] ?? 0) > 0.25;
         for (let b = 0; b < pad.buttons.length; b++) {
-          prevButtons[b] = Boolean(pad.buttons[b]?.pressed);
+          const pressed = Boolean(pad.buttons[b]?.pressed);
+          if (pressed) padMoved = true;
+          prevButtons[b] = pressed;
         }
+        if (padMoved) setGamepadActive((prev) => (prev ? prev : true));
         heldDir = null;
         return;
       }
@@ -424,6 +438,7 @@ export function useGamepadUiNavigation(isGameplayScreen: boolean): boolean {
       window.cancelAnimationFrame(rafId);
       window.clearInterval(intervalId);
       window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('gamepadconnected', onGamepadConnected);
       clearFocusRing();
     };

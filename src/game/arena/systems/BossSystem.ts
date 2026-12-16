@@ -102,7 +102,7 @@ export class BossSystem {
       const radius = 420;
       const label = this.s.add
         .text(cx, cy - radius - 6, '', {
-          fontFamily: 'Lilita One, Fredoka, system-ui, sans-serif',
+          fontFamily: 'Chakra Petch, Plus Jakarta Sans, system-ui, sans-serif',
           fontSize: '30px',
           color: '#fde047',
           stroke: '#7f1d1d',
