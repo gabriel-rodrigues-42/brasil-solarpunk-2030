@@ -36,6 +36,7 @@ type EventMap = {
   'exp:defeat': ExpeditionSummary;
   'exp:loot_picked': { gearId: string | null; shards: number; gratitude: number };
   'exp:modal_blessing': ExpeditionBlessingModalPayload | null;
+  'exp:chapter_ready': void;
 
   // React -> Phaser (Arena Act II)
   'cmd:start': StartRunConfig;

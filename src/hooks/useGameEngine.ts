@@ -4,6 +4,7 @@ import type { MapId } from '../data/maps';
 import { gameBus } from '../game/eventBus';
 import type { StartRunConfig } from '../game/types';
 import type { GameMode, StartExpeditionConfig } from '../game/expedition/types';
+import { isDesktopApp } from '../services/desktopBridge';
 import type { PlayerProfile } from '../services/storage';
 
 const SCENE_KEY_BY_MODE: Record<GameMode, string> = {
@@ -104,6 +105,13 @@ export function useGameEngine(profileRef: RefObject<PlayerProfile>, worldZoom: n
         warmupCancelRef.current = null;
         ensureGame(mapId, mode);
       };
+      if (isDesktopApp()) {
+        // Desktop / SteamOS loads everything locally from app.asar (zero network cost):
+        // warm up Phaser + WebGL right after the first title paint so pressing Play doesn't stutter.
+        const rafId = window.requestAnimationFrame(run);
+        warmupCancelRef.current = () => window.cancelAnimationFrame(rafId);
+        return;
+      }
       const w = window as IdleWindow;
       if (typeof w.requestIdleCallback === 'function') {
         const id = w.requestIdleCallback(run, { timeout: 2500 });

@@ -159,7 +159,7 @@ def encode_entry(idx: int) -> bytes:
         out += b"\x01" + k.encode("utf-8") + b"\x00" + v.encode("utf-8") + b"\x00"
     for k, v in [
         ("IsHidden", 0),
-        ("AllowDesktopConfig", 1),
+        ("AllowDesktopConfig", 0),
         ("AllowOverlay", 1),
         ("OpenVR", 0),
         ("Devkit", 0),
@@ -196,7 +196,18 @@ for root in steam_roots:
 
         if os.path.isfile(vdf_path):
             raw = open(vdf_path, "rb").read()
-            if app_name.encode("utf-8") in raw:
+            name_pos = raw.find(app_name.encode("utf-8"))
+            if name_pos != -1:
+                # Patch existing shortcut entry so SteamOS uses native Gamepad input instead of Desktop Mouse/KB
+                end_pos = raw.find(b"\x08\x08", name_pos)
+                if end_pos != -1:
+                    old_flag = b"\x02AllowDesktopConfig\x00" + struct.pack("<i", 1)
+                    new_flag = b"\x02AllowDesktopConfig\x00" + struct.pack("<i", 0)
+                    segment = raw[name_pos:end_pos]
+                    if old_flag in segment:
+                        shutil.copyfile(vdf_path, vdf_path + ".bak")
+                        patched = raw[:name_pos] + segment.replace(old_flag, new_flag, 1) + raw[end_pos:]
+                        open(vdf_path, "wb").write(patched)
                 updated += 1
                 continue
             shutil.copyfile(vdf_path, vdf_path + ".bak")

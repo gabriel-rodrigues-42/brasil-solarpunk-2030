@@ -605,6 +605,12 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.showBanner(`${this.expDef.title[this.lang]} — ${this.expDef.tiers[0].name[this.lang]}`);
     this.emitHud();
+    // Signal UI after the first WebGL render pass so the loading curtain hides initial texture upload spikes.
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => gameBus.emit('exp:chapter_ready'));
+    } else {
+      gameBus.emit('exp:chapter_ready');
+    }
 
     // Fetch Async MMO community restoration state (shown in top 🌐 pill; no camp clone NPCs)
     void fetchWorldCommunityState(this.expDef.mapId).then((state) => {

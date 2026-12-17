@@ -73,6 +73,7 @@ export function useRunLifecycle({
     haptics.trigger('tap');
     clearRunModals();
     clearExpeditionHudSnapshot();
+    session.setChapterReady(false);
     session.setHasUnseenGearLoot(false);
     session.setActiveGameMode('expedition');
     session.setScreen('playing');
@@ -107,6 +108,7 @@ export function useRunLifecycle({
     session.setPrevBestBeforeRun(profile.bestScore);
     countRunStarted();
     clearRunModals();
+    session.setChapterReady(true);
     session.setHasUnseenGearLoot(false);
     session.setDailyResolution(null);
     session.setActiveGameMode('arena');
@@ -195,6 +197,7 @@ export function useRunLifecycle({
     haptics.trigger('tap');
     countRunStarted();
     clearRunModals();
+    session.setChapterReady(true);
     session.setDailyResolution(null);
     closeDailyLeaderboard();
     session.setActiveGameMode('arena');
@@ -255,6 +258,7 @@ export function useRunLifecycle({
 
     session.setSuspendedRun(null);
     if (sceneAlive) {
+      session.setChapterReady(true);
       session.setActiveGameMode(mode);
       session.setPaused(false);
       session.setScreen('playing');

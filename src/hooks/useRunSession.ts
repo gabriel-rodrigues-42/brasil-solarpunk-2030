@@ -40,6 +40,7 @@ export function useRunSession(profile: PlayerProfile, isBotOrDevMap: boolean) {
   const [victoryRewards, setVictoryRewards] = useState<RewardChip[]>([]);
   const [expeditionSummary, setExpeditionSummary] = useState<ExpeditionSummary | null>(null);
   const [expBlessingModal, setExpBlessingModal] = useState<ExpeditionBlessingModalPayload | null>(null);
+  const [chapterReady, setChapterReady] = useState(true);
   const [hasUnseenGearLoot, setHasUnseenGearLoot] = useState(false);
 
   const [summary, setSummary] = useState<RunSummary | null>(null);
@@ -86,6 +87,8 @@ export function useRunSession(profile: PlayerProfile, isBotOrDevMap: boolean) {
     setExpeditionSummary,
     expBlessingModal,
     setExpBlessingModal,
+    chapterReady,
+    setChapterReady,
     hasUnseenGearLoot,
     setHasUnseenGearLoot,
     summary,

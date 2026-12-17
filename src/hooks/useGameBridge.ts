@@ -37,6 +37,7 @@ export function useGameBridge({ session, profileStore, medals, launch, getActive
   const {
     setAutoStart,
     setChoice,
+    setChapterReady,
     setDailyResolution,
     setExpBlessingModal,
     setExpeditionSummary,
@@ -124,6 +125,9 @@ export function useGameBridge({ session, profileStore, medals, launch, getActive
       }),
       gameBus.on('exp:modal_blessing', (payload) => {
         setExpBlessingModal(payload);
+      }),
+      gameBus.on('exp:chapter_ready', () => {
+        setChapterReady(true);
       }),
       gameBus.on('exp:complete', (res) => {
         // The Expedition scene that emitted this has already loaded the expedition table, so this resolves at
@@ -240,6 +244,7 @@ export function useGameBridge({ session, profileStore, medals, launch, getActive
     profileRef,
     setAutoStart,
     setChoice,
+    setChapterReady,
     setDailyResolution,
     setExpBlessingModal,
     setExpeditionSummary,

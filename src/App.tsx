@@ -95,6 +95,7 @@ export function App() {
     setExpeditionSummary,
     expBlessingModal,
     setExpBlessingModal,
+    chapterReady,
     hasUnseenGearLoot,
     setHasUnseenGearLoot,
     summary,
@@ -553,7 +554,7 @@ export function App() {
         />
       )}
 
-      {screen === 'playing' && !engineReady && (
+      {screen === 'playing' && (!engineReady || !chapterReady) && (
         <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#061511] text-emerald-100">
           <div className="comic-panel rounded-2xl px-6 py-4 text-center space-y-2.5">
             <div className="font-display text-xl text-[#0d261e]">

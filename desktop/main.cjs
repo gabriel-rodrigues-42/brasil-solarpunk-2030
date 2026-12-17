@@ -327,14 +327,17 @@ if (!gotSingleInstance) {
       // Prevent directory traversal outside app-dist (also blocks sibling dirs like app-dist-evil)
       const rel = path.relative(DIST_ROOT, candidate);
       const inside = rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
-      const safePath =
-        inside && fs.existsSync(candidate) && fs.statSync(candidate).isFile()
-          ? candidate
-          : path.join(DIST_ROOT, 'index.html');
-
+      const fallbackPath = path.join(DIST_ROOT, 'index.html');
+      let safePath = inside ? candidate : fallbackPath;
+      let buf;
+      try {
+        buf = await fs.promises.readFile(safePath);
+      } catch {
+        safePath = fallbackPath;
+        buf = await fs.promises.readFile(safePath);
+      }
       const ext = path.extname(safePath).toLowerCase();
       const mime = MIME_BY_EXT[ext] || 'application/octet-stream';
-      const buf = await fs.promises.readFile(safePath);
       return new Response(buf, {
         status: 200,
         headers: {
