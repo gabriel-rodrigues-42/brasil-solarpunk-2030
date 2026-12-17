@@ -3,7 +3,5 @@
 #
 # Enable locally once:   git config blame.ignoreRevsFile .git-blame-ignore-revs
 #
-# TODO(owner): after committing the Prettier format pass, add its full commit hash below
-# (git log --format=%H -1), one hash per line, with a comment describing it.
-#
 # chore(format): apply Prettier to src/, worker/, scripts/ and config files
+f530cc77d2291ef8cf987c6c03a8f36e3ec88f9d
