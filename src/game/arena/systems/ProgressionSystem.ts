@@ -18,7 +18,11 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Level-up cards, laws, shop, Mandate Chests and weapon evolutions. */
 export class ProgressionSystem {
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   getHealCost(): number {
     // Uncapped escalating heal cost so late game stays thrilling
@@ -125,7 +129,10 @@ export class ProgressionSystem {
     this.s.fx.spawnDebrisBurst(x, y, 0xfacc15, 14, 260);
     this.s.playerSys.triggerPose('victory', 900);
     if (!evolvedNow) {
-      this.s.fx.showBanner(this.s.lang === 'pt' ? `BAÚ DO MANDATO! +${gained.length} níveis` : `MANDATE CHEST! +${gained.length} levels`, '🎁');
+      this.s.fx.showBanner(
+        this.s.lang === 'pt' ? `BAÚ DO MANDATO! +${gained.length} níveis` : `MANDATE CHEST! +${gained.length} levels`,
+        '🎁',
+      );
     }
     gained.forEach((name, k) => {
       this.s.time.delayedCall(k * 260, () => {
@@ -236,12 +243,11 @@ export class ProgressionSystem {
     const tex = useOwn ? ownSheet! : hasBase ? baseTex : TEXTURE_KEYS.player;
     const anim = useOwn ? allySheetAnimKey(ownSheet!) : hasBase ? baseAnim : 'gabriel_idle';
     const baseScale = 0.25;
-    const shadow = this.s.add.image(x, y + 16, TEXTURE_KEYS.shadowOval).setScale(0.64).setDepth(5);
-    const sprite = this.s.add
-      .sprite(x, y, tex, 0)
-      .setScale(baseScale)
-      .setOrigin(0.5, 0.78)
-      .setDepth(22);
+    const shadow = this.s.add
+      .image(x, y + 16, TEXTURE_KEYS.shadowOval)
+      .setScale(0.64)
+      .setDepth(5);
+    const sprite = this.s.add.sprite(x, y, tex, 0).setScale(baseScale).setOrigin(0.5, 0.78).setDepth(22);
     sprite.play(anim);
     if ((ownSheet && !useOwn) || !hasBase) sprite.setTint(def.color);
     const angle = (this.s.allies.length / Math.max(1, this.s.allies.length + 1)) * Math.PI * 2;
@@ -413,7 +419,8 @@ export class ProgressionSystem {
       passiveOptions: picked.flatMap((p) => ('passive' in p ? [p.passive] : [])),
       rerollCost,
       isFreeReroll,
-      canReroll: candidates.length + passiveCandidates.length > cardCount && (isFreeReroll || this.s.gratitude >= rerollCost),
+      canReroll:
+        candidates.length + passiveCandidates.length > cardCount && (isFreeReroll || this.s.gratitude >= rerollCost),
       gratitude: this.s.gratitude,
     });
   }
@@ -555,8 +562,7 @@ export class ProgressionSystem {
       const bestPassive = passiveCandidates
         .map((c) => ({
           opt: c,
-          score:
-            (c.isNew ? 46 : 30) - c.nextLevel * 4 + (wantedPassives.has(c.passiveId) ? 70 : 0) + rand() * 18,
+          score: (c.isNew ? 46 : 30) - c.nextLevel * 4 + (wantedPassives.has(c.passiveId) ? 70 : 0) + rand() * 18,
         }))
         .sort((a, b) => b.score - a.score)[0];
       const scored = candidates
@@ -582,7 +588,13 @@ export class ProgressionSystem {
         this.s.autoUpgradeToast = { weaponId: null, passiveId: pdef.id, icon: pdef.icon, label };
         this.s.autoUpgradeToastMs = 2800;
         this.applyPassiveChoice(pdef.id);
-        this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 42, `${pdef.icon} ${label[this.s.lang]}`, '#fde047', 15);
+        this.s.fx.spawnFloatingText(
+          this.s.player.x,
+          this.s.player.y - 42,
+          `${pdef.icon} ${label[this.s.lang]}`,
+          '#fde047',
+          15,
+        );
         return;
       }
 
@@ -634,9 +646,7 @@ export class ProgressionSystem {
       if (cur === 0 && slotsFull) continue;
       if (cur < w.maxLevel) {
         const nextLevel = cur + 1;
-        const willEvolve = Boolean(
-          w.evolution && nextLevel === w.maxLevel && this.canEvolve(w.evolution),
-        );
+        const willEvolve = Boolean(w.evolution && nextLevel === w.maxLevel && this.canEvolve(w.evolution));
         candidates.push({
           weaponId: w.id,
           nextLevel,

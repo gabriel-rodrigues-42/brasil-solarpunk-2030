@@ -107,9 +107,7 @@ export function ChoiceModal({
                   isLaw ? 'comic-ribbon-emerald' : 'comic-ribbon-gold'
                 } rounded-xl px-3 sm:px-3.5 py-0.5 short-landscape:px-2.5 text-xs sm:text-sm lg:text-base short-landscape:text-xs font-display tracking-wider uppercase truncate`}
               >
-                <span>
-                  {isLaw ? tText(UI_STRINGS.passLawTitle, lang) : tText(UI_STRINGS.levelUpTitle, lang)}
-                </span>
+                <span>{isLaw ? tText(UI_STRINGS.passLawTitle, lang) : tText(UI_STRINGS.levelUpTitle, lang)}</span>
               </div>
               {/* Gratitude coin badge moved cleanly to top-right so footer buttons fit in one row */}
               <span className="comic-stat-box shrink-0 inline-flex items-center gap-1 rounded-xl px-2.5 py-1 short-landscape:px-2 short-landscape:py-0.5 text-xs lg:text-sm font-black">
@@ -243,7 +241,9 @@ export function ChoiceModal({
                       </div>
                     )}
                     {def.evolution && !opt.willEvolve && (
-                      <p className={`mt-1.5 font-bold text-amber-800 leading-snug ${isFour ? 'text-[10px] sm:text-[11px]' : 'text-[11px]'}`}>
+                      <p
+                        className={`mt-1.5 font-bold text-amber-800 leading-snug ${isFour ? 'text-[10px] sm:text-[11px]' : 'text-[11px]'}`}
+                      >
                         ★ {lang === 'pt' ? 'Evolui no Nv. 5 com' : 'Evolves at Lv 5 with'}{' '}
                         <PassiveEmblem
                           id={def.evolution.pairedPassive}
@@ -251,7 +251,8 @@ export function ChoiceModal({
                           className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline-block align-text-bottom mr-0.5"
                         />
                         {tText(PASSIVES_BY_ID[def.evolution.pairedPassive].name, lang)}{' '}
-                        {lang === 'pt' ? 'ou a lei' : 'or the law'} {tText(LAWS_BY_ID[def.evolution.requiredLaw].title, lang)}
+                        {lang === 'pt' ? 'ou a lei' : 'or the law'}{' '}
+                        {tText(LAWS_BY_ID[def.evolution.requiredLaw].title, lang)}
                       </p>
                     )}
                   </div>
@@ -296,7 +297,9 @@ export function ChoiceModal({
                       : 'comic-card hover:bg-[#fffef9]'
                   }`}
                 >
-                  <KeyCap className="absolute top-1.5 left-1.5">{String((choice.weaponOptions?.length ?? 0) + idx + 1)}</KeyCap>
+                  <KeyCap className="absolute top-1.5 left-1.5">
+                    {String((choice.weaponOptions?.length ?? 0) + idx + 1)}
+                  </KeyCap>
                   <div
                     className={`flex items-center justify-between gap-1.5 shrink-0 short-landscape:w-full ${
                       isFour ? 'w-full' : 'md:w-full gap-2'
@@ -354,11 +357,15 @@ export function ChoiceModal({
                           <span>{lang === 'pt' ? 'Completa evolução!' : 'Completes an evolution!'}</span>
                         </span>
                         {completedNames && (
-                          <span className="text-[10px] sm:text-[11px] font-black text-[#0d261e]">→ {completedNames}</span>
+                          <span className="text-[10px] sm:text-[11px] font-black text-[#0d261e]">
+                            → {completedNames}
+                          </span>
                         )}
                       </div>
                     )}
-                    <p className={`mt-1.5 font-bold text-amber-900 leading-snug ${isFour ? 'text-[10px] sm:text-[11px]' : 'text-[11px]'}`}>
+                    <p
+                      className={`mt-1.5 font-bold text-amber-900 leading-snug ${isFour ? 'text-[10px] sm:text-[11px]' : 'text-[11px]'}`}
+                    >
                       ★ {lang === 'pt' ? 'Evolui:' : 'Evolves:'}{' '}
                       {WEAPONS.filter((w) => w.evolution?.pairedPassive === opt.passiveId)
                         .map((w) => tText(w.name, lang))
@@ -387,9 +394,7 @@ export function ChoiceModal({
                   key={lawId}
                   style={{ animationDelay: `${idx * 70}ms` }}
                   className={`relative animate-card-pop flex flex-col justify-between rounded-2xl p-4 lg:p-5 short-landscape:p-2.5 ${
-                    completes
-                      ? 'comic-card-evolve animate-gold-glow ring-2 ring-amber-400'
-                      : 'comic-card'
+                    completes ? 'comic-card-evolve animate-gold-glow ring-2 ring-amber-400' : 'comic-card'
                   }`}
                 >
                   <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>
@@ -399,14 +404,19 @@ export function ChoiceModal({
                     className="text-left flex-1 cursor-pointer group"
                   >
                     <div className="flex items-center justify-between gap-2 mb-2.5 short-landscape:mb-1">
-                      <LawEmblem id={lawId} className="w-13 h-13 lg:w-15 lg:h-15 short-landscape:w-9 short-landscape:h-9" />
+                      <LawEmblem
+                        id={lawId}
+                        className="w-13 h-13 lg:w-15 lg:h-15 short-landscape:w-9 short-landscape:h-9"
+                      />
                       <div className="flex flex-col items-end gap-1">
                         <span className="inline-flex items-center gap-1 text-xs short-landscape:text-[10px] font-black px-2.5 short-landscape:px-1.5 py-0.5 rounded-lg bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] shadow-[1px_2px_0_#0d261e]">
-                          <SolarpunkSunIcon className="w-4 h-4 short-landscape:w-3 short-landscape:h-3" />+{law.effects.solarpunkInstant}%
+                          <SolarpunkSunIcon className="w-4 h-4 short-landscape:w-3 short-landscape:h-3" />+
+                          {law.effects.solarpunkInstant}%
                         </span>
                         {law.mapId && (
                           <span className="short-landscape:hidden inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-md bg-sky-100 text-sky-950 border border-[#0d261e]/60">
-                            🗺️ {lang === 'pt' ? `Mapa ${getMap(law.mapId).order}` : `Map ${getMap(law.mapId).order}`} • {getMap(law.mapId).cityName}
+                            🗺️ {lang === 'pt' ? `Mapa ${getMap(law.mapId).order}` : `Map ${getMap(law.mapId).order}`} •{' '}
+                            {getMap(law.mapId).cityName}
                           </span>
                         )}
                       </div>
@@ -418,7 +428,9 @@ export function ChoiceModal({
                           <span>{lang === 'pt' ? 'Completa evolução!' : 'Completes an evolution!'}</span>
                         </span>
                         {completedNames && (
-                          <span className="text-[11px] short-landscape:text-[10px] font-black text-[#0d261e]">→ {completedNames}</span>
+                          <span className="text-[11px] short-landscape:text-[10px] font-black text-[#0d261e]">
+                            → {completedNames}
+                          </span>
                         )}
                       </div>
                     )}
@@ -494,7 +506,9 @@ export function ChoiceModal({
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[10px] font-black uppercase tracking-wider text-amber-900/80 mr-0.5">
-              {lang === 'pt' ? `Itens ${ownedPassives.length}/${hud.maxPassives}` : `Items ${ownedPassives.length}/${hud.maxPassives}`}
+              {lang === 'pt'
+                ? `Itens ${ownedPassives.length}/${hud.maxPassives}`
+                : `Items ${ownedPassives.length}/${hud.maxPassives}`}
             </span>
             {ownedPassives.map(([pId, lv]) => (
               <span
@@ -540,11 +554,17 @@ export function ChoiceModal({
           <button
             type="button"
             onClick={onAutoFromNow}
-            title={lang === 'pt' ? 'Escolhe sozinho daqui pra frente (pode desligar no menu de pausa)' : 'Picks for you from now on (turn it off in the pause menu)'}
+            title={
+              lang === 'pt'
+                ? 'Escolhe sozinho daqui pra frente (pode desligar no menu de pausa)'
+                : 'Picks for you from now on (turn it off in the pause menu)'
+            }
             className="flex-1 sm:flex-initial min-h-[44px] short-landscape:min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm font-display comic-btn-cream cursor-pointer whitespace-nowrap"
           >
             <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 shrink-0" />
-            <span className="max-[400px]:hidden truncate">{lang === 'pt' ? 'Auto daqui pra frente' : 'Auto from now on'}</span>
+            <span className="max-[400px]:hidden truncate">
+              {lang === 'pt' ? 'Auto daqui pra frente' : 'Auto from now on'}
+            </span>
             <span className="hidden max-[400px]:inline">Auto</span>
           </button>
         )}

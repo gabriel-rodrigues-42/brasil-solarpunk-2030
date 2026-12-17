@@ -1,15 +1,5 @@
-import {
-  GEAR_BY_ID,
-  RARITY_META,
-  type EquippedGearMap,
-  type GearItemDef,
-  type GearSlot,
-} from '../data/gear';
-import {
-  getGearVisualPalette,
-  RARITY_FRAME_STYLE,
-  resolveEquippedVisualRig,
-} from '../data/gearVisuals';
+import { GEAR_BY_ID, RARITY_META, type EquippedGearMap, type GearItemDef, type GearSlot } from '../data/gear';
+import { getGearVisualPalette, RARITY_FRAME_STYLE, resolveEquippedVisualRig } from '../data/gearVisuals';
 import { assetUrl } from '../services/assetUrl';
 
 const HERO_BASE_IMG = assetUrl('/assets/expedition/hero_showcase_base.webp');
@@ -74,12 +64,16 @@ export function GearItemArt({
           {/* Headband arms */}
           <path d="M12 36 L22 30 L58 30 L68 36 L65 44 L15 44 Z" fill={dark} />
           {/* Sleek curved cyber-solar visor lens */}
-          <path
-            d="M15 35 Q40 24 65 35 L61 50 Q40 56 19 50 Z"
-            fill={`url(#g-main-${def.id})`}
-          />
+          <path d="M15 35 Q40 24 65 35 L61 50 Q40 56 19 50 Z" fill={`url(#g-main-${def.id})`} />
           {/* Specular HUD glint */}
-          <path d="M23 36 Q38 30 52 35" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" opacity="0.85" />
+          <path
+            d="M23 36 Q38 30 52 35"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            opacity="0.85"
+          />
           {/* Side sensor pods */}
           <rect x="10" y="36" width="7" height="10" rx="2.5" fill={secondary} />
           <rect x="63" y="36" width="7" height="10" rx="2.5" fill={secondary} />
@@ -113,13 +107,7 @@ export function GearItemArt({
           {/* Glowing solar core crystal */}
           <polygon points="43,32 51,38 43,47 35,38" fill="#ffffff" opacity="0.92" />
           {/* Knuckle emitter spikes / energy arc */}
-          <path
-            d="M22 26 Q38 10 62 20"
-            fill="none"
-            stroke={primary}
-            strokeWidth="3.2"
-            strokeLinecap="round"
-          />
+          <path d="M22 26 Q38 10 62 20" fill="none" stroke={primary} strokeWidth="3.2" strokeLinecap="round" />
           <circle cx="58" cy="24" r="4.5" fill={secondary} />
           <circle cx="32" cy="54" r="3.5" fill={primary} />
         </g>
@@ -128,19 +116,19 @@ export function GearItemArt({
       {def.slot === 'emblem' && (
         <g stroke="#061511" strokeWidth="2.6" strokeLinejoin="round">
           {/* Outer ornate shield / crest */}
-          <polygon
-            points="40,10 64,22 60,52 40,70 20,52 16,22"
-            fill={dark}
-          />
-          <polygon
-            points="40,15 59,25 56,50 40,64 24,50 21,25"
-            fill={`url(#g-main-${def.id})`}
-          />
+          <polygon points="40,10 64,22 60,52 40,70 20,52 16,22" fill={dark} />
+          <polygon points="40,15 59,25 56,50 40,64 24,50 21,25" fill={`url(#g-main-${def.id})`} />
           {/* Inner biome motif */}
           {pal.motif === 'ipe' || pal.motif === 'sun' ? (
             <circle cx="40" cy="39" r="10" fill="#ffffff" opacity="0.92" />
           ) : pal.motif === 'wave' || pal.motif === 'lotus' ? (
-            <path d="M27 42 Q34 30 40 42 Q46 52 53 38" fill="none" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
+            <path
+              d="M27 42 Q34 30 40 42 Q46 52 53 38"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
           ) : pal.motif === 'flame' ? (
             <path d="M40 24 Q50 38 45 50 Q40 44 35 50 Q30 38 40 24 Z" fill="#ffffff" opacity="0.92" />
           ) : pal.motif === 'dome' ? (
@@ -181,11 +169,7 @@ export function GabrielPaperDoll({
   return (
     <div className={`relative select-none aspect-[3/4] ${className}`}>
       {/* Back Layer: Pedestal glow + Flowing Mantle Cape + Orbiting Emblem Holo-Sigil */}
-      <svg
-        viewBox="0 0 384 512"
-        className="absolute inset-0 w-full h-full pointer-events-none z-0"
-        aria-hidden="true"
-      >
+      <svg viewBox="0 0 384 512" className="absolute inset-0 w-full h-full pointer-events-none z-0" aria-hidden="true">
         <defs>
           <radialGradient id="ped-glow" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor={pedColor} stopOpacity="0.48" />
@@ -234,10 +218,7 @@ export function GabrielPaperDoll({
 
         {/* Equipped Emblem: floating Solarpunk holo-sigil behind shoulder */}
         {rig.emblem && (
-          <g
-            transform="translate(86, 108)"
-            className={flashSlot === 'emblem' ? 'animate-bounce' : ''}
-          >
+          <g transform="translate(86, 108)" className={flashSlot === 'emblem' ? 'animate-bounce' : ''}>
             <circle cx="0" cy="0" r="30" fill={rig.emblem.primary} opacity="0.2" />
             <polygon
               points="0,-24 21,-12 21,12 0,24 -21,12 -21,-12"
@@ -245,10 +226,7 @@ export function GabrielPaperDoll({
               stroke={rig.emblem.primary}
               strokeWidth="3.5"
             />
-            <polygon
-              points="0,-13 11,0 0,13 -11,0"
-              fill={rig.emblem.secondary}
-            />
+            <polygon points="0,-13 11,0 0,13 -11,0" fill={rig.emblem.secondary} />
           </g>
         )}
       </svg>
@@ -263,11 +241,7 @@ export function GabrielPaperDoll({
       />
 
       {/* Front Anatomical Gear Layer: Visor across eyes, Shoulder Pauldrons, Energized Gauntlet, Chest Core */}
-      <svg
-        viewBox="0 0 384 512"
-        className="absolute inset-0 w-full h-full pointer-events-none z-20"
-        aria-hidden="true"
-      >
+      <svg viewBox="0 0 384 512" className="absolute inset-0 w-full h-full pointer-events-none z-20" aria-hidden="true">
         <defs>
           {rig.visor && (
             <linearGradient id="visor-lens" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -301,8 +275,26 @@ export function GabrielPaperDoll({
               strokeLinecap="round"
               opacity="0.85"
             />
-            <rect x="157" y="37" width="6" height="9" rx="2" fill={rig.visor.secondary} stroke="#061511" strokeWidth="2" />
-            <rect x="209" y="37" width="6" height="9" rx="2" fill={rig.visor.secondary} stroke="#061511" strokeWidth="2" />
+            <rect
+              x="157"
+              y="37"
+              width="6"
+              height="9"
+              rx="2"
+              fill={rig.visor.secondary}
+              stroke="#061511"
+              strokeWidth="2"
+            />
+            <rect
+              x="209"
+              y="37"
+              width="6"
+              height="9"
+              rx="2"
+              fill={rig.visor.secondary}
+              stroke="#061511"
+              strokeWidth="2"
+            />
           </g>
         )}
 
@@ -338,11 +330,7 @@ export function GabrielPaperDoll({
               strokeWidth="3"
               opacity="0.86"
             />
-            <polygon
-              points="268,214 277,226 264,242 256,228"
-              fill="#ffffff"
-              opacity="0.92"
-            />
+            <polygon points="268,214 277,226 264,242 256,228" fill="#ffffff" opacity="0.92" />
             {/* Swirling gauntlet energy arc */}
             <path
               d="M236 276 Q268 296 296 254 Q306 218 282 186"
@@ -358,12 +346,7 @@ export function GabrielPaperDoll({
         {/* 4. Equipped EMBLEM — radiant chest crest badge */}
         {rig.emblem && (
           <g transform="translate(202, 128)" className={flashSlot === 'emblem' ? 'animate-pulse' : ''}>
-            <polygon
-              points="0,-12 11,0 0,12 -11,0"
-              fill={rig.emblem.primary}
-              stroke="#061511"
-              strokeWidth="2.4"
-            />
+            <polygon points="0,-12 11,0 0,12 -11,0" fill={rig.emblem.primary} stroke="#061511" strokeWidth="2.4" />
             <circle cx="0" cy="0" r="4" fill="#ffffff" />
           </g>
         )}

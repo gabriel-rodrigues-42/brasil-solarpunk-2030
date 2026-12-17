@@ -1,13 +1,4 @@
-export type HapticPattern =
-  | 'tap'
-  | 'hit'
-  | 'dash'
-  | 'crit'
-  | 'shatter'
-  | 'gratitude'
-  | 'hurt'
-  | 'law'
-  | 'boss';
+export type HapticPattern = 'tap' | 'hit' | 'dash' | 'crit' | 'shatter' | 'gratitude' | 'hurt' | 'law' | 'boss';
 
 const PRIORITY: Record<HapticPattern, number> = {
   tap: 1,
@@ -121,8 +112,7 @@ class HapticsEngine {
     }
 
     // Per-kind cooldowns so dense swarms never turn Android into a non-stop buzz
-    const minCooldown =
-      pattern === 'hit' ? 120 : pattern === 'crit' ? 140 : pattern === 'tap' ? 45 : 60;
+    const minCooldown = pattern === 'hit' ? 120 : pattern === 'crit' ? 140 : pattern === 'tap' ? 45 : 60;
     const prev = this.lastByKind[pattern] ?? 0;
     if (now - prev < minCooldown) return;
 
@@ -171,10 +161,12 @@ class HapticsEngine {
     const spec = GAMEPAD_RUMBLE[pattern];
     let triggered = false;
     for (let i = 0; i < pads.length; i++) {
-      const pad = pads[i] as (Gamepad & {
-        vibrationActuator?: GamepadVibrationActuatorLike;
-        hapticActuators?: GamepadVibrationActuatorLike[];
-      }) | null;
+      const pad = pads[i] as
+        | (Gamepad & {
+            vibrationActuator?: GamepadVibrationActuatorLike;
+            hapticActuators?: GamepadVibrationActuatorLike[];
+          })
+        | null;
       if (!pad || !pad.connected) continue;
       const actuator = pad.vibrationActuator ?? pad.hapticActuators?.[0];
       if (!actuator) continue;
@@ -190,9 +182,9 @@ class HapticsEngine {
           ).catch(() => {});
           triggered = true;
         } else if (typeof actuator.pulse === 'function') {
-          void Promise.resolve(
-            actuator.pulse(Math.max(spec.weakMagnitude, spec.strongMagnitude), spec.duration),
-          ).catch(() => {});
+          void Promise.resolve(actuator.pulse(Math.max(spec.weakMagnitude, spec.strongMagnitude), spec.duration)).catch(
+            () => {},
+          );
           triggered = true;
         }
       } catch {

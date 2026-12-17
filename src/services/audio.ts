@@ -17,18 +17,12 @@ import { SONGS } from './music/songs';
 /** XP pickup chime climbs this pentatonic run. */
 const PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
+export type MusicStyle = 'baiao' | 'carimbo' | 'boi' | 'marcha' | 'xote' | 'guarania' | 'samba_funk' | 'milonga_epica';
 
-export type MusicStyle =
-  | 'baiao'
-  | 'carimbo'
-  | 'boi'
-  | 'marcha'
-  | 'xote'
-  | 'guarania'
-  | 'samba_funk'
-  | 'milonga_epica';
-
-const STEP_DUR_SEC = Object.fromEntries(Object.entries(SONGS).map(([k, v]) => [k, v.stepSec])) as Record<MusicStyle, number>;
+const STEP_DUR_SEC = Object.fromEntries(Object.entries(SONGS).map(([k, v]) => [k, v.stepSec])) as Record<
+  MusicStyle,
+  number
+>;
 
 const LOOKAHEAD_SEC = 0.1;
 const SCHEDULER_TICK_MS = 25;
@@ -42,8 +36,7 @@ const MAX_SCHEDULED_LOG = 800;
  * 1-sample silent PCM WAV data-URI used once on first user gesture to switch iOS Safari's
  * media session out of SoloAmbient (muted by hardware Silent switch) into Playback.
  */
-const SILENT_WAV_DATA_URI =
-  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 export interface ScheduledStepRecord {
   step: number;
@@ -138,7 +131,8 @@ class SoundEngine {
       el.volume = 0.01;
       el.src = SILENT_WAV_DATA_URI;
       const p = el.play();
-      if (p && typeof p.then === 'function') {
+      // Older WebKit returns undefined instead of a Promise.
+      if (p !== undefined && typeof p.then === 'function') {
         p.then(() => {
           this.mediaSessionUnlocked = true;
           el.pause();
@@ -228,10 +222,7 @@ class SoundEngine {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-      this.masterGain.gain.linearRampToValueAtTime(
-        muted || this.forceSilent ? 0.0001 : 0.92,
-        now + 0.05,
-      );
+      this.masterGain.gain.linearRampToValueAtTime(muted || this.forceSilent ? 0.0001 : 0.92, now + 0.05);
     }
     if (muted || this.forceSilent) {
       this.stopMusic();
@@ -299,16 +290,22 @@ class SoundEngine {
     if (isMusic) {
       if (this.activeMusicVoices >= MAX_CONCURRENT_MUSIC_VOICES) return false;
       this.activeMusicVoices++;
-      window.setTimeout(() => {
-        this.activeMusicVoices = Math.max(0, this.activeMusicVoices - 1);
-      }, Math.ceil((durationSec + 0.04) * 1000));
+      window.setTimeout(
+        () => {
+          this.activeMusicVoices = Math.max(0, this.activeMusicVoices - 1);
+        },
+        Math.ceil((durationSec + 0.04) * 1000),
+      );
       return true;
     }
     if (this.activeSfxVoices >= MAX_CONCURRENT_SFX_VOICES) return false;
     this.activeSfxVoices++;
-    window.setTimeout(() => {
-      this.activeSfxVoices = Math.max(0, this.activeSfxVoices - 1);
-    }, Math.ceil((durationSec + 0.04) * 1000));
+    window.setTimeout(
+      () => {
+        this.activeSfxVoices = Math.max(0, this.activeSfxVoices - 1);
+      },
+      Math.ceil((durationSec + 0.04) * 1000),
+    );
     return true;
   }
 
@@ -321,8 +318,7 @@ class SoundEngine {
     if (!this.ctx) {
       if (typeof window === 'undefined') return;
       const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
 
       this.ctx = new AudioCtx();
@@ -408,15 +404,21 @@ class SoundEngine {
       const len = Math.floor(sr * 2.5);
       const buf = this.ctx.createBuffer(1, len, sr);
       const data = buf.getChannelData(0);
-      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      let b0 = 0,
+        b1 = 0,
+        b2 = 0,
+        b3 = 0,
+        b4 = 0,
+        b5 = 0,
+        b6 = 0;
       for (let i = 0; i < len; i++) {
         const white = Math.random() * 2 - 1;
         b0 = 0.99886 * b0 + white * 0.0555179;
         b1 = 0.99332 * b1 + white * 0.0750759;
-        b2 = 0.96900 * b2 + white * 0.1538520;
-        b3 = 0.86650 * b3 + white * 0.3104856;
-        b4 = 0.55000 * b4 + white * 0.5329522;
-        b5 = -0.7616 * b5 - white * 0.0168980;
+        b2 = 0.969 * b2 + white * 0.153852;
+        b3 = 0.8665 * b3 + white * 0.3104856;
+        b4 = 0.55 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.016898;
         const sample = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.32;
         data[i] = Math.max(-0.95, Math.min(0.95, sample));
         b6 = white * 0.115926;

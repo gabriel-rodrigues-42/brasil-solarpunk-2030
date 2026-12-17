@@ -7,7 +7,13 @@
  */
 import type { LocalizedText } from '../i18n/translations';
 import type { MechanicId } from '../game/shared/mechanics/MapMechanicPlugin';
-import type { BiomeHazardDef, ExpeditionDef, ExpeditionMobSpawn, ResourceNodeDef, TerraceLandmarkDef } from './expeditions';
+import type {
+  BiomeHazardDef,
+  ExpeditionDef,
+  ExpeditionMobSpawn,
+  ResourceNodeDef,
+  TerraceLandmarkDef,
+} from './expeditions';
 
 export interface RectBounds {
   x: number;

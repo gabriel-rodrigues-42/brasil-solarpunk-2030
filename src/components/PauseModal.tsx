@@ -102,7 +102,15 @@ const EXP_ICON_GEAR_BAG = assetUrl('/assets/expedition/icons/icon_gear_bag.webp'
 type ViewExtras = { onPeekChange: (peek: boolean) => void };
 
 /** Desktop-only menu text size (`--ui-scale`); phones and short landscape always use the 1× layout. */
-function MenuTextSizeRow({ lang, uiSize, onSetUiSize }: { lang: Lang; uiSize: UiSize; onSetUiSize: (s: UiSize) => void }) {
+function MenuTextSizeRow({
+  lang,
+  uiSize,
+  onSetUiSize,
+}: {
+  lang: Lang;
+  uiSize: UiSize;
+  onSetUiSize: (s: UiSize) => void;
+}) {
   const label = tText(UI_STRINGS.menuTextSize, lang);
   return (
     <div className="hidden [@media(min-width:768px)_and_(min-height:560px)]:flex short-landscape:hidden items-center justify-between gap-2 rounded-2xl border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_3px_0_#0d261e] px-3 py-2">
@@ -179,7 +187,10 @@ function ExpeditionPauseModalView({
       onClose={onResume}
       ariaLabel={tText(UI_STRINGS.paused, lang)}
     >
-      <div data-pause-modal="true" className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
+      <div
+        data-pause-modal="true"
+        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5"
+      >
         {/* Header with Gabriel Coach Portrait + Utility Buttons */}
         <div className="flex items-center gap-3">
           <HeroPortraitBadge mood="coach" className="w-16 h-16 short-landscape:w-11 short-landscape:h-11" />
@@ -279,7 +290,12 @@ function ExpeditionPauseModalView({
             onChangeSfxVolume={onChangeSfxVolume}
           />
           {displayPrefs && onChangeDisplayPrefs && (
-            <DisplaySettings lang={lang} prefs={displayPrefs} onChange={onChangeDisplayPrefs} onPeekChange={onPeekChange} />
+            <DisplaySettings
+              lang={lang}
+              prefs={displayPrefs}
+              onChange={onChangeDisplayPrefs}
+              onPeekChange={onPeekChange}
+            />
           )}
           <ToggleRow
             icon={<ShieldAlert className="w-4 h-4 text-emerald-700" />}
@@ -376,7 +392,10 @@ function PauseModalView({
       onClose={onResume}
       ariaLabel={tText(UI_STRINGS.paused, lang)}
     >
-      <div data-pause-modal="true" className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
+      <div
+        data-pause-modal="true"
+        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5"
+      >
         {/* Comic Header with Gabriel Coach Portrait + Utility Buttons */}
         <div className="flex items-center gap-3">
           <HeroPortraitBadge mood="coach" className="w-16 h-16 short-landscape:w-11 short-landscape:h-11" />
@@ -396,7 +415,8 @@ function PauseModalView({
               />
             </div>
             <p className="text-[11px] font-extrabold text-emerald-900 mt-1.5">
-              {hud.cityName} • {formatTime(hud.timeSurvivedSec)} • {Math.round(hud.solarpunkPct)}% {hud.meter.label[lang]}
+              {hud.cityName} • {formatTime(hud.timeSurvivedSec)} • {Math.round(hud.solarpunkPct)}%{' '}
+              {hud.meter.label[lang]}
             </p>
           </div>
         </div>
@@ -490,10 +510,16 @@ function PauseModalView({
               hud.reviveToken === 'ready' ? 'bg-lime-200' : 'bg-stone-200 opacity-70'
             }`}
           >
-            <span className="text-lg" aria-hidden>✊</span>
+            <span className="text-lg" aria-hidden>
+              ✊
+            </span>
             {hud.reviveToken === 'ready'
-              ? lang === 'pt' ? 'Reviver pronto: o povo te levanta 1 vez' : 'Revive ready: the people lift you up once'
-              : lang === 'pt' ? 'Reviver já usado nesta partida' : 'Revive already used this run'}
+              ? lang === 'pt'
+                ? 'Reviver pronto: o povo te levanta 1 vez'
+                : 'Revive ready: the people lift you up once'
+              : lang === 'pt'
+                ? 'Reviver já usado nesta partida'
+                : 'Revive already used this run'}
           </div>
         )}
 
@@ -523,7 +549,10 @@ function PauseModalView({
                   >
                     <div className="flex items-center justify-between gap-2 min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <WeaponEmblem id={id} className="w-6 h-6 rounded-lg border-[1.5px] shadow-none p-0.5 shrink-0" />
+                        <WeaponEmblem
+                          id={id}
+                          className="w-6 h-6 rounded-lg border-[1.5px] shadow-none p-0.5 shrink-0"
+                        />
                         <span className="text-xs font-extrabold text-[#0d261e] truncate">
                           {tText(evolved && evo ? evo.name : def.name, lang)}
                         </span>
@@ -556,19 +585,19 @@ function PauseModalView({
                             {lang === 'pt' ? `Nv ${def.maxLevel}` : `Lv ${def.maxLevel}`}{' '}
                             <span aria-hidden>{maxMet ? '✓' : '✗'}</span>
                           </span>
-                          <span className="text-[#0d261e]/40" aria-hidden>·</span>
+                          <span className="text-[#0d261e]/40" aria-hidden>
+                            ·
+                          </span>
                           <span
                             title={tText(passiveDef.name, lang)}
                             className={`inline-flex items-center gap-0.5 ${passiveMet ? 'text-emerald-800' : 'text-[#526960]'}`}
                           >
-                            <PassiveEmblem
-                              id={evo.pairedPassive}
-                              bare
-                              className="w-4 h-4 inline-block shrink-0"
-                            />
+                            <PassiveEmblem id={evo.pairedPassive} bare className="w-4 h-4 inline-block shrink-0" />
                             <span aria-hidden>{passiveMet ? '✓' : '✗'}</span>
                           </span>
-                          <span className="text-[#0d261e]/40" aria-hidden>·</span>
+                          <span className="text-[#0d261e]/40" aria-hidden>
+                            ·
+                          </span>
                           <span
                             title={tText(lawDef.title, lang)}
                             className={`inline-flex items-center gap-0.5 min-w-0 ${lawMet ? 'text-emerald-800' : 'text-[#526960]'}`}
@@ -645,7 +674,9 @@ function PauseModalView({
                       title={tText(r.shortEffect, lang)}
                       className={`inline-flex items-center gap-1.5 rounded-xl ${r.accent} border-2 border-[#0d261e] px-2 py-1 text-xs font-extrabold text-[#0d261e]`}
                     >
-                      <span aria-hidden className="text-sm leading-none">{r.icon}</span>
+                      <span aria-hidden className="text-sm leading-none">
+                        {r.icon}
+                      </span>
                       <span>{tText(r.name, lang)}</span>
                     </span>
                   );
@@ -688,7 +719,12 @@ function PauseModalView({
             onChangeSfxVolume={onChangeSfxVolume}
           />
           {displayPrefs && onChangeDisplayPrefs && (
-            <DisplaySettings lang={lang} prefs={displayPrefs} onChange={onChangeDisplayPrefs} onPeekChange={onPeekChange} />
+            <DisplaySettings
+              lang={lang}
+              prefs={displayPrefs}
+              onChange={onChangeDisplayPrefs}
+              onPeekChange={onPeekChange}
+            />
           )}
           <ToggleRow
             icon={<Sparkles className="w-4 h-4 text-amber-600" />}
@@ -717,7 +753,6 @@ function PauseModalView({
           <MenuTextSizeRow lang={lang} uiSize={uiSize} onSetUiSize={onSetUiSize} />
         </div>
 
-
         {/* News: every story line from this run, newest first */}
         {hud.news.length > 0 && (
           <div className="rounded-2xl border-2 border-[#0d261e] bg-[#fffdf7] p-3">
@@ -726,7 +761,10 @@ function PauseModalView({
             </div>
             <ul className="space-y-1 max-h-48 overflow-y-auto">
               {[...hud.news].reverse().map((line, i) => (
-                <li key={i} className={`text-xs font-bold leading-snug ${i === 0 ? 'text-[#0d261e]' : 'text-[#2b5244]/80'}`}>
+                <li
+                  key={i}
+                  className={`text-xs font-bold leading-snug ${i === 0 ? 'text-[#0d261e]' : 'text-[#2b5244]/80'}`}
+                >
                   • {line}
                 </li>
               ))}

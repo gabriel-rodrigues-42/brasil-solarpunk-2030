@@ -74,7 +74,9 @@ export function RelicModal({ payload, lang, onBuyRelic, onClose }: RelicModalPro
                 data-relic-card={opt.relicId}
                 style={{ animationDelay: `${idx * 70}ms` }}
                 className={`relative animate-card-pop rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 ${
-                  canAfford ? 'comic-card bg-[#fffdf7]' : 'rounded-2xl border-[2.5px] border-[#0d261e]/45 bg-[#e7dac0]/85 opacity-80'
+                  canAfford
+                    ? 'comic-card bg-[#fffdf7]'
+                    : 'rounded-2xl border-[2.5px] border-[#0d261e]/45 bg-[#e7dac0]/85 opacity-80'
                 }`}
               >
                 <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>
@@ -97,9 +99,7 @@ export function RelicModal({ payload, lang, onBuyRelic, onClose }: RelicModalPro
                   </div>
                   <div className="flex-1 min-w-0 w-full">
                     <div className="flex md:hidden items-start justify-between gap-2 mb-0.5">
-                      <h3 className="font-display text-base text-[#0d261e] leading-tight">
-                        {tText(def.name, lang)}
-                      </h3>
+                      <h3 className="font-display text-base text-[#0d261e] leading-tight">{tText(def.name, lang)}</h3>
                       <span
                         className={`shrink-0 inline-flex items-center gap-0.5 rounded-lg border-2 border-[#0d261e] px-1.5 py-0.5 text-[11px] font-black tabular-nums ${
                           canAfford ? 'bg-[#fef08a] text-[#0d261e]' : 'bg-[#d8c8a2] text-rose-900'

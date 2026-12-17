@@ -165,7 +165,7 @@ export const PROLOGUES: Record<MapId, PrologueDef> = {
         portrait: 'victory',
         caption: {
           pt: 'As comportas da serra se abriram. Pela primeira vez em anos, a cisterna da vila enche.',
-          en: "The ridge floodgates are open. For the first time in years, the village cistern is filling.",
+          en: 'The ridge floodgates are open. For the first time in years, the village cistern is filling.',
         },
       },
       {
@@ -181,7 +181,10 @@ export const PROLOGUES: Record<MapId, PrologueDef> = {
         focus: '62% 45%',
         portrait: 'determined',
         caption: { pt: 'ATO II • CONSÓRCIO DO SEMIÁRIDO', en: 'ACT II • SEMI-ARID CONSORTIUM' },
-        speech: { pt: 'Vento, sol e cisterna: o sertão é nosso!', en: 'Wind, sun and cisterns: the backlands are ours!' },
+        speech: {
+          pt: 'Vento, sol e cisterna: o sertão é nosso!',
+          en: 'Wind, sun and cisterns: the backlands are ours!',
+        },
       },
     ],
   },
@@ -211,7 +214,10 @@ export const PROLOGUES: Record<MapId, PrologueDef> = {
         focus: '62% 45%',
         portrait: 'resolute',
         caption: { pt: 'ATO II • PACTO DAS ÁGUAS', en: 'ACT II • WATERS PACT' },
-        speech: { pt: 'Sem nascente não tem Pantanal. Vamos selar o Pacto!', en: "No springs, no Pantanal. Let's seal the Pact!" },
+        speech: {
+          pt: 'Sem nascente não tem Pantanal. Vamos selar o Pacto!',
+          en: "No springs, no Pantanal. Let's seal the Pact!",
+        },
       },
     ],
   },

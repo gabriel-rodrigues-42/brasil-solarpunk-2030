@@ -65,7 +65,11 @@ export class BiomeHazardSystem {
   private elapsedSec = 0;
   private windBoostMs = 0;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   build(exp: ExpeditionDef): void {
     this.destroy();
@@ -108,10 +112,7 @@ export class BiomeHazardSystem {
       const halfW = d.w / 2;
       const halfH = d.h / 2;
       if (x >= d.x - halfW && x <= d.x + halfW && y >= d.y - halfH && y <= d.y + halfH) {
-        const onBridge =
-          d.bridgeX !== undefined &&
-          d.bridgeW !== undefined &&
-          Math.abs(x - d.bridgeX) <= d.bridgeW / 2;
+        const onBridge = d.bridgeX !== undefined && d.bridgeW !== undefined && Math.abs(x - d.bridgeX) <= d.bridgeW / 2;
         if (!onBridge) {
           mult *= isPlayer ? TIDAL_PLAYER_SPEED_MULT : TIDAL_ENEMY_SPEED_MULT;
           break;
@@ -234,7 +235,8 @@ export class BiomeHazardSystem {
           this.drawAnimatedEmberVent(this.animGfx, d, phase);
         }
       } else if (d.kind === 'laser_pillar') {
-        const inView = d.x + d.length >= minX && d.x - d.length <= maxX && d.y + d.length >= minY && d.y - d.length <= maxY;
+        const inView =
+          d.x + d.length >= minX && d.x - d.length <= maxX && d.y + d.length >= minY && d.y - d.length <= maxY;
         if (!isActiveTier && !inView) continue;
 
         const ang = (d.startAngle ?? 0) + this.elapsedSec * d.rotSpeed;

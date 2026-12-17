@@ -1,0 +1,18 @@
+# Build output / generated
+dist/
+coverage/
+playtest-out/
+node_modules/
+.wrangler/
+package-lock.json
+
+# Owned elsewhere / not source code
+desktop/
+docs/
+public/
+migrations/
+*.md
+.claude/
+
+# Hand-tuned HTML with build-time placeholders and inline handlers
+index.html

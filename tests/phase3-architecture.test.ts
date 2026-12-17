@@ -1,29 +1,20 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { MAP_IDS, isValidMapId } from '../../src/data/mapIds.ts';
+import { MAP_IDS, isValidMapId } from '../src/data/mapIds';
 import {
   MAP_REGISTRY,
   MapPackageRegistry,
   expeditionToSectorGraph,
   getBossTriggerDistrictThresholds,
-} from '../../src/data/mapRegistry.ts';
-import { MechanicRegistry } from '../../src/game/shared/mechanics/MapMechanicPlugin.ts';
-import {
-  evaluateEffects,
-  validateEffectSpecs,
-} from '../../src/game/shared/effects/EffectEngine.ts';
+} from '../src/data/mapRegistry';
+import { MechanicRegistry, type ActiveMechanicInstance } from '../src/game/shared/mechanics/MapMechanicPlugin';
+import { evaluateEffects, validateEffectSpecs, type EffectSpec } from '../src/game/shared/effects/EffectEngine';
 
 test('MAP_IDS: exports all 8 canonical maps and rejects unknown ids', () => {
-  assert.deepEqual([...MAP_IDS], [
-    'goiania',
-    'river',
-    'fire',
-    'congress',
-    'caatinga',
-    'pantanal',
-    'atlantica',
-    'araucaria',
-  ]);
+  assert.deepEqual(
+    [...MAP_IDS],
+    ['goiania', 'river', 'fire', 'congress', 'caatinga', 'pantanal', 'atlantica', 'araucaria'],
+  );
   assert.equal(isValidMapId('goiania'), true);
   assert.equal(isValidMapId('araucaria'), true);
   assert.equal(isValidMapId('atlantis'), false);
@@ -120,7 +111,7 @@ test('expeditionToSectorGraph: adapts a 4-tier expedition into 4 sectors + 3 lad
     ],
   };
 
-  const graph = expeditionToSectorGraph(mockExp);
+  const graph = expeditionToSectorGraph(mockExp as unknown as Parameters<typeof expeditionToSectorGraph>[0]);
   assert.equal(graph.sectors.length, 4);
   assert.equal(graph.links.length, 3);
   assert.equal(graph.sectors[0].role, 'camp');
@@ -133,7 +124,7 @@ test('expeditionToSectorGraph: adapts a 4-tier expedition into 4 sectors + 3 lad
 test('MechanicRegistry: mounts, updates, queries move modifiers, and destroys cleanly', () => {
   const reg = new MechanicRegistry();
   let destroyed = false;
-  reg.register({
+  reg.register<{ elapsed: number }>({
     id: 'test_wind',
     create: () => ({ elapsed: 0 }),
     update: (s, dt) => {
@@ -145,27 +136,30 @@ test('MechanicRegistry: mounts, updates, queries move modifiers, and destroys cl
     },
   });
 
-  const active = reg.mount(['test_wind', 'nonexistent_id'], { mapId: 'caatinga' });
+  const active = reg.mount(['test_wind', 'nonexistent_id'], { mapId: 'caatinga' }) as ActiveMechanicInstance<{
+    elapsed: number;
+  }>[];
   assert.equal(active.length, 1);
   active[0].plugin.update(active[0].state, 0.5);
   assert.equal(active[0].state.elapsed, 0.5);
-  assert.deepEqual(active[0].plugin.modifyMove(active[0].state, 0, 0, true), { speedMult: 1.25, forceX: 40 });
+  assert.deepEqual(active[0].plugin.modifyMove?.(active[0].state, 0, 0, true), { speedMult: 1.25, forceX: 40 });
   reg.unmountAll(active);
   assert.equal(destroyed, true);
   assert.equal(active.length, 0);
 });
 
 test('EffectEngine: validates specs and evaluates conditional modifiers accurately', () => {
-  const validSpecs = [
+  const validSpecs: EffectSpec[] = [
     { id: 'solar_cleave', trigger: 'on_skill', condition: 'always', effect: 'damage_mult', value: 0.2 },
     { id: 'exposed_bonus', trigger: 'on_hit', condition: 'target_exposed', effect: 'damage_mult', value: 0.3 },
     { id: 'ole_refund', trigger: 'on_ole', effect: 'skill_cd_refund_pct', value: 25 },
   ];
   assert.deepEqual(validateEffectSpecs(validSpecs), []);
 
+  // Deliberately invalid: cast past the type system to exercise the runtime validator.
   const badSpecs = [
     { id: 'broken', trigger: 'on_moon_phase', condition: 'bad_cond', effect: 'fly_away', value: Number.NaN },
-  ];
+  ] as unknown as EffectSpec[];
   const errs = validateEffectSpecs(badSpecs);
   assert.equal(errs.length, 4);
 

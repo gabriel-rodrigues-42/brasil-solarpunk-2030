@@ -17,7 +17,10 @@ import { gameBus } from '../game/eventBus';
 type Props = Record<string, string | number | boolean | null>;
 
 const KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
-const HOST = ((import.meta.env.VITE_POSTHOG_HOST as string | undefined) ?? 'https://us.i.posthog.com').replace(/\/$/, '');
+const HOST = ((import.meta.env.VITE_POSTHOG_HOST as string | undefined) ?? 'https://us.i.posthog.com').replace(
+  /\/$/,
+  '',
+);
 const isBotRun = typeof location !== 'undefined' && new URLSearchParams(location.search).has('mute');
 const enabled = Boolean(KEY) && !import.meta.env.DEV && !isBotRun;
 
@@ -83,5 +86,7 @@ export function initAnalytics() {
       victory: s.isVictoryEnd,
     }),
   );
-  gameBus.on('modal:victory', (s) => track('map_clear', { t: Math.round(s.timeSurvivedSec), map: getMap(s.mapId).order }));
+  gameBus.on('modal:victory', (s) =>
+    track('map_clear', { t: Math.round(s.timeSurvivedSec), map: getMap(s.mapId).order }),
+  );
 }

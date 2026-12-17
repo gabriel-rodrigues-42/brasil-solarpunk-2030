@@ -78,7 +78,9 @@ export function installCrashLog() {
   } catch {
     // ignore
   }
-  window.addEventListener('error', (e) => pushError(`${e.message} @${(e.filename ?? '').split('/').pop()}:${e.lineno}`));
+  window.addEventListener('error', (e) =>
+    pushError(`${e.message} @${(e.filename ?? '').split('/').pop()}:${e.lineno}`),
+  );
   window.addEventListener('unhandledrejection', (e) => pushError(`unhandled: ${String(e.reason).slice(0, 200)}`));
   window.addEventListener('pagehide', markClosed);
   document.addEventListener('visibilitychange', () => {

@@ -1,10 +1,4 @@
-import type {
-  ChoiceModalPayload,
-  HudSnapshot,
-  RelicModalPayload,
-  RunSummary,
-  StartRunConfig,
-} from './types';
+import type { ChoiceModalPayload, HudSnapshot, RelicModalPayload, RunSummary, StartRunConfig } from './types';
 import type { LawId } from '../data/laws';
 import type { WeaponId } from '../data/weapons';
 import type { PassiveId } from '../data/passives';

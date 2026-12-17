@@ -2,9 +2,23 @@ import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
 import type { AutoUpgradeToast, DistrictId, HudAlert, HudSnapshot, StartRunConfig } from '../types';
-import { MAPS, BASE_ALLY_ART, EVENT_ART, SHARED_REWARD_ART, CANETA_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
+import {
+  MAPS,
+  BASE_ALLY_ART,
+  EVENT_ART,
+  SHARED_REWARD_ART,
+  CANETA_ART,
+  getMap,
+  type MapArtFile,
+  type MapDef,
+} from '../../data/maps';
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
-import { registerAllyAnimations, registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
+import {
+  registerAllyAnimations,
+  registerLoadedBaseAnimations,
+  registerSkinAnimations,
+  skinAnimKey,
+} from '../arena/mapArt';
 import { applyCameraZoom, computeBaseZoom, getSceneRenderDpr, getSceneWorldZoomPref } from '../shared/camera';
 import { SharedInputController } from '../shared/joystick';
 import { ActionBuffer, type ActionId } from '../shared/input/InputIntent';
@@ -26,7 +40,35 @@ import { soundEngine } from '../../services/audio';
 import { haptics } from '../../services/haptics';
 import { track } from '../../services/analytics';
 import type { Lang } from '../../i18n/translations';
-import { WORLD_SIZE, BLOCK_SIZE, HALF_WORLD, BASE_DASH_COOLDOWN_MS, COMBO_STEPS, HintId, HORDE_INTERVAL_SEC, HOTSPOT_GAP_BASE_SEC, TARGET_WORLD_HEIGHT, MIN_WORLD_WIDTH, EnemyEntity, PendingBossSpawn, BossArenaLock, DamageSource, ProjectileEntity, PickupEntity, HotspotEntity, AllyEntity, CityBuilding, DestructibleProp, DebrisChunk, AfterimageGhost, FloatingText, ExpandingRing, LightningLine, AmbientPetal, hotspotLabelText } from '../arena/shared';
+import {
+  WORLD_SIZE,
+  BLOCK_SIZE,
+  HALF_WORLD,
+  BASE_DASH_COOLDOWN_MS,
+  COMBO_STEPS,
+  HintId,
+  HORDE_INTERVAL_SEC,
+  HOTSPOT_GAP_BASE_SEC,
+  TARGET_WORLD_HEIGHT,
+  MIN_WORLD_WIDTH,
+  EnemyEntity,
+  PendingBossSpawn,
+  BossArenaLock,
+  DamageSource,
+  ProjectileEntity,
+  PickupEntity,
+  HotspotEntity,
+  AllyEntity,
+  CityBuilding,
+  DestructibleProp,
+  DebrisChunk,
+  AfterimageGhost,
+  FloatingText,
+  ExpandingRing,
+  LightningLine,
+  AmbientPetal,
+  hotspotLabelText,
+} from '../arena/shared';
 import { WorldSystem } from '../arena/systems/WorldSystem';
 import { ProgressionSystem } from '../arena/systems/ProgressionSystem';
 import { FxSystem } from '../arena/systems/FxSystem';
@@ -409,12 +451,24 @@ export class ArenaScene extends Phaser.Scene {
 
     // Viewport-sized scrollFactor(0) ground layers keep VRAM flat (~4–16 MB instead of 48–99 MB at 2× world size).
     this.groundGrey = this.add
-      .tileSprite(this.scale.width * 0.5, this.scale.height * 0.5, this.scale.width + 16, this.scale.height + 16, TEXTURE_KEYS.cityBlockDark)
+      .tileSprite(
+        this.scale.width * 0.5,
+        this.scale.height * 0.5,
+        this.scale.width + 16,
+        this.scale.height + 16,
+        TEXTURE_KEYS.cityBlockDark,
+      )
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(0);
     this.groundSolar = this.add
-      .tileSprite(this.scale.width * 0.5, this.scale.height * 0.5, this.scale.width + 16, this.scale.height + 16, TEXTURE_KEYS.cityBlockSolar)
+      .tileSprite(
+        this.scale.width * 0.5,
+        this.scale.height * 0.5,
+        this.scale.width + 16,
+        this.scale.height + 16,
+        TEXTURE_KEYS.cityBlockSolar,
+      )
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(1)
@@ -435,7 +489,9 @@ export class ArenaScene extends Phaser.Scene {
     this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.groundFollowHandler);
 
     this.plazaGfx = this.add.graphics().setDepth(2);
-    const initialPlaza = this.textures.exists(TEXTURE_KEYS.plazaMedallion) ? TEXTURE_KEYS.plazaMedallion : TEXTURE_KEYS.shadowOval;
+    const initialPlaza = this.textures.exists(TEXTURE_KEYS.plazaMedallion)
+      ? TEXTURE_KEYS.plazaMedallion
+      : TEXTURE_KEYS.shadowOval;
     this.plazaMedallion = this.add
       .image(HALF_WORLD, HALF_WORLD, initialPlaza)
       .setDepth(2.5)
@@ -460,7 +516,10 @@ export class ArenaScene extends Phaser.Scene {
     this.ringsGfx = this.add.graphics().setDepth(32);
     this.lightningGfx = this.add.graphics().setDepth(36);
 
-    this.playerShadow = this.add.image(HALF_WORLD, HALF_WORLD + 20, TEXTURE_KEYS.shadowOval).setDepth(5).setScale(0.82);
+    this.playerShadow = this.add
+      .image(HALF_WORLD, HALF_WORLD + 20, TEXTURE_KEYS.shadowOval)
+      .setDepth(5)
+      .setScale(0.82);
     this.playerAura = this.add.graphics().setDepth(6);
     this.auraDrawnKey = '';
     this.player = this.add
@@ -494,40 +553,31 @@ export class ArenaScene extends Phaser.Scene {
 
     // Unified dual-first input controller (touch-only joystick, desktop keyboard/mouse aim, Gamepad API)
     this.joyGfx = this.add.graphics().setDepth(95);
-    this.inputCtrl = new SharedInputController(
-      this,
-      () => this.running && !this.paused,
-      TARGET_WORLD_HEIGHT,
-      {
-        showMouseReticle: false,
-        onAction: (action: ActionId) => {
-          if (action === 'pause') {
-            if (this.running && !this.victoryHold) {
-              gameBus.emit('ui:toggle_pause');
-            }
-            return;
+    this.inputCtrl = new SharedInputController(this, () => this.running && !this.paused, TARGET_WORLD_HEIGHT, {
+      showMouseReticle: false,
+      onAction: (action: ActionId) => {
+        if (action === 'pause') {
+          if (this.running && !this.victoryHold) {
+            gameBus.emit('ui:toggle_pause');
           }
-          if (action === 'map') {
-            if (this.running && !this.paused) gameBus.emit('ui:toggle_map');
-            return;
-          }
-          if (action === 'dash') this.bufferDash();
-          else if (action === 'heal') this.progression.tryBuyHeal();
-          else if (action === 'skill1') this.progression.tryBuyAlly();
-          else if (action === 'skill2') this.progression.tryOpenLawShop();
-          else if (action === 'skill3') this.progression.tryTriggerMutirao();
-        },
+          return;
+        }
+        if (action === 'map') {
+          if (this.running && !this.paused) gameBus.emit('ui:toggle_map');
+          return;
+        }
+        if (action === 'dash') this.bufferDash();
+        else if (action === 'heal') this.progression.tryBuyHeal();
+        else if (action === 'skill1') this.progression.tryBuyAlly();
+        else if (action === 'skill2') this.progression.tryOpenLawShop();
+        else if (action === 'skill3') this.progression.tryTriggerMutirao();
       },
-    );
+    });
 
     for (let i = 0; i < 28; i++) {
       const key = i % 3 === 0 ? TEXTURE_KEYS.petalPink : TEXTURE_KEYS.petalYellow;
       const sp = this.add
-        .image(
-          randInt(80, WORLD_SIZE - 80),
-          randInt(80, WORLD_SIZE - 80),
-          key,
-        )
+        .image(randInt(80, WORLD_SIZE - 80), randInt(80, WORLD_SIZE - 80), key)
         .setDepth(85)
         .setAlpha(0.06)
         .setScale(randFloat(0.75, 1.3));
@@ -550,7 +600,13 @@ export class ArenaScene extends Phaser.Scene {
   /** Base zoom for this screen × the player's Game size (Settings). `animate` eases live setting changes. */
   updateCameraZoom(animate = false) {
     if (!this.cameras?.main) return;
-    const base = computeBaseZoom(this.scale.width, this.scale.height, getSceneRenderDpr(this), TARGET_WORLD_HEIGHT, MIN_WORLD_WIDTH);
+    const base = computeBaseZoom(
+      this.scale.width,
+      this.scale.height,
+      getSceneRenderDpr(this),
+      TARGET_WORLD_HEIGHT,
+      MIN_WORLD_WIDTH,
+    );
     applyCameraZoom(this, base * getSceneWorldZoomPref(this), animate, () => this.syncGroundSize());
     if (this.oleFlashRect?.scene) {
       this.oleFlashRect.setSize(this.scale.width, this.scale.height);
@@ -925,7 +981,14 @@ export class ArenaScene extends Phaser.Scene {
     const wear = (tex: string) => {
       this.playerTexture = tex;
       if (tex !== TEXTURE_KEYS.player) {
-        for (const base of ['gabriel_idle', 'gabriel_run_side', 'gabriel_run_up', 'gabriel_cast', 'gabriel_dash', 'gabriel_victory']) {
+        for (const base of [
+          'gabriel_idle',
+          'gabriel_run_side',
+          'gabriel_run_up',
+          'gabriel_cast',
+          'gabriel_dash',
+          'gabriel_victory',
+        ]) {
           const src = this.anims.get(base);
           const k = skinAnimKey(tex, base);
           if (!src || this.anims.exists(k)) continue;
@@ -1035,14 +1098,14 @@ export class ArenaScene extends Phaser.Scene {
     this.hazard.reset(this.citySeed);
 
     // Apply permanent Projetos de Bairro meta perks (disabled in Daily Challenge so scores are fair).
-    const clinicLv = this.isDaily ? 0 : cfg.metaLevels.solar_clinic ?? 0;
-    const magnetLv = this.isDaily ? 0 : cfg.metaLevels.community_magnet ?? 0;
-    const seedLv = this.isDaily ? 0 : cfg.metaLevels.civic_seed ?? 0;
-    const bikeLv = this.isDaily ? 0 : cfg.metaLevels.express_bike ?? 0;
-    const freeRerollLv = this.isDaily ? 0 : cfg.metaLevels.free_reroll ?? 0;
-    const extraCardLv = this.isDaily ? 0 : cfg.metaLevels.extra_card ?? 0;
-    const startingAllyLv = this.isDaily ? 0 : cfg.metaLevels.starting_ally ?? 0;
-    const cheaperLawsLv = this.isDaily ? 0 : cfg.metaLevels.cheaper_laws ?? 0;
+    const clinicLv = this.isDaily ? 0 : (cfg.metaLevels.solar_clinic ?? 0);
+    const magnetLv = this.isDaily ? 0 : (cfg.metaLevels.community_magnet ?? 0);
+    const seedLv = this.isDaily ? 0 : (cfg.metaLevels.civic_seed ?? 0);
+    const bikeLv = this.isDaily ? 0 : (cfg.metaLevels.express_bike ?? 0);
+    const freeRerollLv = this.isDaily ? 0 : (cfg.metaLevels.free_reroll ?? 0);
+    const extraCardLv = this.isDaily ? 0 : (cfg.metaLevels.extra_card ?? 0);
+    const startingAllyLv = this.isDaily ? 0 : (cfg.metaLevels.starting_ally ?? 0);
+    const cheaperLawsLv = this.isDaily ? 0 : (cfg.metaLevels.cheaper_laws ?? 0);
 
     this.freeRerollsLeft = freeRerollLv;
     this.levelUpCardCount = 3 + (extraCardLv > 0 ? 1 : 0);
@@ -1059,7 +1122,7 @@ export class ArenaScene extends Phaser.Scene {
     this.playerVy = 0;
 
     // Bounded Act I Expedition gear perks (strictly disabled in Daily Challenge for leaderboard fairness).
-    const gp = this.isDaily ? null : cfg.gearPerks ?? null;
+    const gp = this.isDaily ? null : (cfg.gearPerks ?? null);
     const gearHp = gp ? Math.min(24, Math.max(0, gp.bonusMaxHp)) : 0;
     const gearDmgPct = gp ? Math.min(12, Math.max(0, gp.damageBonusPct)) : 0;
     const gearDashPct = gp ? Math.min(12, Math.max(0, gp.dashCdReductionPct)) : 0;
@@ -1121,7 +1184,8 @@ export class ArenaScene extends Phaser.Scene {
     this.moveSpeedMult = 1 + bikeLv * 0.05;
     this.dashCooldownMaxMs = Math.round(BASE_DASH_COOLDOWN_MS * Math.pow(0.9, bikeLv) * (1 - gearDashPct / 100));
     this.dashShockwave = false;
-    this.damageMult = damageBonusFor(this.clearedMaps) * (1 + gearDmgPct / 100) * (this.hasDailyTwist('glass_cannon') ? 1.25 : 1);
+    this.damageMult =
+      damageBonusFor(this.clearedMaps) * (1 + gearDmgPct / 100) * (this.hasDailyTwist('glass_cannon') ? 1.25 : 1);
     this.xpMult = 1;
     this.hpRegenPerSec = 0;
     this.extraProjectiles = 0;
@@ -1146,7 +1210,8 @@ export class ArenaScene extends Phaser.Scene {
     this.zoneFlipSlowMult = 1;
     this.flipperGapMult = 1;
 
-    const starter: WeaponId = cfg.startingWeapon && cfg.startingWeapon in WEAPONS_BY_ID ? cfg.startingWeapon : 'solar_pulse';
+    const starter: WeaponId =
+      cfg.startingWeapon && cfg.startingWeapon in WEAPONS_BY_ID ? cfg.startingWeapon : 'solar_pulse';
     this.startingWeapon = starter;
     this.weaponLevels = { [starter]: 1 };
     this.trailSegs = [];
@@ -1251,7 +1316,10 @@ export class ArenaScene extends Phaser.Scene {
       () => {
         registerLoadedBaseAnimations(this);
         registerSkinAnimations(this, map);
-        registerAllyAnimations(this, allySheets.map((sh) => sh.key));
+        registerAllyAnimations(
+          this,
+          allySheets.map((sh) => sh.key),
+        );
         this.progression.upgradeAllySprites();
       },
       map.id,
@@ -1290,7 +1358,7 @@ export class ArenaScene extends Phaser.Scene {
   /** Last pause state pushed to Phaser's tweens and clock. */
   private pauseSynced = false;
 
-  update(_time: number, delta: number) {
+  override update(_time: number, delta: number) {
     const rawDtMs = Math.min(delta, 50);
 
     // Pause really pauses: tweens (planes, stamps, confetti) and scene timers freeze with the game.

@@ -3,15 +3,17 @@ import { KeyCap, isTypingTarget } from './components/KeyCap';
 import { ComicModal } from './components/ComicModal';
 import type Phaser from 'phaser';
 import { Trophy, ArrowRight, Gift } from 'lucide-react';
-import { MAP_REWARDS, STARTER_WEAPONS, isStarterWeaponId, resolveStarterWeapon, type RewardChip, type StarterWeaponId } from './data/rewards';
+import {
+  MAP_REWARDS,
+  STARTER_WEAPONS,
+  isStarterWeaponId,
+  resolveStarterWeapon,
+  type RewardChip,
+  type StarterWeaponId,
+} from './data/rewards';
 import { useUiScale, type UiSize } from './services/uiScale';
 import { gameBus } from './game/eventBus';
-import type {
-  ChoiceModalPayload,
-  RelicModalPayload,
-  RunSummary,
-  StartRunConfig,
-} from './game/types';
+import type { ChoiceModalPayload, RelicModalPayload, RunSummary, StartRunConfig } from './game/types';
 import { getTodayKey, isArenaUnlocked, loadProfile, saveProfile, type PlayerProfile } from './services/storage';
 import { soundEngine } from './services/audio';
 import { haptics } from './services/haptics';
@@ -49,11 +51,7 @@ import { META_UPGRADES, getMetaUpgradeCost, isMetaUpgradeUnlocked, type MetaUpgr
 import { MEDALS_BY_ID, type MedalDef, type MedalId } from './data/medals';
 import { crownsText, pactBonusPct, type PactId } from './data/pacts';
 import { getDailyCitySeed, parseChallengeFromUrl } from './data/dailyCities';
-import {
-  DAILY_DAY_RE,
-  getDailyChallengeForDay,
-  getDailyDayKey,
-} from './data/dailyChallenge';
+import { DAILY_DAY_RE, getDailyChallengeForDay, getDailyDayKey } from './data/dailyChallenge';
 import {
   fetchDailyLeaderboard,
   getLocalDailyAttempt,
@@ -72,13 +70,13 @@ const PauseModal = lazy(() => import('./components/PauseModal').then((m) => ({ d
 const GameOverModal = lazy(() => import('./components/GameOverModal').then((m) => ({ default: m.GameOverModal })));
 const CivicHubModal = lazy(() => import('./components/CivicHubModal').then((m) => ({ default: m.CivicHubModal })));
 const HowToPlayModal = lazy(() => import('./components/HowToPlayModal').then((m) => ({ default: m.HowToPlayModal })));
-const RunHistoryModal = lazy(() => import('./components/RunHistoryModal').then((m) => ({ default: m.RunHistoryModal })));
+const RunHistoryModal = lazy(() =>
+  import('./components/RunHistoryModal').then((m) => ({ default: m.RunHistoryModal })),
+);
 const DailyLeaderboardModal = lazy(() =>
   import('./components/DailyLeaderboardModal').then((m) => ({ default: m.DailyLeaderboardModal })),
 );
-const ExpeditionHud = lazy(() =>
-  import('./components/ExpeditionHud').then((m) => ({ default: m.ExpeditionHud })),
-);
+const ExpeditionHud = lazy(() => import('./components/ExpeditionHud').then((m) => ({ default: m.ExpeditionHud })));
 const GearShowcaseModal = lazy(() =>
   import('./components/GearShowcaseModal').then((m) => ({ default: m.GearShowcaseModal })),
 );
@@ -158,16 +156,20 @@ export function App() {
   const [revealed, setRevealed] = useState(0);
   /** "Next map" on the victory card: finish this run, then start the next map straight away. */
   const autoNextRef = useRef(false);
+  /** Bumped by the "Next map" flow; an effect further down starts the next map when it changes. */
+  const [autoStart, setAutoStart] = useState(0);
+  // Reset the reward reveal as soon as the victory card closes (state adjustment during render, no extra effect pass).
+  if (!victorySummary && revealed !== 0) setRevealed(0);
   useEffect(() => {
-    if (!victorySummary) {
-      setRevealed(0);
-      return;
-    }
+    if (!victorySummary) return;
     const timers = victoryRewards.map((_, i) =>
-      window.setTimeout(() => {
-        setRevealed(i + 1);
-        soundEngine.playGratitudeBurst();
-      }, 500 + i * 420),
+      window.setTimeout(
+        () => {
+          setRevealed(i + 1);
+          soundEngine.playGratitudeBurst();
+        },
+        500 + i * 420,
+      ),
     );
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [victorySummary, victoryRewards]);
@@ -228,28 +230,37 @@ export function App() {
     return () => window.clearInterval(id);
   }, [devDailyDay]);
 
-  useEffect(() => {
+  // Re-read the local attempt when the day rolls over (state adjustment during render instead of an effect).
+  const [dailyAttemptDay, setDailyAttemptDay] = useState(dailyDayKey);
+  if (dailyAttemptDay !== dailyDayKey) {
+    setDailyAttemptDay(dailyDayKey);
     setDailyAttempt(getLocalDailyAttempt(dailyDayKey));
-    return onDailyChange(() => setDailyAttempt(getLocalDailyAttempt(dailyDayKey)));
-  }, [dailyDayKey]);
+  }
+  useEffect(() => onDailyChange(() => setDailyAttempt(getLocalDailyAttempt(dailyDayKey))), [dailyDayKey]);
 
   // Medal toast queue (compact in-run banner in GameHud) + atomic refs so medals never double-award.
   const [medalToast, setMedalToast] = useState<MedalDef | null>(null);
   const medalToastQueueRef = useRef<MedalDef[]>([]);
   const medalToastTimerRef = useRef<number | null>(null);
   const profileRef = useRef(profile);
+  // Latest-value ref read by Phaser bus handlers and async callbacks; it must be current during the same render
+  // pass (child effects run before any parent effect could sync it), and updateProfile also writes it eagerly.
+  // eslint-disable-next-line react-hooks/refs -- intentional latest-value ref, see above
   profileRef.current = profile;
   const earnedMedalsRef = useRef<Set<MedalId>>(new Set(Object.keys(profile.earnedMedals) as MedalId[]));
 
   const pumpMedalToast = useCallback(() => {
-    if (medalToastTimerRef.current !== null) return;
-    const next = medalToastQueueRef.current.shift() ?? null;
-    setMedalToast(next);
-    if (!next) return;
-    medalToastTimerRef.current = window.setTimeout(() => {
-      medalToastTimerRef.current = null;
-      pumpMedalToast();
-    }, 3800);
+    const pump = () => {
+      if (medalToastTimerRef.current !== null) return;
+      const next = medalToastQueueRef.current.shift() ?? null;
+      setMedalToast(next);
+      if (!next) return;
+      medalToastTimerRef.current = window.setTimeout(() => {
+        medalToastTimerRef.current = null;
+        pump();
+      }, 3800);
+    };
+    pump();
   }, []);
 
   useEffect(() => {
@@ -472,7 +483,9 @@ export function App() {
         const heroicMult = res.heroic ? 2 : 1;
         const bonusShards =
           (firstClear ? expDef.clearReward.solarShards : Math.round(expDef.clearReward.solarShards * 0.5)) * heroicMult;
-        const bonusGrat = firstClear ? expDef.clearReward.metaGratitude : Math.round(expDef.clearReward.metaGratitude * 0.5);
+        const bonusGrat = firstClear
+          ? expDef.clearReward.metaGratitude
+          : Math.round(expDef.clearReward.metaGratitude * 0.5);
         updateProfile((prev) => {
           const clearedExpeditions = prev.clearedExpeditions.includes(res.mapId)
             ? prev.clearedExpeditions
@@ -637,12 +650,28 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, choice, relicModal, victorySummary, expeditionSummary, expBlessingModal, gearModalOpen, civicHubOpen, howToPlayOpen, prologueMapId, activeGameMode]);
+  }, [
+    screen,
+    choice,
+    relicModal,
+    victorySummary,
+    expeditionSummary,
+    expBlessingModal,
+    gearModalOpen,
+    civicHubOpen,
+    howToPlayOpen,
+    prologueMapId,
+    activeGameMode,
+  ]);
 
   const effectiveClearedMaps = devClearedMaps ?? profile.clearedMaps;
   const effectiveStarter = resolveStarterWeapon(profile.selectedStarter, effectiveClearedMaps);
   const currentMapArenaUnlocked =
-    isBotOrDevMap || isArenaUnlocked(profile.selectedMap, { clearedMaps: effectiveClearedMaps, clearedExpeditions: profile.clearedExpeditions });
+    isBotOrDevMap ||
+    isArenaUnlocked(profile.selectedMap, {
+      clearedMaps: effectiveClearedMaps,
+      clearedExpeditions: profile.clearedExpeditions,
+    });
 
   const startExpedition = (overrideMapId?: MapId) => {
     soundEngine.unlock(true);
@@ -713,9 +742,7 @@ export function App() {
     // Dev/bot only: `?map=<id>` plays any map regardless of unlocks.
     const map = getMap(overrideMapId ?? resolveTargetMapId(curProfile.selectedMap));
     const isMap1 = map.id === 'goiania';
-    const activePacts = clearedForRun.includes(map.id)
-      ? curProfile.selectedPactsByMap[map.id] ?? []
-      : [];
+    const activePacts = clearedForRun.includes(map.id) ? (curProfile.selectedPactsByMap[map.id] ?? []) : [];
     const startConfig: StartRunConfig = {
       mapId: map.id,
       clearedMaps: clearedForRun,
@@ -863,12 +890,10 @@ export function App() {
     }));
   };
   // The victory card's "Next map" button: once the finished run lands on the summary, start the next map (Act I first if needed).
-  const [autoStart, setAutoStart] = useState(0);
   useEffect(() => {
     if (autoStart > 0) startSelectedCampaignMap();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart]);
-
 
   const toggleLang = () => {
     soundEngine.playUiClick();
@@ -930,7 +955,9 @@ export function App() {
     gameRef.current?.registry.set('worldZoom', profile.worldZoom);
     gameBus.emit('cmd:set_world_zoom', profile.worldZoom);
   }, [profile.worldZoom]);
-  const setDisplayPrefs = (patch: Partial<Pick<PlayerProfile, 'worldZoom' | 'hudScale' | 'hudHand' | 'hudOpacity'>>) => {
+  const setDisplayPrefs = (
+    patch: Partial<Pick<PlayerProfile, 'worldZoom' | 'hudScale' | 'hudHand' | 'hudOpacity'>>,
+  ) => {
     updateProfile((p) => ({ ...p, ...patch }));
   };
   const setUiSize = (uiSize: UiSize) => {
@@ -988,7 +1015,11 @@ export function App() {
       return { ...prev, equippedGear };
     });
     if (nextEquipped) {
-      const stats = computeExpeditionStats(nextEquipped, profileRef.current.ownedGear, profileRef.current.expeditionLevel);
+      const stats = computeExpeditionStats(
+        nextEquipped,
+        profileRef.current.ownedGear,
+        profileRef.current.expeditionLevel,
+      );
       if (stats.activeSetBonus?.count === 4) {
         grantMedal('full_set_4pc', getMap(profileRef.current.selectedMap).order);
       }
@@ -1032,10 +1063,7 @@ export function App() {
         {
           id: `read-${lawId}-${Date.now()}`,
           category: `read_${lawId}`,
-          text:
-            prev.lang === 'pt'
-              ? `Li a proposta: ${law.title.pt}`
-              : `Read proposal: ${law.title.en}`,
+          text: prev.lang === 'pt' ? `Li a proposta: ${law.title.pt}` : `Read proposal: ${law.title.en}`,
           createdAt: new Date().toISOString(),
         },
         ...prev.realGoodDeeds,
@@ -1187,7 +1215,10 @@ export function App() {
             updateProfile((prev) => ({ ...prev, selectedMap: id }));
             const nextUnlocked =
               isBotOrDevMap ||
-              isArenaUnlocked(id, { clearedMaps: effectiveClearedMaps, clearedExpeditions: profileRef.current.clearedExpeditions });
+              isArenaUnlocked(id, {
+                clearedMaps: effectiveClearedMaps,
+                clearedExpeditions: profileRef.current.clearedExpeditions,
+              });
             if (!nextUnlocked) setSelectedAct('expedition');
           }}
           clearedMaps={effectiveClearedMaps}
@@ -1241,485 +1272,496 @@ export function App() {
       )}
 
       <Suspense fallback={null}>
-      {screen === 'playing' && activeGameMode === 'arena' && (
-        <GameHud
-          lang={profile.lang}
-          onPause={handleHudPause}
-          onDash={handleArenaDash}
-          onBuyHeal={handleArenaBuyHeal}
-          onBuyAlly={handleArenaBuyAlly}
-          onOpenLawShop={handleArenaOpenLawShop}
-          onTriggerMutirao={handleArenaTriggerMutirao}
-          onToggleAutoUpgrade={toggleAutoUpgrade}
-          compactNotifs={profile.compactNotifs}
-          showSkillLabels={profile.runsStarted <= 3}
-          medalToast={medalToast}
-          gamepadActive={gamepadActive}
-        />
-      )}
+        {screen === 'playing' && activeGameMode === 'arena' && (
+          <GameHud
+            lang={profile.lang}
+            onPause={handleHudPause}
+            onDash={handleArenaDash}
+            onBuyHeal={handleArenaBuyHeal}
+            onBuyAlly={handleArenaBuyAlly}
+            onOpenLawShop={handleArenaOpenLawShop}
+            onTriggerMutirao={handleArenaTriggerMutirao}
+            onToggleAutoUpgrade={toggleAutoUpgrade}
+            compactNotifs={profile.compactNotifs}
+            showSkillLabels={profile.runsStarted <= 3}
+            medalToast={medalToast}
+            gamepadActive={gamepadActive}
+          />
+        )}
 
-      {screen === 'playing' && activeGameMode === 'expedition' && (
-        <ExpeditionHud
-          lang={profile.lang}
-          hasNewGear={hasUnseenGearLoot}
-          gamepadActive={gamepadActive}
-          onPause={handleHudPause}
-          onDash={handleExpDash}
-          onHeal={handleExpHeal}
-          onSkill={handleExpSkill}
-        />
-      )}
+        {screen === 'playing' && activeGameMode === 'expedition' && (
+          <ExpeditionHud
+            lang={profile.lang}
+            hasNewGear={hasUnseenGearLoot}
+            gamepadActive={gamepadActive}
+            onPause={handleHudPause}
+            onDash={handleExpDash}
+            onHeal={handleExpHeal}
+            onSkill={handleExpSkill}
+          />
+        )}
 
-      {screen === 'playing' && activeGameMode === 'expedition' && expBlessingModal && (
-        <ExpeditionBlessingModal
-          lang={profile.lang}
-          tierIndex={expBlessingModal.tierIndex}
-          options={expBlessingModal.options}
-          onPick={(blessingId) => {
-            setExpBlessingModal(null);
-            gameBus.emit('exp:cmd_pick_blessing', blessingId);
-          }}
-        />
-      )}
+        {screen === 'playing' && activeGameMode === 'expedition' && expBlessingModal && (
+          <ExpeditionBlessingModal
+            lang={profile.lang}
+            tierIndex={expBlessingModal.tierIndex}
+            options={expBlessingModal.options}
+            onPick={(blessingId) => {
+              setExpBlessingModal(null);
+              gameBus.emit('exp:cmd_pick_blessing', blessingId);
+            }}
+          />
+        )}
 
-      {screen === 'playing' && activeGameMode === 'expedition' && expeditionSummary && (
-        <ExpeditionResultModal
-          lang={profile.lang}
-          summary={expeditionSummary}
-          onLaunchActTwo={() => {
-            const mId = expeditionSummary.mapId;
-            setExpeditionSummary(null);
-            updateProfile((prev) => ({ ...prev, selectedMap: mId }));
-            setSelectedAct('arena');
-            startArenaWithPrologue(mId);
-          }}
-          onOpenGear={() => {
-            haptics.trigger('tap');
-            setGearModalOpen(true);
-          }}
-          onRetryCheckpoint={() => {
-            setExpeditionSummary(null);
-            gameBus.emit('exp:cmd_retry_checkpoint');
-          }}
-          onReplay={() => {
-            const mId = expeditionSummary.mapId;
-            setExpeditionSummary(null);
-            startExpedition(mId);
-          }}
-          onBackToTitle={() => {
-            soundEngine.playUiClick();
-            setExpeditionSummary(null);
-            gameBus.emit('exp:cmd_pause', true);
-            setScreen('title');
-          }}
-        />
-      )}
-
-      {screen === 'playing' && choice && (
-        <ChoiceModal
-          choice={choice}
-          lang={profile.lang}
-          onPickWeapon={(wId: WeaponId) => {
-            setChoice(null);
-            gameBus.emit('cmd:pick_weapon', wId);
-          }}
-          onPickPassive={(pId) => {
-            setChoice(null);
-            gameBus.emit('cmd:pick_passive', pId);
-          }}
-          onPickLaw={(lId: LawId) => {
-            setChoice(null);
-            gameBus.emit('cmd:pick_law', lId);
-          }}
-          onReroll={() => gameBus.emit('cmd:reroll_choice')}
-          onAutoFromNow={() => {
-            // Turn auto-upgrade on (remembered), then take the first card so the dialog closes.
-            updateProfile((p) => ({ ...p, autoUpgrade: true }));
-            gameBus.emit('cmd:set_auto_upgrade', true);
-            const w = choice.weaponOptions?.[0];
-            const pa = choice.passiveOptions?.[0];
-            setChoice(null);
-            if (w) gameBus.emit('cmd:pick_weapon', w.weaponId);
-            else if (pa) gameBus.emit('cmd:pick_passive', pa.passiveId);
-          }}
-          onOpenProposalLink={handleOpenProposalLink}
-        />
-      )}
-
-
-      {screen === 'playing' && relicModal && (
-        <RelicModal
-          payload={relicModal}
-          lang={profile.lang}
-          onBuyRelic={(rId: RelicId) => {
-            setRelicModal(null);
-            gameBus.emit('cmd:pick_relic', rId);
-          }}
-          onClose={() => {
-            setRelicModal(null);
-            gameBus.emit('cmd:close_relic_modal');
-          }}
-        />
-      )}
-
-      {/* 100% Solarpunk Victory Climax Modal — Comic-Solarpunk Style */}
-      {screen === 'playing' && victorySummary && (
-        <ComicModal panelClassName="max-w-md overflow-y-auto">
-          <div className="p-5 space-y-4">
-            <div className="flex items-center gap-3">
-              <HeroPortraitBadge mood="victory" className="w-20 h-20" />
-              <div className="flex-1 min-w-0">
-                <div className="text-[11px] font-black uppercase tracking-wider text-emerald-800">
-                  100% {getMap(victorySummary.mapId).progressLabel[profile.lang].toUpperCase()} • {victorySummary.cityName}
-                </div>
-                <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-xl font-display mt-1">
-                  {profile.lang === 'pt' ? 'MANDATO CONCLUÍDO!' : 'MANDATE COMPLETE!'}
-                </div>
-                <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">
-                  {getMap(victorySummary.mapId).victoryLine[profile.lang].replace('{city}', victorySummary.cityName)}
-                </div>
-                {victorySummary.activePacts.length > 0 && (
-                  <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-xl bg-rose-950 border-2 border-[#0d261e] px-2.5 py-0.5 text-xs font-black text-[#fde047]">
-                    <span>{crownsText(victorySummary.activePacts.length)}</span>
-                    <span>
-                      {profile.lang === 'pt'
-                        ? `Mandato Difícil (+${pactBonusPct(victorySummary.activePacts)}%)`
-                        : `Hard Mandate (+${pactBonusPct(victorySummary.activePacts)}%)`}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-            {(victorySummary.mapId === 'congress' || victorySummary.mapId === 'araucaria') && (
-              <div className="space-y-2">
-                <div className="text-center text-[11px] font-black uppercase tracking-widest text-emerald-800">
-                  {victorySummary.mapId === 'araucaria'
-                    ? profile.lang === 'pt'
-                      ? 'Grande Final • Brasil Solarpunk 2030'
-                      : 'Grand Finale • Brasil Solarpunk 2030'
-                    : profile.lang === 'pt'
-                      ? 'Parte I Concluída • Parte II (Biomas 5–8) Liberada!'
-                      : 'Part I Complete • Part II (Biomes 5–8) Unlocked!'}
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {ENDING_PANELS.map((src, i) => (
-                    <img
-                      key={src}
-                      src={src}
-                      alt=""
-                      className="w-full aspect-square object-cover rounded-xl border-[3px] border-[#0d261e] animate-modal-pop"
-                      style={{ animationDelay: `${i * 220}ms`, animationFillMode: 'backwards' }}
-                    />
-                  ))}
-                </div>
-                <p className="text-center text-[11px] font-bold text-[#2b5244] leading-snug">
-                  {victorySummary.mapId === 'araucaria'
-                    ? profile.lang === 'pt'
-                      ? 'Brasil Solarpunk 2030 — todos os 8 biomas brilham integrados. Obrigado por jogar até o grande final!'
-                      : 'Brasil Solarpunk 2030 — all 8 biomes united in clean energy. Thanks for playing to the grand finale!'
-                    : profile.lang === 'pt'
-                      ? 'A reforma passou em Brasília! Agora leve a transformação para Caatinga, Pantanal, Mata Atlântica e Serra Geral!'
-                      : 'Reform passed in Brasília! Now carry the transformation across Caatinga, Pantanal, Atlantic Forest & Serra Geral!'}
-                </p>
-              </div>
-            )}
-            {victoryRewards.length > 0 && (
-              <div className="rounded-2xl border-[3px] border-[#0d261e] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] shadow-[0_3px_0_#0d261e] p-3">
-                <div className="text-center text-[11px] font-black uppercase tracking-widest text-amber-900 mb-2 inline-flex w-full items-center justify-center gap-1.5">
-                  <Gift className="w-3.5 h-3.5 shrink-0" />
-                  <span>{profile.lang === 'pt' ? 'Recompensas desbloqueadas' : 'Rewards unlocked'}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {victoryRewards.map((chip, i) => (
-                    <div
-                      key={i}
-                      className={`flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] bg-[#fffaf0] px-2 py-1.5 transition-all duration-300 ${
-                        i < revealed ? 'opacity-100 scale-100' : 'opacity-0 scale-75'
-                      } ${i < revealed ? 'animate-modal-pop' : ''}`}
-                    >
-                      <span className="text-lg leading-none" aria-hidden>
-                        {chip.icon}
-                      </span>
-                      <span className="text-[11px] sm:text-xs font-black text-[#0d261e] leading-tight">{chip.text[profile.lang]}</span>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-2 text-center text-[10px] font-bold text-amber-900/80">
-                  {profile.lang === 'pt' ? 'Valem em todos os mapas, para sempre.' : 'They apply on every map, for good.'}
-                </p>
-              </div>
-            )}
-            <div className="flex flex-col gap-2">
-              {(() => {
-                const next = getMap(victorySummary.mapId).nextMap;
-                if (!next) return null;
-                const n = getMap(next);
-                const nextLaunchesExpedition =
-                  !isBotOrDevMap &&
-                  !isArenaUnlocked(next, {
-                    clearedMaps: effectiveClearedMaps,
-                    clearedExpeditions: profile.clearedExpeditions,
-                  });
-                return (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      autoNextRef.current = true;
-                      setVictorySummary(null);
-                      gameBus.emit('cmd:finish_victory');
-                    }}
-                    style={{ backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.92), rgba(13,38,30,0.35)), url(${n.card})` }}
-                    className="relative w-full rounded-2xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-4 py-3 text-left cursor-pointer animate-cta-pulse"
-                  >
-                    <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a]">
-                      {nextLaunchesExpedition
-                        ? profile.lang === 'pt'
-                          ? `Próximo: Mapa ${n.order} • Ato I (Expedição)`
-                          : `Next: Map ${n.order} • Act I (Expedition)`
-                        : profile.lang === 'pt'
-                          ? `Próximo: Mapa ${n.order}`
-                          : `Next: Map ${n.order}`}
-                    </div>
-                    <div className="font-display text-xl text-white inline-flex items-center gap-2">
-                      {n.mandate[profile.lang]} • {n.cityName}
-                      <ArrowRight className="w-5 h-5" />
-                    </div>
-                  </button>
-                );
-              })()}
-              <button
-                type="button"
-                onClick={() => {
-                  setVictorySummary(null);
-                  gameBus.emit('cmd:finish_victory');
-                }}
-                className="comic-btn-gold rounded-2xl py-3 font-display text-base inline-flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Trophy className="w-5 h-5" />
-                <span>
-                  {profile.lang === 'pt' ? 'Finalizar & Compartilhar Vitória' : 'Finish & Share Victory'}
-                </span>
-                <KeyCap>Enter</KeyCap>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setVictorySummary(null);
-                  gameBus.emit('cmd:continue_endless');
-                }}
-                className="comic-btn-emerald rounded-2xl py-2.5 font-display text-xs sm:text-sm cursor-pointer"
-              >
-                {profile.lang === 'pt' ? 'Prorrogação: +3 min, bônus a cada 30 s' : 'Overtime: +3 min, bonus every 30 s'}{' '}
-                <KeyCap>O</KeyCap>
-              </button>
-            </div>
-            {victoryRewards.length === 0 && !getMap(victorySummary.mapId).nextMap && (
-            <div className="rounded-2xl border-2 border-dashed border-[#0d261e]/50 bg-sky-100/80 px-3 py-2 text-center">
-              <div className="text-[10px] font-black uppercase tracking-wider text-sky-900">
-                {profile.lang === 'pt' ? 'Próximo mandato' : 'Next mandate'}
-              </div>
-              <div className="font-display text-sm text-[#0d261e]">
-                {(() => {
-                  const cleared = getMap(victorySummary.mapId);
-                  const reward = cleared.rewardLine ? `${cleared.rewardLine[profile.lang]} ` : '';
-                  if (!cleared.nextMap) return reward;
-                  const n = getMap(cleared.nextMap);
-                  return profile.lang === 'pt'
-                    ? `${reward}Desbloqueado! Mapa ${n.order}: ${n.mandate.pt} — "Jogar Novamente" já começa nele`
-                    : `${reward}Unlocked! Map ${n.order}: ${n.mandate.en} — "Play Again" starts there`;
-                })()}
-              </div>
-            </div>
-            )}
-          </div>
-        </ComicModal>
-      )}
-
-      {screen === 'playing' && paused && !choice && !relicModal && !victorySummary && !expeditionSummary && !expBlessingModal && !gearModalOpen && (
-        <PauseModal
-          gameMode={activeGameMode}
-          lang={profile.lang}
-          muted={profile.muted}
-          musicVolume={profile.musicVolume}
-          sfxVolume={profile.sfxVolume}
-          hapticsEnabled={profile.hapticsEnabled}
-          reduceShake={profile.reduceShake}
-          compactNotifs={profile.compactNotifs}
-          onToggleCompactNotifs={toggleCompactNotifs}
-          uiSize={profile.uiSize}
-          onSetUiSize={setUiSize}
-          displayPrefs={profile}
-          onChangeDisplayPrefs={setDisplayPrefs}
-          autoUpgrade={profile.autoUpgrade}
-          hasNewGear={hasUnseenGearLoot}
-          equippedGearCount={Object.values(profile.equippedGear).filter(Boolean).length}
-          ownedGearCount={profile.ownedGear.length}
-          onOpenGear={
-            activeGameMode === 'expedition'
-              ? () => {
-                  soundEngine.playUiClick();
-                  haptics.trigger('tap');
-                  setHasUnseenGearLoot(false);
-                  setGearModalOpen(true);
-                }
-              : undefined
-          }
-          onResume={() => handlePauseToggle(false)}
-          onRestart={() =>
-            activeGameMode === 'expedition'
-              ? startExpedition()
-              : activeRunModeRef.current === 'daily'
-                ? startDailyRun()
-                : startRun()
-          }
-          onQuitToTitle={() => {
-            if (activeGameMode === 'expedition') {
+        {screen === 'playing' && activeGameMode === 'expedition' && expeditionSummary && (
+          <ExpeditionResultModal
+            lang={profile.lang}
+            summary={expeditionSummary}
+            onLaunchActTwo={() => {
+              const mId = expeditionSummary.mapId;
+              setExpeditionSummary(null);
+              updateProfile((prev) => ({ ...prev, selectedMap: mId }));
+              setSelectedAct('arena');
+              startArenaWithPrologue(mId);
+            }}
+            onOpenGear={() => {
+              haptics.trigger('tap');
+              setGearModalOpen(true);
+            }}
+            onRetryCheckpoint={() => {
+              setExpeditionSummary(null);
+              gameBus.emit('exp:cmd_retry_checkpoint');
+            }}
+            onReplay={() => {
+              const mId = expeditionSummary.mapId;
+              setExpeditionSummary(null);
+              startExpedition(mId);
+            }}
+            onBackToTitle={() => {
+              soundEngine.playUiClick();
+              setExpeditionSummary(null);
               gameBus.emit('exp:cmd_pause', true);
-              const expSnap = getExpeditionHudSnapshot();
-              const m = getMap(expSnap?.mapId ?? profileRef.current.selectedMap);
-              const tierIdx = expSnap?.tierIndex ?? 1;
-              setSuspendedRun({
-                mode: 'expedition',
-                mapId: m.id,
-                labelPt: `Mapa ${m.order} • ${m.cityName} • Ato I • Terraço ${tierIdx}/4`,
-                labelEn: `Map ${m.order} • ${m.cityName} • Act I • Terrace ${tierIdx}/4`,
-              });
-            } else {
-              gameBus.emit('cmd:pause', true);
-              const arenaSnap = getHudSnapshot();
-              const m = getMap(arenaSnap?.mapId ?? profileRef.current.selectedMap);
-              const pct = Math.round(arenaSnap?.solarpunkPct ?? 0);
-              setSuspendedRun({
-                mode: 'arena',
-                mapId: m.id,
-                labelPt: `Mapa ${m.order} • ${m.cityName} • Ato II • ${pct}%`,
-                labelEn: `Map ${m.order} • ${m.cityName} • Act II • ${pct}%`,
-              });
-            }
-            setHasUnseenGearLoot(false);
-            setExpBlessingModal(null);
-            setPaused(false);
-            setScreen('title');
-          }}
-          onToggleMute={toggleMute}
-          onChangeMusicVolume={handleSetMusicVolume}
-          onChangeSfxVolume={handleSetSfxVolume}
-          onToggleHaptics={toggleHaptics}
-          onToggleReduceShake={toggleReduceShake}
-          onToggleAutoUpgrade={toggleAutoUpgrade}
-          onToggleLang={toggleLang}
-          onOpenHowToPlay={() => {
-            haptics.trigger('tap');
-            setHowToPlayOpen(true);
-          }}
-        />
-      )}
+              setScreen('title');
+            }}
+          />
+        )}
 
-      {screen === 'gameover' && summary && (
-        <GameOverModal
-          summary={summary}
-          lang={profile.lang}
-          defaultPlayerName={profile.playerName}
-          previousBestScore={prevBestBeforeRun}
-          realDeedsCount={profile.realGoodDeeds.length}
-          onSavePlayerName={(name) => updateProfile((p) => ({ ...p, playerName: name }))}
-          onPlayAgain={() => (summary.isDaily ? startDailyRun() : startSelectedCampaignMap())}
-          nextIsExpedition={
-            !summary.isDaily &&
-            !isBotOrDevMap &&
-            !isArenaUnlocked(profile.selectedMap, {
-              clearedMaps: effectiveClearedMaps,
-              clearedExpeditions: profile.clearedExpeditions,
-            })
-          }
-          nextMapLabel={(() => {
-            if (summary.isDaily) {
-              const m = getMap(dailyChallenge.mapId);
-              return `${profile.lang === 'pt' ? 'Desafio do Dia' : 'Daily Challenge'} • ${m.cityName} (5:00)`;
-            }
-            const m = getMap(profile.selectedMap);
-            const nextIsExpedition =
+        {screen === 'playing' && choice && (
+          <ChoiceModal
+            choice={choice}
+            lang={profile.lang}
+            onPickWeapon={(wId: WeaponId) => {
+              setChoice(null);
+              gameBus.emit('cmd:pick_weapon', wId);
+            }}
+            onPickPassive={(pId) => {
+              setChoice(null);
+              gameBus.emit('cmd:pick_passive', pId);
+            }}
+            onPickLaw={(lId: LawId) => {
+              setChoice(null);
+              gameBus.emit('cmd:pick_law', lId);
+            }}
+            onReroll={() => gameBus.emit('cmd:reroll_choice')}
+            onAutoFromNow={() => {
+              // Turn auto-upgrade on (remembered), then take the first card so the dialog closes.
+              updateProfile((p) => ({ ...p, autoUpgrade: true }));
+              gameBus.emit('cmd:set_auto_upgrade', true);
+              const w = choice.weaponOptions?.[0];
+              const pa = choice.passiveOptions?.[0];
+              setChoice(null);
+              if (w) gameBus.emit('cmd:pick_weapon', w.weaponId);
+              else if (pa) gameBus.emit('cmd:pick_passive', pa.passiveId);
+            }}
+            onOpenProposalLink={handleOpenProposalLink}
+          />
+        )}
+
+        {screen === 'playing' && relicModal && (
+          <RelicModal
+            payload={relicModal}
+            lang={profile.lang}
+            onBuyRelic={(rId: RelicId) => {
+              setRelicModal(null);
+              gameBus.emit('cmd:pick_relic', rId);
+            }}
+            onClose={() => {
+              setRelicModal(null);
+              gameBus.emit('cmd:close_relic_modal');
+            }}
+          />
+        )}
+
+        {/* 100% Solarpunk Victory Climax Modal — Comic-Solarpunk Style */}
+        {screen === 'playing' && victorySummary && (
+          <ComicModal panelClassName="max-w-md overflow-y-auto">
+            <div className="p-5 space-y-4">
+              <div className="flex items-center gap-3">
+                <HeroPortraitBadge mood="victory" className="w-20 h-20" />
+                <div className="flex-1 min-w-0">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-emerald-800">
+                    100% {getMap(victorySummary.mapId).progressLabel[profile.lang].toUpperCase()} •{' '}
+                    {victorySummary.cityName}
+                  </div>
+                  <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-xl font-display mt-1">
+                    {profile.lang === 'pt' ? 'MANDATO CONCLUÍDO!' : 'MANDATE COMPLETE!'}
+                  </div>
+                  <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">
+                    {getMap(victorySummary.mapId).victoryLine[profile.lang].replace('{city}', victorySummary.cityName)}
+                  </div>
+                  {victorySummary.activePacts.length > 0 && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-xl bg-rose-950 border-2 border-[#0d261e] px-2.5 py-0.5 text-xs font-black text-[#fde047]">
+                      <span>{crownsText(victorySummary.activePacts.length)}</span>
+                      <span>
+                        {profile.lang === 'pt'
+                          ? `Mandato Difícil (+${pactBonusPct(victorySummary.activePacts)}%)`
+                          : `Hard Mandate (+${pactBonusPct(victorySummary.activePacts)}%)`}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              {(victorySummary.mapId === 'congress' || victorySummary.mapId === 'araucaria') && (
+                <div className="space-y-2">
+                  <div className="text-center text-[11px] font-black uppercase tracking-widest text-emerald-800">
+                    {victorySummary.mapId === 'araucaria'
+                      ? profile.lang === 'pt'
+                        ? 'Grande Final • Brasil Solarpunk 2030'
+                        : 'Grand Finale • Brasil Solarpunk 2030'
+                      : profile.lang === 'pt'
+                        ? 'Parte I Concluída • Parte II (Biomas 5–8) Liberada!'
+                        : 'Part I Complete • Part II (Biomes 5–8) Unlocked!'}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {ENDING_PANELS.map((src, i) => (
+                      <img
+                        key={src}
+                        src={src}
+                        alt=""
+                        className="w-full aspect-square object-cover rounded-xl border-[3px] border-[#0d261e] animate-modal-pop"
+                        style={{ animationDelay: `${i * 220}ms`, animationFillMode: 'backwards' }}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-center text-[11px] font-bold text-[#2b5244] leading-snug">
+                    {victorySummary.mapId === 'araucaria'
+                      ? profile.lang === 'pt'
+                        ? 'Brasil Solarpunk 2030 — todos os 8 biomas brilham integrados. Obrigado por jogar até o grande final!'
+                        : 'Brasil Solarpunk 2030 — all 8 biomes united in clean energy. Thanks for playing to the grand finale!'
+                      : profile.lang === 'pt'
+                        ? 'A reforma passou em Brasília! Agora leve a transformação para Caatinga, Pantanal, Mata Atlântica e Serra Geral!'
+                        : 'Reform passed in Brasília! Now carry the transformation across Caatinga, Pantanal, Atlantic Forest & Serra Geral!'}
+                  </p>
+                </div>
+              )}
+              {victoryRewards.length > 0 && (
+                <div className="rounded-2xl border-[3px] border-[#0d261e] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] shadow-[0_3px_0_#0d261e] p-3">
+                  <div className="text-center text-[11px] font-black uppercase tracking-widest text-amber-900 mb-2 inline-flex w-full items-center justify-center gap-1.5">
+                    <Gift className="w-3.5 h-3.5 shrink-0" />
+                    <span>{profile.lang === 'pt' ? 'Recompensas desbloqueadas' : 'Rewards unlocked'}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {victoryRewards.map((chip, i) => (
+                      <div
+                        key={i}
+                        className={`flex items-center gap-1.5 rounded-xl border-2 border-[#0d261e] bg-[#fffaf0] px-2 py-1.5 transition-all duration-300 ${
+                          i < revealed ? 'opacity-100 scale-100' : 'opacity-0 scale-75'
+                        } ${i < revealed ? 'animate-modal-pop' : ''}`}
+                      >
+                        <span className="text-lg leading-none" aria-hidden>
+                          {chip.icon}
+                        </span>
+                        <span className="text-[11px] sm:text-xs font-black text-[#0d261e] leading-tight">
+                          {chip.text[profile.lang]}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-center text-[10px] font-bold text-amber-900/80">
+                    {profile.lang === 'pt'
+                      ? 'Valem em todos os mapas, para sempre.'
+                      : 'They apply on every map, for good.'}
+                  </p>
+                </div>
+              )}
+              <div className="flex flex-col gap-2">
+                {(() => {
+                  const next = getMap(victorySummary.mapId).nextMap;
+                  if (!next) return null;
+                  const n = getMap(next);
+                  const nextLaunchesExpedition =
+                    !isBotOrDevMap &&
+                    !isArenaUnlocked(next, {
+                      clearedMaps: effectiveClearedMaps,
+                      clearedExpeditions: profile.clearedExpeditions,
+                    });
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        autoNextRef.current = true;
+                        setVictorySummary(null);
+                        gameBus.emit('cmd:finish_victory');
+                      }}
+                      style={{
+                        backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.92), rgba(13,38,30,0.35)), url(${n.card})`,
+                      }}
+                      className="relative w-full rounded-2xl border-[3px] border-[#fde047] ring-2 ring-[#0d261e] bg-cover bg-center px-4 py-3 text-left cursor-pointer animate-cta-pulse"
+                    >
+                      <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a]">
+                        {nextLaunchesExpedition
+                          ? profile.lang === 'pt'
+                            ? `Próximo: Mapa ${n.order} • Ato I (Expedição)`
+                            : `Next: Map ${n.order} • Act I (Expedition)`
+                          : profile.lang === 'pt'
+                            ? `Próximo: Mapa ${n.order}`
+                            : `Next: Map ${n.order}`}
+                      </div>
+                      <div className="font-display text-xl text-white inline-flex items-center gap-2">
+                        {n.mandate[profile.lang]} • {n.cityName}
+                        <ArrowRight className="w-5 h-5" />
+                      </div>
+                    </button>
+                  );
+                })()}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVictorySummary(null);
+                    gameBus.emit('cmd:finish_victory');
+                  }}
+                  className="comic-btn-gold rounded-2xl py-3 font-display text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Trophy className="w-5 h-5" />
+                  <span>{profile.lang === 'pt' ? 'Finalizar & Compartilhar Vitória' : 'Finish & Share Victory'}</span>
+                  <KeyCap>Enter</KeyCap>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVictorySummary(null);
+                    gameBus.emit('cmd:continue_endless');
+                  }}
+                  className="comic-btn-emerald rounded-2xl py-2.5 font-display text-xs sm:text-sm cursor-pointer"
+                >
+                  {profile.lang === 'pt'
+                    ? 'Prorrogação: +3 min, bônus a cada 30 s'
+                    : 'Overtime: +3 min, bonus every 30 s'}{' '}
+                  <KeyCap>O</KeyCap>
+                </button>
+              </div>
+              {victoryRewards.length === 0 && !getMap(victorySummary.mapId).nextMap && (
+                <div className="rounded-2xl border-2 border-dashed border-[#0d261e]/50 bg-sky-100/80 px-3 py-2 text-center">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-sky-900">
+                    {profile.lang === 'pt' ? 'Próximo mandato' : 'Next mandate'}
+                  </div>
+                  <div className="font-display text-sm text-[#0d261e]">
+                    {(() => {
+                      const cleared = getMap(victorySummary.mapId);
+                      const reward = cleared.rewardLine ? `${cleared.rewardLine[profile.lang]} ` : '';
+                      if (!cleared.nextMap) return reward;
+                      const n = getMap(cleared.nextMap);
+                      return profile.lang === 'pt'
+                        ? `${reward}Desbloqueado! Mapa ${n.order}: ${n.mandate.pt} — "Jogar Novamente" já começa nele`
+                        : `${reward}Unlocked! Map ${n.order}: ${n.mandate.en} — "Play Again" starts there`;
+                    })()}
+                  </div>
+                </div>
+              )}
+            </div>
+          </ComicModal>
+        )}
+
+        {screen === 'playing' &&
+          paused &&
+          !choice &&
+          !relicModal &&
+          !victorySummary &&
+          !expeditionSummary &&
+          !expBlessingModal &&
+          !gearModalOpen && (
+            <PauseModal
+              gameMode={activeGameMode}
+              lang={profile.lang}
+              muted={profile.muted}
+              musicVolume={profile.musicVolume}
+              sfxVolume={profile.sfxVolume}
+              hapticsEnabled={profile.hapticsEnabled}
+              reduceShake={profile.reduceShake}
+              compactNotifs={profile.compactNotifs}
+              onToggleCompactNotifs={toggleCompactNotifs}
+              uiSize={profile.uiSize}
+              onSetUiSize={setUiSize}
+              displayPrefs={profile}
+              onChangeDisplayPrefs={setDisplayPrefs}
+              autoUpgrade={profile.autoUpgrade}
+              hasNewGear={hasUnseenGearLoot}
+              equippedGearCount={Object.values(profile.equippedGear).filter(Boolean).length}
+              ownedGearCount={profile.ownedGear.length}
+              onOpenGear={
+                activeGameMode === 'expedition'
+                  ? () => {
+                      soundEngine.playUiClick();
+                      haptics.trigger('tap');
+                      setHasUnseenGearLoot(false);
+                      setGearModalOpen(true);
+                    }
+                  : undefined
+              }
+              onResume={() => handlePauseToggle(false)}
+              onRestart={() =>
+                activeGameMode === 'expedition'
+                  ? startExpedition()
+                  : activeRunModeRef.current === 'daily'
+                    ? startDailyRun()
+                    : startRun()
+              }
+              onQuitToTitle={() => {
+                if (activeGameMode === 'expedition') {
+                  gameBus.emit('exp:cmd_pause', true);
+                  const expSnap = getExpeditionHudSnapshot();
+                  const m = getMap(expSnap?.mapId ?? profileRef.current.selectedMap);
+                  const tierIdx = expSnap?.tierIndex ?? 1;
+                  setSuspendedRun({
+                    mode: 'expedition',
+                    mapId: m.id,
+                    labelPt: `Mapa ${m.order} • ${m.cityName} • Ato I • Terraço ${tierIdx}/4`,
+                    labelEn: `Map ${m.order} • ${m.cityName} • Act I • Terrace ${tierIdx}/4`,
+                  });
+                } else {
+                  gameBus.emit('cmd:pause', true);
+                  const arenaSnap = getHudSnapshot();
+                  const m = getMap(arenaSnap?.mapId ?? profileRef.current.selectedMap);
+                  const pct = Math.round(arenaSnap?.solarpunkPct ?? 0);
+                  setSuspendedRun({
+                    mode: 'arena',
+                    mapId: m.id,
+                    labelPt: `Mapa ${m.order} • ${m.cityName} • Ato II • ${pct}%`,
+                    labelEn: `Map ${m.order} • ${m.cityName} • Act II • ${pct}%`,
+                  });
+                }
+                setHasUnseenGearLoot(false);
+                setExpBlessingModal(null);
+                setPaused(false);
+                setScreen('title');
+              }}
+              onToggleMute={toggleMute}
+              onChangeMusicVolume={handleSetMusicVolume}
+              onChangeSfxVolume={handleSetSfxVolume}
+              onToggleHaptics={toggleHaptics}
+              onToggleReduceShake={toggleReduceShake}
+              onToggleAutoUpgrade={toggleAutoUpgrade}
+              onToggleLang={toggleLang}
+              onOpenHowToPlay={() => {
+                haptics.trigger('tap');
+                setHowToPlayOpen(true);
+              }}
+            />
+          )}
+
+        {screen === 'gameover' && summary && (
+          <GameOverModal
+            summary={summary}
+            lang={profile.lang}
+            defaultPlayerName={profile.playerName}
+            previousBestScore={prevBestBeforeRun}
+            realDeedsCount={profile.realGoodDeeds.length}
+            onSavePlayerName={(name) => updateProfile((p) => ({ ...p, playerName: name }))}
+            onPlayAgain={() => (summary.isDaily ? startDailyRun() : startSelectedCampaignMap())}
+            nextIsExpedition={
+              !summary.isDaily &&
               !isBotOrDevMap &&
-              !isArenaUnlocked(m.id, {
+              !isArenaUnlocked(profile.selectedMap, {
                 clearedMaps: effectiveClearedMaps,
                 clearedExpeditions: profile.clearedExpeditions,
-              });
-            if (nextIsExpedition) {
-              return profile.lang === 'pt'
-                ? `Mapa ${m.order} • Ato I: Expedição`
-                : `Map ${m.order} • Act I: Expedition`;
+              })
             }
-            return `${profile.lang === 'pt' ? 'Mapa' : 'Map'} ${m.order} • ${m.mandate[profile.lang]}`;
-          })()}
-          dailyResolution={dailyResolution}
-          dailyNicknameSeed={profile.dailyNicknameSeed}
-          onRerollDailyNickname={handleRerollDailyNickname}
-          onBackToTitle={() => {
-            soundEngine.playUiClick();
-            setSummary(null);
-            setScreen('title');
-          }}
-          onOpenCivicHub={() => {
-            haptics.trigger('tap');
-            setCivicHubOpen(true);
-          }}
-        />
-      )}
+            nextMapLabel={(() => {
+              if (summary.isDaily) {
+                const m = getMap(dailyChallenge.mapId);
+                return `${profile.lang === 'pt' ? 'Desafio do Dia' : 'Daily Challenge'} • ${m.cityName} (5:00)`;
+              }
+              const m = getMap(profile.selectedMap);
+              const nextIsExpedition =
+                !isBotOrDevMap &&
+                !isArenaUnlocked(m.id, {
+                  clearedMaps: effectiveClearedMaps,
+                  clearedExpeditions: profile.clearedExpeditions,
+                });
+              if (nextIsExpedition) {
+                return profile.lang === 'pt'
+                  ? `Mapa ${m.order} • Ato I: Expedição`
+                  : `Map ${m.order} • Act I: Expedition`;
+              }
+              return `${profile.lang === 'pt' ? 'Mapa' : 'Map'} ${m.order} • ${m.mandate[profile.lang]}`;
+            })()}
+            dailyResolution={dailyResolution}
+            dailyNicknameSeed={profile.dailyNicknameSeed}
+            onRerollDailyNickname={handleRerollDailyNickname}
+            onBackToTitle={() => {
+              soundEngine.playUiClick();
+              setSummary(null);
+              setScreen('title');
+            }}
+            onOpenCivicHub={() => {
+              haptics.trigger('tap');
+              setCivicHubOpen(true);
+            }}
+          />
+        )}
 
-      {prologueMapId && (
-        <Suspense fallback={null}>
-          <StoryPrologue lang={profile.lang} mapId={prologueMapId} onDone={finishPrologue} />
-        </Suspense>
-      )}
+        {prologueMapId && (
+          <Suspense fallback={null}>
+            <StoryPrologue lang={profile.lang} mapId={prologueMapId} onDone={finishPrologue} />
+          </Suspense>
+        )}
 
-      {gearModalOpen && (
-        <GearShowcaseModal
-          lang={profile.lang}
-          heroLevel={profile.expeditionLevel}
-          solarShards={profile.solarShards}
-          ownedGear={profile.ownedGear}
-          equippedGear={profile.equippedGear}
-          onEquip={handleEquipGear}
-          onUpgrade={handleUpgradeGear}
-          onClose={() => {
-            setGearModalOpen(false);
-            if (screen === 'playing' && activeGameMode === 'expedition' && !paused && !expeditionSummary) {
-              gameBus.emit('exp:cmd_pause', false);
-            }
-          }}
-        />
-      )}
+        {gearModalOpen && (
+          <GearShowcaseModal
+            lang={profile.lang}
+            heroLevel={profile.expeditionLevel}
+            solarShards={profile.solarShards}
+            ownedGear={profile.ownedGear}
+            equippedGear={profile.equippedGear}
+            onEquip={handleEquipGear}
+            onUpgrade={handleUpgradeGear}
+            onClose={() => {
+              setGearModalOpen(false);
+              if (screen === 'playing' && activeGameMode === 'expedition' && !paused && !expeditionSummary) {
+                gameBus.emit('exp:cmd_pause', false);
+              }
+            }}
+          />
+        )}
 
-      {civicHubOpen && (
-        <CivicHubModal
-          lang={profile.lang}
-          profile={profile}
-          clearedMaps={effectiveClearedMaps}
-          onClose={() => setCivicHubOpen(false)}
-          onOpenProposalLink={handleOpenProposalLink}
-          onMarkProposalRead={handleMarkProposalRead}
-          onLogGoodDeed={handleLogGoodDeed}
-          onEquipCosmetic={handleEquipCosmetic}
-          onBuyMetaUpgrade={handleBuyMetaUpgrade}
-        />
-      )}
+        {civicHubOpen && (
+          <CivicHubModal
+            lang={profile.lang}
+            profile={profile}
+            clearedMaps={effectiveClearedMaps}
+            onClose={() => setCivicHubOpen(false)}
+            onOpenProposalLink={handleOpenProposalLink}
+            onMarkProposalRead={handleMarkProposalRead}
+            onLogGoodDeed={handleLogGoodDeed}
+            onEquipCosmetic={handleEquipCosmetic}
+            onBuyMetaUpgrade={handleBuyMetaUpgrade}
+          />
+        )}
 
-      {howToPlayOpen && (
-        <HowToPlayModal lang={profile.lang} onClose={() => setHowToPlayOpen(false)} />
-      )}
+        {howToPlayOpen && <HowToPlayModal lang={profile.lang} onClose={() => setHowToPlayOpen(false)} />}
 
-      {historyOpen && <RunHistoryModal lang={profile.lang} onClose={() => setHistoryOpen(false)} />}
+        {historyOpen && <RunHistoryModal lang={profile.lang} onClose={() => setHistoryOpen(false)} />}
 
-      {dailyLeaderboardOpen && (
-        <DailyLeaderboardModal
-          challenge={dailyChallenge}
-          lang={profile.lang}
-          nicknameSeed={profile.dailyNicknameSeed}
-          onRerollNickname={handleRerollDailyNickname}
-          onPlayDaily={startDailyRun}
-          onClose={() => setDailyLeaderboardOpen(false)}
-        />
-      )}
+        {dailyLeaderboardOpen && (
+          <DailyLeaderboardModal
+            challenge={dailyChallenge}
+            lang={profile.lang}
+            nicknameSeed={profile.dailyNicknameSeed}
+            onRerollNickname={handleRerollDailyNickname}
+            onPlayDaily={startDailyRun}
+            onClose={() => setDailyLeaderboardOpen(false)}
+          />
+        )}
       </Suspense>
     </div>
   );

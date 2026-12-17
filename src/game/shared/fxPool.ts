@@ -80,7 +80,10 @@ export class SharedFxPool {
   private ghosts: DashGhostFx[] = [];
   private ghostPool: Phaser.GameObjects.Image[] = [];
 
-  constructor(private readonly scene: Phaser.Scene, depth = 72) {
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene, depth = 72) {
+    this.scene = scene;
     this.gfx = scene.add.graphics().setDepth(depth);
   }
 
@@ -165,10 +168,7 @@ export class SharedFxPool {
   ): void {
     if (this.sparks.length > 76) return;
     for (let i = 0; i < count; i++) {
-      const ang =
-        dirAngle !== undefined
-          ? dirAngle + randFloat(-halfConeRad, halfConeRad)
-          : randFloat(0, Math.PI * 2);
+      const ang = dirAngle !== undefined ? dirAngle + randFloat(-halfConeRad, halfConeRad) : randFloat(0, Math.PI * 2);
       const spd = randFloat(speed * 0.45, speed);
       const r = randFloat(2.5, 5.5);
       const pooled = this.sparkPool.pop();
@@ -185,7 +185,13 @@ export class SharedFxPool {
     if (this.decals.length > 18) return;
     const pooled = this.decalPool.pop();
     const obj = pooled
-      ? pooled.setPosition(x, y).setRadius(radius).setFillStyle(color, alpha).setAlpha(alpha).setScale(1, 0.72).setVisible(true)
+      ? pooled
+          .setPosition(x, y)
+          .setRadius(radius)
+          .setFillStyle(color, alpha)
+          .setAlpha(alpha)
+          .setScale(1, 0.72)
+          .setVisible(true)
       : this.scene.add.circle(x, y, radius, color, alpha).setScale(1, 0.72).setDepth(4.5);
     this.decals.push({ obj, lifeMs: durationMs, maxLifeMs: durationMs, baseAlpha: alpha });
   }

@@ -89,7 +89,11 @@ await cdp('Emulation.setDeviceMetricsOverride', {
 
 // Navigate WITHOUT ?mute=1 so real Web Audio synthesis runs!
 await cdp('Page.navigate', { url: 'http://127.0.0.1:5173/?seed=1' });
-await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-primary-play-btn]'))`, 15000, 'title ready');
+await waitFor(
+  `document.readyState === 'complete' && Boolean(document.querySelector('[data-primary-play-btn]'))`,
+  15000,
+  'title ready',
+);
 
 // Pre-seed cleared maps so Loadout & Act I/II tabs are active for controller testing
 await evalJs(`(() => {
@@ -103,15 +107,31 @@ await evalJs(`(() => {
   localStorage.setItem(key, JSON.stringify(cur));
 })()`);
 await cdp('Page.reload');
-await waitFor(`Boolean(document.querySelector('[data-primary-play-btn]')) && Boolean(window.__soundEngine)`, 15000, 'reloaded title');
+await waitFor(
+  `Boolean(document.querySelector('[data-primary-play-btn]')) && Boolean(window.__soundEngine)`,
+  15000,
+  'reloaded title',
+);
 
 // 1. Dispatch real user mouse click on language/act tab to verify gesture AudioContext unlock
 const tabBox = await evalJs(`(() => {
   const r = document.querySelector('[data-act-tab="expedition"]').getBoundingClientRect();
   return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
 })()`);
-await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: tabBox.x, y: tabBox.y, button: 'left', clickCount: 1 });
-await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: tabBox.x, y: tabBox.y, button: 'left', clickCount: 1 });
+await cdp('Input.dispatchMouseEvent', {
+  type: 'mousePressed',
+  x: tabBox.x,
+  y: tabBox.y,
+  button: 'left',
+  clickCount: 1,
+});
+await cdp('Input.dispatchMouseEvent', {
+  type: 'mouseReleased',
+  x: tabBox.x,
+  y: tabBox.y,
+  button: 'left',
+  clickCount: 1,
+});
 await waitFor(`window.__soundEngine.getDebugStats().ctxState === 'running'`, 5000, 'AudioContext running on click');
 
 // 2. Install virtual SteamOS Gamepad & verify controller UI navigation
@@ -226,7 +246,11 @@ if (maxPeak < 0.02 || maxRms < 0.003) {
 
 // 4. Press Gamepad Start (button 9) -> opens PauseModal; press B (button 1) -> resumes cleanly!
 await tapPadButton(9);
-await waitFor(`Boolean(document.querySelector('[data-pause-modal="true"]'))`, 4000, 'PauseModal opened via Gamepad Start');
+await waitFor(
+  `Boolean(document.querySelector('[data-pause-modal="true"]'))`,
+  4000,
+  'PauseModal opened via Gamepad Start',
+);
 await sleep(240);
 await tapPadButton(13); // D-pad highlights Resume
 await snap('03_pause_steamos_gamepad.png');

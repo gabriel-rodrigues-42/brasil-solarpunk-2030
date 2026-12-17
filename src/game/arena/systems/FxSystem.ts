@@ -8,7 +8,11 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Screen shake, hit-stop, banners, vignettes, particles, floating text, rings, hints. */
 export class FxSystem {
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   safeShake(duration: number, intensity: number) {
     if (this.s.reduceShake) return;
@@ -24,7 +28,10 @@ export class FxSystem {
   showBanner(text: string, icon = '📣') {
     this.s.bannerText = text;
     this.s.bannerTimerMs = 2800;
-    this.s.alerts = [...this.s.alerts, { id: ++this.s.alertSeq, icon, text, short: alertHeadline(text), ms: 3000 }].slice(-2);
+    this.s.alerts = [
+      ...this.s.alerts,
+      { id: ++this.s.alertSeq, icon, text, short: alertHeadline(text), ms: 3000 },
+    ].slice(-2);
   }
 
   showVignette(text: string) {
@@ -44,12 +51,24 @@ export class FxSystem {
       if (isRect) {
         const pooled = this.s.debrisRectPool.pop();
         obj = pooled
-          ? pooled.setPosition(x, y).setSize(sz, sz * 0.75).setFillStyle(color, 1).setRotation(0).setAlpha(1).setVisible(true)
+          ? pooled
+              .setPosition(x, y)
+              .setSize(sz, sz * 0.75)
+              .setFillStyle(color, 1)
+              .setRotation(0)
+              .setAlpha(1)
+              .setVisible(true)
           : this.s.add.rectangle(x, y, sz, sz * 0.75, color).setDepth(30);
       } else {
         const pooled = this.s.debrisArcPool.pop();
         obj = pooled
-          ? pooled.setPosition(x, y).setRadius(sz * 0.48).setFillStyle(color, 1).setRotation(0).setAlpha(1).setVisible(true)
+          ? pooled
+              .setPosition(x, y)
+              .setRadius(sz * 0.48)
+              .setFillStyle(color, 1)
+              .setRotation(0)
+              .setAlpha(1)
+              .setVisible(true)
           : this.s.add.circle(x, y, sz * 0.48, color).setDepth(30);
       }
       this.s.debris.push({
@@ -70,7 +89,13 @@ export class FxSystem {
   spawnDecal(x: number, y: number, radius: number, color: number, alpha: number, depth: number, lifeMs: number) {
     const pooled = this.s.decalPool.pop();
     const obj = pooled
-      ? pooled.setPosition(x, y).setRadius(radius).setFillStyle(color, alpha).setDepth(depth).setAlpha(1).setVisible(true)
+      ? pooled
+          .setPosition(x, y)
+          .setRadius(radius)
+          .setFillStyle(color, alpha)
+          .setDepth(depth)
+          .setAlpha(1)
+          .setVisible(true)
       : this.s.add.circle(x, y, radius, color, alpha).setDepth(depth);
     this.s.decals.push({ obj, lifeMs, maxLifeMs: lifeMs });
   }
@@ -191,7 +216,8 @@ export class FxSystem {
     if (this.s.hintText) return;
     if (this.s.hotspots.length > 0 && this.s.timeSurvivedSec > 2) this.showHintOnce('hotspot');
     if (this.s.pickups.some((p) => p.kind === 'chest')) this.showHintOnce('chest');
-    if (this.s.progression.hasUnpassedLaws() && this.s.gratitude >= this.s.progression.getLawCost()) this.showHintOnce('law');
+    if (this.s.progression.hasUnpassedLaws() && this.s.gratitude >= this.s.progression.getLawCost())
+      this.showHintOnce('law');
     if (this.s.reviveToken === 'ready') this.showHintOnce('revive');
   }
 

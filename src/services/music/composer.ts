@@ -28,11 +28,11 @@ export class MusicComposer {
   private pass = 0;
   private levelSink: VoiceSink;
   private trim: GainNode;
+  private song: SongDef;
 
-  constructor(
-    sink: VoiceSink,
-    private song: SongDef,
-  ) {
+  // Plain constructor params (no TS parameter properties) so Node's strip-types can load this file.
+  constructor(sink: VoiceSink, song: SongDef) {
+    this.song = song;
     // Per-song loudness trim sits between the instruments and the shared output.
     this.trim = sink.ctx.createGain();
     this.trim.gain.value = song.level ?? 1;
@@ -118,7 +118,11 @@ export class MusicComposer {
     }
 
     // ── Drums
-    const lines = [...song.drums.base, ...(lively ? song.drums.p2 : []), ...(st.phase >= 3 || st.boss ? song.drums.p3 : [])];
+    const lines = [
+      ...song.drums.base,
+      ...(lively ? song.drums.p2 : []),
+      ...(st.phase >= 3 || st.boss ? song.drums.p3 : []),
+    ];
     for (const [kind, steps, vel] of lines) {
       if (steps.includes(step)) drum(s, kind, when, vel * (st.boss ? 1.1 : 1));
     }
@@ -158,7 +162,14 @@ export class MusicComposer {
       const vel = 0.75 + (strong ? 0.15 : 0) + solar * 0.15;
       lead(s, song.lead.kind, midi, when, len * sec * 0.9, vel);
       if (useB && (solar >= 0.7 || st.phase >= 3)) {
-        lead(s, song.lead.kind, this.deg(this.snap(di + 2, chord.tones), key + song.lead.octave), when, len * sec * 0.9, vel * 0.5);
+        lead(
+          s,
+          song.lead.kind,
+          this.deg(this.snap(di + 2, chord.tones), key + song.lead.octave),
+          when,
+          len * sec * 0.9,
+          vel * 0.5,
+        );
       }
     }
   }

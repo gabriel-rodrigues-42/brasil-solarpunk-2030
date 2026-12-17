@@ -7,13 +7,38 @@ import { rand, randFloat, randInt } from '../../../services/seed';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
 import { track } from '../../../services/analytics';
-import { WORLD_SIZE, HALF_WORLD, OVERTIME_SEC, OVERTIME_STEP_SEC, OVERTIME_BANK_PER_STEP, OVERTIME_THREAT_RATE, BOSS_MIN_AT_SEC, SCORE_FIX, SCORE_DISTRICT, THREAT_BASE_RATE, THREAT_RATE_PER_STEP, THREAT_MAX_RATE, THREAT_FLOOR_PER_STEP_SEC, THREAT_STALL_AFTER_SEC, THREAT_STALL_BONUS, HOTSPOT_GAP_BASE_SEC, HOTSPOT_GAP_PER_DISTRICT_SEC, FIX_TIME_MULT, FIX_MAX_SEC, hotspotLabelText } from '../shared';
+import {
+  WORLD_SIZE,
+  HALF_WORLD,
+  OVERTIME_SEC,
+  OVERTIME_STEP_SEC,
+  OVERTIME_BANK_PER_STEP,
+  OVERTIME_THREAT_RATE,
+  BOSS_MIN_AT_SEC,
+  SCORE_FIX,
+  SCORE_DISTRICT,
+  THREAT_BASE_RATE,
+  THREAT_RATE_PER_STEP,
+  THREAT_MAX_RATE,
+  THREAT_FLOOR_PER_STEP_SEC,
+  THREAT_STALL_AFTER_SEC,
+  THREAT_STALL_BONUS,
+  HOTSPOT_GAP_BASE_SEC,
+  HOTSPOT_GAP_PER_DISTRICT_SEC,
+  FIX_TIME_MULT,
+  FIX_MAX_SEC,
+  hotspotLabelText,
+} from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Civic hotspots, district progress, the Solarpunk meter, phases, threat clock and overtime. */
 
 export class MandateSystem {
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   /** Boss down → next phase: new enemy type, a new music layer and the light moves on. */
   advancePhase() {
@@ -22,8 +47,14 @@ export class MandateSystem {
     this.s.world.applyLightOverlay(Math.min(1, Math.max(0, this.s.solarpunkPct / 100)));
     this.s.cameras.main.flash(500, 255, 236, 179, false);
     const intro: Record<number, { pt: string; en: string } | undefined> = {
-      2: { pt: 'MEIO-DIA: chegam os INFLUENCERS PAGOS (blindam a multidão — derrube-os primeiro!)', en: 'NOON: PAID INFLUENCERS arrive (they shield the crowd — take them out first!)' },
-      3: { pt: 'ENTARDECER: TROPA DE CHOQUE (escudo frontal — use área, trilha e bombas!)', en: 'GOLDEN HOUR: RIOT ENFORCERS (frontal shield — use area, trails and bombs!)' },
+      2: {
+        pt: 'MEIO-DIA: chegam os INFLUENCERS PAGOS (blindam a multidão — derrube-os primeiro!)',
+        en: 'NOON: PAID INFLUENCERS arrive (they shield the crowd — take them out first!)',
+      },
+      3: {
+        pt: 'ENTARDECER: TROPA DE CHOQUE (escudo frontal — use área, trilha e bombas!)',
+        en: 'GOLDEN HOUR: RIOT ENFORCERS (frontal shield — use area, trails and bombs!)',
+      },
     };
     const msg = intro[phase];
     if (msg) {
@@ -100,7 +131,10 @@ export class MandateSystem {
         this.s.overtimeBank = 0;
         this.s.endlessBossTimerSec = 40;
         track('free_mandate_100', { t: Math.round(this.s.timeSurvivedSec), map: this.s.mapDef.order });
-        this.s.fx.showBanner(this.s.lang === 'pt' ? 'MANDATO LIVRE! Até onde você aguenta?' : 'FREE MANDATE! How long can you last?', '♾️');
+        this.s.fx.showBanner(
+          this.s.lang === 'pt' ? 'MANDATO LIVRE! Até onde você aguenta?' : 'FREE MANDATE! How long can you last?',
+          '♾️',
+        );
       } else if (!this.s.victoryOffered) {
         this.s.victoryOffered = true;
         this.s.victoryPending = true;
@@ -153,9 +187,7 @@ export class MandateSystem {
     let targetDistrictId: DistrictId = preferredDistrict ?? 'nw';
 
     if (!preferredDistrict) {
-      const withoutActive = incomplete.filter(
-        (d) => !this.s.hotspots.some((h) => h.districtId === d.id),
-      );
+      const withoutActive = incomplete.filter((d) => !this.s.hotspots.some((h) => h.districtId === d.id));
       if (withoutActive.length > 0) {
         targetDistrictId = Phaser.Utils.Array.GetRandom(withoutActive).id;
       } else if (incomplete.length > 0) {
@@ -181,7 +213,9 @@ export class MandateSystem {
       const tooCloseToBuilding = this.s.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < 118);
       const tooCloseToHotspot = this.s.hotspots.some((h) => Math.hypot(h.x - x, h.y - y) < 230);
       const tooCloseToCenter = Math.hypot(x - HALF_WORLD, y - HALF_WORLD) < 185;
-      const tooCloseToCamp = this.s.enemies.some((e) => e.kind === 'camp' && Math.hypot(e.sprite.x - x, e.sprite.y - y) < 230);
+      const tooCloseToCamp = this.s.enemies.some(
+        (e) => e.kind === 'camp' && Math.hypot(e.sprite.x - x, e.sprite.y - y) < 230,
+      );
       const tooCloseToZone = this.s.vote.nearZone(x, y);
       if (!tooCloseToBuilding && !tooCloseToHotspot && !tooCloseToCenter && !tooCloseToCamp && !tooCloseToZone) break;
     }
@@ -203,7 +237,10 @@ export class MandateSystem {
 
     const prop =
       def.propKey && this.s.textures.exists(def.propKey)
-        ? this.s.add.image(x, y + 10, def.propKey).setDepth(3.5).setScale(def.propKey === 'fire_dredge_raft' ? 0.62 : 0.9)
+        ? this.s.add
+            .image(x, y + 10, def.propKey)
+            .setDepth(3.5)
+            .setScale(def.propKey === 'fire_dredge_raft' ? 0.62 : 0.9)
         : undefined;
     this.s.hotspots.push({
       prop,
@@ -232,14 +269,25 @@ export class MandateSystem {
     if (!dp.completed && dp.fixed >= dDef.targetFixes) {
       dp.completed = true;
       this.s.stepComboUp();
-      track('district_done', { district: dId, t: Math.round(this.s.timeSurvivedSec), n: this.completedDistrictCount(), map: this.s.mapDef.order });
+      track('district_done', {
+        district: dId,
+        t: Math.round(this.s.timeSurvivedSec),
+        n: this.completedDistrictCount(),
+        map: this.s.mapDef.order,
+      });
       this.s.world.transformDistrictBuildings(dId);
       this.s.addScore(SCORE_DISTRICT);
       this.s.playerSys.triggerPose('victory', 950);
       this.addSolarpunkProgress(8 + this.s.districtBonusPct, hx, hy, 560, false);
       if (this.s.districtBonusHeal > 0) {
         this.s.hp = Math.min(this.s.maxHp, this.s.hp + this.s.districtBonusHeal);
-        this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 44, `+${this.s.districtBonusHeal} HP`, '#4ade80', 16);
+        this.s.fx.spawnFloatingText(
+          this.s.player.x,
+          this.s.player.y - 44,
+          `+${this.s.districtBonusHeal} HP`,
+          '#4ade80',
+          16,
+        );
       }
       const doneCount = this.completedDistrictCount();
       if (doneCount >= 2 && this.s.reviveToken === 'locked' && !this.s.noRevivePact) {
@@ -247,7 +295,10 @@ export class MandateSystem {
         this.s.time.delayedCall(2600, () => {
           if (!this.s.running) return;
           this.s.fx.showBanner(
-            this.s.lang === 'pt' ? 'O POVO ESTÁ COM VOCÊ: 1 reviver garantido!' : 'THE PEOPLE HAVE YOUR BACK: 1 free revive!', '🤝'
+            this.s.lang === 'pt'
+              ? 'O POVO ESTÁ COM VOCÊ: 1 reviver garantido!'
+              : 'THE PEOPLE HAVE YOUR BACK: 1 free revive!',
+            '🤝',
           );
           this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 160, 0x86efac, 520);
         });
@@ -255,7 +306,8 @@ export class MandateSystem {
       this.s.fx.showBanner(
         this.s.lang === 'pt'
           ? `${this.s.mapDef.hazard === 'fire' ? 'TERRITÓRIO PROTEGIDO' : this.s.mapDef.hazard === 'vote' ? 'APOIO GARANTIDO' : 'BAIRRO ILUMINADO'}: ${dDef.name.pt.toUpperCase()} (${doneCount}/4)!`
-          : `${this.s.mapDef.hazard === 'fire' ? 'TERRITORY PROTECTED' : this.s.mapDef.hazard === 'vote' ? 'SUPPORT SECURED' : 'DISTRICT LIBERATED'}: ${dDef.name.en.toUpperCase()} (${doneCount}/4)!`, '🏘️'
+          : `${this.s.mapDef.hazard === 'fire' ? 'TERRITORY PROTECTED' : this.s.mapDef.hazard === 'vote' ? 'SUPPORT SECURED' : 'DISTRICT LIBERATED'}: ${dDef.name.en.toUpperCase()} (${doneCount}/4)!`,
+        '🏘️',
       );
     }
     return dp;
@@ -279,7 +331,10 @@ export class MandateSystem {
     const rate = this.s.endlessMode
       ? OVERTIME_THREAT_RATE
       : Math.min(THREAT_MAX_RATE, THREAT_BASE_RATE + THREAT_RATE_PER_STEP * steps) + (stalled ? THREAT_STALL_BONUS : 0);
-    this.s.threatSec = Math.max(this.s.threatSec + rate * this.s.mapDef.threatMult * dtSec, steps * THREAT_FLOOR_PER_STEP_SEC);
+    this.s.threatSec = Math.max(
+      this.s.threatSec + rate * this.s.mapDef.threatMult * dtSec,
+      steps * THREAT_FLOOR_PER_STEP_SEC,
+    );
   }
 
   hotspotGapSec() {
@@ -299,7 +354,10 @@ export class MandateSystem {
       this.s.addScore(bonus);
       this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 180, 0xfacc15, 420);
       soundEngine.playGratitudeBurst();
-      this.s.fx.showBanner(this.s.lang === 'pt' ? `PRORROGAÇÃO: +${bonus} no banco!` : `OVERTIME: +${bonus} banked!`, '⏱️');
+      this.s.fx.showBanner(
+        this.s.lang === 'pt' ? `PRORROGAÇÃO: +${bonus} no banco!` : `OVERTIME: +${bonus} banked!`,
+        '⏱️',
+      );
     }
     if (elapsed >= OVERTIME_SEC && !this.s.freeMandate) {
       track('overtime_end', { survived: true, bank: this.s.overtimeBank });
@@ -416,7 +474,9 @@ export class MandateSystem {
 
         this.s.fx.spawnRing(hx, hy, 185, 0xfacc15, 480);
         this.s.fx.spawnDebrisBurst(hx, hy, 0xfde047, 10, 175);
-        const shownGrat = Math.round(totalGratitude * this.s.comboMult * this.s.pactRewardMult * this.s.eventSys.gratitudeMult);
+        const shownGrat = Math.round(
+          totalGratitude * this.s.comboMult * this.s.pactRewardMult * this.s.eventSys.gratitudeMult,
+        );
         this.s.fx.spawnFloatingText(
           hx,
           hy - 26,

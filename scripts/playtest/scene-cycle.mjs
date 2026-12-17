@@ -154,7 +154,11 @@ await evalJs(`(() => {
   playBtn.click();
   return true;
 })()`);
-await waitFor(`Boolean(window.__game?.scene?.isActive('ExpeditionScene') && window.__game.scene.getScene('ExpeditionScene')?.running)`, 15000, 'ExpeditionScene launched from Loadout');
+await waitFor(
+  `Boolean(window.__game?.scene?.isActive('ExpeditionScene') && window.__game.scene.getScene('ExpeditionScene')?.running)`,
+  15000,
+  'ExpeditionScene launched from Loadout',
+);
 const loadoutLaunchCheck = await evalJs(`({
   expActive: window.__game.scene.isActive('ExpeditionScene'),
   arenaActive: window.__game.scene.isActive('ArenaScene'),
@@ -202,7 +206,11 @@ const returnToTitle = async () => {
     else window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     return true;
   })()`);
-  await waitFor(`Boolean([...document.querySelectorAll('button')].find((b) => /Início|Título|Title|Sair/i.test(b.innerText)))`, 6000, 'Pause modal open');
+  await waitFor(
+    `Boolean([...document.querySelectorAll('button')].find((b) => /Início|Título|Title|Sair/i.test(b.innerText)))`,
+    6000,
+    'Pause modal open',
+  );
   await evalJs(`(() => {
     const btn = [...document.querySelectorAll('button')].find((b) => /Início|Título|Title|Sair/i.test(b.innerText));
     btn.click();
@@ -290,7 +298,11 @@ for (let cycle = 0; cycle < 4; cycle++) {
   })()`);
   await sleep(100);
   await evalJs(`document.querySelector('[data-primary-play-btn]')?.click()`);
-  await waitFor(`Boolean(window.__game?.scene?.isActive('ArenaScene') && window.__game.scene.getScene('ArenaScene')?.running)`, 15000, `Arena cycle ${cycle + 1} (${mapId})`);
+  await waitFor(
+    `Boolean(window.__game?.scene?.isActive('ArenaScene') && window.__game.scene.getScene('ArenaScene')?.running)`,
+    15000,
+    `Arena cycle ${cycle + 1} (${mapId})`,
+  );
   await sleep(500);
   const arenaStats = await inspectEngine();
   cycleLog.push({ cycle: cycle + 1, mode: 'arena', mapId, ...arenaStats });
@@ -312,7 +324,11 @@ for (let cycle = 0; cycle < 4; cycle++) {
   })()`);
   await sleep(100);
   await evalJs(`document.querySelector('[data-primary-play-btn]')?.click()`);
-  await waitFor(`Boolean(window.__game?.scene?.isActive('ExpeditionScene') && window.__game.scene.getScene('ExpeditionScene')?.running)`, 15000, `Expedition cycle ${cycle + 1} (${expMapId})`);
+  await waitFor(
+    `Boolean(window.__game?.scene?.isActive('ExpeditionScene') && window.__game.scene.getScene('ExpeditionScene')?.running)`,
+    15000,
+    `Expedition cycle ${cycle + 1} (${expMapId})`,
+  );
   await sleep(500);
   const expStats = await inspectEngine();
   cycleLog.push({ cycle: cycle + 1, mode: 'expedition', mapId: expMapId, ...expStats });
@@ -345,7 +361,11 @@ await selectMap('araucaria');
 await evalJs(`document.querySelector('[data-act-tab="arena"]')?.click()`);
 await sleep(100);
 await evalJs(`document.querySelector('[data-primary-play-btn]')?.click()`);
-await waitFor(`Boolean(window.__game?.scene?.isActive('ArenaScene') && window.__game.scene.getScene('ArenaScene')?.running)`, 15000, 'Arena Map 8 (araucaria)');
+await waitFor(
+  `Boolean(window.__game?.scene?.isActive('ArenaScene') && window.__game.scene.getScene('ArenaScene')?.running)`,
+  15000,
+  'Arena Map 8 (araucaria)',
+);
 await sleep(500);
 const araArenaStats = await inspectEngine();
 // Astra P0 #3 regression check: confirm tween manager is NOT paused after returning from a paused previous Arena run!
@@ -365,7 +385,11 @@ await evalJs(`document.querySelector('[data-act-tab="expedition"]')?.click()`);
 await sleep(100);
 await snap('04_title_mobile_390x844.png');
 await evalJs(`document.querySelector('[data-primary-play-btn]')?.click()`);
-await waitFor(`Boolean(window.__game?.scene?.isActive('ExpeditionScene') && window.__game.scene.getScene('ExpeditionScene')?.running)`, 15000, 'Mobile Goiânia Expedition');
+await waitFor(
+  `Boolean(window.__game?.scene?.isActive('ExpeditionScene') && window.__game.scene.getScene('ExpeditionScene')?.running)`,
+  15000,
+  'Mobile Goiânia Expedition',
+);
 await sleep(400);
 // Move Gabriel near the Tier 1 Solar Chest to inspect real chest_mandato sprite + crisp mobile rendering
 await evalJs(`(() => {
@@ -402,14 +426,19 @@ ws.close();
 const failures = [];
 if (consoleErrors.length > 0) failures.push(`consoleErrors: ${consoleErrors.join('; ')}`);
 if (pageErrors.length > 0) failures.push(`pageErrors: ${pageErrors.join('; ')}`);
-if (!loadoutLaunchCheck.expActive || loadoutLaunchCheck.arenaActive) failures.push('LoadoutSheet failed to launch Act I Expedition');
-if (titleCheck.hasEnglishGear || titleCheck.hasOldEquipamento || !titleCheck.hasMochila) failures.push(`Title labels failed: ${JSON.stringify(titleCheck)}`);
-if (retryCheck.afterRetryHp !== retryCheck.maxHp || retryCheck.flaskCharges !== 2 || !retryCheck.afterRetryAtSpawn) failures.push(`Retry reset failed: ${JSON.stringify(retryCheck)}`);
-if (!hitFlashCheck.isTintFilled || !hitFlashCheck.hitSquashActive) failures.push(`Act I hit-flash failed: ${JSON.stringify(hitFlashCheck)}`);
+if (!loadoutLaunchCheck.expActive || loadoutLaunchCheck.arenaActive)
+  failures.push('LoadoutSheet failed to launch Act I Expedition');
+if (titleCheck.hasEnglishGear || titleCheck.hasOldEquipamento || !titleCheck.hasMochila)
+  failures.push(`Title labels failed: ${JSON.stringify(titleCheck)}`);
+if (retryCheck.afterRetryHp !== retryCheck.maxHp || retryCheck.flaskCharges !== 2 || !retryCheck.afterRetryAtSpawn)
+  failures.push(`Retry reset failed: ${JSON.stringify(retryCheck)}`);
+if (!hitFlashCheck.isTintFilled || !hitFlashCheck.hitSquashActive)
+  failures.push(`Act I hit-flash failed: ${JSON.stringify(hitFlashCheck)}`);
 const arenaCycles = cycleLog.filter((c) => c.mode === 'arena');
 for (const c of arenaCycles) {
   if (c.arenaPetals !== 28) failures.push(`Arena petals leaked: ${c.arenaPetals}`);
-  if (c.arenaGroundW > 2200 || c.arenaGroundH > 2200) failures.push(`Arena ground still world-sized: ${c.arenaGroundW}x${c.arenaGroundH}`);
+  if (c.arenaGroundW > 2200 || c.arenaGroundH > 2200)
+    failures.push(`Arena ground still world-sized: ${c.arenaGroundW}x${c.arenaGroundH}`);
 }
 const resizeCounts = cycleLog.map((c) => c.resizeListeners);
 if (Math.max(...resizeCounts) - Math.min(...resizeCounts) > 1) {
@@ -417,12 +446,15 @@ if (Math.max(...resizeCounts) - Math.min(...resizeCounts) > 1) {
 }
 const expCycles = cycleLog.filter((c) => c.mode === 'expedition');
 for (const c of expCycles) {
-  if (c.expGroundW > 2200 || c.expGroundH > 2200) failures.push(`Act I ground still world-sized: ${c.expGroundW}x${c.expGroundH}`);
+  if (c.expGroundW > 2200 || c.expGroundH > 2200)
+    failures.push(`Act I ground still world-sized: ${c.expGroundW}x${c.expGroundH}`);
 }
 // Phase 3 Texture Memory Disposal Gate: cycling all 4 maps must keep total VRAM bounded (no unbounded +9 MB/map leak!)
 const peakTexMB = Math.max(...cycleLog.map((c) => c.texMB));
 if (peakTexMB > 42) {
-  failures.push(`Texture memory exceeded Phase 3 disposal budget (peak ${peakTexMB} MB > 42 MB): ${cycleLog.map((c) => `${c.mode}:${c.mapId}=${c.texMB}MB`).join(', ')}`);
+  failures.push(
+    `Texture memory exceeded Phase 3 disposal budget (peak ${peakTexMB} MB > 42 MB): ${cycleLog.map((c) => `${c.mode}:${c.mapId}=${c.texMB}MB`).join(', ')}`,
+  );
 }
 
 if (failures.length > 0) {

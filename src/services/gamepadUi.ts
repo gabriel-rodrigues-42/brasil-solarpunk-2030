@@ -43,9 +43,9 @@ function getActiveUiScope(isGameplayScreen: boolean): HTMLElement | null {
     return null;
   }
   // Check for open popovers (e.g. Title Screen audio settings popover)
-  const popovers = Array.from(
-    document.querySelectorAll<HTMLElement>('[data-gp-popover="true"]'),
-  ).filter((p) => p.getClientRects().length > 0);
+  const popovers = Array.from(document.querySelectorAll<HTMLElement>('[data-gp-popover="true"]')).filter(
+    (p) => p.getClientRects().length > 0,
+  );
   if (popovers.length > 0) {
     return popovers[popovers.length - 1];
   }
@@ -53,9 +53,7 @@ function getActiveUiScope(isGameplayScreen: boolean): HTMLElement | null {
 }
 
 function getFocusableElements(scope: HTMLElement): HTMLElement[] {
-  return Array.from(scope.querySelectorAll<HTMLElement>(INTERACTIVE_SELECTOR)).filter(
-    isElementVisible,
-  );
+  return Array.from(scope.querySelectorAll<HTMLElement>(INTERACTIVE_SELECTOR)).filter(isElementVisible);
 }
 
 function pickInitialFocus(scope: HTMLElement, items: HTMLElement[]): HTMLElement | null {
@@ -63,8 +61,7 @@ function pickInitialFocus(scope: HTMLElement, items: HTMLElement[]): HTMLElement
   const preferred = items.find((el) => el.dataset.gpDefault === 'true');
   if (preferred) return preferred;
   const goldOrEmerald = items.find(
-    (el) =>
-      el.classList.contains('comic-btn-gold') || el.classList.contains('comic-btn-emerald'),
+    (el) => el.classList.contains('comic-btn-gold') || el.classList.contains('comic-btn-emerald'),
   );
   if (goldOrEmerald) return goldOrEmerald;
   // If scope is a dialog, skip the top-right 'X' close button when picking default action
@@ -78,11 +75,7 @@ function pickInitialFocus(scope: HTMLElement, items: HTMLElement[]): HTMLElement
   return items[0];
 }
 
-function findSpatialNeighbor(
-  current: HTMLElement,
-  candidates: HTMLElement[],
-  dir: NavDir,
-): HTMLElement | null {
+function findSpatialNeighbor(current: HTMLElement, candidates: HTMLElement[], dir: NavDir): HTMLElement | null {
   const curRect = current.getBoundingClientRect();
   const cx = curRect.left + curRect.width / 2;
   const cy = curRect.top + curRect.height / 2;
@@ -138,17 +131,13 @@ function triggerBackInScope(scope: HTMLElement): boolean {
     explicitBack.click();
     return true;
   }
-  window.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
-  );
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
   return true;
 }
 
 function cycleTabsInScope(scope: HTMLElement, dir: -1 | 1): HTMLElement | null {
   const tabs = Array.from(
-    scope.querySelectorAll<HTMLElement>(
-      '[role="tab"]:not([disabled]), [data-gp-tab="true"]:not([disabled])',
-    ),
+    scope.querySelectorAll<HTMLElement>('[role="tab"]:not([disabled]), [data-gp-tab="true"]:not([disabled])'),
   ).filter(isElementVisible);
   if (tabs.length < 2) return null;
   let activeIdx = tabs.findIndex(
@@ -403,8 +392,7 @@ export function useGamepadUiNavigation(isGameplayScreen: boolean): boolean {
 
       // A (0) or Start on Title Screen: activate focused element (or focus + activate default CTA)
       if (rising[0] || (!isGameplayScreen && scope === document.body && rising[9])) {
-        const target =
-          focusedEl && items.includes(focusedEl) ? focusedEl : pickInitialFocus(scope, items);
+        const target = focusedEl && items.includes(focusedEl) ? focusedEl : pickInitialFocus(scope, items);
         if (target) {
           applyFocus(target, false);
           soundEngine.playUiClick();

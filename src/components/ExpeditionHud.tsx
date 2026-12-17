@@ -13,12 +13,7 @@ import { KeyCap, isTypingTarget } from './KeyCap';
 import { UiScale } from './UiScale';
 import { TouchActionCluster, type ClusterSlot } from './hud/TouchActionCluster';
 import { useTouchHud } from './hud/touchLayout';
-import {
-  HeroAvatarXpRing,
-  UnifiedHpCluster,
-  UnifiedPauseButton,
-  pressHandlers,
-} from './UnifiedTopHud';
+import { HeroAvatarXpRing, UnifiedHpCluster, UnifiedPauseButton, pressHandlers } from './UnifiedTopHud';
 
 interface ExpeditionHudProps {
   lang: Lang;
@@ -92,12 +87,12 @@ export function ExpeditionHud({
   const touchHud = useTouchHud();
 
   // Auto-hide tier story tip after 5.5s so the playfield stays clean
+  const tierIndex = hud?.tierIndex;
   useEffect(() => {
-    if (!hud) return;
-    const tier = hud.tierIndex;
-    const t = window.setTimeout(() => setDismissedTierBeat(tier), 5500);
+    if (tierIndex === undefined) return;
+    const t = window.setTimeout(() => setDismissedTierBeat(tierIndex), 5500);
     return () => window.clearTimeout(t);
-  }, [hud?.tierIndex]);
+  }, [tierIndex]);
 
   useEffect(() => {
     if (!flaskTip) return;
@@ -120,9 +115,10 @@ export function ExpeditionHud({
   }, []);
 
   // Render terraces top-to-bottom on minimap (Tier 4 summit at top, Tier 1 start at bottom)
+  const radarTiers = hud?.radar.tiers;
   const tiersTopDown = useMemo(
-    () => (hud ? [...hud.radar.tiers].sort((a, b) => b.index - a.index) : []),
-    [hud?.radar.tiers],
+    () => (radarTiers ? [...radarTiers].sort((a, b) => b.index - a.index) : []),
+    [radarTiers],
   );
 
   if (!hud) return null;
@@ -180,16 +176,10 @@ export function ExpeditionHud({
                     <div
                       key={tr.index}
                       className={`relative border-b border-[#0d261e]/25 last:border-b-0 flex items-center justify-end pr-1 ${
-                        tr.cleared
-                          ? 'bg-emerald-400/70'
-                          : tr.active
-                            ? 'bg-[#fef3c7]'
-                            : 'bg-[#e7dcc1]'
+                        tr.cleared ? 'bg-emerald-400/70' : tr.active ? 'bg-[#fef3c7]' : 'bg-[#e7dcc1]'
                       }`}
                     >
-                      {tr.cleared && (
-                        <Check className="w-2.5 h-2.5 text-[#0d261e] stroke-[3] opacity-75" />
-                      )}
+                      {tr.cleared && <Check className="w-2.5 h-2.5 text-[#0d261e] stroke-[3] opacity-75" />}
                     </div>
                   ))}
                 </div>
@@ -264,9 +254,7 @@ export function ExpeditionHud({
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="font-display text-xs text-[#0d261e] truncate">
-                            {tr.name[lang]}
-                          </div>
+                          <div className="font-display text-xs text-[#0d261e] truncate">{tr.name[lang]}</div>
                           <div className="text-[10px] font-bold text-[#2b5244]">
                             {tr.cleared
                               ? lang === 'pt'
@@ -300,11 +288,7 @@ export function ExpeditionHud({
             {/* Centered Avatar + Floating Inked HP Cluster (compact max-w-xl on wide desktop) */}
             <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0 max-w-xl short-landscape:max-w-[min(27rem,52vw)] mx-auto">
               {/* Unified Circular XP-Ring Avatar + Level Badge */}
-              <HeroAvatarXpRing
-                level={hud.level}
-                xpPct={xpPct}
-                title={`Lv.${hud.level} • XP ${Math.round(xpPct)}%`}
-              />
+              <HeroAvatarXpRing level={hud.level} xpPct={xpPct} title={`Lv.${hud.level} • XP ${Math.round(xpPct)}%`} />
 
               {/* Unified Floating Inked HP Bar + Currencies + Terrace Progress */}
               <UnifiedHpCluster
@@ -312,11 +296,17 @@ export function ExpeditionHud({
                 maxHp={hud.maxHp}
                 rightHeader={
                   <>
-                    <span className="inline-flex items-center gap-0.5 text-sky-200" title={lang === 'pt' ? 'Fragmentos Solares' : 'Solar Shards'}>
+                    <span
+                      className="inline-flex items-center gap-0.5 text-sky-200"
+                      title={lang === 'pt' ? 'Fragmentos Solares' : 'Solar Shards'}
+                    >
                       <img src={ICON_SHARD} alt="" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain shrink-0" />
                       {hud.shardsEarned}
                     </span>
-                    <span className="inline-flex items-center gap-0.5 text-amber-200" title={lang === 'pt' ? 'Gratidão' : 'Gratitude'}>
+                    <span
+                      className="inline-flex items-center gap-0.5 text-amber-200"
+                      title={lang === 'pt' ? 'Gratidão' : 'Gratitude'}
+                    >
                       <img src={ICON_GRAT} alt="" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain shrink-0" />
                       {hud.gratitudeEarned}
                     </span>
@@ -329,7 +319,11 @@ export function ExpeditionHud({
                       data-hud-map-badge
                       onClick={() => setMapOpen((v) => !v)}
                       className="pointer-events-auto inline-flex items-center gap-1 rounded-md bg-[#0d261e]/90 border border-[#fde047]/65 px-1.5 py-[1px] text-[10px] sm:text-[11px] font-black text-[#fef08a] [text-shadow:none] cursor-pointer hover:bg-[#14392d] max-w-[175px] sm:max-w-[240px] truncate"
-                      title={lang === 'pt' ? 'Mapa e Fase atual (clique para abrir o mapa)' : 'Current Map & Phase (click to open map)'}
+                      title={
+                        lang === 'pt'
+                          ? 'Mapa e Fase atual (clique para abrir o mapa)'
+                          : 'Current Map & Phase (click to open map)'
+                      }
                     >
                       <span className="truncate">
                         {(() => {
@@ -472,9 +466,7 @@ export function ExpeditionHud({
                         {lang === 'pt' ? 'NOVO' : 'NEW'}
                       </span>
                     )}
-                    {t.shards && t.shards > 0 && (
-                      <span className="text-[#38bdf8] tabular-nums">+{t.shards}</span>
-                    )}
+                    {t.shards && t.shards > 0 && <span className="text-[#38bdf8] tabular-nums">+{t.shards}</span>}
                     <Sparkles className="w-3 h-3 opacity-80" />
                   </div>
                 );
@@ -485,161 +477,173 @@ export function ExpeditionHud({
 
         {/* DESKTOP / MOUSE ACTION STACK (touch devices get the thumb-arc TouchActionCluster below) */}
         {!touchHud.touch && (
-        <div className="safe-bottom relative flex items-end justify-end w-full">
-          <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-2.5 mb-0.5 short-landscape:grid short-landscape:grid-cols-3 short-landscape:grid-rows-2 short-landscape:items-end short-landscape:justify-items-center short-landscape:gap-1.5 short-landscape:mb-0">
-            {hud.skills.map((sk) => {
-              const st = SKILL_STYLE[sk.id];
-              const cdSec = sk.cooldownLeftMs > 0 ? (sk.cooldownLeftMs / 1000).toFixed(1) : null;
-              const ratio = sk.cooldownMaxMs > 0 ? Math.max(0, Math.min(1, sk.cooldownLeftMs / sk.cooldownMaxMs)) : 0;
-              const skillStatus = sk.ready
-                ? lang === 'pt'
-                  ? 'pronto'
-                  : 'ready'
-                : lang === 'pt'
-                  ? `recarga ${cdSec}s`
-                  : `cooldown ${cdSec}s`;
-              return (
-                <div key={sk.id} className={`relative flex items-center ${st.landscapeCell}`}>
-                  <KeyCap gamepad={gamepadActive} className="absolute top-1/2 -left-4 -translate-y-1/2 z-10 h-5 px-1.5 text-[10px] short-landscape:!hidden">
-                    {gamepadActive ? st.gpKey : st.key}
-                  </KeyCap>
-                  <button
-                    type="button"
-                    {...pressHandlers(() => onSkill(sk.id))}
-                    aria-label={`${sk.name[lang]} (${skillStatus})`}
-                    aria-disabled={!sk.ready}
-                    className={`relative w-[52px] h-[52px] sm:w-[60px] sm:h-[60px] lg:w-[68px] lg:h-[68px] short-landscape:w-[46px] short-landscape:h-[46px] rounded-xl flex flex-col items-center justify-center p-1 short-landscape:p-0.5 overflow-hidden cursor-pointer ${
-                      sk.ready ? st.activeClass : 'comic-btn-disabled'
-                    }`}
-                  >
-                    <img
-                      src={st.iconSrc}
-                      alt=""
-                      className="w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 short-landscape:w-6 short-landscape:h-6 object-contain drop-shadow-[0_1.5px_0_rgba(13,38,30,0.45)]"
-                    />
-                    <span className="mt-0.5 rounded-md bg-[#0d261e] px-1.5 short-landscape:px-1 py-[1px] text-[8.5px] sm:text-[9.5px] short-landscape:text-[7.5px] font-black text-[#fef08a] leading-none">
-                      {lang === 'pt' ? st.shortPt : st.shortEn}
-                    </span>
-                    {ratio > 0 && (
-                      <>
-                        <div
-                          aria-hidden
-                          className="absolute inset-0 bg-[#051410]/72 origin-bottom pointer-events-none"
-                          style={{ transform: `scaleY(${ratio})` }}
-                        />
-                        <div className="absolute inset-0 flex items-center justify-center text-xs short-landscape:text-[10px] font-black text-white tabular-nums pointer-events-none [text-shadow:0_1px_2px_#051410]">
-                          {cdSec}
-                        </div>
-                      </>
-                    )}
-                  </button>
-                </div>
-              );
-            })}
+          <div className="safe-bottom relative flex items-end justify-end w-full">
+            <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-2.5 mb-0.5 short-landscape:grid short-landscape:grid-cols-3 short-landscape:grid-rows-2 short-landscape:items-end short-landscape:justify-items-center short-landscape:gap-1.5 short-landscape:mb-0">
+              {hud.skills.map((sk) => {
+                const st = SKILL_STYLE[sk.id];
+                const cdSec = sk.cooldownLeftMs > 0 ? (sk.cooldownLeftMs / 1000).toFixed(1) : null;
+                const ratio = sk.cooldownMaxMs > 0 ? Math.max(0, Math.min(1, sk.cooldownLeftMs / sk.cooldownMaxMs)) : 0;
+                const skillStatus = sk.ready
+                  ? lang === 'pt'
+                    ? 'pronto'
+                    : 'ready'
+                  : lang === 'pt'
+                    ? `recarga ${cdSec}s`
+                    : `cooldown ${cdSec}s`;
+                return (
+                  <div key={sk.id} className={`relative flex items-center ${st.landscapeCell}`}>
+                    <KeyCap
+                      gamepad={gamepadActive}
+                      className="absolute top-1/2 -left-4 -translate-y-1/2 z-10 h-5 px-1.5 text-[10px] short-landscape:!hidden"
+                    >
+                      {gamepadActive ? st.gpKey : st.key}
+                    </KeyCap>
+                    <button
+                      type="button"
+                      {...pressHandlers(() => onSkill(sk.id))}
+                      aria-label={`${sk.name[lang]} (${skillStatus})`}
+                      aria-disabled={!sk.ready}
+                      className={`relative w-[52px] h-[52px] sm:w-[60px] sm:h-[60px] lg:w-[68px] lg:h-[68px] short-landscape:w-[46px] short-landscape:h-[46px] rounded-xl flex flex-col items-center justify-center p-1 short-landscape:p-0.5 overflow-hidden cursor-pointer ${
+                        sk.ready ? st.activeClass : 'comic-btn-disabled'
+                      }`}
+                    >
+                      <img
+                        src={st.iconSrc}
+                        alt=""
+                        className="w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 short-landscape:w-6 short-landscape:h-6 object-contain drop-shadow-[0_1.5px_0_rgba(13,38,30,0.45)]"
+                      />
+                      <span className="mt-0.5 rounded-md bg-[#0d261e] px-1.5 short-landscape:px-1 py-[1px] text-[8.5px] sm:text-[9.5px] short-landscape:text-[7.5px] font-black text-[#fef08a] leading-none">
+                        {lang === 'pt' ? st.shortPt : st.shortEn}
+                      </span>
+                      {ratio > 0 && (
+                        <>
+                          <div
+                            aria-hidden
+                            className="absolute inset-0 bg-[#051410]/72 origin-bottom pointer-events-none"
+                            style={{ transform: `scaleY(${ratio})` }}
+                          />
+                          <div className="absolute inset-0 flex items-center justify-center text-xs short-landscape:text-[10px] font-black text-white tabular-nums pointer-events-none [text-shadow:0_1px_2px_#051410]">
+                            {cdSec}
+                          </div>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
 
-            {/* Refillable Solar Flask Heart (VIDA) — 3 charges per terrace, refills at Camp! */}
-            <div className="relative flex items-center short-landscape:col-start-1 short-landscape:row-start-2">
-              <KeyCap gamepad={gamepadActive} className="absolute top-1/2 -left-4 -translate-y-1/2 z-20 pointer-events-none h-5 px-1.5 text-[10px] short-landscape:!hidden">
-                {gamepadActive ? 'LB' : '4'}
-              </KeyCap>
-              <span className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none rounded-full border border-[#fde047]/70 bg-[#0d261e] px-1.5 py-[1px] text-[9px] short-landscape:text-[8px] font-black text-[#fde047] leading-none tabular-nums">
-                {hud.flask.charges}/{hud.flask.maxCharges}
-              </span>
-              {flaskTip && (
-                <span className="absolute right-full mr-2 top-1/2 -translate-y-1/2 z-20 w-max max-w-[165px] rounded-lg border-2 border-[#0d261e] bg-[#fffaf0] px-2 py-1 text-[11px] font-black text-[#0d261e] text-center leading-tight shadow-[0_2px_0_#0d261e] animate-modal-pop">
-                  {lang === 'pt' ? 'Vida' : 'Heal'}: {flaskHint}
+              {/* Refillable Solar Flask Heart (VIDA) — 3 charges per terrace, refills at Camp! */}
+              <div className="relative flex items-center short-landscape:col-start-1 short-landscape:row-start-2">
+                <KeyCap
+                  gamepad={gamepadActive}
+                  className="absolute top-1/2 -left-4 -translate-y-1/2 z-20 pointer-events-none h-5 px-1.5 text-[10px] short-landscape:!hidden"
+                >
+                  {gamepadActive ? 'LB' : '4'}
+                </KeyCap>
+                <span className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none rounded-full border border-[#fde047]/70 bg-[#0d261e] px-1.5 py-[1px] text-[9px] short-landscape:text-[8px] font-black text-[#fde047] leading-none tabular-nums">
+                  {hud.flask.charges}/{hud.flask.maxCharges}
                 </span>
-              )}
-              <button
-                type="button"
-                {...pressHandlers(flaskReady ? onHeal : () => setFlaskTip(true))}
-                aria-label={`${lang === 'pt' ? 'Vida' : 'Heal'} (${flaskAriaStatus})`}
-                aria-disabled={!flaskReady}
-                className={`relative w-[52px] h-[52px] sm:w-[60px] sm:h-[60px] lg:w-[68px] lg:h-[68px] short-landscape:w-[46px] short-landscape:h-[46px] rounded-xl flex flex-col items-center justify-center p-1 short-landscape:p-0.5 overflow-hidden ${
-                  flaskReady ? 'comic-btn-emerald cursor-pointer' : 'comic-btn-disabled'
-                }`}
-              >
-                <HudActionComicIcon kind="heal" className="w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 short-landscape:w-6 short-landscape:h-6 -mt-1.5" />
-                <span
-                  className={`absolute bottom-1 short-landscape:bottom-0.5 inset-x-0 mx-auto w-fit rounded-full px-1.5 short-landscape:px-1 py-[1px] text-[8.5px] sm:text-[9.5px] short-landscape:text-[7.5px] font-black leading-none ${
-                    flaskReady ? 'bg-[#fffaf0] text-[#0d261e]' : 'bg-[#0d261e]/85 text-amber-200'
+                {flaskTip && (
+                  <span className="absolute right-full mr-2 top-1/2 -translate-y-1/2 z-20 w-max max-w-[165px] rounded-lg border-2 border-[#0d261e] bg-[#fffaf0] px-2 py-1 text-[11px] font-black text-[#0d261e] text-center leading-tight shadow-[0_2px_0_#0d261e] animate-modal-pop">
+                    {lang === 'pt' ? 'Vida' : 'Heal'}: {flaskHint}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  {...pressHandlers(flaskReady ? onHeal : () => setFlaskTip(true))}
+                  aria-label={`${lang === 'pt' ? 'Vida' : 'Heal'} (${flaskAriaStatus})`}
+                  aria-disabled={!flaskReady}
+                  className={`relative w-[52px] h-[52px] sm:w-[60px] sm:h-[60px] lg:w-[68px] lg:h-[68px] short-landscape:w-[46px] short-landscape:h-[46px] rounded-xl flex flex-col items-center justify-center p-1 short-landscape:p-0.5 overflow-hidden ${
+                    flaskReady ? 'comic-btn-emerald cursor-pointer' : 'comic-btn-disabled'
                   }`}
                 >
-                  {hud.flask.charges <= 0
-                    ? 'CAMP'
-                    : !hud.flask.healUseful
-                      ? lang === 'pt'
-                        ? 'CHEIO'
-                        : 'FULL'
-                      : lang === 'pt'
-                        ? 'VIDA'
-                        : 'HEAL'}
-                </span>
-                {flaskCdSec && (
-                  <>
-                    <div
-                      aria-hidden
-                      className="absolute inset-0 bg-[#051410]/72 origin-bottom pointer-events-none"
-                      style={{ transform: `scaleY(${Math.max(0, Math.min(1, hud.flask.cooldownRatio))})` }}
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center text-xs short-landscape:text-[10px] font-black text-white tabular-nums pointer-events-none [text-shadow:0_1px_2px_#051410]">
-                      {flaskCdSec}
-                    </div>
-                  </>
-                )}
-              </button>
-            </div>
+                  <HudActionComicIcon
+                    kind="heal"
+                    className="w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 short-landscape:w-6 short-landscape:h-6 -mt-1.5"
+                  />
+                  <span
+                    className={`absolute bottom-1 short-landscape:bottom-0.5 inset-x-0 mx-auto w-fit rounded-full px-1.5 short-landscape:px-1 py-[1px] text-[8.5px] sm:text-[9.5px] short-landscape:text-[7.5px] font-black leading-none ${
+                      flaskReady ? 'bg-[#fffaf0] text-[#0d261e]' : 'bg-[#0d261e]/85 text-amber-200'
+                    }`}
+                  >
+                    {hud.flask.charges <= 0
+                      ? 'CAMP'
+                      : !hud.flask.healUseful
+                        ? lang === 'pt'
+                          ? 'CHEIO'
+                          : 'FULL'
+                        : lang === 'pt'
+                          ? 'VIDA'
+                          : 'HEAL'}
+                  </span>
+                  {flaskCdSec && (
+                    <>
+                      <div
+                        aria-hidden
+                        className="absolute inset-0 bg-[#051410]/72 origin-bottom pointer-events-none"
+                        style={{ transform: `scaleY(${Math.max(0, Math.min(1, hud.flask.cooldownRatio))})` }}
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center text-xs short-landscape:text-[10px] font-black text-white tabular-nums pointer-events-none [text-shadow:0_1px_2px_#051410]">
+                        {flaskCdSec}
+                      </div>
+                    </>
+                  )}
+                </button>
+              </div>
 
-            {/* Golden DASH button */}
-            <div className="relative mt-1 short-landscape:mt-0 short-landscape:col-start-3 short-landscape:row-start-2">
-              <KeyCap gamepad={gamepadActive} className={`absolute top-1/2 ${gamepadActive ? '-left-6' : '-left-12'} -translate-y-1/2 z-10 h-6 px-1.5 text-[11px] short-landscape:!hidden`}>
-                {gamepadActive ? 'A' : lang === 'pt' ? 'Espaço' : 'Space'}
-              </KeyCap>
-              <button
-                type="button"
-                {...pressHandlers(onDash)}
-                aria-label={
-                  dashReady
-                    ? lang === 'pt'
-                      ? 'Dash (pronto)'
-                      : 'Dash (ready)'
-                    : lang === 'pt'
-                      ? 'Dash (em recarga)'
-                      : 'Dash (cooling down)'
-                }
-                aria-disabled={!dashReady}
-                className={`relative w-[60px] h-[60px] sm:w-[72px] sm:h-[72px] lg:w-[82px] lg:h-[82px] short-landscape:w-[56px] short-landscape:h-[56px] rounded-full flex flex-col items-center justify-center font-display ${
-                  dashReady ? 'arcade-dash-gold cursor-pointer' : 'comic-btn-disabled'
-                }`}
-              >
-                {!dashReady && (
-                  <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 60 60">
-                    <circle cx="30" cy="30" r={dashR} stroke="rgba(13,38,30,0.16)" strokeWidth="4" fill="none" />
-                    <circle
-                      cx="30"
-                      cy="30"
-                      r={dashR}
-                      stroke="#059669"
-                      strokeWidth="4"
-                      fill="none"
-                      strokeDasharray={dashCirc}
-                      strokeDashoffset={dashOffset}
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                )}
-                <Zap
-                  className={`w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 short-landscape:w-5 short-landscape:h-5 ${
-                    dashReady ? 'fill-[#0d261e] text-[#0d261e]' : 'text-[#3a5449]'
+              {/* Golden DASH button */}
+              <div className="relative mt-1 short-landscape:mt-0 short-landscape:col-start-3 short-landscape:row-start-2">
+                <KeyCap
+                  gamepad={gamepadActive}
+                  className={`absolute top-1/2 ${gamepadActive ? '-left-6' : '-left-12'} -translate-y-1/2 z-10 h-6 px-1.5 text-[11px] short-landscape:!hidden`}
+                >
+                  {gamepadActive ? 'A' : lang === 'pt' ? 'Espaço' : 'Space'}
+                </KeyCap>
+                <button
+                  type="button"
+                  {...pressHandlers(onDash)}
+                  aria-label={
+                    dashReady
+                      ? lang === 'pt'
+                        ? 'Dash (pronto)'
+                        : 'Dash (ready)'
+                      : lang === 'pt'
+                        ? 'Dash (em recarga)'
+                        : 'Dash (cooling down)'
+                  }
+                  aria-disabled={!dashReady}
+                  className={`relative w-[60px] h-[60px] sm:w-[72px] sm:h-[72px] lg:w-[82px] lg:h-[82px] short-landscape:w-[56px] short-landscape:h-[56px] rounded-full flex flex-col items-center justify-center font-display ${
+                    dashReady ? 'arcade-dash-gold cursor-pointer' : 'comic-btn-disabled'
                   }`}
-                />
-                <span className="text-[10px] sm:text-[11px] lg:text-sm short-landscape:text-[9px] tracking-wider leading-none mt-0.5">
-                  DASH
-                </span>
-              </button>
+                >
+                  {!dashReady && (
+                    <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 60 60">
+                      <circle cx="30" cy="30" r={dashR} stroke="rgba(13,38,30,0.16)" strokeWidth="4" fill="none" />
+                      <circle
+                        cx="30"
+                        cy="30"
+                        r={dashR}
+                        stroke="#059669"
+                        strokeWidth="4"
+                        fill="none"
+                        strokeDasharray={dashCirc}
+                        strokeDashoffset={dashOffset}
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  )}
+                  <Zap
+                    className={`w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 short-landscape:w-5 short-landscape:h-5 ${
+                      dashReady ? 'fill-[#0d261e] text-[#0d261e]' : 'text-[#3a5449]'
+                    }`}
+                  />
+                  <span className="text-[10px] sm:text-[11px] lg:text-sm short-landscape:text-[9px] tracking-wider leading-none mt-0.5">
+                    DASH
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
         )}
       </UiScale>
 
@@ -663,22 +667,31 @@ export function ExpeditionHud({
             onPress: onDash,
             gpKey: 'A',
           }}
-          arc={hud.skills.slice(0, 3).map((sk): ClusterSlot => {
-            const st = SKILL_STYLE[sk.id];
-            const cdSec = sk.cooldownLeftMs > 0 ? (sk.cooldownLeftMs / 1000).toFixed(1) : null;
-            return {
-              id: sk.id,
-              ariaLabel: `${sk.name[lang]} (${sk.ready ? (lang === 'pt' ? 'pronto' : 'ready') : lang === 'pt' ? `recarga ${cdSec}s` : `cooldown ${cdSec}s`})`,
-              ready: sk.ready,
-              readyClass: st.activeClass,
-              icon: <img src={st.iconSrc} alt="" draggable={false} className="w-full h-full object-contain drop-shadow-[0_1.5px_0_rgba(13,38,30,0.45)]" />,
-              label: lang === 'pt' ? st.shortPt : st.shortEn,
-              onPress: () => onSkill(sk.id),
-              cooldownRatio: sk.cooldownMaxMs > 0 ? sk.cooldownLeftMs / sk.cooldownMaxMs : 0,
-              cooldownText: cdSec,
-              gpKey: st.gpKey,
-            };
-          }) as [ClusterSlot, ClusterSlot, ClusterSlot]}
+          arc={
+            hud.skills.slice(0, 3).map((sk): ClusterSlot => {
+              const st = SKILL_STYLE[sk.id];
+              const cdSec = sk.cooldownLeftMs > 0 ? (sk.cooldownLeftMs / 1000).toFixed(1) : null;
+              return {
+                id: sk.id,
+                ariaLabel: `${sk.name[lang]} (${sk.ready ? (lang === 'pt' ? 'pronto' : 'ready') : lang === 'pt' ? `recarga ${cdSec}s` : `cooldown ${cdSec}s`})`,
+                ready: sk.ready,
+                readyClass: st.activeClass,
+                icon: (
+                  <img
+                    src={st.iconSrc}
+                    alt=""
+                    draggable={false}
+                    className="w-full h-full object-contain drop-shadow-[0_1.5px_0_rgba(13,38,30,0.45)]"
+                  />
+                ),
+                label: lang === 'pt' ? st.shortPt : st.shortEn,
+                onPress: () => onSkill(sk.id),
+                cooldownRatio: sk.cooldownMaxMs > 0 ? sk.cooldownLeftMs / sk.cooldownMaxMs : 0,
+                cooldownText: cdSec,
+                gpKey: st.gpKey,
+              };
+            }) as [ClusterSlot, ClusterSlot, ClusterSlot]
+          }
           outer={{
             id: 'flask',
             ariaLabel: `${lang === 'pt' ? 'Vida' : 'Heal'} (${flaskAriaStatus})`,

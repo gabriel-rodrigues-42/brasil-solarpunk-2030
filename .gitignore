@@ -13,3 +13,7 @@ playtest-out/
 desktop/node_modules/
 desktop/app-dist/
 desktop/release/
+
+# npm is the package manager (see "packageManager" in package.json)
+pnpm-lock.yaml
+yarn.lock

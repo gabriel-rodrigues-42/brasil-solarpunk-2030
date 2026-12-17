@@ -1,5 +1,5 @@
 import type { LocalizedText } from '../i18n/translations';
-import type { MapId } from './maps';
+import type { MapId } from './mapIds';
 import type { WeaponId } from './weapons';
 import { MAX_PASSIVE_SLOTS } from './passives';
 
@@ -22,7 +22,10 @@ export const allyCapFor = (cleared: readonly string[]) => 2 + 2 * ALLY_MAPS.filt
 export const passiveSlotsFor = (cleared: readonly string[]) =>
   MAX_PASSIVE_SLOTS + (cleared.includes('river') ? 1 : 0) + (cleared.includes('pantanal') ? 1 : 0);
 export const damageBonusFor = (cleared: readonly string[]) =>
-  1 + (cleared.includes('fire') ? 0.1 : 0) + (cleared.includes('atlantica') ? 0.1 : 0) + (cleared.includes('araucaria') ? 0.1 : 0);
+  1 +
+  (cleared.includes('fire') ? 0.1 : 0) +
+  (cleared.includes('atlantica') ? 0.1 : 0) +
+  (cleared.includes('araucaria') ? 0.1 : 0);
 export const startsWithRevive = (cleared: readonly string[]) => cleared.includes('goiania');
 
 /** Chooseable starting weapons (v7.0 — 8 starters across the 8-chapter campaign). */

@@ -19,7 +19,7 @@ export interface ActiveTelegraph {
   angle: number;
   radius: number;
   spread: number; // for cone
-  width: number;  // for line
+  width: number; // for line
   elapsedMs: number;
   durationMs: number;
   damage: number;
@@ -147,7 +147,10 @@ export class EncounterSystem {
     { x: 0, y: 0 },
   ];
 
-  constructor(private readonly scene: Phaser.Scene) {
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
     this.telegraphGfx = scene.add.graphics().setDepth(6);
   }
 
@@ -213,7 +216,7 @@ export class EncounterSystem {
           hp: Math.round(lt.maxHp * hpScale),
           speed: Math.round(lt.speed * (heroic ? 1.06 : 1)),
           damage: Math.round(lt.damage * dmgScale),
-          baseTint: tex === TEXTURE_KEYS.enemyBoss ? lt.tint ?? null : null,
+          baseTint: tex === TEXTURE_KEYS.enemyBoss ? (lt.tint ?? null) : null,
           lang,
         });
       }
@@ -243,7 +246,10 @@ export class EncounterSystem {
     const tex = this.scene.textures.exists(opts.texKey) ? opts.texKey : TEXTURE_KEYS.enemyLobbyist;
     const shadow = this.scene.add
       .image(opts.x, opts.y + (opts.isLieutenant ? 34 : 20), TEXTURE_KEYS.shadowOval)
-      .setScale(opts.isLieutenant ? 1.85 : opts.isElite ? 1.35 : 1.05, opts.isLieutenant ? 1.35 : opts.isElite ? 1.0 : 0.8)
+      .setScale(
+        opts.isLieutenant ? 1.85 : opts.isElite ? 1.35 : 1.05,
+        opts.isLieutenant ? 1.35 : opts.isElite ? 1.0 : 0.8,
+      )
       .setDepth(5);
     const eliteAura = opts.isElite
       ? this.scene.add
@@ -276,7 +282,14 @@ export class EncounterSystem {
     const maxStagger = opts.isLieutenant ? (this.heroic ? 220 : 160) : opts.isElite ? 100 : 0;
     const hpBg = this.scene.add.rectangle(opts.x, barY, barW + 4, hasStagger ? 13 : 9, 0x051410, 0.88).setDepth(72);
     const hpFill = this.scene.add
-      .rectangle(opts.x - barW / 2, hasStagger ? barY - 2 : barY, barW, 5, opts.isLieutenant ? 0xfacc15 : opts.isElite ? 0xf59e0b : 0xf43f5e, 1)
+      .rectangle(
+        opts.x - barW / 2,
+        hasStagger ? barY - 2 : barY,
+        barW,
+        5,
+        opts.isLieutenant ? 0xfacc15 : opts.isElite ? 0xf59e0b : 0xf43f5e,
+        1,
+      )
       .setOrigin(0, 0.5)
       .setDepth(73);
     const staggerFill = hasStagger
@@ -436,7 +449,14 @@ export class EncounterSystem {
     }
 
     // Pressure / Stagger buildup on Elites & Summit Lieutenants -> 2.5s Staggered (+40% dmg & telegraph cancel!)
-    if (e.maxStagger > 0 && opts.stagger && opts.stagger > 0 && e.staggeredMs <= 0 && e.staggerImmuneMs <= 0 && e.hp > 0) {
+    if (
+      e.maxStagger > 0 &&
+      opts.stagger &&
+      opts.stagger > 0 &&
+      e.staggeredMs <= 0 &&
+      e.staggerImmuneMs <= 0 &&
+      e.hp > 0
+    ) {
       e.stagger = Math.min(e.maxStagger, e.stagger + opts.stagger);
       if (e.stagger >= e.maxStagger) {
         e.stagger = 0;
@@ -715,14 +735,7 @@ export class EncounterSystem {
 
       if (!incapacitated && !e.activeTelegraph && dist < aggroRange) {
         e.attackCdMs -= dtMs;
-        const desiredDist =
-          e.kind === 'mercenary'
-            ? 210
-            : e.kind === 'influencer'
-              ? 150
-              : e.isLieutenant
-                ? 120
-                : 88;
+        const desiredDist = e.kind === 'mercenary' ? 210 : e.kind === 'influencer' ? 150 : e.isLieutenant ? 120 : 88;
 
         const terrainSpeedMult = getEnemySpeedMult ? getEnemySpeedMult(e.x, e.y) : 1;
         const canAttackSlot = e.isLieutenant || activeNonBossTelegraphs < maxSimultaneousMobs;
@@ -777,8 +790,6 @@ export class EncounterSystem {
       const movedDist = Math.hypot(e.x - prevX, e.y - prevY);
       const tNow = this.scene.time.now * 0.001;
       const is2FrameAttackSheet = e.sprite.texture.frameTotal === 3; // Phaser adds __BASE, so 2 frames = frameTotal 3
-      let drawX = e.x;
-      let drawY = e.y;
       if (e.activeTelegraph) {
         // Anticipation coil: stay on neutral frame 0 (never freeze post-impact Frame 1 during windup!)
         if (!e.sprite.anims.isPaused) {
@@ -787,8 +798,8 @@ export class EncounterSystem {
         }
         const charge = Math.min(1, e.activeTelegraph.elapsedMs / Math.max(1, e.activeTelegraph.durationMs));
         const pullBack = charge * 7;
-        drawX = e.x - Math.cos(e.activeTelegraph.angle) * pullBack;
-        drawY = e.y - Math.sin(e.activeTelegraph.angle) * pullBack;
+        const drawX = e.x - Math.cos(e.activeTelegraph.angle) * pullBack;
+        const drawY = e.y - Math.sin(e.activeTelegraph.angle) * pullBack;
         if (e.hitSquashMs > 0) {
           e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 + charge * 0.14), 0.25);
           e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 - charge * 0.12), 0.25);
@@ -945,10 +956,7 @@ export class EncounterSystem {
     if (e.kind === 'influencer') {
       const nearbyAllies = this.enemies.filter(
         (ally) =>
-          ally !== e &&
-          ally.tierIndex === activeTier &&
-          ally.hp > 0 &&
-          Math.hypot(ally.x - e.x, ally.y - e.y) <= 230,
+          ally !== e && ally.tierIndex === activeTier && ally.hp > 0 && Math.hypot(ally.x - e.x, ally.y - e.y) <= 230,
       );
       const shouldShield = nearbyAllies.length > 0 && e.patternIdx % 2 === 0;
       e.patternIdx += 1;
@@ -1070,7 +1078,15 @@ export class EncounterSystem {
       } else {
         const offsets = e.phase2 ? [-0.46, -0.23, 0, 0.23, 0.46] : [-0.28, 0, 0.28];
         for (const offset of offsets) {
-          this.spawnProjectile(e.x, e.y - 6, angle + offset, e.phase2 ? 340 : 310, Math.round(e.damage * 0.8), e.namePt, e.nameEn);
+          this.spawnProjectile(
+            e.x,
+            e.y - 6,
+            angle + offset,
+            e.phase2 ? 340 : 310,
+            Math.round(e.damage * 0.8),
+            e.namePt,
+            e.nameEn,
+          );
         }
         callbacks.onTelegraphBurst(e.x, e.y, 48, 0xfacc15);
         e.attackCdMs = Math.round(1850 * cdMult);

@@ -1,0 +1,15 @@
+{
+  // Cloudflare Worker, type-checked against the Workers runtime (@cloudflare/workers-types).
+  // Lives in worker/ (not tsconfig.worker.json at the root) so editors and typescript-eslint's
+  // project service pick it up automatically for files in this folder.
+  //
+  // DOM stays in `lib` only because the Worker imports shared game data (src/data/*) whose type-only
+  // imports transitively reach browser/Phaser/Vite modules; none of that code ends up in the Worker
+  // bundle. Where DOM and Workers declarations collide (e.g. `caches.default`), DOM wins.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["@cloudflare/workers-types", "vite/client"]
+  },
+  "include": [".", "../src/vite-env.d.ts"]
+}

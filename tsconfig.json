@@ -1,8 +1,11 @@
 {
+  // Browser game (React + Phaser). The Worker, tests and tool configs have their own projects:
+  // worker/tsconfig.json, tests/tsconfig.json and tsconfig.node.json. `npm run typecheck` checks all of them.
   "compilerOptions": {
     "target": "ES2022",
     "useDefineForClassFields": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
     "module": "ESNext",
     "skipLibCheck": true,
     "moduleResolution": "bundler",
@@ -14,7 +17,9 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "erasableSyntaxOnly": true
   },
-  "include": ["src", "worker"]
+  "include": ["src"]
 }

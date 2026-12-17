@@ -61,7 +61,11 @@ export class BossSignatureSystem {
   private burnAcc = 0;
   private gfxDirty = false;
 
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   reset() {
     this.clear();
@@ -120,11 +124,31 @@ export class BossSignatureSystem {
     const by = boss.sprite.y;
     const toPlayer = Math.atan2(py - by, px - bx);
     const add = (h: Partial<Hazard> & Pick<Hazard, 'kind' | 'x' | 'y' | 'r'>) =>
-      this.hazards.push({ w: 0, angle: 0, warnMs: WARN_MS, liveMs: 0, color: 0xef4444, hit: 0, dps: 0, done: false, ...h });
+      this.hazards.push({
+        w: 0,
+        angle: 0,
+        warnMs: WARN_MS,
+        liveMs: 0,
+        color: 0xef4444,
+        hit: 0,
+        dps: 0,
+        done: false,
+        ...h,
+      });
     const pt = this.s.lang === 'pt';
     switch (key) {
       case 'goiania:1': // Queue wall across your path, perpendicular to the boss→you line, just ahead of you.
-        add({ kind: 'wall', x: px + Math.cos(toPlayer) * 90, y: py + Math.sin(toPlayer) * 90, r: 230, w: 26, angle: toPlayer + Math.PI / 2, liveMs: 4500, dps: 14, color: 0xf59e0b });
+        add({
+          kind: 'wall',
+          x: px + Math.cos(toPlayer) * 90,
+          y: py + Math.sin(toPlayer) * 90,
+          r: 230,
+          w: 26,
+          angle: toPlayer + Math.PI / 2,
+          liveMs: 4500,
+          dps: 14,
+          color: 0xf59e0b,
+        });
         this.say(boss, pt ? 'FILA DO CARTÓRIO!' : 'NOTARY QUEUE!');
         break;
       case 'goiania:2': // Money rain: 3 bursts around you.
@@ -142,12 +166,28 @@ export class BossSignatureSystem {
       case 'river:1': // Trash piles between you and him: they eat your shots.
         for (let k = 1; k <= 3; k++) {
           const t = k / 4;
-          add({ kind: 'pile', x: bx + (px - bx) * t + randInt(-40, 40), y: by + (py - by) * t + randInt(-40, 40), r: 52, liveMs: 6000, color: 0x78716c });
+          add({
+            kind: 'pile',
+            x: bx + (px - bx) * t + randInt(-40, 40),
+            y: by + (py - by) * t + randInt(-40, 40),
+            r: 52,
+            liveMs: 6000,
+            color: 0x78716c,
+          });
         }
         this.say(boss, pt ? 'MONTANHA DE LIXO! Contorne para acertar!' : 'TRASH MOUNTAIN! Go around to hit him!');
         break;
       case 'river:2': // Wake wave: a long band through you.
-        add({ kind: 'wave', x: px, y: py, r: 700, w: 46, angle: toPlayer + Math.PI / 2 + randFloat(-0.5, 0.5), hit: 18, color: 0x38bdf8 });
+        add({
+          kind: 'wave',
+          x: px,
+          y: py,
+          r: 700,
+          w: 46,
+          angle: toPlayer + Math.PI / 2 + randFloat(-0.5, 0.5),
+          hit: 18,
+          color: 0x38bdf8,
+        });
         this.say(boss, pt ? 'BANZEIRO! Saia da faixa!' : 'WAKE WAVE! Get out of the band!');
         break;
       case 'river:3': // Decoys: 2 shadow copies.
@@ -156,7 +196,15 @@ export class BossSignatureSystem {
         break;
       case 'fire:3': // Mercury pools where you stand (and one ahead).
         add({ kind: 'pool', x: px, y: py, r: 78, liveMs: 7000, dps: 10, color: 0x94a3b8 });
-        add({ kind: 'pool', x: px + this.s.playerVx * 0.6, y: py + this.s.playerVy * 0.6, r: 64, liveMs: 7000, dps: 10, color: 0x94a3b8 });
+        add({
+          kind: 'pool',
+          x: px + this.s.playerVx * 0.6,
+          y: py + this.s.playerVy * 0.6,
+          r: 64,
+          liveMs: 7000,
+          dps: 10,
+          color: 0x94a3b8,
+        });
         break;
       default:
         break;
@@ -171,12 +219,19 @@ export class BossSignatureSystem {
   private spawnDecoys(boss: EnemyEntity) {
     for (let k = 0; k < 2; k++) {
       const a = randFloat(0, Math.PI * 2);
-      this.s.enemySys.spawnEnemy('enforcer', true, { x: boss.sprite.x + Math.cos(a) * 160, y: boss.sprite.y + Math.sin(a) * 160 });
+      this.s.enemySys.spawnEnemy('enforcer', true, {
+        x: boss.sprite.x + Math.cos(a) * 160,
+        y: boss.sprite.y + Math.sin(a) * 160,
+      });
       const e = this.s.enemies[this.s.enemies.length - 1];
       if (!e) continue;
       // Looks like the boss; fragile. Its sprite still plays the enforcer walk, so show frame 0 of the boss sheet.
       e.sprite.anims.stop();
-      e.sprite.setTexture(boss.sprite.texture.key, 0).setScale(boss.baseScale * 0.92).setTint(0x475569).setAlpha(0.85);
+      e.sprite
+        .setTexture(boss.sprite.texture.key, 0)
+        .setScale(boss.baseScale * 0.92)
+        .setTint(0x475569)
+        .setAlpha(0.85);
       e.baseScale = boss.baseScale * 0.92;
       e.baseTint = 0x475569;
       e.maxHp = Math.round(boss.maxHp * 0.06);
@@ -236,7 +291,14 @@ export class BossSignatureSystem {
   private updateTether(dtMs: number, boss: EnemyEntity | undefined) {
     if (!this.tether) return;
     if (!boss || this.s.dashTimerMs > 0) {
-      if (this.tether.warnMs <= 0 && boss) this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 50, this.s.lang === 'pt' ? 'SOLTOU!' : 'BROKE FREE!', '#86efac', 15);
+      if (this.tether.warnMs <= 0 && boss)
+        this.s.fx.spawnFloatingText(
+          this.s.player.x,
+          this.s.player.y - 50,
+          this.s.lang === 'pt' ? 'SOLTOU!' : 'BROKE FREE!',
+          '#86efac',
+          15,
+        );
       this.tether = null;
       return;
     }

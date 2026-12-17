@@ -308,9 +308,10 @@ export const RELICS: RelicDef[] = [
   },
 ];
 
-export const RELICS_BY_ID: Record<RelicId, RelicDef> = Object.fromEntries(
-  RELICS.map((r) => [r.id, r]),
-) as Record<RelicId, RelicDef>;
+export const RELICS_BY_ID: Record<RelicId, RelicDef> = Object.fromEntries(RELICS.map((r) => [r.id, r])) as Record<
+  RelicId,
+  RelicDef
+>;
 
 /** Scales relic cost gently with run time, clamped to 40–80 ✦ and rounded to the nearest 5. */
 export function getRelicCost(relic: RelicDef, timeSurvivedSec: number): number {

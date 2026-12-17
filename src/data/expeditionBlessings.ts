@@ -50,7 +50,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'solar_cleave',
     name: { pt: 'Corte Solar Amplo', en: 'Wide Solar Cleave' },
-    desc: { pt: '+30% alcance e +20% dano no Corte Solar e combo da Manopla.', en: '+30% reach and +20% damage on Solar Arc & Gauntlet combos.' },
+    desc: {
+      pt: '+30% alcance e +20% dano no Corte Solar e combo da Manopla.',
+      en: '+30% reach and +20% damage on Solar Arc & Gauntlet combos.',
+    },
     tag: { pt: 'Corte', en: 'Cleave' },
     accentClass: 'bg-amber-200 text-amber-950',
     iconSrc: assetUrl('/assets/expedition/icons/icon_skill_solar_arc.webp'),
@@ -59,7 +62,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'prism_crit',
     name: { pt: 'Lança Prismática', en: 'Prismatic Lance' },
-    desc: { pt: '+18% chance de crítico e Lança Clara causa dano perfurante ampliado.', en: '+18% crit chance and Clear Lance deals amplified piercing damage.' },
+    desc: {
+      pt: '+18% chance de crítico e Lança Clara causa dano perfurante ampliado.',
+      en: '+18% crit chance and Clear Lance deals amplified piercing damage.',
+    },
     tag: { pt: 'Lança', en: 'Lance' },
     accentClass: 'bg-sky-200 text-sky-950',
     iconSrc: assetUrl('/assets/icons/weapon_transparency_beam.webp'),
@@ -68,7 +74,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'civic_flask',
     name: { pt: 'Impacto do Mutirão', en: 'Mutirão Impact' },
-    desc: { pt: 'Impacto Cívico mais amplo, recarrega Cantil e cura ao abater elites.', en: 'Wider Civic Slam, refills Flask and heals when felling elites.' },
+    desc: {
+      pt: 'Impacto Cívico mais amplo, recarrega Cantil e cura ao abater elites.',
+      en: 'Wider Civic Slam, refills Flask and heals when felling elites.',
+    },
     tag: { pt: 'Impacto', en: 'Impact' },
     accentClass: 'bg-emerald-200 text-emerald-950',
     iconSrc: assetUrl('/assets/icons/hud_heal.webp'),
@@ -76,7 +85,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'ole_master',
     name: { pt: 'Mestre do Olé', en: 'Olé Master' },
-    desc: { pt: 'Esquiva perfeita reduz recargas em 45% e libera pulso contra-ataque.', en: 'Perfect dodge cuts cooldowns by 45% and triggers a counter pulse.' },
+    desc: {
+      pt: 'Esquiva perfeita reduz recargas em 45% e libera pulso contra-ataque.',
+      en: 'Perfect dodge cuts cooldowns by 45% and triggers a counter pulse.',
+    },
     tag: { pt: 'Esquiva', en: 'Dodge' },
     accentClass: 'bg-violet-200 text-violet-950',
     iconSrc: assetUrl('/assets/icons/passive_havaianas.webp'),
@@ -84,7 +96,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'ember_haste',
     name: { pt: 'Ritmo da Brasa', en: 'Ember Haste' },
-    desc: { pt: '+22% velocidade de ataque e recarga acelerada das habilidades.', en: '+22% attack speed and faster active skill recharge.' },
+    desc: {
+      pt: '+22% velocidade de ataque e recarga acelerada das habilidades.',
+      en: '+22% attack speed and faster active skill recharge.',
+    },
     tag: { pt: 'Ritmo', en: 'Haste' },
     accentClass: 'bg-orange-200 text-orange-950',
     iconSrc: assetUrl('/assets/icons/passive_cafezinho.webp'),
@@ -93,7 +108,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'solar_vanguard',
     name: { pt: 'Vanguarda Solar', en: 'Solar Vanguard' },
-    desc: { pt: '+45 HP máximo e escudo cívico absorve o primeiro golpe por terraço.', en: '+45 Max HP and a civic shield blocks the first hit each terrace.' },
+    desc: {
+      pt: '+45 HP máximo e escudo cívico absorve o primeiro golpe por terraço.',
+      en: '+45 Max HP and a civic shield blocks the first hit each terrace.',
+    },
     tag: { pt: 'Defesa', en: 'Defense' },
     accentClass: 'bg-teal-200 text-teal-950',
     iconSrc: assetUrl('/assets/icons/law_civic_shield.webp'),
@@ -103,7 +121,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'finisher_fury',
     name: { pt: 'Golpe do Terceiro Tempo', en: 'Third-Beat Finisher' },
-    desc: { pt: '+45% dano no 3º golpe do combo básico e +8% ATK geral.', en: '+45% damage on the 3rd basic combo finisher & +8% ATK.' },
+    desc: {
+      pt: '+45% dano no 3º golpe do combo básico e +8% ATK geral.',
+      en: '+45% damage on the 3rd basic combo finisher & +8% ATK.',
+    },
     tag: { pt: 'Combo', en: 'Combo' },
     accentClass: 'bg-yellow-200 text-yellow-950',
     iconSrc: assetUrl('/assets/icons/weapon_solar_pulse.webp'),
@@ -112,7 +133,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'stagger_breaker',
     name: { pt: 'Quebra-Blindagem', en: 'Guard Breaker' },
-    desc: { pt: '+55% Pressão de Atordoamento contra Elites e Tenentes.', en: '+55% Pressure/Stagger buildup against Elites & Lieutenants.' },
+    desc: {
+      pt: '+55% Pressão de Atordoamento contra Elites e Tenentes.',
+      en: '+55% Pressure/Stagger buildup against Elites & Lieutenants.',
+    },
     tag: { pt: 'Pressão', en: 'Stagger' },
     accentClass: 'bg-rose-200 text-rose-950',
     iconSrc: assetUrl('/assets/icons/weapon_civic_nova.webp'),
@@ -121,7 +145,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'wind_runner',
     name: { pt: 'Passada dos Ventos', en: 'Tailwind Stride' },
-    desc: { pt: '+18% velocidade de movimento e +10% aceleração de habilidades.', en: '+18% move speed and +10% skill haste.' },
+    desc: {
+      pt: '+18% velocidade de movimento e +10% aceleração de habilidades.',
+      en: '+18% move speed and +10% skill haste.',
+    },
     tag: { pt: 'Agilidade', en: 'Agility' },
     accentClass: 'bg-cyan-200 text-cyan-950',
     iconSrc: assetUrl('/assets/icons/passive_havaianas.webp'),
@@ -139,7 +166,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'shard_magnet',
     name: { pt: 'Colheita Solar', en: 'Solar Harvest' },
-    desc: { pt: '+45% Fragmentos Solares em baús e nós de coleta + +10% ATK.', en: '+45% Solar Shards from chests and nodes + +10% ATK.' },
+    desc: {
+      pt: '+45% Fragmentos Solares em baús e nós de coleta + +10% ATK.',
+      en: '+45% Solar Shards from chests and nodes + +10% ATK.',
+    },
     tag: { pt: 'Coleta', en: 'Gather' },
     accentClass: 'bg-amber-200 text-amber-950',
     iconSrc: assetUrl('/assets/icons/passive_ima_feira.webp'),
@@ -166,7 +196,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'slam_sanctuary',
     name: { pt: 'Santuário da Praça', en: 'Plaza Sanctuary' },
-    desc: { pt: '+55 Vida Máxima e cura +30% HP imediatamente ao escolher.', en: '+55 Max HP and immediately heals +30% HP on pickup.' },
+    desc: {
+      pt: '+55 Vida Máxima e cura +30% HP imediatamente ao escolher.',
+      en: '+55 Max HP and immediately heals +30% HP on pickup.',
+    },
     tag: { pt: 'Cura', en: 'Heal' },
     accentClass: 'bg-lime-200 text-lime-950',
     iconSrc: assetUrl('/assets/icons/law_sponge_city.webp'),
@@ -175,7 +208,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'cerrado_bloom',
     name: { pt: 'Florada do Cerrado', en: 'Cerrado Bloom' },
-    desc: { pt: '+14% ATK, +10% velocidade e +25% Fragmentos coletados.', en: '+14% ATK, +10% speed and +25% Shards gathered.' },
+    desc: {
+      pt: '+14% ATK, +10% velocidade e +25% Fragmentos coletados.',
+      en: '+14% ATK, +10% speed and +25% Shards gathered.',
+    },
     tag: { pt: 'Cerrado', en: 'Cerrado' },
     accentClass: 'bg-amber-200 text-amber-950',
     iconSrc: assetUrl('/assets/icons/weapon_seed_bomb.webp'),
@@ -202,7 +238,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'pantanal_sight',
     name: { pt: 'Olhar de Tuiuiú', en: 'Jabiru Sight' },
-    desc: { pt: '+22% chance de crítico e +20% dano no golpe final.', en: '+22% crit chance and +20% combo finisher damage.' },
+    desc: {
+      pt: '+22% chance de crítico e +20% dano no golpe final.',
+      en: '+22% crit chance and +20% combo finisher damage.',
+    },
     tag: { pt: 'Crítico', en: 'Crit' },
     accentClass: 'bg-cyan-200 text-cyan-950',
     iconSrc: assetUrl('/assets/icons/law_transparencia_ativa.webp'),
@@ -220,7 +259,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'summit_resonance',
     name: { pt: 'Ressonância 2030', en: '2030 Resonance' },
-    desc: { pt: '+15% ATK, +12% crítico, +12% aceleração e +25 HP.', en: '+15% ATK, +12% crit, +12% haste and +25 HP.' },
+    desc: {
+      pt: '+15% ATK, +12% crítico, +12% aceleração e +25 HP.',
+      en: '+15% ATK, +12% crit, +12% haste and +25 HP.',
+    },
     tag: { pt: 'Cúpula', en: 'Summit' },
     accentClass: 'bg-violet-200 text-violet-950',
     iconSrc: assetUrl('/assets/icons/law_open_budget.webp'),
@@ -232,10 +274,7 @@ export const EXPEDITION_BLESSINGS_BY_ID: Record<ExpeditionBlessingId, Expedition
   EXPEDITION_BLESSINGS.map((b) => [b.id, b]),
 ) as Record<ExpeditionBlessingId, ExpeditionBlessingDef>;
 
-export function pickRandomBlessings(
-  owned: ReadonlySet<ExpeditionBlessingId>,
-  count = 3,
-): ExpeditionBlessingDef[] {
+export function pickRandomBlessings(owned: ReadonlySet<ExpeditionBlessingId>, count = 3): ExpeditionBlessingDef[] {
   const unowned = EXPEDITION_BLESSINGS.filter((b) => !owned.has(b.id));
   const pool = unowned.length > 0 ? [...unowned] : [...EXPEDITION_BLESSINGS];
   for (let i = pool.length - 1; i > 0; i--) {

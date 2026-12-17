@@ -179,9 +179,7 @@ export interface EquippedVisualRig {
   accentHex: number;
 }
 
-export function resolveEquippedVisualRig(
-  equippedDefs: Partial<Record<GearSlot, GearItemDef>>,
-): EquippedVisualRig {
+export function resolveEquippedVisualRig(equippedDefs: Partial<Record<GearSlot, GearItemDef>>): EquippedVisualRig {
   const visor = equippedDefs.visor ? getGearVisualPalette(equippedDefs.visor) : null;
   const mantle = equippedDefs.mantle ? getGearVisualPalette(equippedDefs.mantle) : null;
   const tool = equippedDefs.tool ? getGearVisualPalette(equippedDefs.tool) : null;
@@ -191,8 +189,7 @@ export function resolveEquippedVisualRig(
     .filter((d): d is GearItemDef => Boolean(d) && d.mapOrigin !== 'starter')
     .map((d) => d.mapOrigin);
   const setActive = maps.length === 4 && maps.every((m) => m === maps[0]);
-  const accentHex =
-    emblem?.primaryHex ?? tool?.primaryHex ?? mantle?.primaryHex ?? visor?.primaryHex ?? 0x34d399;
+  const accentHex = emblem?.primaryHex ?? tool?.primaryHex ?? mantle?.primaryHex ?? visor?.primaryHex ?? 0x34d399;
 
   return {
     visor,

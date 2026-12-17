@@ -90,9 +90,10 @@ export const PACTS: readonly PactDef[] = [
   },
 ];
 
-export const PACTS_BY_ID: Record<PactId, PactDef> = Object.fromEntries(
-  PACTS.map((p) => [p.id, p]),
-) as Record<PactId, PactDef>;
+export const PACTS_BY_ID: Record<PactId, PactDef> = Object.fromEntries(PACTS.map((p) => [p.id, p])) as Record<
+  PactId,
+  PactDef
+>;
 
 export const isPactId = (id: unknown): id is PactId => typeof id === 'string' && id in PACTS_BY_ID;
 

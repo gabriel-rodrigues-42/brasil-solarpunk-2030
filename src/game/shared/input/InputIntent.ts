@@ -3,17 +3,7 @@
  * Shared across both Act I (ExpeditionScene) and Act II (ArenaScene).
  */
 
-export type ActionId =
-  | 'dash'
-  | 'skill1'
-  | 'skill2'
-  | 'skill3'
-  | 'heal'
-  | 'ally'
-  | 'law'
-  | 'mutirao'
-  | 'map'
-  | 'pause';
+export type ActionId = 'dash' | 'skill1' | 'skill2' | 'skill3' | 'heal' | 'ally' | 'law' | 'mutirao' | 'map' | 'pause';
 
 export type InputDevice = 'touch' | 'keyboard' | 'gamepad';
 
@@ -88,12 +78,7 @@ export class ActionBuffer {
    * Attempts to fire `action` if it was pressed within `windowMs`.
    * Clears the buffered press when `tryFire()` returns `true` or when the buffer expires.
    */
-  consume(
-    action: ActionId,
-    nowMs: number,
-    tryFire: () => boolean,
-    windowMs = DEFAULT_BUFFER_WINDOW_MS,
-  ): boolean {
+  consume(action: ActionId, nowMs: number, tryFire: () => boolean, windowMs = DEFAULT_BUFFER_WINDOW_MS): boolean {
     const t = this.pressedAt.get(action);
     if (t === undefined) return false;
     if (nowMs - t > windowMs) {

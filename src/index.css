@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 @custom-variant short-landscape (@media (orientation: landscape) and (max-height: 500px));
 
 @layer base {
@@ -17,7 +17,12 @@
     overflow: hidden;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family:
+      'Plus Jakarta Sans',
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      sans-serif;
   }
 
   h1,
@@ -68,9 +73,9 @@
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-[role="tab"]:focus-visible,
-[role="switch"]:focus-visible,
-[role="radio"]:focus-visible {
+[role='tab']:focus-visible,
+[role='switch']:focus-visible,
+[role='radio']:focus-visible {
   outline: 3px solid #facc15;
   outline-offset: 2px;
   box-shadow: 0 0 0 5px #0d261e;
@@ -102,7 +107,9 @@ input:focus-visible,
   background-image:
     radial-gradient(rgba(13, 38, 30, 0.065) 1.25px, transparent 1.25px),
     linear-gradient(180deg, #fffaf0 0%, #f7ebd0 65%, #efe0bb 100%);
-  background-size: 12px 12px, 100% 100%;
+  background-size:
+    12px 12px,
+    100% 100%;
   color: #0d261e;
   border: 3.5px solid #0d261e;
   box-shadow:
@@ -183,7 +190,10 @@ input:focus-visible,
   border: 3px solid #0d261e;
   border-bottom-width: 6px;
   box-shadow: inset 0 2px 0 #ffffff;
-  transition: transform 0.08s ease, border-bottom-width 0.08s ease, background-color 0.12s ease;
+  transition:
+    transform 0.08s ease,
+    border-bottom-width 0.08s ease,
+    background-color 0.12s ease;
 }
 .comic-card:active:not(:disabled) {
   transform: translateY(3px) scale(0.985);
@@ -195,8 +205,12 @@ input:focus-visible,
   color: #0d261e;
   border: 3px solid #0d261e;
   border-bottom-width: 6px;
-  box-shadow: 0 0 18px rgba(250, 204, 21, 0.55), inset 0 2px 0 #fffbeb;
-  transition: transform 0.08s ease, border-bottom-width 0.08s ease;
+  box-shadow:
+    0 0 18px rgba(250, 204, 21, 0.55),
+    inset 0 2px 0 #fffbeb;
+  transition:
+    transform 0.08s ease,
+    border-bottom-width 0.08s ease;
 }
 .comic-card-evolve:active:not(:disabled) {
   transform: translateY(3px) scale(0.985);
@@ -221,7 +235,10 @@ input:focus-visible,
   box-shadow:
     0 8px 20px -4px rgba(245, 158, 11, 0.5),
     inset 0 3px 0 rgba(255, 255, 255, 0.78);
-  transition: transform 0.08s ease, border-bottom-width 0.08s ease, filter 0.12s ease;
+  transition:
+    transform 0.08s ease,
+    border-bottom-width 0.08s ease,
+    filter 0.12s ease;
 }
 .comic-btn-gold:active:not(:disabled) {
   transform: translateY(3px) scale(0.98);
@@ -238,7 +255,10 @@ input:focus-visible,
   box-shadow:
     0 7px 18px -4px rgba(16, 185, 129, 0.45),
     inset 0 3px 0 rgba(255, 255, 255, 0.58);
-  transition: transform 0.08s ease, border-bottom-width 0.08s ease, filter 0.12s ease;
+  transition:
+    transform 0.08s ease,
+    border-bottom-width 0.08s ease,
+    filter 0.12s ease;
 }
 .comic-btn-emerald:active:not(:disabled) {
   transform: translateY(3px) scale(0.98);
@@ -255,7 +275,9 @@ input:focus-visible,
   box-shadow:
     0 6px 14px -4px rgba(4, 16, 12, 0.35),
     inset 0 2px 0 #ffffff;
-  transition: transform 0.08s ease, border-bottom-width 0.08s ease;
+  transition:
+    transform 0.08s ease,
+    border-bottom-width 0.08s ease;
 }
 .comic-btn-cream:active:not(:disabled) {
   transform: translateY(2px) scale(0.98);
@@ -272,7 +294,9 @@ input:focus-visible,
   box-shadow:
     0 6px 14px -4px rgba(0, 0, 0, 0.45),
     inset 0 2px 0 rgba(167, 243, 208, 0.28);
-  transition: transform 0.08s ease, border-bottom-width 0.08s ease;
+  transition:
+    transform 0.08s ease,
+    border-bottom-width 0.08s ease;
 }
 .comic-btn-ink:active:not(:disabled) {
   transform: translateY(2px) scale(0.98);
@@ -307,7 +331,6 @@ input:focus-visible,
   opacity: 0.75;
 }
 
-
 /* Round Comic Dash Medallion */
 .arcade-dash-gold {
   position: relative;
@@ -319,7 +342,9 @@ input:focus-visible,
     0 6px 0 #0d261e,
     0 12px 22px rgba(245, 158, 11, 0.48),
     inset 0 3px 0 rgba(255, 255, 255, 0.78);
-  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
 }
 .arcade-dash-gold:active:not(:disabled) {
   transform: translateY(3px) scale(0.96);
@@ -360,7 +385,8 @@ input:focus-visible,
   position: absolute;
   inset: -0.14em -0.22em -0.08em;
   z-index: -1;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100'%3E%3Cg transform='translate(4 5)' fill='%23d97706'%3E%3Cpath d='M18 52C10 30 38 12 70 16C92 4 128 6 146 18C172 14 194 34 186 56C196 76 170 94 140 88C118 98 80 98 62 88C34 94 8 78 18 52Z'/%3E%3C/g%3E%3Cg fill='%23facc15'%3E%3Cpath d='M18 52C10 30 38 12 70 16C92 4 128 6 146 18C172 14 194 34 186 56C196 76 170 94 140 88C118 98 80 98 62 88C34 94 8 78 18 52Z'/%3E%3Ccircle cx='7' cy='22' r='5'/%3E%3Ccircle cx='193' cy='86' r='6'/%3E%3Ccircle cx='180' cy='9' r='3.5'/%3E%3Ccircle cx='24' cy='92' r='3'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100'%3E%3Cg transform='translate(4 5)' fill='%23d97706'%3E%3Cpath d='M18 52C10 30 38 12 70 16C92 4 128 6 146 18C172 14 194 34 186 56C196 76 170 94 140 88C118 98 80 98 62 88C34 94 8 78 18 52Z'/%3E%3C/g%3E%3Cg fill='%23facc15'%3E%3Cpath d='M18 52C10 30 38 12 70 16C92 4 128 6 146 18C172 14 194 34 186 56C196 76 170 94 140 88C118 98 80 98 62 88C34 94 8 78 18 52Z'/%3E%3Ccircle cx='7' cy='22' r='5'/%3E%3Ccircle cx='193' cy='86' r='6'/%3E%3Ccircle cx='180' cy='9' r='3.5'/%3E%3Ccircle cx='24' cy='92' r='3'/%3E%3C/g%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
   transform: rotate(-3deg);
 }
 
@@ -381,12 +407,12 @@ input:focus-visible,
   filter: drop-shadow(0 3px 0 #0d261e);
 }
 
-
 /* ===== GAMIFIED ANIMATIONS (GPU-Accelerated) ===== */
 
 @keyframes hero-breathe {
   /* Scale always exceeds |2 × translate|, so no edge of the key art is ever uncovered */
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0) scale(1.06);
   }
   50% {
@@ -480,7 +506,8 @@ input:focus-visible,
 }
 
 @keyframes logo-float {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0px);
   }
   50% {
@@ -580,7 +607,8 @@ input:focus-visible,
 }
 
 @keyframes combo-shake {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateX(0);
   }
   20% {
@@ -598,7 +626,8 @@ input:focus-visible,
 }
 
 @keyframes cta-breathe {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
   }
   50% {
@@ -612,7 +641,8 @@ input:focus-visible,
 /* Opacity-only pulse on a light overlay: runs on the compositor instead of
    repainting a filter every frame over the live game canvas. */
 @keyframes gold-glow {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0;
   }
   50% {
@@ -637,12 +667,7 @@ input:focus-visible,
   left: -130%;
   width: 60%;
   height: 100%;
-  background: linear-gradient(
-    115deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.58) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(115deg, transparent 0%, rgba(255, 255, 255, 0.58) 50%, transparent 100%);
   transform: translateX(0) skewX(-20deg);
   will-change: transform;
   animation: shine-sweep 3.2s ease-in-out infinite;
@@ -652,7 +677,8 @@ input:focus-visible,
 /* Same sweep as left: -130% → 160% of the button: 290% of the button is
    483.33% of this 60%-wide streak. Transform keeps it off the layout path. */
 @keyframes shine-sweep {
-  0%, 62% {
+  0%,
+  62% {
     transform: translateX(0) skewX(-20deg);
   }
   100% {
@@ -756,7 +782,9 @@ input:focus-visible,
   background: transparent;
 }
 .touch-cluster .touch-face {
-  transition: transform 0.07s ease, filter 0.07s ease;
+  transition:
+    transform 0.07s ease,
+    filter 0.07s ease;
 }
 .touch-cluster .touch-hit:active > .touch-face {
   transform: translateY(2px) scale(0.94);

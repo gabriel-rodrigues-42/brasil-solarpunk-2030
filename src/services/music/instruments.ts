@@ -293,7 +293,15 @@ export function lead(s: VoiceSink, kind: LeadKind, midi: number, t: number, len:
 }
 
 /** Short chord stab (comp) using a plucked/keys timbre. */
-export function stab(s: VoiceSink, kind: LeadKind, midis: number[], t: number, len: number, vel: number, strumSec = 0.012) {
+export function stab(
+  s: VoiceSink,
+  kind: LeadKind,
+  midis: number[],
+  t: number,
+  len: number,
+  vel: number,
+  strumSec = 0.012,
+) {
   midis.forEach((m, i) => lead(s, kind, m, t + i * strumSec, len, vel * 0.55));
 }
 
@@ -327,7 +335,16 @@ function noiseHit(
   cleanup(n, f, g, ...(sg ? [sg] : []));
 }
 
-function tone(s: VoiceSink, t: number, f0: number, f1: number, sweep: number, dur: number, vol: number, type: OscillatorType = 'sine') {
+function tone(
+  s: VoiceSink,
+  t: number,
+  f0: number,
+  f1: number,
+  sweep: number,
+  dur: number,
+  vol: number,
+  type: OscillatorType = 'sine',
+) {
   if (!s.reserve(dur)) return;
   const c = s.ctx;
   const o = c.createOscillator();
@@ -384,7 +401,8 @@ export function drum(s: VoiceSink, kind: DrumKind, t: number, vel: number) {
       tone(s, t, 220, 170, 0.05, 0.08, 0.08 * vel, 'triangle');
       return;
     case 'clap':
-      for (let i = 0; i < 3; i++) noiseHit(s, t + i * 0.011, i === 2 ? 0.12 : 0.02, 'bandpass', 1300, 1.2, 0.13 * vel, 0.2);
+      for (let i = 0; i < 3; i++)
+        noiseHit(s, t + i * 0.011, i === 2 ? 0.12 : 0.02, 'bandpass', 1300, 1.2, 0.13 * vel, 0.2);
       return;
     case 'shaker':
       noiseHit(s, t, 0.045, 'highpass', 6500, 0.8, 0.075 * vel, 0.03);

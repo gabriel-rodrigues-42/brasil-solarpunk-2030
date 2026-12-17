@@ -1,4 +1,6 @@
-import { MAPS, isMapUnlocked, type MapId } from '../data/maps';
+// Map ids are validated with isValidMapId (a Set lookup): `id in MAPS` also accepts '__proto__', 'toString', ...
+import { isMapUnlocked } from '../data/maps';
+import { isValidMapId, type MapId } from '../data/mapIds';
 import { isStarterWeaponId, resolveStarterWeapon, type StarterWeaponId } from '../data/rewards';
 import type { Lang } from '../i18n/translations';
 import type { CosmeticId } from '../data/cosmetics';
@@ -20,7 +22,6 @@ import { getDesktopBridge } from './desktopBridge';
 
 const STORAGE_KEY = 'brasil_solarpunk_profile_v2';
 export const PROFILE_SCHEMA_VERSION = 3;
-
 
 export interface RealDeedEntry {
   id: string;
@@ -167,7 +168,9 @@ export function getTodayKey(): string {
 }
 
 function clampSetting(v: unknown, min: number, max: number, fallback: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v * 100) / 100)) : fallback;
+  return typeof v === 'number' && Number.isFinite(v)
+    ? Math.max(min, Math.min(max, Math.round(v * 100) / 100))
+    : fallback;
 }
 
 function freshProfile(): PlayerProfile {
@@ -232,7 +235,10 @@ function sanitizeEquippedGear(raw: unknown, owned: readonly OwnedGearItem[]): Eq
  * Act II (Arena Mandate) is unlocked for a map once its Act I (Expedition) is cleared,
  * OR automatically preserved if the player already cleared that map in a prior version.
  */
-export function isArenaUnlocked(mapId: MapId, profile: Pick<PlayerProfile, 'clearedExpeditions' | 'clearedMaps'>): boolean {
+export function isArenaUnlocked(
+  mapId: MapId,
+  profile: Pick<PlayerProfile, 'clearedExpeditions' | 'clearedMaps'>,
+): boolean {
   return profile.clearedExpeditions.includes(mapId) || profile.clearedMaps.includes(mapId);
 }
 
@@ -249,7 +255,7 @@ function sanitizePactsByMap(raw: unknown): Partial<Record<MapId, PactId[]>> {
   if (!raw || typeof raw !== 'object') return {};
   const out: Partial<Record<MapId, PactId[]>> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (k in MAPS) {
+    if (isValidMapId(k)) {
       const clean = sanitizePacts(v);
       if (clean.length > 0) out[k as MapId] = clean;
     }
@@ -261,7 +267,7 @@ function sanitizeMapCrowns(raw: unknown): Partial<Record<MapId, number>> {
   if (!raw || typeof raw !== 'object') return {};
   const out: Partial<Record<MapId, number>> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (k in MAPS && typeof v === 'number' && Number.isFinite(v)) {
+    if (isValidMapId(k) && typeof v === 'number' && Number.isFinite(v)) {
       const c = Math.max(0, Math.min(7, Math.floor(v)));
       if (c > 0) out[k as MapId] = c;
     }
@@ -275,7 +281,7 @@ function sanitizeMapCrowns(raw: unknown): Partial<Record<MapId, number>> {
 export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] = []): PlayerProfile {
   if (!rawObj || typeof rawObj !== 'object') return freshProfile();
   const parsed = rawObj as Partial<PlayerProfile>;
-  const clearedMaps = Array.isArray(parsed.clearedMaps) ? parsed.clearedMaps.filter((m) => m in MAPS) : [];
+  const clearedMaps = Array.isArray(parsed.clearedMaps) ? parsed.clearedMaps.filter(isValidMapId) : [];
   const effectiveCleared = extraCleared.length ? [...new Set([...clearedMaps, ...extraCleared])] : clearedMaps;
   const wonStarterWeapons = Array.isArray(parsed.wonStarterWeapons)
     ? [...new Set(parsed.wonStarterWeapons.filter(isStarterWeaponId))]
@@ -324,7 +330,10 @@ export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] =
     realGoodDeeds: Array.isArray(parsed.realGoodDeeds) ? parsed.realGoodDeeds : [],
     readProposalIds: Array.isArray(parsed.readProposalIds) ? parsed.readProposalIds : [],
     clearedMaps,
-    selectedMap: parsed.selectedMap && parsed.selectedMap in MAPS && isMapUnlocked(parsed.selectedMap, effectiveCleared) ? parsed.selectedMap : 'goiania',
+    selectedMap:
+      isValidMapId(parsed.selectedMap) && isMapUnlocked(parsed.selectedMap, effectiveCleared)
+        ? parsed.selectedMap
+        : 'goiania',
     selectedStarter: resolveStarterWeapon(parsed.selectedStarter, effectiveCleared),
     earnedMedals,
     wonStarterWeapons,
@@ -335,11 +344,9 @@ export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] =
         ? Math.max(0, Math.min(999_999, Math.floor(parsed.dailyNicknameSeed)))
         : 0,
     clearedExpeditions: Array.isArray(parsed.clearedExpeditions)
-      ? [...new Set(parsed.clearedExpeditions.filter((m): m is MapId => typeof m === 'string' && m in MAPS))]
+      ? [...new Set(parsed.clearedExpeditions.filter(isValidMapId))]
       : [],
-    seenPrologues: Array.isArray(parsed.seenPrologues)
-      ? [...new Set(parsed.seenPrologues.filter((m): m is MapId => typeof m === 'string' && m in MAPS))]
-      : [],
+    seenPrologues: Array.isArray(parsed.seenPrologues) ? [...new Set(parsed.seenPrologues.filter(isValidMapId))] : [],
     solarShards:
       typeof parsed.solarShards === 'number' && Number.isFinite(parsed.solarShards)
         ? Math.max(0, Math.floor(parsed.solarShards))
@@ -359,8 +366,7 @@ export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] =
 
 export function loadProfile(extraCleared: readonly MapId[] = []): PlayerProfile {
   try {
-    let raw =
-      localStorage.getItem(STORAGE_KEY) || localStorage.getItem('brasil_solarpunk_profile_v1');
+    let raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('brasil_solarpunk_profile_v1');
     if (!raw) {
       const desktopRaw = getDesktopBridge()?.readProfileSync?.() ?? null;
       if (desktopRaw) {

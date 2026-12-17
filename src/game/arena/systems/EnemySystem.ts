@@ -9,7 +9,20 @@ import { rand, randFloat, randInt } from '../../../services/seed';
 import { GABRIEL_BARKS_BOSS } from '../../../data/barks';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
-import { WORLD_SIZE, AIM_TELEGRAPH_MS, MAX_ACTIVE_SHOOTERS, LUNGE_WINDUP_MS, OLE_MELEE_WINDOW_MS, BOSS_MIN_AT_SEC, SCORE_KILL_MULT, SCORE_BOSS, HORDE_INTERVAL_SEC, MAX_OPEN_HOTSPOTS, HOTSPOT_EMPTY_GAP_SEC, EnemyEntity } from '../shared';
+import {
+  WORLD_SIZE,
+  AIM_TELEGRAPH_MS,
+  MAX_ACTIVE_SHOOTERS,
+  LUNGE_WINDUP_MS,
+  OLE_MELEE_WINDOW_MS,
+  BOSS_MIN_AT_SEC,
+  SCORE_KILL_MULT,
+  SCORE_BOSS,
+  HORDE_INTERVAL_SEC,
+  MAX_OPEN_HOTSPOTS,
+  HOTSPOT_EMPTY_GAP_SEC,
+  EnemyEntity,
+} from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** Enemy spawning, AI, damage, separation and enemy bullets. */
@@ -21,7 +34,11 @@ export class EnemySystem {
   private readonly stepDustTimers = new Map<number, number>();
   private aimDrawn = false;
 
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   spawnEnemy(kind: EnemyKind, isElite = false, customPos?: { x: number; y: number }) {
     const def = ENEMIES[kind];
@@ -137,7 +154,9 @@ export class EnemySystem {
       hp: maxHp,
       maxHp,
       speed: def.baseSpeed * speedScale * slowMult * (isElite ? 1.08 : 1) * this.s.enemySpeedPactMult,
-      damage: Math.round(def.contactDamage * (this.s.threatSec < 45 ? 0.72 : 1) * (1 + minutes * 0.14) * (isElite ? 1.35 : 1)),
+      damage: Math.round(
+        def.contactDamage * (this.s.threatSec < 45 ? 0.72 : 1) * (1 + minutes * 0.14) * (isElite ? 1.35 : 1),
+      ),
       radius: (def.radius + 4) * (isElite ? 1.25 : 1),
       shootTimer: def.shootCooldownMs ? randInt(900, def.shootCooldownMs) : 99999,
       shootAnimTimerMs: 0,
@@ -169,9 +188,16 @@ export class EnemySystem {
     const [campTex, campFrame] = this.s.textures.exists(def.textureKey)
       ? [def.textureKey, undefined]
       : this.s.resolveTexture(TEXTURE_KEYS.propBarricade);
-    const shadow = this.s.add.image(x, y + 30, TEXTURE_KEYS.shadowOval).setScale(2.2, 1.4).setDepth(5);
+    const shadow = this.s.add
+      .image(x, y + 30, TEXTURE_KEYS.shadowOval)
+      .setScale(2.2, 1.4)
+      .setDepth(5);
     const baseScale = campTex === def.textureKey ? 0.78 : 1.4;
-    const sprite = this.s.add.sprite(x, y, campTex, campFrame).setScale(baseScale).setOrigin(0.5, 0.62).setDepth(9 + y / 400);
+    const sprite = this.s.add
+      .sprite(x, y, campTex, campFrame)
+      .setScale(baseScale)
+      .setOrigin(0.5, 0.62)
+      .setDepth(9 + y / 400);
     const id = this.s.nextId++;
     this.s.enemies.push({
       id,
@@ -223,7 +249,8 @@ export class EnemySystem {
     const shieldMult = enemy.shieldedMs > 0 ? 0.6 : 1;
     const campMult = enemy.kind === 'camp' ? this.s.campDamageMult : 1;
     const dmg = Math.max(1, Math.round(rawDamage * exposedMult * shieldMult * campMult));
-    this.s.damageBySource[this.s.dmgSource] = (this.s.damageBySource[this.s.dmgSource] ?? 0) + Math.min(dmg, Math.max(0, enemy.hp));
+    this.s.damageBySource[this.s.dmgSource] =
+      (this.s.damageBySource[this.s.dmgSource] ?? 0) + Math.min(dmg, Math.max(0, enemy.hp));
     enemy.hp -= dmg;
     enemy.flashTimer = 90;
     enemy.sprite.setTintFill(0xffffff);
@@ -266,7 +293,9 @@ export class EnemySystem {
       }
 
       this.s.enemiesDefeated++;
-      this.s.addScore(enemy.isBoss ? SCORE_BOSS : Math.round(def.scoreValue * SCORE_KILL_MULT * (enemy.isElite ? 4 : 1)));
+      this.s.addScore(
+        enemy.isBoss ? SCORE_BOSS : Math.round(def.scoreValue * SCORE_KILL_MULT * (enemy.isElite ? 4 : 1)),
+      );
       soundEngine.playEnemyDefeat();
 
       const debrisColor =
@@ -277,7 +306,13 @@ export class EnemySystem {
             : enemy.kind === 'disinfo_bot'
               ? 0xc084fc
               : 0xfacc15;
-      this.s.fx.spawnDebrisBurst(ex, ey, debrisColor, enemy.isBoss ? 24 : enemy.isElite ? 12 : 6, enemy.isBoss ? 270 : 155);
+      this.s.fx.spawnDebrisBurst(
+        ex,
+        ey,
+        debrisColor,
+        enemy.isBoss ? 24 : enemy.isElite ? 12 : 6,
+        enemy.isBoss ? 270 : 155,
+      );
       this.s.fx.spawnRing(ex, ey, enemy.isBoss ? 210 : enemy.isElite ? 90 : 34, debrisColor, 260);
       this.s.pickupSys.spawnPickup(ex, ey, 'xp', def.xpValue * (enemy.isElite ? 3 : 1));
       if (this.s.enemyGratDropChance > 0 && rand() < this.s.enemyGratDropChance) {
@@ -335,7 +370,9 @@ export class EnemySystem {
     const incompleteCount = this.s.mapDef.districts.length - this.s.mandate.completedDistrictCount();
     const desiredHotspots = incompleteCount > 0 ? Math.min(MAX_OPEN_HOTSPOTS, incompleteCount) : 3;
     // Always keep at least one deed on the map; the pacing gap only delays the second.
-    const emptyReady = this.s.hotspots.length === 0 && this.s.timeSurvivedSec >= this.s.nextHotspotAtSec - (this.s.mandate.hotspotGapSec() - HOTSPOT_EMPTY_GAP_SEC);
+    const emptyReady =
+      this.s.hotspots.length === 0 &&
+      this.s.timeSurvivedSec >= this.s.nextHotspotAtSec - (this.s.mandate.hotspotGapSec() - HOTSPOT_EMPTY_GAP_SEC);
     if (emptyReady || (this.s.hotspots.length < desiredHotspots && this.s.timeSurvivedSec >= this.s.nextHotspotAtSec)) {
       let preferred = this.s.hotspotRefillQueue.shift();
       while (preferred && this.s.districtProgress[preferred].completed) preferred = this.s.hotspotRefillQueue.shift();
@@ -356,7 +393,10 @@ export class EnemySystem {
           this.s.timeSurvivedSec >= BOSS_MIN_AT_SEC[idx] * scale &&
           idx < thresholds.length &&
           completedDistricts >= thresholds[idx];
-        if (this.s.bosses.bossGapElapsed() && (districtTrigger || this.s.timeSurvivedSec >= nextBoss.spawnAtSec * scale)) {
+        if (
+          this.s.bosses.bossGapElapsed() &&
+          (districtTrigger || this.s.timeSurvivedSec >= nextBoss.spawnAtSec * scale)
+        ) {
           this.s.nextBossStageIdx++;
           this.s.bosses.queueTelegraphedBoss(nextBoss);
         }
@@ -616,7 +656,8 @@ export class EnemySystem {
         ny += nx * wave;
       }
 
-      const wade = this.s.hazard.speedMult(e.sprite.x, e.sprite.y, false) * this.s.weapons.rainSlowMult(e.sprite.x, e.sprite.y);
+      const wade =
+        this.s.hazard.speedMult(e.sprite.x, e.sprite.y, false) * this.s.weapons.rainSlowMult(e.sprite.x, e.sprite.y);
       let moveVx = nx * e.speed * wade;
       let moveVy = ny * e.speed * wade;
       if (e.rootedMs > 0) {
@@ -643,7 +684,13 @@ export class EnemySystem {
             e.bossChargeVx = nx * spd;
             e.bossChargeVy = ny * spd;
           }
-        } else if (e.bossChargeTimer <= 0 && e.lungeCdMs <= 0 && this.s.threatSec > minThreat && dist > 70 && dist < (lunger ? 170 : 260)) {
+        } else if (
+          e.bossChargeTimer <= 0 &&
+          e.lungeCdMs <= 0 &&
+          this.s.threatSec > minThreat &&
+          dist > 70 &&
+          dist < (lunger ? 170 : 260)
+        ) {
           e.lungeCdMs = lunger ? randInt(3800, 5600) : randInt(3000, 4500);
           e.windupMs = lunger ? LUNGE_WINDUP_MS : 220;
           if (e.flashTimer <= 0) {
@@ -731,20 +778,14 @@ export class EnemySystem {
       if (attackPose) {
         e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * 1.14, 0.35);
         e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * 0.88, 0.35);
-        const attackOriginY = isFloating
-          ? 0.78 + walkCycle * 0.05
-          : e.bossChargeTimer > 0
-            ? 0.78 + 0.035
-            : 0.78;
+        const attackOriginY = isFloating ? 0.78 + walkCycle * 0.05 : e.bossChargeTimer > 0 ? 0.78 + 0.035 : 0.78;
         e.sprite.setOrigin(0.5, attackOriginY);
         e.sprite.rotation =
           knockSpeed > 70
             ? Phaser.Math.Clamp(e.vxKnock * 0.0014, -0.35, 0.35)
             : Math.sin(this.s.timeSurvivedSec * 34 + e.wobbleSeed) * 0.055;
       } else {
-        const walkBob = isFloating
-          ? walkCycle * 0.035
-          : walkCycle * (isMoving ? (e.isBoss ? 0.058 : 0.062) : 0.022);
+        const walkBob = isFloating ? walkCycle * 0.035 : walkCycle * (isMoving ? (e.isBoss ? 0.058 : 0.062) : 0.022);
         e.sprite.scaleX = Phaser.Math.Linear(e.sprite.scaleX, e.baseScale * (1 - walkBob), 0.25);
         e.sprite.scaleY = Phaser.Math.Linear(e.sprite.scaleY, e.baseScale * (1 + walkBob), 0.25);
         const hopOriginOffset = isFloating
@@ -798,7 +839,10 @@ export class EnemySystem {
         if (!zt && this.s.dashTimerMs > 0 && this.s.dashElapsedMs <= OLE_MELEE_WINDOW_MS && e.damage > 0) {
           this.s.playerSys.triggerOle();
         } else {
-          const label = e.bossDef?.name ?? (this.s.mapDef.enemyNames as Record<string, { pt: string; en: string }> | undefined)?.[e.kind] ?? ENEMIES[e.kind].name;
+          const label =
+            e.bossDef?.name ??
+            (this.s.mapDef.enemyNames as Record<string, { pt: string; en: string }> | undefined)?.[e.kind] ??
+            ENEMIES[e.kind].name;
           this.s.playerSys.damagePlayer(e.damage, label.pt, label.en);
         }
       }

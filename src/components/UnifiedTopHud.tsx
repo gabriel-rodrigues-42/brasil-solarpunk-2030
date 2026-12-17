@@ -99,16 +99,13 @@ export function HeroAvatarXpRing({
         style={{
           background:
             'conic-gradient(from 0deg, transparent 0deg 330deg, rgba(255,255,255,0.75) 345deg, transparent 360deg)',
-          WebkitMask:
-            'radial-gradient(circle, transparent 62%, black 64%, black 70%, transparent 72%)',
+          WebkitMask: 'radial-gradient(circle, transparent 62%, black 64%, black 70%, transparent 72%)',
           mask: 'radial-gradient(circle, transparent 62%, black 64%, black 70%, transparent 72%)',
         }}
       />
       <div
         className={`absolute inset-[6px] sm:inset-[7px] short-landscape:inset-[5px] rounded-full overflow-hidden bg-gradient-to-b from-emerald-200 to-emerald-500 border-2 ${
-          shielded
-            ? 'border-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.95)]'
-            : 'border-[#0d261e]'
+          shielded ? 'border-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.95)]' : 'border-[#0d261e]'
         }`}
       >
         <img
@@ -166,9 +163,7 @@ export function UnifiedHpCluster({
         <span className="whitespace-nowrap shrink-0">
           {hp}/{maxHp}
         </span>
-        <div className="ml-auto inline-flex items-center gap-1 sm:gap-1.5 min-w-0 truncate">
-          {rightHeader}
-        </div>
+        <div className="ml-auto inline-flex items-center gap-1 sm:gap-1.5 min-w-0 truncate">{rightHeader}</div>
       </div>
 
       <div

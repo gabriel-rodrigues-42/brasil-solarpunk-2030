@@ -131,7 +131,10 @@ export class FireSystem {
   private nextPlaneAtSec = PLANE_FIRST_SEC;
   private planeBusy = false;
   /** The in-flight smuggler plane's timers and objects (cancelled on reset). */
-  private planeParts: { events: Phaser.Time.TimerEvent[]; objs: Phaser.GameObjects.GameObject[] } = { events: [], objs: [] };
+  private planeParts: { events: Phaser.Time.TimerEvent[]; objs: Phaser.GameObjects.GameObject[] } = {
+    events: [],
+    objs: [],
+  };
   private patraoAcc = 0;
   private warnedBurn = false;
   private warnedLow = false;
@@ -139,7 +142,11 @@ export class FireSystem {
   /** Peak share of the map on fire this run (telemetry + the exit check). */
   peakBurnShare = 0;
 
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   get active() {
     return this.s.mapDef.hazard === 'fire';
@@ -300,13 +307,27 @@ export class FireSystem {
     if (next === BURNING) {
       this.burning.add(i);
       if (this.s.textures.exists(FIRE_KEY)) {
-        const img = this.firePool.pop() ?? this.s.add.image(0, 0, FIRE_KEY, 0).setScale((CELL * 1.08) / 256).setDepth(4.2);
-        img.setPosition(cx + randInt(-8, 8), cy - 14).setFrame(this.flickerFrame).setVisible(true);
+        const img =
+          this.firePool.pop() ??
+          this.s.add
+            .image(0, 0, FIRE_KEY, 0)
+            .setScale((CELL * 1.08) / 256)
+            .setDepth(4.2);
+        img
+          .setPosition(cx + randInt(-8, 8), cy - 14)
+          .setFrame(this.flickerFrame)
+          .setVisible(true);
         this.fireImgs.set(i, img);
       }
     } else if (next === ASH) {
       if (this.s.textures.exists(ASH_KEY)) {
-        const img = this.ashPool.pop() ?? this.s.add.image(0, 0, ASH_KEY).setScale((CELL * 1.15) / 128).setDepth(2.7).setAlpha(0.92);
+        const img =
+          this.ashPool.pop() ??
+          this.s.add
+            .image(0, 0, ASH_KEY)
+            .setScale((CELL * 1.15) / 128)
+            .setDepth(2.7)
+            .setAlpha(0.92);
         img.setPosition(cx, cy).setVisible(true);
         this.ashImgs.set(i, img);
       }
@@ -396,7 +417,12 @@ export class FireSystem {
       this.burnAcc += PLAYER_BURN_DPS * dtSec;
       if (!this.warnedBurn) {
         this.warnedBurn = true;
-        this.s.fx.showBanner(this.s.lang === 'pt' ? 'O FOGO QUEIMA! Saia das chamas ou apague o foco!' : 'FIRE BURNS! Step out or put it out!', '🔥');
+        this.s.fx.showBanner(
+          this.s.lang === 'pt'
+            ? 'O FOGO QUEIMA! Saia das chamas ou apague o foco!'
+            : 'FIRE BURNS! Step out or put it out!',
+          '🔥',
+        );
       }
       if (this.burnAcc >= 3) {
         const dmg = Math.round(this.burnAcc);
@@ -417,7 +443,12 @@ export class FireSystem {
       this.nextWindAtSec = t + WIND_PERIOD_SEC;
       const others = WINDS.filter((w) => w !== this.wind);
       this.wind = others[randInt(0, others.length - 1)];
-      this.s.fx.showBanner(this.s.lang === 'pt' ? `O VENTO VIROU: o fogo corre para o ${this.wind.pt}!` : `THE WIND TURNED: the fire runs ${this.wind.en}!`, '🌬️');
+      this.s.fx.showBanner(
+        this.s.lang === 'pt'
+          ? `O VENTO VIROU: o fogo corre para o ${this.wind.pt}!`
+          : `THE WIND TURNED: the fire runs ${this.wind.en}!`,
+        '🌬️',
+      );
     }
 
     const barao = this.s.enemies.some((e) => e.isBoss && e.bossDef?.isFinalBoss);
@@ -490,7 +521,8 @@ export class FireSystem {
   private tick() {
     const share = this.burnShare;
     this.peakBurnShare = Math.max(this.peakBurnShare, share);
-    const damp = share <= SOFT_BURN_SHARE ? 1 : Math.max(0, (MAX_BURN_SHARE - share) / (MAX_BURN_SHARE - SOFT_BURN_SHARE));
+    const damp =
+      share <= SOFT_BURN_SHARE ? 1 : Math.max(0, (MAX_BURN_SHARE - share) / (MAX_BURN_SHARE - SOFT_BURN_SHARE));
     const toAsh: number[] = [];
     const toLight: number[] = [];
     for (const i of this.burning) {
@@ -526,10 +558,18 @@ export class FireSystem {
       weighted += getDistrictIdForPos(cx, cy, HALF_WORLD) === SACRED_DISTRICT ? 2 : 1;
     }
     const low = this.s.solarpunkPct < LOW_METER_PCT;
-    this.s.solarpunkPct = Math.max(0, this.s.solarpunkPct - weighted * DRAIN_PER_CELL * dtSec * (low ? 0.5 : 1) * this.s.fireDrainMult);
+    this.s.solarpunkPct = Math.max(
+      0,
+      this.s.solarpunkPct - weighted * DRAIN_PER_CELL * dtSec * (low ? 0.5 : 1) * this.s.fireDrainMult,
+    );
     if (low && !this.warnedLow) {
       this.warnedLow = true;
-      this.s.fx.showBanner(this.s.lang === 'pt' ? 'A FLORESTA ESTÁ CAINDO! Apague focos e desmonte os garimpos!' : 'THE FOREST IS FALLING! Put out fires and shut down the camps!', '🌲');
+      this.s.fx.showBanner(
+        this.s.lang === 'pt'
+          ? 'A FLORESTA ESTÁ CAINDO! Apague focos e desmonte os garimpos!'
+          : 'THE FOREST IS FALLING! Put out fires and shut down the camps!',
+        '🌲',
+      );
       soundEngine.playBossWarning();
     }
     this.atmosAcc += dtSec;
@@ -556,13 +596,23 @@ export class FireSystem {
         this.igniteNear(c.x, c.y, 4);
       }
       c.guardCdSec -= dtSec;
-      if (c.guardCdSec <= 0 && this.s.timeSurvivedSec >= CAMP_GUARDS_FROM_SEC && Math.hypot(this.s.player.x - c.x, this.s.player.y - c.y) < CAMP_GUARD_RANGE) {
+      if (
+        c.guardCdSec <= 0 &&
+        this.s.timeSurvivedSec >= CAMP_GUARDS_FROM_SEC &&
+        Math.hypot(this.s.player.x - c.x, this.s.player.y - c.y) < CAMP_GUARD_RANGE
+      ) {
         c.guardCdSec = CAMP_GUARD_CD_SEC;
         for (let k = 0; k < 2; k++) {
           const ang = (k / 2) * Math.PI * 2;
           this.s.enemySys.spawnEnemy('mercenary', false, { x: c.x + Math.cos(ang) * 90, y: c.y + Math.sin(ang) * 90 });
         }
-        this.s.fx.spawnFloatingText(c.x, c.y - 90, this.s.lang === 'pt' ? 'SEGURANÇAS DO GARIMPO!' : 'CAMP GUARDS!', '#f87171', 15);
+        this.s.fx.spawnFloatingText(
+          c.x,
+          c.y - 90,
+          this.s.lang === 'pt' ? 'SEGURANÇAS DO GARIMPO!' : 'CAMP GUARDS!',
+          '#f87171',
+          15,
+        );
       }
     }
   }
@@ -589,7 +639,13 @@ export class FireSystem {
     if (!c || !c.alive) return;
     c.alive = false;
     if (this.s.textures.exists(CAMP_RUIN_KEY)) {
-      this.props.push(this.s.add.image(c.x, c.y, CAMP_RUIN_KEY).setOrigin(0.5, 0.62).setScale(0.78).setDepth(9 + c.y / 400));
+      this.props.push(
+        this.s.add
+          .image(c.x, c.y, CAMP_RUIN_KEY)
+          .setOrigin(0.5, 0.62)
+          .setScale(0.78)
+          .setDepth(9 + c.y / 400),
+      );
     }
     this.extinguishAround(x, y, 260, true);
     this.freeWorkers(x, y);
@@ -602,7 +658,8 @@ export class FireSystem {
     this.s.fx.showBanner(
       this.s.lang === 'pt'
         ? `GARIMPO DESMONTADO: ${d.name.pt.toUpperCase()}! Sem novos focos aqui (${left} restante${left === 1 ? '' : 's'})`
-        : `MINING CAMP SHUT DOWN: ${d.name.en.toUpperCase()}! No new fires here (${left} left)`, '⛏️'
+        : `MINING CAMP SHUT DOWN: ${d.name.en.toUpperCase()}! No new fires here (${left} left)`,
+      '⛏️',
     );
     track('camp_down', { district: c.districtId, t: Math.round(this.s.timeSurvivedSec), left });
     this.s.mandate.addSolarpunkProgress(4, x, y, 360, false);
@@ -614,7 +671,10 @@ export class FireSystem {
     if (this.s.textures.exists(WORKER_KEY)) {
       for (let k = 0; k < 3; k++) {
         const ang = -Math.PI / 2 + (k - 1) * 0.7;
-        const img = this.s.add.image(x + (k - 1) * 30, y + 10, WORKER_KEY).setScale(0.55).setDepth(12 + y / 400);
+        const img = this.s.add
+          .image(x + (k - 1) * 30, y + 10, WORKER_KEY)
+          .setScale(0.55)
+          .setDepth(12 + y / 400);
         this.s.tweens.add({
           targets: img,
           x: x + Math.cos(ang) * 150,
@@ -700,7 +760,11 @@ export class FireSystem {
       case 'replant': {
         const n = this.replantAround(x, y, 300);
         if (this.s.textures.exists(SAPLING_KEY)) {
-          const tree = this.s.add.image(x, y, SAPLING_KEY).setOrigin(0.5, 0.82).setScale(0.05).setDepth(10 + y / 400);
+          const tree = this.s.add
+            .image(x, y, SAPLING_KEY)
+            .setOrigin(0.5, 0.82)
+            .setScale(0.05)
+            .setDepth(10 + y / 400);
           this.props.push(tree);
           this.s.tweens.add({ targets: tree, scale: 0.42, duration: 520, ease: 'Back.easeOut' });
         }
@@ -715,8 +779,19 @@ export class FireSystem {
         if (pool && this.s.textures.exists(POOL_CLEAN_KEY)) pool.tile.setTexture(POOL_CLEAN_KEY);
         else pool?.tile.setTint(0x38bdf8);
         if (this.s.textures.exists('fire_dredge_raft')) {
-          const raft = this.s.add.image(x, y + 10, 'fire_dredge_raft').setScale(0.6).setDepth(3.5);
-          this.s.tweens.add({ targets: raft, y: y + 40, scale: 0.4, alpha: 0, duration: 1400, ease: 'Sine.easeIn', onComplete: () => raft.destroy() });
+          const raft = this.s.add
+            .image(x, y + 10, 'fire_dredge_raft')
+            .setScale(0.6)
+            .setDepth(3.5);
+          this.s.tweens.add({
+            targets: raft,
+            y: y + 40,
+            scale: 0.4,
+            alpha: 0,
+            duration: 1400,
+            ease: 'Sine.easeIn',
+            onComplete: () => raft.destroy(),
+          });
         }
         this.extinguishAround(x, y, 260, true);
         this.s.fx.spawnFloatingText(x, y - 70, this.s.lang === 'pt' ? 'RIO LIMPO!' : 'RIVER CLEAN!', '#7dd3fc', 17);
@@ -741,7 +816,13 @@ export class FireSystem {
       }
       c.alive = false;
       if (this.s.textures.exists(CAMP_RUIN_KEY)) {
-        this.props.push(this.s.add.image(c.x, c.y, CAMP_RUIN_KEY).setOrigin(0.5, 0.62).setScale(0.78).setDepth(9 + c.y / 400));
+        this.props.push(
+          this.s.add
+            .image(c.x, c.y, CAMP_RUIN_KEY)
+            .setOrigin(0.5, 0.62)
+            .setScale(0.78)
+            .setDepth(9 + c.y / 400),
+        );
       }
     }
     for (let i = 0; i < this.state.length; i++) {
@@ -772,7 +853,10 @@ export class FireSystem {
     const y1 = py - Math.sin(ang) * L;
     const x2 = px + Math.cos(ang) * L;
     const y2 = py + Math.sin(ang) * L;
-    this.s.fx.showBanner(this.s.lang === 'pt' ? 'AVIÃO CONTRABANDISTA! Saia da linha vermelha!' : 'SMUGGLER PLANE! Get off the red line!', '✈️');
+    this.s.fx.showBanner(
+      this.s.lang === 'pt' ? 'AVIÃO CONTRABANDISTA! Saia da linha vermelha!' : 'SMUGGLER PLANE! Get off the red line!',
+      '✈️',
+    );
     soundEngine.playAlert('plane');
 
     const warn = this.s.add.graphics().setDepth(64);
@@ -800,7 +884,12 @@ export class FireSystem {
       }
       const right = Math.cos(ang) >= 0;
       const plane: Phaser.GameObjects.Image = this.s.textures.exists(PLANE_KEY)
-        ? this.s.add.image(x1, y1, PLANE_KEY).setScale(0.9).setDepth(88).setFlipX(!right).setRotation(right ? ang + 0.5 : ang - Math.PI - 0.5)
+        ? this.s.add
+            .image(x1, y1, PLANE_KEY)
+            .setScale(0.9)
+            .setDepth(88)
+            .setFlipX(!right)
+            .setRotation(right ? ang + 0.5 : ang - Math.PI - 0.5)
         : this.s.add.image(x1, y1, '__WHITE').setDisplaySize(80, 40).setTint(0xf5f5f4).setDepth(88).setRotation(ang);
       this.planeParts.objs.push(plane);
       let hit = false;

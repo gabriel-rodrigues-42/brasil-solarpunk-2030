@@ -25,7 +25,11 @@ export class SerializedAssetQueue {
   private queue: { files: MapArtFile[]; onDone: () => void }[] = [];
   private active = false;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   enqueue(files: readonly MapArtFile[], onDone: () => void, ownerMapId?: string): void {
     if (ownerMapId) {
@@ -104,7 +108,14 @@ export function applyHeroCosmeticSheet(
 
   const registerAndFinish = (tex: string) => {
     if (tex !== TEXTURE_KEYS.player) {
-      for (const base of ['gabriel_idle', 'gabriel_run_side', 'gabriel_run_up', 'gabriel_cast', 'gabriel_dash', 'gabriel_victory']) {
+      for (const base of [
+        'gabriel_idle',
+        'gabriel_run_side',
+        'gabriel_run_up',
+        'gabriel_cast',
+        'gabriel_dash',
+        'gabriel_victory',
+      ]) {
         const src = scene.anims.get(base);
         const animKey = skinAnimKey(tex, base);
         if (!src || scene.anims.exists(animKey)) continue;

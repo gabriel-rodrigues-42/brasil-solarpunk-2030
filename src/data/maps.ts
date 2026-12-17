@@ -85,8 +85,9 @@ export interface MapDef {
   enemyNames?: Partial<Record<'lobbyist' | 'mercenary' | 'disinfo_bot' | 'influencer' | 'enforcer', LocalizedText>>;
 }
 
-const withDistrictNames = (names: Record<DistrictId, { name: LocalizedText; shortName: LocalizedText }>): DistrictDef[] =>
-  DISTRICTS.map((d) => ({ ...d, ...names[d.id] }));
+const withDistrictNames = (
+  names: Record<DistrictId, { name: LocalizedText; shortName: LocalizedText }>,
+): DistrictDef[] => DISTRICTS.map((d) => ({ ...d, ...names[d.id] }));
 
 const byId = (ds: DistrictDef[]) => Object.fromEntries(ds.map((d) => [d.id, d])) as Record<DistrictId, DistrictDef>;
 
@@ -179,10 +180,19 @@ const FIRE_DEFERRED_ART: MapArtFile[] = [
 ];
 
 const CONGRESS_DISTRICTS = withDistrictNames({
-  nw: { name: { pt: 'Esplanada dos Ministérios', en: 'Ministries Esplanade' }, shortName: { pt: 'Esplanada', en: 'Esplanade' } },
+  nw: {
+    name: { pt: 'Esplanada dos Ministérios', en: 'Ministries Esplanade' },
+    shortName: { pt: 'Esplanada', en: 'Esplanade' },
+  },
   ne: { name: { pt: 'Congresso (Plenário)', en: 'Congress (Floor)' }, shortName: { pt: 'Plenário', en: 'Floor' } },
-  sw: { name: { pt: 'Rodoviária do Povo', en: "People's Bus Station" }, shortName: { pt: 'Rodoviária', en: 'Bus Station' } },
-  se: { name: { pt: 'Praça dos Três Poderes', en: 'Three Powers Square' }, shortName: { pt: '3 Poderes', en: '3 Powers' } },
+  sw: {
+    name: { pt: 'Rodoviária do Povo', en: "People's Bus Station" },
+    shortName: { pt: 'Rodoviária', en: 'Bus Station' },
+  },
+  se: {
+    name: { pt: 'Praça dos Três Poderes', en: 'Three Powers Square' },
+    shortName: { pt: '3 Poderes', en: '3 Powers' },
+  },
 });
 
 const CAATINGA_DISTRICTS = withDistrictNames({
@@ -195,7 +205,10 @@ const CAATINGA_DISTRICTS = withDistrictNames({
 const PANTANAL_DISTRICTS = withDistrictNames({
   nw: { name: { pt: 'Baía das Vitórias-Régias', en: 'Lily-Pad Bay' }, shortName: { pt: 'Vitórias', en: 'Lily Bay' } },
   ne: { name: { pt: 'Porto dos Tuiuiús', en: 'Jabiru Harbor' }, shortName: { pt: 'Tuiuiús', en: 'Harbor' } },
-  sw: { name: { pt: 'Corredor das Nascentes', en: 'Headwater Corridor' }, shortName: { pt: 'Nascentes', en: 'Springs' } },
+  sw: {
+    name: { pt: 'Corredor das Nascentes', en: 'Headwater Corridor' },
+    shortName: { pt: 'Nascentes', en: 'Springs' },
+  },
   se: { name: { pt: 'Jardins de Aguapé', en: 'Aguapé Gardens' }, shortName: { pt: 'Aguapé', en: 'Gardens' } },
 });
 
@@ -363,7 +376,10 @@ export const MAPS: Record<MapId, MapDef> = {
       pt: 'Derrubamos o Governador-Sombra e a água voltou a ser do povo de {city} (+3.000 pts)!',
       en: "We toppled the Shadow Governor and {city}'s water belongs to the people again (+3,000 pts)!",
     },
-    rewardLine: { pt: 'Novos aliados em todos os mapas: Boto Guardião e Rede Comunitária!', en: 'New allies on every map: Guardian River Dolphin and Community Net!' },
+    rewardLine: {
+      pt: 'Novos aliados em todos os mapas: Boto Guardião e Rede Comunitária!',
+      en: 'New allies on every map: Guardian River Dolphin and Community Net!',
+    },
     nextMap: 'fire',
     enemyNames: {
       lobbyist: { pt: 'Grileiro', en: 'Land Grabber' },
@@ -544,7 +560,7 @@ export const MAPS: Record<MapId, MapDef> = {
     victoryScoreBonus: 4000,
     victoryLine: {
       pt: 'Pacto das Águas selado! Os tuiuiús sobrevoam {city} com rios cristalinos (+4.000 pts)!',
-      en: 'Waters Pact sealed! Jabiru storks soar above {city}\'s crystal rivers (+4,000 pts)!',
+      en: "Waters Pact sealed! Jabiru storks soar above {city}'s crystal rivers (+4,000 pts)!",
     },
     rewardLine: {
       pt: 'Recompensa: arma Esquadrão Tuiuiú, aliada Bióloga do Pantanal e 6º espaço de item!',
@@ -652,8 +668,13 @@ export const MAP_LADDER: MapId[] = [
 ];
 
 /** Ladder entries that aren't playable yet, shown on the map select. */
-export const MAP_TEASERS: { order: number; mandate: LocalizedText; name: LocalizedText; style: 'silhouette' | 'locked'; card?: string }[] = [
-];
+export const MAP_TEASERS: {
+  order: number;
+  mandate: LocalizedText;
+  name: LocalizedText;
+  style: 'silhouette' | 'locked';
+  card?: string;
+}[] = [];
 
 /** Map 1 is always open; every other map opens when the previous one on the ladder is cleared. */
 export function isMapUnlocked(id: MapId, cleared: readonly string[]): boolean {
@@ -661,4 +682,4 @@ export function isMapUnlocked(id: MapId, cleared: readonly string[]): boolean {
   return idx <= 0 || cleared.includes(MAP_LADDER[idx - 1]);
 }
 
-export const getMap = (id: string | null | undefined): MapDef => MAPS[(id as MapId) in MAPS ? (id as MapId) : 'goiania'];
+export const getMap = (id: string | null | undefined): MapDef => MAPS[isValidMapId(id) ? id : 'goiania'];

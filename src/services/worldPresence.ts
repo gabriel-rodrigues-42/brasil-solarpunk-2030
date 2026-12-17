@@ -77,8 +77,11 @@ export async function fetchWorldCommunityState(mapId: MapId): Promise<WorldCommu
       totalCleared: typeof data.totalCleared === 'number' ? data.totalCleared : fallback.totalCleared,
       totalNodes: typeof data.totalNodes === 'number' ? data.totalNodes : fallback.totalNodes,
       restorationPct:
-        typeof data.restorationPct === 'number' ? Math.max(1, Math.min(100, data.restorationPct)) : fallback.restorationPct,
-      activeBuilders: typeof data.activeBuilders === 'number' ? Math.max(1, data.activeBuilders) : fallback.activeBuilders,
+        typeof data.restorationPct === 'number'
+          ? Math.max(1, Math.min(100, data.restorationPct))
+          : fallback.restorationPct,
+      activeBuilders:
+        typeof data.activeBuilders === 'number' ? Math.max(1, data.activeBuilders) : fallback.activeBuilders,
       ghosts: data.ghosts.length > 0 ? data.ghosts : fallback.ghosts,
       source: 'live',
     };

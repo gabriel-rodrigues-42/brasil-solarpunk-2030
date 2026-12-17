@@ -77,9 +77,24 @@ export function TouchActionCluster({
   return (
     <div {...attrs} className="touch-cluster pointer-events-none z-30 select-none" style={box}>
       {arc.map((slot, i) => (
-        <SlotButton key={slot.id} slot={slot} at={L.arc[i]} hit={L.skillHit} size={L.skillSize} hand={hand} gamepadActive={gamepadActive} />
+        <SlotButton
+          key={slot.id}
+          slot={slot}
+          at={L.arc[i]}
+          hit={L.skillHit}
+          size={L.skillSize}
+          hand={hand}
+          gamepadActive={gamepadActive}
+        />
       ))}
-      <SlotButton slot={outer} at={L.outer} hit={L.skillHit} size={L.skillSize} hand={hand} gamepadActive={gamepadActive} />
+      <SlotButton
+        slot={outer}
+        at={L.outer}
+        hit={L.skillHit}
+        size={L.skillSize}
+        hand={hand}
+        gamepadActive={gamepadActive}
+      />
       <DashButton dash={dash} at={L.dash} hit={L.dashHit} size={L.dashSize} gamepadActive={gamepadActive} />
     </div>
   );
@@ -150,7 +165,10 @@ function SlotButton({
             style={{ transform: `scaleY(${fill})` }}
           />
         )}
-        <span className="relative flex items-center justify-center" style={{ width: iconPx, height: iconPx, marginTop: -size * 0.1 }}>
+        <span
+          className="relative flex items-center justify-center"
+          style={{ width: iconPx, height: iconPx, marginTop: -size * 0.1 }}
+        >
           {slot.icon}
         </span>
         <span
@@ -169,7 +187,10 @@ function SlotButton({
               style={{ background: `conic-gradient(rgba(5,20,16,0.72) ${cd * 360}deg, transparent 0deg)` }}
             />
             {slot.cooldownText && (
-              <span className="absolute inset-0 flex items-center justify-center font-black text-white tabular-nums pointer-events-none [text-shadow:0_1px_2px_#051410]" style={{ fontSize: Math.round(size * 0.26) }}>
+              <span
+                className="absolute inset-0 flex items-center justify-center font-black text-white tabular-nums pointer-events-none [text-shadow:0_1px_2px_#051410]"
+                style={{ fontSize: Math.round(size * 0.26) }}
+              >
                 {slot.cooldownText}
               </span>
             )}

@@ -59,7 +59,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '⚡',
     accent: 'from-yellow-300 via-amber-400 to-orange-400',
     name: { pt: 'Primeiro OLÉ!', en: 'First OLÉ!' },
-    condition: { pt: 'Acerte seu primeiro desvio perfeito OLÉ! com o Dash.', en: 'Land your first OLÉ! perfect dodge with Dash.' },
+    condition: {
+      pt: 'Acerte seu primeiro desvio perfeito OLÉ! com o Dash.',
+      en: 'Land your first OLÉ! perfect dodge with Dash.',
+    },
     gratitudeBonus: 25,
   },
   {
@@ -67,7 +70,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🔥',
     accent: 'from-orange-400 via-amber-400 to-yellow-300',
     name: { pt: 'Ritmo de Mutirão', en: 'Max Combo!' },
-    condition: { pt: 'Alcance o multiplicador de combo ×2.0 em uma partida.', en: 'Reach the ×2.0 combo multiplier in a run.' },
+    condition: {
+      pt: 'Alcance o multiplicador de combo ×2.0 em uma partida.',
+      en: 'Reach the ×2.0 combo multiplier in a run.',
+    },
     gratitudeBonus: 50,
   },
   {
@@ -83,7 +89,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🤝',
     accent: 'from-emerald-300 via-teal-400 to-cyan-400',
     name: { pt: 'Equipe Completa', en: 'Full Squad' },
-    condition: { pt: 'Preencha todas as vagas de aliados em uma partida.', en: 'Fill every ally slot in a single run.' },
+    condition: {
+      pt: 'Preencha todas as vagas de aliados em uma partida.',
+      en: 'Fill every ally slot in a single run.',
+    },
     gratitudeBonus: 50,
   },
   {
@@ -91,7 +100,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🔧',
     accent: 'from-lime-300 via-emerald-400 to-green-500',
     name: { pt: 'Mão na Massa', en: 'Civic Hero' },
-    condition: { pt: 'Resolva 20 problemas cívicos em uma única partida.', en: 'Fix 20 civic problems in a single run.' },
+    condition: {
+      pt: 'Resolva 20 problemas cívicos em uma única partida.',
+      en: 'Fix 20 civic problems in a single run.',
+    },
     gratitudeBonus: 50,
   },
   {
@@ -107,7 +119,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🏛️',
     accent: 'from-emerald-300 via-lime-400 to-yellow-300',
     name: { pt: 'Fim da Papelada', en: 'Red Tape Shredded' },
-    condition: { pt: 'Derrote o Cartel da Burocracia (chefe final do Mapa 1).', en: 'Defeat the Bureaucracy Cartel (Map 1 final boss).' },
+    condition: {
+      pt: 'Derrote o Cartel da Burocracia (chefe final do Mapa 1).',
+      en: 'Defeat the Bureaucracy Cartel (Map 1 final boss).',
+    },
     gratitudeBonus: 50,
   },
   {
@@ -115,7 +130,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🌊',
     accent: 'from-sky-300 via-cyan-400 to-teal-400',
     name: { pt: 'Água do Povo', en: "People's River" },
-    condition: { pt: 'Derrote o Governador-Sombra (chefe final do Mapa 2).', en: 'Defeat the Shadow Governor (Map 2 final boss).' },
+    condition: {
+      pt: 'Derrote o Governador-Sombra (chefe final do Mapa 2).',
+      en: 'Defeat the Shadow Governor (Map 2 final boss).',
+    },
     gratitudeBonus: 75,
   },
   {
@@ -123,7 +141,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🌳',
     accent: 'from-orange-400 via-emerald-400 to-green-500',
     name: { pt: 'Guardião da Floresta', en: 'Forest Guardian' },
-    condition: { pt: 'Derrote o Barão do Mercúrio (chefe final do Mapa 3).', en: 'Defeat the Mercury Baron (Map 3 final boss).' },
+    condition: {
+      pt: 'Derrote o Barão do Mercúrio (chefe final do Mapa 3).',
+      en: 'Defeat the Mercury Baron (Map 3 final boss).',
+    },
     gratitudeBonus: 100,
   },
   {
@@ -131,7 +152,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '⚖️',
     accent: 'from-violet-300 via-amber-300 to-yellow-400',
     name: { pt: 'Voz do Plenário', en: 'Floor Champion' },
-    condition: { pt: 'Derrote O Dono do Lobby (chefe final do Mapa 4).', en: 'Defeat The Lobby Boss (Map 4 final boss).' },
+    condition: {
+      pt: 'Derrote O Dono do Lobby (chefe final do Mapa 4).',
+      en: 'Defeat The Lobby Boss (Map 4 final boss).',
+    },
     gratitudeBonus: 125,
   },
   {
@@ -179,7 +203,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🎯',
     accent: 'from-pink-300 via-amber-300 to-emerald-400',
     name: { pt: 'Mestre do Arsenal', en: 'Kit Master' },
-    condition: { pt: 'Vença um mapa com cada uma das 4 armas iniciais clássicas.', en: 'Win a map with each of the 4 classic starting weapons.' },
+    condition: {
+      pt: 'Vença um mapa com cada uma das 4 armas iniciais clássicas.',
+      en: 'Win a map with each of the 4 classic starting weapons.',
+    },
     gratitudeBonus: 125,
   },
   {
@@ -195,7 +222,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '👑',
     accent: 'from-rose-400 via-amber-400 to-yellow-300',
     name: { pt: 'Mandato Lendário ★★★', en: 'Legendary Mandate ★★★' },
-    condition: { pt: 'Vença qualquer mapa com 3+ pactos do Mandato Difícil ativos.', en: 'Clear any map with 3+ Hard Mandate pacts active.' },
+    condition: {
+      pt: 'Vença qualquer mapa com 3+ pactos do Mandato Difícil ativos.',
+      en: 'Clear any map with 3+ Hard Mandate pacts active.',
+    },
     gratitudeBonus: 150,
   },
   // ── Phase 5: 18 New Medals (Maps 5–8 + Mastery) ────────────────────────────
@@ -204,7 +234,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🌵',
     accent: 'from-amber-400 via-orange-400 to-yellow-300',
     name: { pt: 'Fim da Seca Fabricada', en: 'Drought Racket Ended' },
-    condition: { pt: 'Derrote o Coronel da Seca (chefe final do Mapa 5).', en: 'Defeat the Drought Colonel (Map 5 final boss).' },
+    condition: {
+      pt: 'Derrote o Coronel da Seca (chefe final do Mapa 5).',
+      en: 'Defeat the Drought Colonel (Map 5 final boss).',
+    },
     gratitudeBonus: 125,
   },
   {
@@ -212,7 +245,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🦢',
     accent: 'from-teal-300 via-cyan-400 to-emerald-400',
     name: { pt: 'Águas Limpas', en: 'Clear Wetlands' },
-    condition: { pt: 'Derrote o Barão do Veneno (chefe final do Mapa 6).', en: 'Defeat the Toxin Baron (Map 6 final boss).' },
+    condition: {
+      pt: 'Derrote o Barão do Veneno (chefe final do Mapa 6).',
+      en: 'Defeat the Toxin Baron (Map 6 final boss).',
+    },
     gratitudeBonus: 150,
   },
   {
@@ -220,7 +256,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🚊',
     accent: 'from-emerald-300 via-green-400 to-sky-400',
     name: { pt: 'Porto Eletrificado', en: 'Electrified Harbor' },
-    condition: { pt: 'Derrote o Magnata do Diesel (chefe final do Mapa 7).', en: 'Defeat the Diesel Tycoon (Map 7 final boss).' },
+    condition: {
+      pt: 'Derrote o Magnata do Diesel (chefe final do Mapa 7).',
+      en: 'Defeat the Diesel Tycoon (Map 7 final boss).',
+    },
     gratitudeBonus: 175,
   },
   {
@@ -228,7 +267,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '⚡',
     accent: 'from-sky-300 via-indigo-400 to-amber-300',
     name: { pt: 'Luz Continental', en: 'Continental Light' },
-    condition: { pt: 'Derrote o Consórcio Fóssil Global (chefe final do Mapa 8).', en: 'Defeat the Global Fossil Consortium (Map 8 final boss).' },
+    condition: {
+      pt: 'Derrote o Consórcio Fóssil Global (chefe final do Mapa 8).',
+      en: 'Defeat the Global Fossil Consortium (Map 8 final boss).',
+    },
     gratitudeBonus: 225,
   },
   {
@@ -260,7 +302,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🏔️',
     accent: 'from-yellow-200 via-amber-400 to-sky-400',
     name: { pt: 'Brasil 2030 Realizado', en: 'Brasil 2030 Fulfilled' },
-    condition: { pt: 'Conclua a Cúpula 2030 na Serra Geral (Mapa 8).', en: 'Clear Summit 2030 in Serra Geral (Map 8).' },
+    condition: {
+      pt: 'Conclua a Cúpula 2030 na Serra Geral (Mapa 8).',
+      en: 'Clear Summit 2030 in Serra Geral (Map 8).',
+    },
     gratitudeBonus: 250,
   },
   {
@@ -292,7 +337,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🧺',
     accent: 'from-orange-300 via-amber-400 to-lime-300',
     name: { pt: 'Colecionador da Feira', en: 'Market Collector' },
-    condition: { pt: 'Adquira 3 relíquias da Feira Livre na mesma partida.', en: 'Buy 3 Street-Market relics in one run.' },
+    condition: {
+      pt: 'Adquira 3 relíquias da Feira Livre na mesma partida.',
+      en: 'Buy 3 Street-Market relics in one run.',
+    },
     gratitudeBonus: 75,
   },
   {
@@ -300,7 +348,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🔥',
     accent: 'from-rose-400 via-orange-400 to-amber-300',
     name: { pt: 'Mandato Titânico', en: 'Titanic Mandate' },
-    condition: { pt: 'Vença qualquer mapa com 5+ pactos ativos.', en: 'Clear any map with 5+ Hard Mandate pacts active.' },
+    condition: {
+      pt: 'Vença qualquer mapa com 5+ pactos ativos.',
+      en: 'Clear any map with 5+ Hard Mandate pacts active.',
+    },
     gratitudeBonus: 200,
   },
   {
@@ -308,7 +359,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '💎',
     accent: 'from-fuchsia-400 via-amber-300 to-cyan-300',
     name: { pt: 'Soberania Absoluta', en: 'Absolute Sovereignty' },
-    condition: { pt: 'Vença qualquer mapa com todos os 7 pactos ativos.', en: 'Clear any map with all 7 Hard Mandate pacts active.' },
+    condition: {
+      pt: 'Vença qualquer mapa com todos os 7 pactos ativos.',
+      en: 'Clear any map with all 7 Hard Mandate pacts active.',
+    },
     gratitudeBonus: 250,
   },
   {
@@ -324,7 +378,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🧭',
     accent: 'from-emerald-300 via-teal-400 to-amber-300',
     name: { pt: 'Batedor da Parte I', en: 'Part I Pathfinder' },
-    condition: { pt: 'Conclua o Ato I (Expedição) em 4 mapas diferentes.', en: 'Clear Act I (Expedition) on 4 different maps.' },
+    condition: {
+      pt: 'Conclua o Ato I (Expedição) em 4 mapas diferentes.',
+      en: 'Clear Act I (Expedition) on 4 different maps.',
+    },
     gratitudeBonus: 125,
   },
   {
@@ -332,7 +389,10 @@ export const MEDALS: readonly MedalDef[] = [
     icon: '🗺️',
     accent: 'from-amber-300 via-emerald-400 to-sky-400',
     name: { pt: 'Explorador do Brasil 2030', en: 'Brasil 2030 Explorer' },
-    condition: { pt: 'Conclua o Ato I (Expedição) em todos os 8 biomas.', en: 'Clear Act I (Expedition) across all 8 biomes.' },
+    condition: {
+      pt: 'Conclua o Ato I (Expedição) em todos os 8 biomas.',
+      en: 'Clear Act I (Expedition) across all 8 biomes.',
+    },
     gratitudeBonus: 250,
   },
   {
@@ -345,8 +405,9 @@ export const MEDALS: readonly MedalDef[] = [
   },
 ];
 
-export const MEDALS_BY_ID: Record<MedalId, MedalDef> = Object.fromEntries(
-  MEDALS.map((m) => [m.id, m]),
-) as Record<MedalId, MedalDef>;
+export const MEDALS_BY_ID: Record<MedalId, MedalDef> = Object.fromEntries(MEDALS.map((m) => [m.id, m])) as Record<
+  MedalId,
+  MedalDef
+>;
 
 export const isMedalId = (id: unknown): id is MedalId => typeof id === 'string' && id in MEDALS_BY_ID;

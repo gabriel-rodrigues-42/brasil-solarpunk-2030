@@ -100,16 +100,18 @@ export class EventSystem {
   private bossClearDeferUntil = 0;
   relicModalOpen = false;
 
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   reset() {
     this.clearActive();
     this.eventsTriggered = 0;
     this.usedKinds.clear();
     const doubleEvents = this.s.hasDailyTwist('double_events');
-    this.nextEventAtSec = doubleEvents
-      ? randFloat(45, 60)
-      : randFloat(FIRST_EVENT_MIN_SEC, FIRST_EVENT_MAX_SEC);
+    this.nextEventAtSec = doubleEvents ? randFloat(45, 60) : randFloat(FIRST_EVENT_MIN_SEC, FIRST_EVENT_MAX_SEC);
     this.bossClearDeferUntil = 0;
     this.relicModalOpen = false;
   }
@@ -301,11 +303,21 @@ export class EventSystem {
       cost: getRelicCost(r, this.s.timeSurvivedSec),
     }));
 
-    const shadow = this.s.add.image(sx, sy + 24, TEXTURE_KEYS.shadowOval).setScale(1.85, 1.3).setDepth(4.5);
+    const shadow = this.s.add
+      .image(sx, sy + 24, TEXTURE_KEYS.shadowOval)
+      .setScale(1.85, 1.3)
+      .setDepth(4.5);
     const hasArt = this.s.textures.exists('event_vendor_stall');
     const sprite = hasArt
-      ? this.s.add.image(sx, sy, 'event_vendor_stall').setScale(0.62).setOrigin(0.5, 0.72).setDepth(10 + sy / 400)
-      : this.s.add.rectangle(sx, sy, 86, 72, 0xfacc15).setStrokeStyle(4, 0x0d261e).setDepth(10 + sy / 400);
+      ? this.s.add
+          .image(sx, sy, 'event_vendor_stall')
+          .setScale(0.62)
+          .setOrigin(0.5, 0.72)
+          .setDepth(10 + sy / 400)
+      : this.s.add
+          .rectangle(sx, sy, 86, 72, 0xfacc15)
+          .setStrokeStyle(4, 0x0d261e)
+          .setDepth(10 + sy / 400);
     const ring = this.s.add.graphics().setDepth(6.5);
     const label = this.s.add
       .text(sx, sy - 76, this.feiraLabelText(FEIRA_DURATION_SEC), {
@@ -369,7 +381,13 @@ export class EventSystem {
     ev.ring.strokeCircle(ev.x, ev.y + 4, FEIRA_TRIGGER_R + pulse);
 
     if (ev.secLeft <= 0) {
-      this.s.fx.spawnFloatingText(ev.x, ev.y - 40, this.s.lang === 'pt' ? 'Feira encerrada' : 'Fair packed up', '#fef08a', 14);
+      this.s.fx.spawnFloatingText(
+        ev.x,
+        ev.y - 40,
+        this.s.lang === 'pt' ? 'Feira encerrada' : 'Fair packed up',
+        '#fef08a',
+        14,
+      );
       this.clearActive();
       this.scheduleNextEvent();
       this.s.hud.emitHud();
@@ -441,11 +459,14 @@ export class EventSystem {
     haptics.trigger('law');
     this.s.fx.spawnRing(sx, sy, 160, 0xfacc15, 450);
     this.s.fx.spawnDebrisBurst(sx, sy, 0xfde047, 12, 200);
-    this.s.fx.spawnFloatingText(this.s.player.x, this.s.player.y - 44, `${def.icon} ${def.name[this.s.lang]}!`, '#fde047', 17);
-    this.s.fx.showBanner(
-      this.s.lang === 'pt' ? `RELÍQUIA: ${def.name.pt}!` : `RELIC: ${def.name.en}!`,
-      def.icon,
+    this.s.fx.spawnFloatingText(
+      this.s.player.x,
+      this.s.player.y - 44,
+      `${def.icon} ${def.name[this.s.lang]}!`,
+      '#fde047',
+      17,
     );
+    this.s.fx.showBanner(this.s.lang === 'pt' ? `RELÍQUIA: ${def.name.pt}!` : `RELIC: ${def.name.en}!`, def.icon);
     track('event_completed', { type: 'feira', map: this.s.mapDef.order, relic: relicId });
     this.s.resumeUnlessHeld();
     this.s.hud.emitHud();
@@ -498,11 +519,21 @@ export class EventSystem {
     }
 
     const maxHp = 220 + Math.round(this.s.threatSec * 1.2);
-    const shadow = this.s.add.image(start.x, start.y + 22, TEXTURE_KEYS.shadowOval).setScale(1.75, 1.15).setDepth(4.5);
+    const shadow = this.s.add
+      .image(start.x, start.y + 22, TEXTURE_KEYS.shadowOval)
+      .setScale(1.75, 1.15)
+      .setDepth(4.5);
     const hasArt = this.s.textures.exists('event_supply_cart');
     const sprite = hasArt
-      ? this.s.add.image(start.x, start.y, 'event_supply_cart').setScale(0.56).setOrigin(0.5, 0.72).setDepth(10 + start.y / 400)
-      : this.s.add.rectangle(start.x, start.y, 76, 48, 0xf59e0b).setStrokeStyle(4, 0x0d261e).setDepth(10 + start.y / 400);
+      ? this.s.add
+          .image(start.x, start.y, 'event_supply_cart')
+          .setScale(0.56)
+          .setOrigin(0.5, 0.72)
+          .setDepth(10 + start.y / 400)
+      : this.s.add
+          .rectangle(start.x, start.y, 76, 48, 0xf59e0b)
+          .setStrokeStyle(4, 0x0d261e)
+          .setDepth(10 + start.y / 400);
     const ring = this.s.add.graphics().setDepth(6.5);
     const hpGfx = this.s.add.graphics().setDepth(66);
     const label = this.s.add
@@ -666,13 +697,7 @@ export class EventSystem {
     if (this.active?.kind !== 'escolta') return;
     const { x, y } = this.active;
     this.s.fx.spawnDebrisBurst(x, y, 0xd6d3d1, 8, 130);
-    this.s.fx.spawnFloatingText(
-      x,
-      y - 34,
-      this.s.lang === 'pt' ? 'Carrinho recuou' : 'Cart withdrew',
-      '#e2e8f0',
-      14,
-    );
+    this.s.fx.spawnFloatingText(x, y - 34, this.s.lang === 'pt' ? 'Carrinho recuou' : 'Cart withdrew', '#e2e8f0', 14);
     this.clearActive();
     this.scheduleNextEvent();
     this.s.hud.emitHud();
@@ -729,10 +754,7 @@ export class EventSystem {
     if (ev.secLeft <= 0) {
       this.clearActive();
       this.scheduleNextEvent();
-      this.s.fx.showBanner(
-        this.s.lang === 'pt' ? 'ONDA DE FAKE NEWS CONTIDA!' : 'FAKE NEWS SURGE CLEARED!',
-        '✅',
-      );
+      this.s.fx.showBanner(this.s.lang === 'pt' ? 'ONDA DE FAKE NEWS CONTIDA!' : 'FAKE NEWS SURGE CLEARED!', '✅');
       track('event_completed', { type: 'fake_news', map: this.s.mapDef.order });
       this.s.hud.emitHud();
     }

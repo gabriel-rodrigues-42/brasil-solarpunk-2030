@@ -56,10 +56,7 @@ export const DISTRICTS: DistrictDef[] = [
   },
 ];
 
-export const DISTRICTS_BY_ID = Object.fromEntries(DISTRICTS.map((d) => [d.id, d])) as Record<
-  DistrictId,
-  DistrictDef
->;
+export const DISTRICTS_BY_ID = Object.fromEntries(DISTRICTS.map((d) => [d.id, d])) as Record<DistrictId, DistrictDef>;
 
 export function getDistrictIdForPos(x: number, y: number, halfWorld: number): DistrictId {
   if (y < halfWorld) {

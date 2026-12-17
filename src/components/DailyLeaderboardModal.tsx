@@ -56,10 +56,7 @@ export function DailyLeaderboardModal({
   const localAttempt = getLocalDailyAttempt(challenge.dayKey);
 
   return (
-    <ComicModal
-      overlayClassName="p-3 sm:p-5 safe-top safe-bottom"
-      panelClassName="max-w-lg flex flex-col"
-    >
+    <ComicModal overlayClassName="p-3 sm:p-5 safe-top safe-bottom" panelClassName="max-w-lg flex flex-col">
       <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3">
         {/* Header */}
         <div className="flex items-start justify-between gap-2">
@@ -98,12 +95,17 @@ export function DailyLeaderboardModal({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a]">
-                {lang === 'pt' ? `Mapa ${mapDef.order} • ${mapDef.cityName}` : `Map ${mapDef.order} • ${mapDef.cityName}`}
+                {lang === 'pt'
+                  ? `Mapa ${mapDef.order} • ${mapDef.cityName}`
+                  : `Map ${mapDef.order} • ${mapDef.cityName}`}
               </div>
               <div className="font-display text-lg leading-tight truncate">{mapDef.mandate[lang]}</div>
             </div>
             <div className="flex items-center gap-1.5 rounded-xl bg-[#fffaf0]/95 border-2 border-[#0d261e] px-2 py-1 text-[#0d261e] shrink-0">
-              <WeaponEmblem id={challenge.startingWeapon} className="w-6 h-6 rounded-md border-[1.5px] shadow-none p-0.5" />
+              <WeaponEmblem
+                id={challenge.startingWeapon}
+                className="w-6 h-6 rounded-md border-[1.5px] shadow-none p-0.5"
+              />
               <span className="text-[11px] font-black leading-tight max-w-[110px] truncate">
                 {tText(weaponDef.name, lang)}
               </span>

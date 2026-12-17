@@ -14,12 +14,7 @@ interface ExpeditionBlessingModalProps {
   onPick: (id: ExpeditionBlessingId) => void;
 }
 
-export function ExpeditionBlessingModal({
-  lang,
-  tierIndex,
-  options,
-  onPick,
-}: ExpeditionBlessingModalProps) {
+export function ExpeditionBlessingModal({ lang, tierIndex, options, onPick }: ExpeditionBlessingModalProps) {
   const shownAt = useRef(0);
   useEffect(() => {
     shownAt.current = performance.now();
@@ -62,9 +57,7 @@ export function ExpeditionBlessingModal({
           <div className="flex-1 min-w-0">
             <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-base sm:text-lg short-landscape:text-sm short-landscape:px-2.5 font-display leading-tight">
               <Sparkles className="w-4 h-4 short-landscape:w-3.5 short-landscape:h-3.5 shrink-0" />
-              <span className="truncate">
-                {lang === 'pt' ? 'Bênção do Farol Solar!' : 'Solar Campfire Blessing!'}
-              </span>
+              <span className="truncate">{lang === 'pt' ? 'Bênção do Farol Solar!' : 'Solar Campfire Blessing!'}</span>
             </div>
             <p className="mt-2 short-landscape:mt-0.5 text-xs sm:text-sm short-landscape:text-[11px] font-extrabold text-[#1e3d31] leading-snug truncate">
               {lang === 'pt'

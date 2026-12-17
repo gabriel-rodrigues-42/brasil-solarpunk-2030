@@ -1,7 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { ComicModal } from './ComicModal';
-import { ArrowRight, Download, RotateCcw, Home, Share2, Trophy, Check, Sparkles, Calendar, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  Download,
+  RotateCcw,
+  Home,
+  Share2,
+  Trophy,
+  Check,
+  Sparkles,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  ShieldCheck,
+} from 'lucide-react';
 import type { RunSummary } from '../game/types';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { leaderboardService, type LeaderboardEntry } from '../services/leaderboard';
@@ -61,7 +74,6 @@ export function GameOverModal({
   const [name, setName] = useState(defaultPlayerName);
   const [saved, setSaved] = useState(false);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [cardUrl, setCardUrl] = useState<string>('');
   const [displayScore, setDisplayScore] = useState(0);
 
   const isDaily = Boolean(summary.isDaily);
@@ -102,11 +114,10 @@ export function GameOverModal({
     }
   }, [isDaily, summary.mapId]);
 
-  useEffect(() => {
-    const shareName = isDaily ? dailyNickname : name.trim();
-    const url = generateShareCardDataUrl(summary, shareName, realDeedsCount, lang);
-    setCardUrl(url);
-  }, [summary, name, realDeedsCount, lang, isDaily, dailyNickname]);
+  const cardUrl = useMemo(
+    () => generateShareCardDataUrl(summary, isDaily ? dailyNickname : name.trim(), realDeedsCount, lang),
+    [summary, name, realDeedsCount, lang, isDaily, dailyNickname],
+  );
 
   const handleSave = async () => {
     const clean = name.trim() || (lang === 'pt' ? 'Cidadão Solarpunk' : 'Solarpunk Citizen');
@@ -167,11 +178,7 @@ export function GameOverModal({
         : `Defeated by: ${summary.causeOfDeathEn}. Every reform brought ${summary.cityName} closer to Solarpunk!`;
 
   return (
-    <ComicModal
-      overlayClassName="p-3 sm:p-5"
-      panelClassName="max-w-xl flex flex-col"
-      ariaLabel={titleText}
-    >
+    <ComicModal overlayClassName="p-3 sm:p-5" panelClassName="max-w-xl flex flex-col" ariaLabel={titleText}>
       <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5">
         {/* Illustrated Gabriel Victory / Resolute Comic Header */}
         <div className="flex items-center gap-3">
@@ -215,9 +222,7 @@ export function GameOverModal({
               {titleText}
             </div>
 
-            <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">
-              {subText}
-            </div>
+            <div className="comic-speech rounded-2xl px-3 py-1.5 mt-2 text-xs font-bold leading-snug">{subText}</div>
           </div>
         </div>
 
@@ -325,9 +330,7 @@ export function GameOverModal({
             <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800">
               {tText(UI_STRINGS.score, lang)}
             </div>
-            <div className="font-display text-lg text-amber-700 tabular-nums">
-              {formatScore(displayScore, lang)}
-            </div>
+            <div className="font-display text-lg text-amber-700 tabular-nums">{formatScore(displayScore, lang)}</div>
           </div>
 
           <div className="comic-stat-box rounded-2xl p-2 text-center">
@@ -353,9 +356,7 @@ export function GameOverModal({
             <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800">
               {lang === 'pt' ? 'Resolvidos' : 'Fixed'}
             </div>
-            <div className="font-display text-lg text-emerald-700 tabular-nums">
-              {summary.problemsFixed}
-            </div>
+            <div className="font-display text-lg text-emerald-700 tabular-nums">{summary.problemsFixed}</div>
           </div>
 
           <div className="comic-stat-box rounded-2xl p-2 text-center">
@@ -371,9 +372,7 @@ export function GameOverModal({
             <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800">
               {lang === 'pt' ? 'Derrotados' : 'Defeated'}
             </div>
-            <div className="font-display text-lg text-rose-600 tabular-nums">
-              {summary.enemiesDefeated}
-            </div>
+            <div className="font-display text-lg text-rose-600 tabular-nums">{summary.enemiesDefeated}</div>
           </div>
         </div>
 
@@ -445,54 +444,54 @@ export function GameOverModal({
             compact
           />
         ) : (
-        <div className="comic-stat-box rounded-2xl p-3 space-y-2 bg-[#fffdf7]">
-          <div className="text-xs font-black text-[#0d261e] flex items-center gap-1.5">
-            <Trophy className="w-4 h-4 text-amber-600" />
-            <span>{tText(UI_STRINGS.saveScoreTitle, lang)}</span>
-          </div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={saved}
-              placeholder={tText(UI_STRINGS.playerNamePlaceholder, lang)}
-              className="flex-1 rounded-xl bg-[#fbf4e2] border-2 border-[#0d261e] px-3 py-2 text-xs font-bold text-[#0d261e] placeholder:text-[#5b7469] focus:outline-none focus:bg-white"
-            />
-            <button
-              type="button"
-              onClick={() => void handleSave()}
-              disabled={saved}
-              className={`inline-flex items-center gap-1 rounded-xl px-4 py-2 text-xs font-display ${
-                saved
-                  ? 'bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] cursor-default'
-                  : 'comic-btn-gold cursor-pointer'
-              }`}
-            >
-              {saved && <Check className="w-3.5 h-3.5" />}
-              <span>{saved ? tText(UI_STRINGS.savedScore, lang) : tText(UI_STRINGS.saveScore, lang)}</span>
-            </button>
-          </div>
-
-          {entries.length > 0 && (
-            <div className="pt-2 border-t-2 border-dashed border-[#0d261e]/15 space-y-1">
-              {entries.map((entry, idx) => (
-                <div
-                  key={entry.id}
-                  className="flex items-center justify-between text-[11px] font-bold text-[#1d4234]"
-                >
-                  <span className="truncate">
-                    <span className="font-black text-amber-700 mr-1.5">#{idx + 1}</span>
-                    {entry.playerName}
-                  </span>
-                  <span className="font-black tabular-nums text-[#0d261e]">
-                    {formatScore(entry.score, lang)} • {entry.solarpunkPct}%
-                  </span>
-                </div>
-              ))}
+          <div className="comic-stat-box rounded-2xl p-3 space-y-2 bg-[#fffdf7]">
+            <div className="text-xs font-black text-[#0d261e] flex items-center gap-1.5">
+              <Trophy className="w-4 h-4 text-amber-600" />
+              <span>{tText(UI_STRINGS.saveScoreTitle, lang)}</span>
             </div>
-          )}
-        </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={saved}
+                placeholder={tText(UI_STRINGS.playerNamePlaceholder, lang)}
+                className="flex-1 rounded-xl bg-[#fbf4e2] border-2 border-[#0d261e] px-3 py-2 text-xs font-bold text-[#0d261e] placeholder:text-[#5b7469] focus:outline-none focus:bg-white"
+              />
+              <button
+                type="button"
+                onClick={() => void handleSave()}
+                disabled={saved}
+                className={`inline-flex items-center gap-1 rounded-xl px-4 py-2 text-xs font-display ${
+                  saved
+                    ? 'bg-emerald-200 text-[#0d261e] border-2 border-[#0d261e] cursor-default'
+                    : 'comic-btn-gold cursor-pointer'
+                }`}
+              >
+                {saved && <Check className="w-3.5 h-3.5" />}
+                <span>{saved ? tText(UI_STRINGS.savedScore, lang) : tText(UI_STRINGS.saveScore, lang)}</span>
+              </button>
+            </div>
+
+            {entries.length > 0 && (
+              <div className="pt-2 border-t-2 border-dashed border-[#0d261e]/15 space-y-1">
+                {entries.map((entry, idx) => (
+                  <div
+                    key={entry.id}
+                    className="flex items-center justify-between text-[11px] font-bold text-[#1d4234]"
+                  >
+                    <span className="truncate">
+                      <span className="font-black text-amber-700 mr-1.5">#{idx + 1}</span>
+                      {entry.playerName}
+                    </span>
+                    <span className="font-black tabular-nums text-[#0d261e]">
+                      {formatScore(entry.score, lang)} • {entry.solarpunkPct}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Share & PNG Card */}

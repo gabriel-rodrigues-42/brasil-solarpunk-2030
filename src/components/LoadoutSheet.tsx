@@ -52,7 +52,7 @@ export function LoadoutSheet({
 
   const mapDef = MAPS[profile.selectedMap] ?? MAPS.goiania;
   const isMapCleared = clearedMaps.includes(mapDef.id);
-  const pacts = isMapCleared ? profile.selectedPactsByMap[mapDef.id] ?? [] : [];
+  const pacts = isMapCleared ? (profile.selectedPactsByMap[mapDef.id] ?? []) : [];
   const bonusPct = pactBonusPct(pacts);
 
   const part1Maps = MAP_LADDER.slice(0, 4);
@@ -181,7 +181,9 @@ export function LoadoutSheet({
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-amber-900/85">
             <span>
-              {lang === 'pt' ? 'Parte II • Brasil 2030 nos Biomas (Mapas 5–8)' : 'Part II • Brasil 2030 Biomes (Maps 5–8)'}
+              {lang === 'pt'
+                ? 'Parte II • Brasil 2030 nos Biomas (Mapas 5–8)'
+                : 'Part II • Brasil 2030 Biomes (Maps 5–8)'}
             </span>
             <span>
               {clearedMaps.length}/{MAP_LADDER.length} ★
@@ -210,8 +212,18 @@ export function LoadoutSheet({
           <div className="grid grid-cols-2 gap-1.5" role="radiogroup">
             {(
               [
-                { act: 'expedition', icon: Compass, top: 'ARPG', label: lang === 'pt' ? 'Ato I • Expedição' : 'Act I • Expedition' },
-                { act: 'arena', icon: Swords, top: 'Roguelite', label: lang === 'pt' ? 'Ato II • Mandato' : 'Act II • Mandate' },
+                {
+                  act: 'expedition',
+                  icon: Compass,
+                  top: 'ARPG',
+                  label: lang === 'pt' ? 'Ato I • Expedição' : 'Act I • Expedition',
+                },
+                {
+                  act: 'arena',
+                  icon: Swords,
+                  top: 'Roguelite',
+                  label: lang === 'pt' ? 'Ato II • Mandato' : 'Act II • Mandate',
+                },
               ] as const
             ).map(({ act, icon: Icon, top, label }) => {
               const on = selectedAct === act;
@@ -235,7 +247,9 @@ export function LoadoutSheet({
                 >
                   <Icon className="w-5 h-5 shrink-0" aria-hidden />
                   <span className="min-w-0">
-                    <span className="block text-[9px] font-black uppercase tracking-wider leading-none opacity-75">{top}</span>
+                    <span className="block text-[9px] font-black uppercase tracking-wider leading-none opacity-75">
+                      {top}
+                    </span>
                     <span className="block text-xs font-black leading-tight truncate">{label}</span>
                   </span>
                 </button>
@@ -255,7 +269,10 @@ export function LoadoutSheet({
                   : 'bg-[#fffaf0] text-[#1d4537] hover:bg-[#fef3c7]'
               }`}
             >
-              <Flame className={`w-3.5 h-3.5 shrink-0 ${heroicExpedition ? 'text-[#facc15]' : 'text-rose-600'}`} aria-hidden />
+              <Flame
+                className={`w-3.5 h-3.5 shrink-0 ${heroicExpedition ? 'text-[#facc15]' : 'text-rose-600'}`}
+                aria-hidden
+              />
               <span className="truncate">
                 {heroicExpedition
                   ? lang === 'pt'
@@ -322,7 +339,9 @@ export function LoadoutSheet({
                   ) : pact.id === 'no_revive_hazards' ? (
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   ) : (
-                    <span aria-hidden="true" className="shrink-0">{pact.icon}</span>
+                    <span aria-hidden="true" className="shrink-0">
+                      {pact.icon}
+                    </span>
                   )}
                   <span className="whitespace-normal break-words">{tText(pact.shortLabel, lang)}</span>
                 </button>
@@ -335,7 +354,8 @@ export function LoadoutSheet({
             if (!info) return null;
             return (
               <div className="rounded-lg bg-[#f4ebd4]/80 border border-[#0d261e]/25 px-2 py-1 text-[10.5px] font-bold text-[#1e3d31] leading-snug">
-                <span className="font-black text-[#0d261e]">{tText(info.name, lang)}:</span> {tText(info.description, lang)}
+                <span className="font-black text-[#0d261e]">{tText(info.name, lang)}:</span>{' '}
+                {tText(info.description, lang)}
               </div>
             );
           })()}
@@ -394,7 +414,9 @@ export function LoadoutSheet({
                     </span>
                   )}
                 </div>
-                <span className={`text-[9.5px] font-black leading-[1.05] text-center max-w-full truncate ${unlocked ? '' : 'opacity-70'}`}>
+                <span
+                  className={`text-[9.5px] font-black leading-[1.05] text-center max-w-full truncate ${unlocked ? '' : 'opacity-70'}`}
+                >
                   {tText(kit.shortName, lang)}
                 </span>
               </button>

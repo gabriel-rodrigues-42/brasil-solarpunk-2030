@@ -88,7 +88,9 @@ export function DailyChallengeModal({
         </div>
 
         <div
-          style={{ backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.93), rgba(13,38,30,0.55)), url(${mapDef.card})` }}
+          style={{
+            backgroundImage: `linear-gradient(90deg, rgba(13,38,30,0.93), rgba(13,38,30,0.55)), url(${mapDef.card})`,
+          }}
           className="rounded-2xl border-[3px] border-[#0d261e] bg-cover bg-center p-3 shadow-[0_3px_0_#0d261e]"
         >
           <div className="text-[10px] font-black uppercase tracking-wider text-[#fde68a]">
@@ -96,7 +98,10 @@ export function DailyChallengeModal({
           </div>
           <div className="font-display text-xl leading-tight text-white">{mapDef.mandate[lang]}</div>
           <div className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-[#fffaf0]/95 border-2 border-[#0d261e] px-2 py-1 text-[#0d261e]">
-            <WeaponEmblem id={challenge.startingWeapon} className="w-7 h-7 rounded-md border-[1.5px] shadow-none p-0.5" />
+            <WeaponEmblem
+              id={challenge.startingWeapon}
+              className="w-7 h-7 rounded-md border-[1.5px] shadow-none p-0.5"
+            />
             <span className="text-xs font-black leading-tight">
               {tText(UI_STRINGS.startingWeapon, lang)}: {tText(weaponDef.name, lang)}
             </span>

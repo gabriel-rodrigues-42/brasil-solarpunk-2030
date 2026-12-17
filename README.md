@@ -95,10 +95,10 @@ This automatically downloads the standalone offline `Brasil-Solarpunk-2030-x86_6
 
 ## Running & Building Locally
 
-Requires **Node.js 22+**:
+Requires **Node.js 22.13+** and **npm** (the only supported package manager; `package-lock.json` is the lockfile):
 
 ```bash
-npm install
+npm ci
 npm run dev            # http://localhost:5173 (LAN enabled via --host)
 npm run build          # TypeScript check + production Vite bundle into dist/
 npm run preview        # Preview dist/ locally
@@ -111,11 +111,32 @@ npm --prefix desktop install
 npm run desktop:build  # Outputs desktop/release/Brasil-Solarpunk-2030-x86_64.AppImage
 ```
 
+### Development
+
+```bash
+npm run lint           # ESLint (typescript-eslint type-aware rules, React Hooks, React Refresh)
+npm run lint:fix       # ESLint with autofix
+npm run format         # Prettier: rewrite files
+npm run format:check   # Prettier: check only (CI)
+npm run typecheck      # tsc for the game, worker/, tests/ and the tool configs
+npm test               # Vitest unit tests (tests/**/*.test.ts, Node environment)
+npm run test:watch     # Vitest in watch mode
+```
+
+Git hooks are managed by [lefthook](https://lefthook.dev) (`lefthook.yml`) and are installed automatically by `npm ci` / `npm install` (skipped when `CI=true`):
+
+- **pre-commit**: Prettier check + ESLint on the staged files, and `npm run typecheck` when TypeScript is staged.
+- **pre-push**: `npm test`.
+
+Skip them once with `git commit --no-verify` or `LEFTHOOK=0 git push`. To hide the one-time Prettier reformat from `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+
+CI (`.github/workflows/ci.yml`) runs a `quality` job (format, lint, typecheck, tests) and an `audit` job in parallel, then the build + headless playtest smoke after `quality` passes.
+
 ### Tests & Verification
 
 ```bash
-# 23 fast Node unit tests (physics, input buffer, 8-map architecture, audio/SteamOS bridge)
-node --test --experimental-strip-types scripts/tests/*.test.mjs
+# Unit tests: storage migration, daily challenge, seeded RNG, music composer, data invariants, worker validation…
+npm test
 
 # Headless Chrome playtest smoke gate
 scripts/playtest/smoke.sh

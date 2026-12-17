@@ -14,7 +14,11 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 export class BossSystem {
   private lastLockSecsLeft = -1;
 
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   queueTelegraphedBoss(bossDef: BossStageDef) {
     if (this.s.pendingBoss) return;
@@ -28,19 +32,29 @@ export class BossSystem {
 
     const gfx = this.s.add.graphics().setDepth(70);
     this.s.pendingBoss = { def: bossDef, x, y, timerMs: BOSS_TELEGRAPH_MS, gfx };
-    track('boss_spawn', { boss: bossDef.name.en, t: Math.round(this.s.timeSurvivedSec), districts: this.s.mandate.completedDistrictCount(), map: this.s.mapDef.order });
+    track('boss_spawn', {
+      boss: bossDef.name.en,
+      t: Math.round(this.s.timeSurvivedSec),
+      districts: this.s.mandate.completedDistrictCount(),
+      map: this.s.mapDef.order,
+    });
     soundEngine.playBossWarning();
     haptics.trigger('boss');
     this.s.fx.safeShake(220, 0.008);
-    this.s.fx.showBanner(`${bossDef.name[this.s.lang]}! ${bossDef.subtitle[this.s.lang].split(" • ").pop()}`, '👑');
+    this.s.fx.showBanner(`${bossDef.name[this.s.lang]}! ${bossDef.subtitle[this.s.lang].split(' • ').pop()}`, '👑');
   }
 
   spawnBossAt(bossDef: BossStageDef, x: number, y: number) {
     const def = ENEMIES.boss_baron;
     const baseScale = 0.46;
-    const shadow = this.s.add.image(x, y + 38, TEXTURE_KEYS.shadowOval).setScale(1.85).setDepth(5);
+    const shadow = this.s.add
+      .image(x, y + 38, TEXTURE_KEYS.shadowOval)
+      .setScale(1.85)
+      .setDepth(5);
     const ownSheet =
-      bossDef.sheetKey && this.s.anims.exists(skinAnimKey(bossDef.sheetKey, 'enemy_boss_walk')) ? bossDef.sheetKey : null;
+      bossDef.sheetKey && this.s.anims.exists(skinAnimKey(bossDef.sheetKey, 'enemy_boss_walk'))
+        ? bossDef.sheetKey
+        : null;
     const hasBaseBoss = this.s.textures.exists(def.textureKey) && this.s.anims.exists('enemy_boss_walk');
     const texKey = ownSheet ?? (hasBaseBoss ? def.textureKey : this.s.skin(TEXTURE_KEYS.enemyLobbyist));
     const animKey = ownSheet
@@ -58,7 +72,9 @@ export class BossSystem {
     if (this.s.anims.exists(animKey)) sprite.play(animKey);
     if (!ownSheet && bossDef.tint !== undefined) sprite.setTint(bossDef.tint);
 
-    const maxHp = Math.round(bossDef.baseHp * (1 + (this.s.endlessMode ? this.s.timeSurvivedSec / 240 : 0)) * this.s.bossHpPactMult);
+    const maxHp = Math.round(
+      bossDef.baseHp * (1 + (this.s.endlessMode ? this.s.timeSurvivedSec / 240 : 0)) * this.s.bossHpPactMult,
+    );
 
     this.s.enemies.push({
       id: this.s.nextId++,
@@ -88,7 +104,7 @@ export class BossSystem {
       rootedMs: 0,
       shieldedMs: 0,
       pulseTimerMs: 0,
-      baseTint: ownSheet ? null : bossDef.tint ?? null,
+      baseTint: ownSheet ? null : (bossDef.tint ?? null),
       windupMs: 0,
       lungeCdMs: 0,
       pendingDmg: 0,

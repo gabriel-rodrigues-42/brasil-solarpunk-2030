@@ -1,0 +1,36 @@
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Phaser 4 is a major rewrite of the renderer/APIs; migrating is a project of its own.
+      - dependency-name: phaser
+        versions: ['>=4']
+      # TypeScript majors land before typescript-eslint supports them (its peer range is checked on install);
+      # upgrade TypeScript and typescript-eslint together, deliberately.
+      - dependency-name: typescript
+        versions: ['>=6']
+
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      desktop-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]

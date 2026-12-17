@@ -9,8 +9,7 @@ export function getRenderDpr(): number {
   if (typeof window === 'undefined') return 1;
   const dpr = window.devicePixelRatio || 1;
   const isMobile =
-    Boolean(window.matchMedia?.('(pointer: coarse)').matches) ||
-    Math.min(window.innerWidth, window.innerHeight) <= 500;
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches) || Math.min(window.innerWidth, window.innerHeight) <= 500;
   const deviceMem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   const lowMemMobile = isMobile && typeof deviceMem === 'number' && deviceMem < 4;
   return lowMemMobile ? Math.min(dpr, 1.5) : Math.min(dpr, 2);

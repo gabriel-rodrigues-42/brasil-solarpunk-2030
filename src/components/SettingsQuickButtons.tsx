@@ -50,9 +50,7 @@ export function SettingsQuickButtons({
         type="button"
         onClick={onToggleLang}
         aria-label={
-          lang === 'pt'
-            ? 'Idioma: Português — mudar para Inglês'
-            : 'Language: English — switch to Portuguese'
+          lang === 'pt' ? 'Idioma: Português — mudar para Inglês' : 'Language: English — switch to Portuguese'
         }
         title={lang === 'pt' ? 'Mudar idioma' : 'Switch language'}
         className={`comic-btn-cream min-w-[40px] min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl ${responsive ? 'px-2.5 lg:px-3' : 'px-2'} py-1.5 text-[11px]${lg('lg:text-xs')} font-black cursor-pointer`}
@@ -83,15 +81,7 @@ export function SettingsQuickButtons({
         onClick={onToggleMute}
         aria-label={lang === 'pt' ? 'Silenciar áudio' : 'Mute audio'}
         aria-pressed={muted}
-        title={
-          lang === 'pt'
-            ? muted
-              ? 'Áudio silenciado'
-              : 'Silenciar áudio'
-            : muted
-              ? 'Audio muted'
-              : 'Mute audio'
-        }
+        title={lang === 'pt' ? (muted ? 'Áudio silenciado' : 'Silenciar áudio') : muted ? 'Audio muted' : 'Mute audio'}
         className={iconBtn}
       >
         {muted ? <VolumeX className="w-4 h-4 text-rose-600" /> : <Volume2 className="w-4 h-4 text-emerald-700" />}
@@ -117,7 +107,11 @@ export function SettingsQuickButtons({
           title={lang === 'pt' ? 'Tela cheia (F11)' : 'Fullscreen (F11)'}
           className={iconBtn}
         >
-          {isFs ? <Minimize2 className="w-4 h-4 text-emerald-700" /> : <Maximize2 className="w-4 h-4 text-emerald-700" />}
+          {isFs ? (
+            <Minimize2 className="w-4 h-4 text-emerald-700" />
+          ) : (
+            <Maximize2 className="w-4 h-4 text-emerald-700" />
+          )}
         </button>
       )}
       {desktopMode && (

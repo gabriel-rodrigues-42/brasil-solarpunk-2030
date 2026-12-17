@@ -5,12 +5,50 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Format (Prettier)
+        run: npm run format:check
+      - name: Lint (ESLint)
+        run: npm run lint
+      - name: Typecheck (game, worker, tests, tool configs)
+        run: npm run typecheck
+      - name: Unit tests (Vitest)
+        run: npm test
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Audit runtime dependencies (blocking on high/critical)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit all dependencies (informational)
+        continue-on-error: true
+        run: npm audit
+
   build-and-smoke:
+    needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

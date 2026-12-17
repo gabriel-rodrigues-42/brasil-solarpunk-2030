@@ -1,49 +1,27 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import module from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 
-// Resolve extensionless TypeScript relative imports (e.g., '../services/assetUrl') under Node's native test runner
-module.registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if ((specifier.startsWith('./') || specifier.startsWith('../')) && !/\.[a-z]+$/i.test(specifier) && context.parentURL) {
-      const base = path.dirname(fileURLToPath(context.parentURL));
-      const tsPath = path.resolve(base, `${specifier}.ts`);
-      if (fs.existsSync(tsPath)) {
-        return { url: pathToFileURL(tsPath).href, shortCircuit: true };
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-});
-
-const { MAP_IDS, isValidMapId } = await import('../../src/data/mapIds.ts');
-const { MAP_REGISTRY } = await import('../../src/data/mapRegistry.ts');
-const { WEAPONS, WEAPONS_BY_ID } = await import('../../src/data/weapons.ts');
-const { PASSIVES, PASSIVES_BY_ID } = await import('../../src/data/passives.ts');
-const { LAWS, LAWS_BY_ID } = await import('../../src/data/laws.ts');
-const { RELICS } = await import('../../src/data/relics.ts');
-const { PACTS } = await import('../../src/data/pacts.ts');
-const { ALL_ALLIES, allyPool } = await import('../../src/data/allies.ts');
-const { GEAR_CATALOG, GEAR_BY_ID, GEAR_SLOTS, computeExpeditionStats } = await import('../../src/data/gear.ts');
-const { EXPEDITION_BLESSINGS } = await import('../../src/data/expeditionBlessings.ts');
-const { MEDALS, MEDALS_BY_ID } = await import('../../src/data/medals.ts');
-const { STARTER_WEAPONS, MAP_REWARDS, allyCapFor, passiveSlotsFor, damageBonusFor } = await import('../../src/data/rewards.ts');
+import { MAP_IDS, isValidMapId } from '../src/data/mapIds';
+import { MAP_REGISTRY } from '../src/data/mapRegistry';
+import { WEAPONS, WEAPONS_BY_ID } from '../src/data/weapons';
+import { PASSIVES, PASSIVES_BY_ID } from '../src/data/passives';
+import { LAWS, LAWS_BY_ID } from '../src/data/laws';
+import { RELICS } from '../src/data/relics';
+import { PACTS } from '../src/data/pacts';
+import { ALL_ALLIES, allyPool } from '../src/data/allies';
+import { GEAR_CATALOG, GEAR_BY_ID, GEAR_SLOTS, computeExpeditionStats } from '../src/data/gear';
+import { EXPEDITION_BLESSINGS } from '../src/data/expeditionBlessings';
+import { MEDALS, MEDALS_BY_ID } from '../src/data/medals';
+import { STARTER_WEAPONS, MAP_REWARDS, allyCapFor, passiveSlotsFor, damageBonusFor } from '../src/data/rewards';
 
 test('Phase 5: 8 canonical Brazilian biome maps registered with WebP cards on disk', () => {
   assert.equal(MAP_IDS.length, 8);
-  assert.deepEqual([...MAP_IDS], [
-    'goiania',
-    'river',
-    'fire',
-    'congress',
-    'caatinga',
-    'pantanal',
-    'atlantica',
-    'araucaria',
-  ]);
+  assert.deepEqual(
+    [...MAP_IDS],
+    ['goiania', 'river', 'fire', 'congress', 'caatinga', 'pantanal', 'atlantica', 'araucaria'],
+  );
   for (const id of MAP_IDS) {
     assert.ok(MAP_REGISTRY.has(id), `MAP_REGISTRY missing ${id}`);
     assert.ok(isValidMapId(id), `${id} should be valid`);
@@ -81,7 +59,8 @@ test('Phase 5: Core content rosters doubled across every axis with full referent
   // Every law's mapId & evolutionWeaponId are valid
   for (const l of LAWS) {
     if (l.mapId) assert.ok(isValidMapId(l.mapId), `${l.id} invalid mapId ${l.mapId}`);
-    if (l.evolutionWeaponId) assert.ok(WEAPONS_BY_ID[l.evolutionWeaponId], `${l.id} invalid evolutionWeaponId ${l.evolutionWeaponId}`);
+    if (l.evolutionWeaponId)
+      assert.ok(WEAPONS_BY_ID[l.evolutionWeaponId], `${l.id} invalid evolutionWeaponId ${l.evolutionWeaponId}`);
   }
 
   // Every map has boss & clear medals
@@ -99,9 +78,7 @@ test('Phase 5: All 8 biomes have complete 4-piece gear sets & ladder progression
       assert.ok(slots.has(slot), `Biome ${id} missing gear slot ${slot}`);
     }
     // Equip a full 4pc biome set and confirm set bonus activates
-    const equipped = Object.fromEntries(
-      GEAR_SLOTS.map((slot) => [slot, pieces.find((p) => p.slot === slot).id]),
-    );
+    const equipped = Object.fromEntries(GEAR_SLOTS.map((slot) => [slot, pieces.find((p) => p.slot === slot)!.id]));
     const owned = Object.values(equipped).map((gid) => ({ id: gid, level: 1, obtainedAt: '2026-12-16' }));
     const stats = computeExpeditionStats(equipped, owned, 1);
     assert.deepEqual(stats.activeSetBonus, { setMap: id, count: 4 }, `4pc set bonus failed for ${id}`);

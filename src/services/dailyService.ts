@@ -212,10 +212,7 @@ async function postAttemptToServer(
  * - First run of the day: persists locally and submits to POST /api/daily.
  * - Subsequent runs on the same day: labeled practice; never overwrites or submits.
  */
-export async function resolveFinishedDailyRun(
-  summary: RunSummary,
-  nicknameSeed: number,
-): Promise<DailyRunResolution> {
+export async function resolveFinishedDailyRun(summary: RunSummary, nicknameSeed: number): Promise<DailyRunResolution> {
   const day = summary.dailyDayKey ?? getDailyDayKey();
   const existing = getLocalDailyAttempt(day);
   if (existing) {

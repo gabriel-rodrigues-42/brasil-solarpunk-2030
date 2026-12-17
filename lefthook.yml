@@ -1,0 +1,23 @@
+# Git hooks (https://lefthook.dev). Installed automatically by `npm install` / `npm ci` through the
+# lefthook package's postinstall (skipped when CI=true). Reinstall manually with `npx lefthook install`.
+# Skip once with `git commit --no-verify` / `LEFTHOOK=0 git push`.
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: prettier
+      glob: '*.{ts,tsx,js,mjs,cjs,json,jsonc,css,yml,yaml}'
+      run: npx prettier --check --ignore-unknown {staged_files}
+
+    - name: eslint
+      glob: '*.{ts,tsx,js,mjs,cjs}'
+      run: npx eslint --no-warn-ignored {staged_files}
+
+    - name: typecheck
+      glob: '*.{ts,tsx}'
+      run: npm run typecheck
+
+pre-push:
+  jobs:
+    - name: test
+      run: npm test

@@ -84,7 +84,9 @@ export function ComicSheet({ lang, title, onClose, footer, children }: ComicShee
                 <X className="w-5 h-5 text-[#0d261e]" />
               </button>
             </div>
-            <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 short-landscape:pb-3 space-y-4 short-landscape:space-y-3">{children}</div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 short-landscape:pb-3 space-y-4 short-landscape:space-y-3">
+              {children}
+            </div>
             <div className="shrink-0 flex items-stretch gap-2 border-t-[3px] border-[#0d261e] bg-[#efe0bb] px-4 pt-3 pb-3 short-landscape:pt-2 short-landscape:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:pb-[max(1.45rem,calc(env(safe-area-inset-bottom)+0.9rem))]">
               {footer}
             </div>

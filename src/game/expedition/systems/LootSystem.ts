@@ -40,11 +40,21 @@ export class LootSystem {
   private vacuumElapsedSec = 0;
   private gfxDirty = false;
 
-  constructor(private readonly scene: Phaser.Scene) {
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
     this.gfx = scene.add.graphics().setDepth(66);
   }
 
-  private createPill(x: number, y: number, text: string, color: string, hex: number, iconKey: string): Phaser.GameObjects.Container {
+  private createPill(
+    x: number,
+    y: number,
+    text: string,
+    color: string,
+    hex: number,
+    iconKey: string,
+  ): Phaser.GameObjects.Container {
     const label = this.scene.add
       .text(0, 0, text, {
         fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',

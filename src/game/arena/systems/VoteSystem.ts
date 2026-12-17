@@ -47,7 +47,11 @@ const CENTRAO_FLIP_SEC = 13;
 const CENTRAO_BAG_SEC = 10;
 const LOBBY_STORM_SEC = 11;
 
-const ZONE_KEYS = { neutral: 'congress_zone_neutral', ours: 'congress_zone_ours', lobby: 'congress_zone_lobby' } as const;
+const ZONE_KEYS = {
+  neutral: 'congress_zone_neutral',
+  ours: 'congress_zone_ours',
+  lobby: 'congress_zone_lobby',
+} as const;
 const ZONE_COLORS = { neutral: 0xe2e8f0, ours: 0x34d399, lobby: 0x8b5cf6 } as const;
 const LOBISTA_KEY = 'congress_enemy_lobista';
 const LOBISTA_ANIM = 'congress_enemy_lobista:walk';
@@ -87,9 +91,21 @@ export class VoteSystem {
   private secAcc = 0;
   private warnedLow = false;
   private warnedContested = false;
-  private bossTimers = { relator: 0, fadeLeft: 0, centraoFlip: 0, centraoBag: 0, storm: 0, shadowsAt50: false, shadowsHalf: false };
+  private bossTimers = {
+    relator: 0,
+    fadeLeft: 0,
+    centraoFlip: 0,
+    centraoBag: 0,
+    storm: 0,
+    shadowsAt50: false,
+    shadowsHalf: false,
+  };
 
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   get active() {
     return this.s.mapDef.hazard === 'vote';
@@ -113,7 +129,13 @@ export class VoteSystem {
     if (rd && this.s.textures.exists('congress_rodoviaria')) {
       const rx = ((rd.minNx + rd.maxNx) / 2) * WORLD_SIZE;
       const ry = ((rd.minNy + rd.maxNy) / 2) * WORLD_SIZE;
-      this.props.push(this.s.add.image(rx, ry, 'congress_rodoviaria').setOrigin(0.5, 0.75).setScale(1.1).setDepth(9 + ry / 400));
+      this.props.push(
+        this.s.add
+          .image(rx, ry, 'congress_rodoviaria')
+          .setOrigin(0.5, 0.75)
+          .setScale(1.1)
+          .setDepth(9 + ry / 400),
+      );
     }
 
     for (const d of this.s.mapDef.districts) {
@@ -126,11 +148,17 @@ export class VoteSystem {
           const farFromPlaza = Math.hypot(x - HALF_WORLD, y - HALF_WORLD) > 420;
           const clearOfBuildings = !this.s.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < 150);
           const apart = !this.zones.some((z) => Math.hypot(z.x - x, z.y - y) < 420);
-          const clearOfProps = !this.props.some((p) => Math.hypot((p as Phaser.GameObjects.Image).x - x, (p as Phaser.GameObjects.Image).y - y) < 220);
+          const clearOfProps = !this.props.some(
+            (p) => Math.hypot((p as Phaser.GameObjects.Image).x - x, (p as Phaser.GameObjects.Image).y - y) < 220,
+          );
           if (farFromPlaza && clearOfBuildings && apart && clearOfProps) break;
         }
         const img = this.s.textures.exists(ZONE_KEYS.neutral)
-          ? this.s.add.image(x, y, ZONE_KEYS.neutral).setDisplaySize(ZONE_R * 2.15, ZONE_R * 2.15).setDepth(2.9).setAlpha(0.95)
+          ? this.s.add
+              .image(x, y, ZONE_KEYS.neutral)
+              .setDisplaySize(ZONE_R * 2.15, ZONE_R * 2.15)
+              .setDepth(2.9)
+              .setAlpha(0.95)
           : null;
         this.zones.push({ districtId: d.id, x, y, state: 'neutral', capture: 0, flip: 0, everOurs: false, img });
       }
@@ -150,7 +178,15 @@ export class VoteSystem {
     this.secAcc = 0;
     this.warnedLow = false;
     this.warnedContested = false;
-    this.bossTimers = { relator: 0, fadeLeft: 0, centraoFlip: 0, centraoBag: 0, storm: 0, shadowsAt50: false, shadowsHalf: false };
+    this.bossTimers = {
+      relator: 0,
+      fadeLeft: 0,
+      centraoFlip: 0,
+      centraoBag: 0,
+      storm: 0,
+      shadowsAt50: false,
+      shadowsHalf: false,
+    };
   }
 
   /** Is (x, y) too close to a caucus zone for a deed to spawn there? */
@@ -169,7 +205,8 @@ export class VoteSystem {
     return this.zones.map((z) => ({
       nx: z.x / WORLD_SIZE,
       ny: z.y / WORLD_SIZE,
-      kind: (z.state === 'ours' ? 'zone_ours' : z.state === 'lobby' ? 'zone_lobby' : 'zone') as 'zone' | 'zone_ours' | 'zone_lobby',
+      kind: (z.state === 'ours' ? 'zone_ours' : z.state === 'lobby' ? 'zone_lobby' : 'zone') as
+        'zone' | 'zone_ours' | 'zone_lobby',
     }));
   }
 
@@ -196,7 +233,8 @@ export class VoteSystem {
     z.state = next;
     z.capture = 0;
     z.flip = 0;
-    if (z.img && this.s.textures.exists(ZONE_KEYS[next])) z.img.setTexture(ZONE_KEYS[next]).setDisplaySize(ZONE_R * 2.15, ZONE_R * 2.15);
+    if (z.img && this.s.textures.exists(ZONE_KEYS[next]))
+      z.img.setTexture(ZONE_KEYS[next]).setDisplaySize(ZONE_R * 2.15, ZONE_R * 2.15);
     this.s.fx.spawnRing(z.x, z.y, ZONE_R + 20, ZONE_COLORS[next], 420);
   }
 
@@ -220,7 +258,13 @@ export class VoteSystem {
         if (lobbyIn > 0) {
           if (!this.warnedContested) {
             this.warnedContested = true;
-            this.s.fx.spawnFloatingText(z.x, z.y - ZONE_R - 10, this.s.lang === 'pt' ? 'DISPUTADA! Tire o lobista daqui!' : 'CONTESTED! Get the lobbyist out!', '#c4b5fd', 15);
+            this.s.fx.spawnFloatingText(
+              z.x,
+              z.y - ZONE_R - 10,
+              this.s.lang === 'pt' ? 'DISPUTADA! Tire o lobista daqui!' : 'CONTESTED! Get the lobbyist out!',
+              '#c4b5fd',
+              15,
+            );
           }
         } else {
           z.capture += (dtSec * this.s.zoneCaptureMult) / CAPTURE_SEC;
@@ -245,7 +289,13 @@ export class VoteSystem {
     this.s.stepComboUp();
     this.s.addScore(150);
     soundEngine.playGratitudeBurst();
-    this.s.fx.spawnFloatingText(z.x, z.y - ZONE_R, this.s.lang === 'pt' ? 'BANCADA CONQUISTADA!' : 'CAUCUS WON!', '#86efac', 17);
+    this.s.fx.spawnFloatingText(
+      z.x,
+      z.y - ZONE_R,
+      this.s.lang === 'pt' ? 'BANCADA CONQUISTADA!' : 'CAUCUS WON!',
+      '#86efac',
+      17,
+    );
     track('zone_won', { district: z.districtId, t: Math.round(this.s.timeSurvivedSec), held: this.heldCount });
     if (!z.everOurs) {
       z.everOurs = true;
@@ -259,11 +309,19 @@ export class VoteSystem {
     const wasOurs = z.state === 'ours';
     this.setZoneState(z, 'lobby');
     soundEngine.playAlert('flip');
-    this.s.fx.spawnFloatingText(z.x, z.y - ZONE_R, this.s.lang === 'pt' ? 'BANCADA COMPRADA!' : 'CAUCUS BOUGHT!', '#c4b5fd', 17);
+    this.s.fx.spawnFloatingText(
+      z.x,
+      z.y - ZONE_R,
+      this.s.lang === 'pt' ? 'BANCADA COMPRADA!' : 'CAUCUS BOUGHT!',
+      '#c4b5fd',
+      17,
+    );
     if (wasOurs) {
       const d = this.s.mapDef.districtsById[z.districtId];
       this.s.fx.showBanner(
-        this.s.lang === 'pt' ? `O LOBBY VIROU UMA BANCADA: ${d.shortName.pt.toUpperCase()}! Volte e retome!` : `THE LOBBY FLIPPED A CAUCUS: ${d.shortName.en.toUpperCase()}! Go take it back!`,
+        this.s.lang === 'pt'
+          ? `O LOBBY VIROU UMA BANCADA: ${d.shortName.pt.toUpperCase()}! Volte e retome!`
+          : `THE LOBBY FLIPPED A CAUCUS: ${d.shortName.en.toUpperCase()}! Go take it back!`,
         '💼',
       );
     }
@@ -273,7 +331,8 @@ export class VoteSystem {
       // Everyone on their way to (or standing in) this zone moves on.
       const t = e.zoneTarget;
       const headed = t && Math.hypot(t.x - z.x, t.y - z.y) < ZONE_R + 40;
-      if (this.flippers.has(e.id) && (headed || Math.hypot(e.sprite.x - z.x, e.sprite.y - z.y) < ZONE_R + 40)) e.zoneTarget = this.pickTarget(e.sprite.x, e.sprite.y);
+      if (this.flippers.has(e.id) && (headed || Math.hypot(e.sprite.x - z.x, e.sprite.y - z.y) < ZONE_R + 40))
+        e.zoneTarget = this.pickTarget(e.sprite.x, e.sprite.y);
     }
   }
 
@@ -302,7 +361,12 @@ export class VoteSystem {
       this.s.world.updateAtmosphere(this.s.solarpunkPct);
       if (low && !this.warnedLow) {
         this.warnedLow = true;
-        this.s.fx.showBanner(this.s.lang === 'pt' ? 'A REFORMA ESTÁ EM RISCO! Retome as bancadas!' : 'THE REFORM IS AT RISK! Take the caucuses back!', '🗳️');
+        this.s.fx.showBanner(
+          this.s.lang === 'pt'
+            ? 'A REFORMA ESTÁ EM RISCO! Retome as bancadas!'
+            : 'THE REFORM IS AT RISK! Take the caucuses back!',
+          '🗳️',
+        );
         soundEngine.playBossWarning();
       }
       if (this.s.solarpunkPct <= 0) {
@@ -353,7 +417,10 @@ export class VoteSystem {
 
   private spawnFlipper(target: { x: number; y: number }, near?: { x: number; y: number }) {
     const ang = randFloat(0, Math.PI * 2);
-    const from = near ?? { x: target.x + Math.cos(ang) * FLIPPER_SPAWN_DIST, y: target.y + Math.sin(ang) * FLIPPER_SPAWN_DIST };
+    const from = near ?? {
+      x: target.x + Math.cos(ang) * FLIPPER_SPAWN_DIST,
+      y: target.y + Math.sin(ang) * FLIPPER_SPAWN_DIST,
+    };
     this.s.enemySys.spawnEnemy('lobbyist', false, from);
     const e = this.s.enemies[this.s.enemies.length - 1];
     if (!e) return;
@@ -375,7 +442,8 @@ export class VoteSystem {
   onEnemyKilled(e: EnemyEntity) {
     if (!this.flippers.delete(e.id)) return;
     this.s.addScore(120);
-    for (let k = 0; k < 2; k++) this.s.pickupSys.spawnPickup(e.sprite.x + (k ? 18 : -18), e.sprite.y + 12, 'gratitude', 4);
+    for (let k = 0; k < 2; k++)
+      this.s.pickupSys.spawnPickup(e.sprite.x + (k ? 18 : -18), e.sprite.y + 12, 'gratitude', 4);
   }
 
   // ---- Deeds --------------------------------------------------------------------------------
@@ -384,12 +452,23 @@ export class VoteSystem {
     if (!this.active) return;
     const { x, y } = h;
     if (h.def.doneKey && this.s.textures.exists(h.def.doneKey)) {
-      this.props.push(this.s.add.image(x, y + 10, h.def.doneKey).setDepth(3.5).setScale(0.9));
+      this.props.push(
+        this.s.add
+          .image(x, y + 10, h.def.doneKey)
+          .setDepth(3.5)
+          .setScale(0.9),
+      );
     }
     switch (effect) {
       case 'hearing':
         this.s.mandate.addSolarpunkProgress(2.5, x, y, 300, false);
-        this.s.fx.spawnFloatingText(x, y - 70, this.s.lang === 'pt' ? '+VOTOS: O POVO FALOU!' : '+VOTES: THE PEOPLE SPOKE!', '#86efac', 16);
+        this.s.fx.spawnFloatingText(
+          x,
+          y - 70,
+          this.s.lang === 'pt' ? '+VOTOS: O POVO FALOU!' : '+VOTES: THE PEOPLE SPOKE!',
+          '#86efac',
+          16,
+        );
         break;
       case 'jabuti':
         this.traps.forEach((t) => t.img?.destroy());
@@ -400,7 +479,13 @@ export class VoteSystem {
         // Transparency: every lobbyist on the map is exposed.
         for (const e of this.s.enemies) if (this.flippers.has(e.id)) e.exposedSec = Math.max(e.exposedSec, 8);
         this.s.mandate.addSolarpunkProgress(2, x, y, 260, false);
-        this.s.fx.spawnFloatingText(x, y - 70, this.s.lang === 'pt' ? 'LOBISTAS EXPOSTOS!' : 'LOBBYISTS EXPOSED!', '#fde047', 16);
+        this.s.fx.spawnFloatingText(
+          x,
+          y - 70,
+          this.s.lang === 'pt' ? 'LOBISTAS EXPOSTOS!' : 'LOBBYISTS EXPOSED!',
+          '#fde047',
+          16,
+        );
         break;
       case 'caravan':
         if (this.s.allies.length < this.s.maxAllies) {
@@ -435,7 +520,9 @@ export class VoteSystem {
   }
 
   private dropTrap(x: number, y: number) {
-    const img = this.s.textures.exists(JABUTI_KEY) ? this.s.add.image(x, y, JABUTI_KEY).setScale(0.6).setDepth(3.6) : null;
+    const img = this.s.textures.exists(JABUTI_KEY)
+      ? this.s.add.image(x, y, JABUTI_KEY).setScale(0.6).setDepth(3.6)
+      : null;
     this.traps.push({ x, y, leftSec: TRAP_SEC, img });
     this.s.fx.spawnRing(x, y, TRAP_R, 0xfb923c, 500);
   }
@@ -464,7 +551,13 @@ export class VoteSystem {
         bt.fadeLeft = RELATOR_FADE_SEC;
         boss.sprite.setAlpha(0.22);
         this.dropTrap(this.s.player.x + randInt(-40, 40), this.s.player.y + randInt(-40, 40));
-        this.s.fx.spawnFloatingText(x, y - 90, this.s.lang === 'pt' ? 'JABUTI NO TEXTO!' : 'HIDDEN AMENDMENT!', '#fb923c', 15);
+        this.s.fx.spawnFloatingText(
+          x,
+          y - 90,
+          this.s.lang === 'pt' ? 'JABUTI NO TEXTO!' : 'HIDDEN AMENDMENT!',
+          '#fb923c',
+          15,
+        );
       }
     } else if (stage === 2) {
       // O Rei do Centrão: flips your 2 nearest zones, and buys henchmen with cash bags.
@@ -472,9 +565,15 @@ export class VoteSystem {
       bt.centraoBag += dtSec;
       if (bt.centraoFlip >= CENTRAO_FLIP_SEC) {
         bt.centraoFlip = 0;
-        const ours = this.zones.filter((z) => z.state === 'ours').sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+        const ours = this.zones
+          .filter((z) => z.state === 'ours')
+          .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
         ours.slice(0, 2).forEach((z) => this.flipZone(z));
-        if (ours.length) this.s.fx.showBanner(this.s.lang === 'pt' ? 'O CENTRÃO COMPROU 2 BANCADAS!' : 'THE KINGMAKER BOUGHT 2 CAUCUSES!', '👑');
+        if (ours.length)
+          this.s.fx.showBanner(
+            this.s.lang === 'pt' ? 'O CENTRÃO COMPROU 2 BANCADAS!' : 'THE KINGMAKER BOUGHT 2 CAUCUSES!',
+            '👑',
+          );
       }
       if (bt.centraoBag >= CENTRAO_BAG_SEC) {
         bt.centraoBag = 0;
@@ -502,7 +601,10 @@ export class VoteSystem {
   }
 
   private summonShadows(x: number, y: number) {
-    this.s.fx.showBanner(this.s.lang === 'pt' ? 'O DONO DO LOBBY CHAMOU SEUS FANTOCHES!' : 'THE LOBBY BOSS CALLED HIS PUPPETS!', '🎭');
+    this.s.fx.showBanner(
+      this.s.lang === 'pt' ? 'O DONO DO LOBBY CHAMOU SEUS FANTOCHES!' : 'THE LOBBY BOSS CALLED HIS PUPPETS!',
+      '🎭',
+    );
     for (let k = 0; k < 3; k++) {
       const a = (k / 3) * Math.PI * 2 + 0.5;
       this.s.enemySys.spawnEnemy('enforcer', true, { x: x + Math.cos(a) * 150, y: y + Math.sin(a) * 150 });

@@ -8,15 +8,17 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** XP / gratitude / heal pickups and the magnet. */
 export class PickupSystem {
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   spawnPickup(x: number, y: number, kind: 'xp' | 'gratitude' | 'chest', value: number) {
     let sprite: Phaser.GameObjects.Image;
     if (kind === 'chest') {
       const hasArt = this.s.textures.exists(CHEST_TEXTURE_KEY);
-      sprite = this.s.add
-        .image(x, y, hasArt ? CHEST_TEXTURE_KEY : TEXTURE_KEYS.gratitudeStar)
-        .setDepth(9);
+      sprite = this.s.add.image(x, y, hasArt ? CHEST_TEXTURE_KEY : TEXTURE_KEYS.gratitudeStar).setDepth(9);
       if (!hasArt) sprite.setTint(0xf59e0b);
       sprite.setData('chestBase', hasArt ? 96 / Math.max(sprite.width, 1) : 2.2);
       this.s.fx.spawnRing(x, y, 90, 0xfacc15, 600);
@@ -74,7 +76,12 @@ export class PickupSystem {
         } else if (p.kind === 'xp') {
           this.s.xp += Math.round(p.value * this.s.xpMult * this.s.eventSys.xpMult);
           soundEngine.playXpPickup();
-          if (this.s.xp >= this.s.xpToNext && !victoryBusy && !this.s.activeChoiceKind && !this.s.eventSys.relicModalOpen) {
+          if (
+            this.s.xp >= this.s.xpToNext &&
+            !victoryBusy &&
+            !this.s.activeChoiceKind &&
+            !this.s.eventSys.relicModalOpen
+          ) {
             this.s.xp -= this.s.xpToNext;
             this.s.level++;
             this.s.playerSys.triggerPose('victory', 650);

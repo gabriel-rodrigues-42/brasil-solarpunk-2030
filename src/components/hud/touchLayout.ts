@@ -1,10 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  HUD_PREFS_EVENT,
-  isTouchFirstDevice,
-  readHudPrefs,
-  type HudPrefs,
-} from '../../game/shared/input/hudPrefs';
+import { HUD_PREFS_EVENT, isTouchFirstDevice, readHudPrefs, type HudPrefs } from '../../game/shared/input/hudPrefs';
 
 /** Extra distance kept from the screen edges on top of env(safe-area-inset-*), clear of iOS edge gestures. */
 export const GESTURE_MARGIN_PX = 16;
@@ -52,9 +47,7 @@ export function computeClusterLayout(vw: number, vh: number, hudScale: number, h
     const skillHit = Math.max(MIN_HIT_PX, skillSize + 4);
     const gap = Math.max(4, Math.round(6 * s));
     // Arc radius: clear of DASH and adjacent arc slots (45° apart) never overlap.
-    const r = Math.ceil(
-      Math.max(dashHit / 2 + skillHit / 2 + gap, (skillHit + gap) / (2 * Math.sin(Math.PI / 8))),
-    );
+    const r = Math.ceil(Math.max(dashHit / 2 + skillHit / 2 + gap, (skillHit + gap) / (2 * Math.sin(Math.PI / 8))));
     const outerR = r + skillHit + gap;
     // Offsets relative to DASH centre, screen coords (y down), right-handed (skills to the left).
     const rel: Pt[] = [

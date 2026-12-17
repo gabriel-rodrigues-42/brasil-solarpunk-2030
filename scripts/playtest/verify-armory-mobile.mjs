@@ -12,20 +12,50 @@ const outDir = process.argv[3] || 'docs/audits/v7-self-review/armory-mobile-veri
 fs.mkdirSync(outDir, { recursive: true });
 const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
-await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }); });
-let seq = 0; const pending = new Map(); const errors = [];
+await new Promise((res, rej) => {
+  ws.addEventListener('open', res, { once: true });
+  ws.addEventListener('error', rej, { once: true });
+});
+let seq = 0;
+const pending = new Map();
+const errors = [];
 ws.addEventListener('message', (ev) => {
   const m = JSON.parse(ev.data);
-  if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(m.error.message)) : p.res(m.result); }
-  else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  if (m.id && pending.has(m.id)) {
+    const p = pending.get(m.id);
+    pending.delete(m.id);
+    if (m.error) p.rej(new Error(m.error.message));
+    else p.res(m.result);
+  } else if (m.method === 'Runtime.exceptionThrown')
+    errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
 });
-const cdp = (method, params = {}) => new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
-const evalJs = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result?.value; };
+const cdp = (method, params = {}) =>
+  new Promise((res, rej) => {
+    const id = ++seq;
+    pending.set(id, { res, rej });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+const evalJs = async (expression) => {
+  const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+  return r.result?.value;
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const waitFor = async (expr, ms = 15000, label = 'cond') => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await evalJs(expr)) return; await sleep(80); } throw new Error(`Timeout: ${label}`); };
-const snap = async (f) => { const { data } = await cdp('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(outDir, f), Buffer.from(data, 'base64')); };
+const waitFor = async (expr, ms = 15000, label = 'cond') => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await evalJs(expr)) return;
+    await sleep(80);
+  }
+  throw new Error(`Timeout: ${label}`);
+};
+const snap = async (f) => {
+  const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(outDir, f), Buffer.from(data, 'base64'));
+};
 
-await cdp('Page.enable'); await cdp('Runtime.enable');
+await cdp('Page.enable');
+await cdp('Runtime.enable');
 await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 await cdp('Page.navigate', { url: 'http://127.0.0.1:5173/?seed=1&mute=1' });
@@ -58,7 +88,13 @@ const before = await evalJs(measure);
 // Real touch swipe from the middle of the screen (where the hero used to be a dead zone)
 const swipe = async (fromY, dy, steps = 12) => {
   await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: fromY }] });
-  for (let i = 1; i <= steps; i++) { await cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195, y: fromY + (dy * i) / steps }] }); await sleep(16); }
+  for (let i = 1; i <= steps; i++) {
+    await cdp('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: 195, y: fromY + (dy * i) / steps }],
+    });
+    await sleep(16);
+  }
   await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 };
 await swipe(600, -420);
@@ -72,7 +108,15 @@ await snap('02_armory_bottom.png');
 
 const result = { before, after, bottom, errors };
 console.log(JSON.stringify(result, null, 2));
-const ok = before.scrollH > 500 && after.scrollTop > 200 && before.equipVisible && after.equipVisible && bottom.equipVisible && after.tabsTop >= 0 && after.tabsTop < 120 && errors.length === 0;
+const ok =
+  before.scrollH > 500 &&
+  after.scrollTop > 200 &&
+  before.equipVisible &&
+  after.equipVisible &&
+  bottom.equipVisible &&
+  after.tabsTop >= 0 &&
+  after.tabsTop < 120 &&
+  errors.length === 0;
 console.log(ok ? 'PASS' : 'FAIL');
 ws.close();
 process.exit(ok ? 0 : 1);

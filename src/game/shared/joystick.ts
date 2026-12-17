@@ -75,12 +75,19 @@ export class SharedInputController {
     if (typeof document !== 'undefined' && document.hidden) this.reset();
   };
 
+  private readonly scene: Phaser.Scene;
+  private readonly isActive: () => boolean;
+  private readonly options: SharedInputOptions;
+
   constructor(
-    private readonly scene: Phaser.Scene,
-    private readonly isActive: () => boolean,
+    scene: Phaser.Scene,
+    isActive: () => boolean,
     _targetWorldHeight = DEFAULT_TARGET_WORLD_HEIGHT,
-    private readonly options: SharedInputOptions = {},
+    options: SharedInputOptions = {},
   ) {
+    this.scene = scene;
+    this.isActive = isActive;
+    this.options = options;
     this.joyGfx = scene.add.graphics().setDepth(95);
     this.reticleGfx = scene.add.graphics().setDepth(94);
 
@@ -282,8 +289,7 @@ export class SharedInputController {
     for (let i = 0; i < pads.length; i++) {
       const pad = pads[i];
       if (!pad?.connected) continue;
-      const modalOpen =
-        typeof document !== 'undefined' && document.querySelector('[role="dialog"]') !== null;
+      const modalOpen = typeof document !== 'undefined' && document.querySelector('[role="dialog"]') !== null;
       const pressedStart = Boolean(pad.buttons[9]?.pressed);
       const wasPressedStart = Boolean(this.gamepadPrevButtons[9]);
       for (let b = 0; b < pad.buttons.length; b++) {
@@ -313,8 +319,7 @@ export class SharedInputController {
     }
     if (!pad) return { moveX: 0, moveY: 0, aimX: 0, aimY: 0, active: false };
 
-    const modalOpen =
-      typeof document !== 'undefined' && document.querySelector('[role="dialog"]') !== null;
+    const modalOpen = typeof document !== 'undefined' && document.querySelector('[role="dialog"]') !== null;
     if (modalOpen) {
       for (let b = 0; b < pad.buttons.length; b++) {
         this.gamepadPrevButtons[b] = Boolean(pad.buttons[b]?.pressed);

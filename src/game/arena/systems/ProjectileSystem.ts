@@ -12,7 +12,13 @@ export class ProjectileSystem {
   private splash(x: number, y: number) {
     if (this.s.textures.exists('fire_water_splash')) {
       const img = this.s.add.image(x, y, 'fire_water_splash').setDisplaySize(56, 56).setDepth(29).setAlpha(0.95);
-      this.s.tweens.add({ targets: img, scale: img.scale * 1.5, alpha: 0, duration: 260, onComplete: () => img.destroy() });
+      this.s.tweens.add({
+        targets: img,
+        scale: img.scale * 1.5,
+        alpha: 0,
+        duration: 260,
+        onComplete: () => img.destroy(),
+      });
     } else {
       this.s.fx.spawnRing(x, y, 26, 0x7dd3fc, 220);
     }
@@ -243,7 +249,13 @@ export class ProjectileSystem {
   }
 
   /** Snapshot-safe chain lightning jump to up to 2 nearby living enemies. */
-  private triggerChainLightning(sourceEnemyId: number, hitX: number, hitY: number, chainDamage: number, water: boolean) {
+  private triggerChainLightning(
+    sourceEnemyId: number,
+    hitX: number,
+    hitY: number,
+    chainDamage: number,
+    water: boolean,
+  ) {
     let chained = 0;
     const chainCandidates = [...this.s.enemies];
     for (let ci = chainCandidates.length - 1; ci >= 0 && chained < 2; ci--) {

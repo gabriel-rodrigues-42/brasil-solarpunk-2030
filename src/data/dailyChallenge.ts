@@ -1,5 +1,5 @@
 import type { LocalizedText } from '../i18n/translations';
-import type { MapId } from './maps';
+import type { MapId } from './mapIds';
 import type { StarterWeaponId } from './rewards';
 import type { WeaponId } from './weapons';
 
@@ -313,8 +313,7 @@ export function getDailyChallengeForDay(dayKey: string): DailyChallengeDef {
     const idx = Math.floor(rng() * pool.length);
     const pick = pool.splice(idx, 1)[0];
     const conflicts = chosen.some(
-      (prev) =>
-        pick.incompatibleWith?.includes(prev) || DAILY_TWISTS_BY_ID[prev].incompatibleWith?.includes(pick.id),
+      (prev) => pick.incompatibleWith?.includes(prev) || DAILY_TWISTS_BY_ID[prev].incompatibleWith?.includes(pick.id),
     );
     if (!conflicts) chosen.push(pick.id);
   }

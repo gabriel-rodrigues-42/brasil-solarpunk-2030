@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_MOTOR_TUNING,
@@ -6,11 +6,8 @@ import {
   clampBodyToBounds,
   segmentHitsCollider,
   stepMotor,
-} from '../../src/game/shared/physics/CharacterMotor.ts';
-import {
-  ActionBuffer,
-  applyStickCurve,
-} from '../../src/game/shared/input/InputIntent.ts';
+} from '../src/game/shared/physics/CharacterMotor';
+import { ActionBuffer, applyStickCurve } from '../src/game/shared/input/InputIntent';
 
 test('CharacterMotor: reaches 90% speed in <= 120 ms and brakes to 10% in <= 130 ms', () => {
   const body = { x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, r: 20 };
@@ -101,7 +98,10 @@ test('ActionBuffer: fires 6/6 early presses within 130 ms and expires presses > 
     const base = i * 1000;
     buf.press('dash', base);
     // Cooldown still active at +60 ms
-    assert.equal(buf.consume('dash', base + 60, () => false), false);
+    assert.equal(
+      buf.consume('dash', base + 60, () => false),
+      false,
+    );
     // Cooldown finishes at +120 ms (within 130 ms window)
     const fired = buf.consume('dash', base + 120, () => {
       fires++;
@@ -113,12 +113,18 @@ test('ActionBuffer: fires 6/6 early presses within 130 ms and expires presses > 
 
   // Press older than buffer window must expire
   buf.press('skill1', 10000);
-  assert.equal(buf.consume('skill1', 10165, () => true), false);
+  assert.equal(
+    buf.consume('skill1', 10165, () => true),
+    false,
+  );
 
   // Clear on pause wipes pending actions
   buf.press('dash', 20000);
   buf.clear();
-  assert.equal(buf.consume('dash', 20010, () => true), false);
+  assert.equal(
+    buf.consume('dash', 20010, () => true),
+    false,
+  );
 });
 
 test('applyStickCurve: applies 8% deadzone and smooth t^0.85 response', () => {

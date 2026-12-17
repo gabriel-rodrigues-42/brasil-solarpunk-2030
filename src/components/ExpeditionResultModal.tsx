@@ -252,7 +252,11 @@ export function ExpeditionResultModal({
             onClick={onOpenGear}
             className="min-h-[46px] short-landscape:min-h-[42px] short-landscape:flex-1 comic-btn-cream rounded-2xl py-2.5 short-landscape:py-2 px-3 short-landscape:px-2.5 font-display text-sm sm:text-base short-landscape:text-xs inline-flex items-center justify-center gap-2 short-landscape:gap-1.5 cursor-pointer"
           >
-            <img src={ICON_GEAR_BAG} alt="" className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 object-contain shrink-0" />
+            <img
+              src={ICON_GEAR_BAG}
+              alt=""
+              className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 object-contain shrink-0"
+            />
             <span className="truncate">{lang === 'pt' ? 'Equipar Gear' : 'Equip Gear'}</span>
           </button>
           <button

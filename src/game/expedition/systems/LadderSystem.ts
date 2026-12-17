@@ -45,7 +45,11 @@ export class LadderSystem {
     progress: 0,
   };
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   private redrawBadge(lad: LadderVisual): void {
     const textW = lad.label.width;
@@ -88,9 +92,7 @@ export class LadderSystem {
         })
         .setOrigin(0, 0.5);
 
-      const badgeContainer = this.scene.add
-        .container(l.x, l.bottomY - 18, [badgeBg, badgeIcon, label])
-        .setDepth(75);
+      const badgeContainer = this.scene.add.container(l.x, l.bottomY - 18, [badgeBg, badgeIcon, label]).setDepth(75);
 
       const vis: LadderVisual = {
         fromTier: tier.index,

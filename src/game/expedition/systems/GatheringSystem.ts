@@ -42,7 +42,11 @@ export class GatheringSystem {
   private ringGfx: Phaser.GameObjects.Graphics | null = null;
   private time = 0;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   private rebuildColliders(): void {
     const next: { x: number; y: number; r: number }[] = [];
@@ -72,11 +76,7 @@ export class GatheringSystem {
             : isChest && this.scene.textures.exists(EXP_TEX.iconGearBag)
               ? EXP_TEX.iconGearBag
               : EXP_TEX.node;
-        const spriteScale = isChest
-          ? spriteKey === TEXTURE_KEYS.chestMandato
-            ? 0.48
-            : 0.42
-          : 0.54;
+        const spriteScale = isChest ? (spriteKey === TEXTURE_KEYS.chestMandato ? 0.48 : 0.42) : 0.54;
         const sprite = this.scene.add
           .image(n.x, n.y, spriteKey)
           .setScale(spriteScale)

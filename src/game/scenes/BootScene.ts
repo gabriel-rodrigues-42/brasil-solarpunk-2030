@@ -42,7 +42,10 @@ export class BootScene extends Phaser.Scene {
     if (initialMode !== 'expedition') {
       const initialMapId = this.registry.get('initialMapId') as string | undefined;
       const map = getMap(initialMapId);
-      mapTextureBudget.trackKeys(map.id, map.art.map((f) => f.key));
+      mapTextureBudget.trackKeys(
+        map.id,
+        map.art.map((f) => f.key),
+      );
       enqueueMapArt(this.load, map.art);
     }
   }

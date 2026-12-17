@@ -7,12 +7,7 @@ import type { ExpeditionSkillHud, ExpeditionSkillId, ExpeditionTierIndex } from 
 import type { EncounterCallbacks, EncounterSystem, ExpeditionEnemy } from './EncounterSystem';
 
 export type BlessingKey =
-  | 'solar_cleave'
-  | 'prism_crit'
-  | 'civic_flask'
-  | 'ole_master'
-  | 'ember_haste'
-  | 'solar_vanguard';
+  'solar_cleave' | 'prism_crit' | 'civic_flask' | 'ole_master' | 'ember_haste' | 'solar_vanguard';
 
 const SKILL_META: Record<ExpeditionSkillId, { pt: string; en: string; baseCdMs: number }> = {
   solar_arc: { pt: 'Corte Solar', en: 'Solar Arc', baseCdMs: 4000 },
@@ -173,7 +168,14 @@ export class CombatSystem {
           step === 2 || isCrit ? '#fde047' : '#ffffff',
           step === 2 ? 22 : isCrit ? 20 : 15,
         );
-        fx.spawnSparks(e.x, e.y - 12, step === 2 || isCrit ? 0xfde047 : 0x34d399, step === 2 ? 8 : isCrit ? 7 : 4, 150, ang);
+        fx.spawnSparks(
+          e.x,
+          e.y - 12,
+          step === 2 || isCrit ? 0xfde047 : 0x34d399,
+          step === 2 ? 8 : isCrit ? 7 : 4,
+          150,
+          ang,
+        );
       }
     }
   }
@@ -242,7 +244,13 @@ export class CombatSystem {
         const dealt = encounters.damageEnemy(
           e,
           dmg,
-          { knockX: Math.cos(ang) * 280, knockY: Math.sin(ang) * 280, stagger: Math.round(32 * staggerBonus), attackerX: px, attackerY: py },
+          {
+            knockX: Math.cos(ang) * 280,
+            knockY: Math.sin(ang) * 280,
+            stagger: Math.round(32 * staggerBonus),
+            attackerX: px,
+            attackerY: py,
+          },
           callbacks,
         );
         if (dealt > 0) {
@@ -359,7 +367,12 @@ export class CombatSystem {
   }
 
   /** Helper so ExpeditionScene knows if any enemy is close enough to show auto-attack ring. */
-  hasTargetInRange(activeTier: ExpeditionTierIndex, px: number, py: number, encounters: EncounterSystem): ExpeditionEnemy | null {
+  hasTargetInRange(
+    activeTier: ExpeditionTierIndex,
+    px: number,
+    py: number,
+    encounters: EncounterSystem,
+  ): ExpeditionEnemy | null {
     return encounters.findNearestInTier(activeTier, px, py, 165);
   }
 }

@@ -72,10 +72,28 @@ export function GratitudeCrestIcon({ className = 'w-5 h-5' }: IconProps) {
 /** The run's main meter icon: the Solarpunk sun, or Map 3's "Floresta em pé" badge. */
 export function MeterIcon({ icon, className = 'w-5 h-5' }: { icon: 'sun' | 'forest' | 'votes'; className?: string }) {
   if (icon === 'votes') {
-    return <img src={assetUrl('/assets/maps/congress/icon_votos.webp')} alt="" aria-hidden="true" draggable={false} decoding="async" className={`object-contain select-none ${className}`} />;
+    return (
+      <img
+        src={assetUrl('/assets/maps/congress/icon_votos.webp')}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        decoding="async"
+        className={`object-contain select-none ${className}`}
+      />
+    );
   }
   if (icon === 'forest') {
-    return <img src={assetUrl('/assets/maps/fire/icon_floresta_em_pe.webp')} alt="" aria-hidden="true" draggable={false} decoding="async" className={`object-contain select-none ${className}`} />;
+    return (
+      <img
+        src={assetUrl('/assets/maps/fire/icon_floresta_em_pe.webp')}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        decoding="async"
+        className={`object-contain select-none ${className}`}
+      />
+    );
   }
   return <SolarpunkSunIcon className={className} />;
 }
@@ -102,13 +120,7 @@ const HUD_ICON_SRC: Record<HudActionIconKind, string> = {
   mutirao: assetUrl('/assets/icons/hud_mutirao.webp'),
 };
 
-export function HudActionComicIcon({
-  kind,
-  className = 'w-7 h-7',
-}: {
-  kind: HudActionIconKind;
-  className?: string;
-}) {
+export function HudActionComicIcon({ kind, className = 'w-7 h-7' }: { kind: HudActionIconKind; className?: string }) {
   return (
     <img
       src={HUD_ICON_SRC[kind]}

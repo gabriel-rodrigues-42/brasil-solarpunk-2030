@@ -4,14 +4,35 @@ import { COSMETICS, COSMETICS_BY_ID } from '../../../data/cosmetics';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
 import { track } from '../../../services/analytics';
-import { WORLD_SIZE, DASH_DURATION_MS, HOTSPOT_HIT_PAUSE_MS, POSE_RUN_OVERRIDE_SPEED, OLE_DASH_REFUND, OLE_GRATITUDE, OLE_BURST_MS, OLE_SLOWMO_MS, OLE_SLOWMO_SCALE, HeldPose } from '../shared';
-import { DEFAULT_MOTOR_TUNING, applyKnockback, clampBodyToBounds, stepMotor, type CircleCollider } from '../../shared/physics/CharacterMotor';
+import {
+  WORLD_SIZE,
+  DASH_DURATION_MS,
+  HOTSPOT_HIT_PAUSE_MS,
+  POSE_RUN_OVERRIDE_SPEED,
+  OLE_DASH_REFUND,
+  OLE_GRATITUDE,
+  OLE_BURST_MS,
+  OLE_SLOWMO_MS,
+  OLE_SLOWMO_SCALE,
+  HeldPose,
+} from '../shared';
+import {
+  DEFAULT_MOTOR_TUNING,
+  applyKnockback,
+  clampBodyToBounds,
+  stepMotor,
+  type CircleCollider,
+} from '../../shared/physics/CharacterMotor';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 import { HERO_K, updateHeroRunPose } from '../../shared/heroMotion';
 
 /** Player movement, dash, poses, damage and revive. */
 export class PlayerSystem {
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   tryDash(): boolean {
     if (!this.s.running || this.s.paused) return false;
@@ -183,7 +204,8 @@ export class PlayerSystem {
     }
     this.s.fx.triggerShockwave(this.s.player.x, this.s.player.y, 260, 80, 360, 0x34d399, false);
     this.s.fx.showBanner(
-      this.s.lang === 'pt' ? 'O POVO TE LEVANTA! A luta segue!' : 'THE PEOPLE LIFT YOU UP! Fight on!', '🤝'
+      this.s.lang === 'pt' ? 'O POVO TE LEVANTA! A luta segue!' : 'THE PEOPLE LIFT YOU UP! Fight on!',
+      '🤝',
     );
     this.s.hud.emitHud();
   }
@@ -281,16 +303,11 @@ export class PlayerSystem {
       }
     }
 
-    stepMotor(
-      body,
-      mx,
-      my,
-      maxSpeed * wade,
-      dtSec,
-      nearbyColliders,
-      DEFAULT_MOTOR_TUNING,
-      { overrideVelocity: isDashing, aimX: intent?.aim?.x, aimY: intent?.aim?.y },
-    );
+    stepMotor(body, mx, my, maxSpeed * wade, dtSec, nearbyColliders, DEFAULT_MOTOR_TUNING, {
+      overrideVelocity: isDashing,
+      aimX: intent?.aim?.x,
+      aimY: intent?.aim?.y,
+    });
 
     clampBodyToBounds(body, 56, WORLD_SIZE - 56, 56, WORLD_SIZE - 56);
     this.s.player.x = body.x;
@@ -318,10 +335,11 @@ export class PlayerSystem {
     if (this.s.playerVictoryPoseMs > 0) this.s.playerVictoryPoseMs = Math.max(0, this.s.playerVictoryPoseMs - dtMs);
 
     const speedMag = Math.hypot(this.s.playerVx, this.s.playerVy);
-    const runningNorth = speedMag > 26 && this.s.playerVy < -35 && Math.abs(this.s.playerVy) > Math.abs(this.s.playerVx) * 0.75;
-    const runningSouth = speedMag > 26 && this.s.playerVy > 35 && Math.abs(this.s.playerVy) > Math.abs(this.s.playerVx) * 0.75;
-    const use4FrameWalk =
-      this.s.playerTexture === 'player_gabriel' && this.s.anims.exists('gabriel_walk_side');
+    const runningNorth =
+      speedMag > 26 && this.s.playerVy < -35 && Math.abs(this.s.playerVy) > Math.abs(this.s.playerVx) * 0.75;
+    const runningSouth =
+      speedMag > 26 && this.s.playerVy > 35 && Math.abs(this.s.playerVy) > Math.abs(this.s.playerVx) * 0.75;
+    const use4FrameWalk = this.s.playerTexture === 'player_gabriel' && this.s.anims.exists('gabriel_walk_side');
 
     if (Math.abs(this.s.playerVx) > 20) {
       this.s.player.setFlipX(this.s.playerVx < 0);
@@ -346,8 +364,7 @@ export class PlayerSystem {
       targetAnim = 'gabriel_cast';
     }
 
-    const animKey =
-      targetAnim.startsWith('gabriel_walk_') ? targetAnim : this.s.playerAnim(targetAnim);
+    const animKey = targetAnim.startsWith('gabriel_walk_') ? targetAnim : this.s.playerAnim(targetAnim);
     if (this.s.player.anims.currentAnim?.key !== animKey) {
       this.s.player.play(animKey, true);
     }
@@ -374,7 +391,13 @@ export class PlayerSystem {
 
     // Natural run: cadence follows ground speed, body bounces on footfalls, leans into side runs.
     const isRunning = speedMag > 24 && this.s.dashTimerMs <= 0;
-    const pose = updateHeroRunPose(this.s.player, speedMag, isRunning, /(run|walk)_side/.test(animKey), this.s.timeSurvivedSec);
+    const pose = updateHeroRunPose(
+      this.s.player,
+      speedMag,
+      isRunning,
+      /(run|walk)_side/.test(animKey),
+      this.s.timeSurvivedSec,
+    );
     const frameH = this.s.player.frame.realHeight || 256;
     this.s.player.scaleX = Phaser.Math.Linear(this.s.player.scaleX, this.s.playerBaseScale * pose.scaleX, 0.35);
     this.s.player.scaleY = Phaser.Math.Linear(this.s.player.scaleY, this.s.playerBaseScale * pose.scaleY, 0.35);

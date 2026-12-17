@@ -40,8 +40,7 @@ export default defineConfig({
     tailwindcss(),
     {
       name: 'site-url-and-asset-rev',
-      transformIndexHtml: (html) =>
-        html.replaceAll('%SITE_URL%', SITE_URL).replaceAll('%ASSET_REV%', ASSET_REV),
+      transformIndexHtml: (html) => html.replaceAll('%SITE_URL%', SITE_URL).replaceAll('%ASSET_REV%', ASSET_REV),
     },
   ],
   build: {

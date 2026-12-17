@@ -1,38 +1,21 @@
-import test from 'node:test';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import module from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 
-module.registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === 'phaser') {
-      return { url: 'data:text/javascript,export default {};', shortCircuit: true };
-    }
-    if ((specifier.startsWith('./') || specifier.startsWith('../')) && !/\.[a-z]+$/i.test(specifier) && context.parentURL) {
-      const base = path.dirname(fileURLToPath(context.parentURL));
-      const tsPath = path.resolve(base, `${specifier}.ts`);
-      if (fs.existsSync(tsPath)) {
-        return { url: pathToFileURL(tsPath).href, shortCircuit: true };
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-});
+// Phaser needs a real browser; these tests only touch plain game logic.
+vi.mock('phaser', () => ({ default: {} }));
 
-const { ProjectileSystem } = await import('../../src/game/arena/systems/ProjectileSystem.ts');
-const { MAP_IDS } = await import('../../src/data/mapIds.ts');
-const { allyPool } = await import('../../src/data/allies.ts');
-const { allyCapFor } = await import('../../src/data/rewards.ts');
-const { GEAR_CATALOG, getLootPoolForMap } = await import('../../src/data/gear.ts');
-const { EXPEDITION_BLESSINGS_BY_ID } = await import('../../src/data/expeditionBlessings.ts');
-const { migrateProfile } = await import('../../src/services/storage.ts');
-const { MAPS } = await import('../../src/data/maps.ts');
-const { getExpedition } = await import('../../src/data/expeditions.ts');
+import { ProjectileSystem } from '../src/game/arena/systems/ProjectileSystem';
+import { MAP_IDS } from '../src/data/mapIds';
+import { allyPool } from '../src/data/allies';
+import { allyCapFor } from '../src/data/rewards';
+import { GEAR_CATALOG, getLootPoolForMap } from '../src/data/gear';
+import { EXPEDITION_BLESSINGS_BY_ID } from '../src/data/expeditionBlessings';
+import { migrateProfile } from '../src/services/storage';
+import { MAPS } from '../src/data/maps';
+import { getExpedition } from '../src/data/expeditions';
 
 test('Astra P0 #1: Piercing chain lightning multi-kill does not crash when enemies array shrinks mid-loop', () => {
-  const mkEnemy = (id, x, y, hp) => ({
+  const mkEnemy = (id: number, x: number, y: number, hp: number) => ({
     id,
     kind: 'lobbyist',
     hp,
@@ -61,13 +44,17 @@ test('Astra P0 #1: Piercing chain lightning multi-kill does not crash when enemi
     textures: { exists: () => false },
     mapDef: { enemyNames: {} },
     fx: {
-      spawnLightningBolt: () => { chainBolts++; },
-      triggerShockwave: () => { shockwaves++; },
+      spawnLightningBolt: () => {
+        chainBolts++;
+      },
+      triggerShockwave: () => {
+        shockwaves++;
+      },
       spawnDebrisBurst() {},
       spawnRing() {},
     },
     enemySys: {
-      damageEnemy(e, idx, dmg) {
+      damageEnemy(e: (typeof enemies)[number], idx: number, dmg: number) {
         assert.equal(enemies[idx], e, 'live index must match enemy entity');
         e.hp -= dmg;
         if (e.hp <= 0) enemies.splice(idx, 1);
@@ -93,7 +80,8 @@ test('Astra P0 #1: Piercing chain lightning multi-kill does not crash when enemi
     ],
   };
 
-  const sys = new ProjectileSystem(mockScene);
+  // Partial scene: only what ProjectileSystem touches.
+  const sys = new ProjectileSystem(mockScene as unknown as ConstructorParameters<typeof ProjectileSystem>[0]);
   assert.doesNotThrow(() => sys.updateProjectiles(16, 0.016));
   assert.equal(enemies.length, 0, 'all 3 low-HP enemies should be cleanly defeated');
   assert.ok(chainBolts >= 2, `expected chain lightning bolts to fire, got ${chainBolts}`);
@@ -126,8 +114,16 @@ test('Astra P1 #1: All 4 Maps 5–8 reward allies are reachable within the 10-al
   const allCleared = [...MAP_IDS];
   const cap = allyCapFor(allCleared);
   const pool = allyPool(allCleared);
-  const reachable = new Set(pool.slice(0, cap).map((a) => a.id));
-  for (const id of ['eng_cisterna', 'biologa_campo', 'eng_cooperado', 'cientista_aberta', 'brigadista', 'boto', 'rede']) {
+  const reachable = new Set<string>(pool.slice(0, cap).map((a) => a.id));
+  for (const id of [
+    'eng_cisterna',
+    'biologa_campo',
+    'eng_cooperado',
+    'cientista_aberta',
+    'brigadista',
+    'boto',
+    'rede',
+  ]) {
     assert.ok(reachable.has(id), `Reward ally ${id} must be within first ${cap} recruits`);
   }
 });
@@ -149,8 +145,14 @@ test('Astra P1 #2/#8/#10 & storage: blessings define real multipliers, shrine mo
   // Optional side-clearing shrine mobs exist on Tier 2 & Tier 3 of every expedition
   for (const mapId of MAP_IDS) {
     const exp = getExpedition(mapId);
-    assert.ok(exp.tiers[1].mobs.some((m) => m.optional), `${mapId} Tier 2 missing optional shrine mobs`);
-    assert.ok(exp.tiers[2].mobs.some((m) => m.optional), `${mapId} Tier 3 missing optional shrine mobs`);
+    assert.ok(
+      exp.tiers[1].mobs.some((m) => m.optional),
+      `${mapId} Tier 2 missing optional shrine mobs`,
+    );
+    assert.ok(
+      exp.tiers[2].mobs.some((m) => m.optional),
+      `${mapId} Tier 3 missing optional shrine mobs`,
+    );
   }
 
   // Victory score bonus matches Maps 5–8 advertised rewards

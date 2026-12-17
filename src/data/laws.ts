@@ -650,7 +650,10 @@ export const LAWS: LawDef[] = [
       pt: 'Transporte público gratuito e elétrico libera o orçamento familiar, limpa o ar das metrópoles e aquece o comércio.',
       en: 'Fare-free electric transit saves households money, clears coastal smog, and revitalizes city centers.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/desafio-dumont/', en: 'https://gabriel-rodrigues.com/en/projetos/desafio-dumont/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/desafio-dumont/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/desafio-dumont/',
+    },
     stage: { pt: 'Política Pública • Mapa 7', en: 'Public Policy • Map 7' },
     effects: { moveSpeedMult: 1.22, dashShockwave: true, fixGratitudeMult: 1.25, solarpunkInstant: 5 },
   },
@@ -698,7 +701,10 @@ export const LAWS: LawDef[] = [
       pt: 'O Brasil tem potencial para liderar o mundo com eletricidade limpa, barata e 100% livre de termelétricas fósseis.',
       en: 'Brazil can lead the world with clean, affordable electricity completely free of fossil backup plants.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/reindustrializacao/', en: 'https://gabriel-rodrigues.com/en/projetos/reindustrializacao/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/reindustrializacao/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/reindustrializacao/',
+    },
     stage: { pt: 'Política Pública • Mapa 8', en: 'Public Policy • Map 8' },
     effects: { extraProjectiles: 1, damageMult: 1.22, fireRateMult: 1.2, solarpunkInstant: 6 },
   },
@@ -721,7 +727,10 @@ export const LAWS: LawDef[] = [
       pt: 'Soberania no século XXI nasce de pesquisa pública forte compartilhada com escolas, startups e cooperativas.',
       en: '21st-century prosperity grows from strong public research shared openly with schools and cooperatives.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/sistema-brasil/', en: 'https://gabriel-rodrigues.com/en/projetos/sistema-brasil/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/sistema-brasil/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/sistema-brasil/',
+    },
     stage: { pt: 'Política Pública • Mapa 8', en: 'Public Policy • Map 8' },
     effects: { xpMult: 1.3, allyDamageMult: 1.25, gratitudeMult: 1.25, zoneCaptureMult: 1.35, solarpunkInstant: 6 },
   },
@@ -743,7 +752,10 @@ export const LAWS: LawDef[] = [
       pt: 'Solo vivo produz mais alimentos com menos seca, mais água limpa e comida mais saudável na mesa.',
       en: 'Living soil grows healthier food, stores rainwater, and resists extreme heatwaves.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/rua-boa/', en: 'https://gabriel-rodrigues.com/en/projetos/rua-boa/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/rua-boa/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/rua-boa/',
+    },
     stage: { pt: 'Proposta Nacional', en: 'National Proposal' },
     effects: { areaBonus: 0.2, maxHpBonus: 20, hpRegenPerSec: 1.2, solarpunkInstant: 5 },
   },
@@ -764,7 +776,10 @@ export const LAWS: LawDef[] = [
       pt: 'Cada real investido em saneamento economiza quatro vezes em internações hospitalares e devolve os rios à cidade.',
       en: 'Every real invested in clean water multiplies public health savings and restores urban rivers.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/cidade-esponja/', en: 'https://gabriel-rodrigues.com/en/projetos/cidade-esponja/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/cidade-esponja/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/cidade-esponja/',
+    },
     stage: { pt: 'Proposta Nacional', en: 'National Proposal' },
     effects: { enemySlowPct: 0.14, maxHpBonus: 30, fixSpeedMult: 1.2, solarpunkInstant: 5 },
   },
@@ -785,7 +800,10 @@ export const LAWS: LawDef[] = [
       pt: 'A floresta em pé vale muito mais em ciência, alimentos e biotecnologia do que derrubada.',
       en: 'A standing forest is worth vastly more in biotech and food than cleared pasture.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/reindustrializacao/', en: 'https://gabriel-rodrigues.com/en/projetos/reindustrializacao/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/reindustrializacao/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/reindustrializacao/',
+    },
     stage: { pt: 'Proposta Nacional', en: 'National Proposal' },
     effects: { gratitudeMult: 1.24, damageMult: 1.18, hpRegenPerSec: 1.2, solarpunkInstant: 5 },
   },
@@ -806,7 +824,10 @@ export const LAWS: LawDef[] = [
       pt: 'Tecnologia pública transparente coloca a inteligência artificial a serviço do cidadão comum.',
       en: 'Transparent public technology puts modern AI directly to work for everyday citizens.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/sistema-brasil/', en: 'https://gabriel-rodrigues.com/en/projetos/sistema-brasil/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/sistema-brasil/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/sistema-brasil/',
+    },
     stage: { pt: 'Proposta Nacional', en: 'National Proposal' },
     effects: { damageMult: 1.22, fireRateMult: 1.22, xpMult: 1.18, solarpunkInstant: 5 },
   },
@@ -827,7 +848,10 @@ export const LAWS: LawDef[] = [
       pt: 'Cultura de bairro aproxima gerações, fortalece a identidade brasileira e movimenta a economia criativa.',
       en: 'Neighborhood culture brings generations together and energizes the local creative economy.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/rua-boa/', en: 'https://gabriel-rodrigues.com/en/projetos/rua-boa/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/rua-boa/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/rua-boa/',
+    },
     stage: { pt: 'Proposta Nacional', en: 'National Proposal' },
     effects: { allyDamageMult: 1.32, moveSpeedMult: 1.15, areaBonus: 0.18, solarpunkInstant: 5 },
   },
@@ -848,7 +872,10 @@ export const LAWS: LawDef[] = [
       pt: 'Energia limpa deixa de ser luxo de poucos e vira economia imediata para toda a vizinhança.',
       en: 'Clean energy shifts from a luxury into instant bill relief for every household.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/cidade-esponja/', en: 'https://gabriel-rodrigues.com/en/projetos/cidade-esponja/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/cidade-esponja/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/cidade-esponja/',
+    },
     stage: { pt: 'Proposta Nacional', en: 'National Proposal' },
     effects: { fixGratitudeMult: 1.25, fireRateMult: 1.18, extraProjectiles: 1, solarpunkInstant: 5 },
   },
@@ -869,7 +896,10 @@ export const LAWS: LawDef[] = [
       pt: 'Cuidar cedo na unidade do bairro salva vidas e desafoga os prontos-socorros da cidade inteira.',
       en: 'Early neighborhood care saves lives and keeps city hospitals ready for real emergencies.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/brasil-responde/', en: 'https://gabriel-rodrigues.com/en/projetos/brasil-responde/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/brasil-responde/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/brasil-responde/',
+    },
     stage: { pt: 'Proposta Nacional', en: 'National Proposal' },
     effects: { maxHpBonus: 40, hpRegenPerSec: 1.8, districtBonusHeal: 25, solarpunkInstant: 5 },
   },
@@ -890,15 +920,19 @@ export const LAWS: LawDef[] = [
       pt: 'Trens elétricos barateiam alimentos, cortam emissões de diesel e integram o país inteiro.',
       en: 'Electric trains cut food shipping costs, clear highway smog, and unite every region.',
     },
-    proposalUrl: { pt: 'https://gabriel-rodrigues.com/projetos/reindustrializacao/', en: 'https://gabriel-rodrigues.com/en/projetos/reindustrializacao/' },
+    proposalUrl: {
+      pt: 'https://gabriel-rodrigues.com/projetos/reindustrializacao/',
+      en: 'https://gabriel-rodrigues.com/en/projetos/reindustrializacao/',
+    },
     stage: { pt: 'Proposta Nacional', en: 'National Proposal' },
     effects: { moveSpeedMult: 1.18, damageMult: 1.2, fixSpeedMult: 1.2, solarpunkInstant: 5 },
   },
 ];
 
-export const LAWS_BY_ID: Record<LawId, LawDef> = Object.fromEntries(
-  LAWS.map((l) => [l.id, l]),
-) as Record<LawId, LawDef>;
+export const LAWS_BY_ID: Record<LawId, LawDef> = Object.fromEntries(LAWS.map((l) => [l.id, l])) as Record<
+  LawId,
+  LawDef
+>;
 
 /**
  * Laws eligible to be offered in the Law Shop during a run:

@@ -5,12 +5,15 @@ import { soundEngine } from '../../../services/audio';
 import { OLE_BURST_MULT } from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
-
 /** Rede Comunitária snare length. */
 const NET_ROOT_MS = 1500;
 /** Player weapons, allies and their attacks. */
 export class WeaponSystem {
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   updateWeapons(dtMs: number, dtSec: number) {
     const rate = this.s.fireRateMult * (this.s.oleBurstMs > 0 ? OLE_BURST_MULT : 1);
@@ -44,13 +47,7 @@ export class WeaponSystem {
             this.s.player.setFlipX(target.sprite.x < this.s.player.x);
           }
           soundEngine.playShot();
-          this.s.fx.spawnRing(
-            hand.x + Math.cos(baseAngle) * 6,
-            hand.y + Math.sin(baseAngle) * 6,
-            18,
-            0xfde047,
-            110,
-          );
+          this.s.fx.spawnRing(hand.x + Math.cos(baseAngle) * 6, hand.y + Math.sin(baseAngle) * 6, 18, 0xfde047, 110);
 
           for (let i = 0; i < count; i++) {
             const spread = (i - (count - 1) / 2) * 0.13;
@@ -357,11 +354,17 @@ export class WeaponSystem {
     if (this.s.trailTickMs > 0) return;
     this.s.trailTickMs = 250;
     const dmg =
-      WEAPONS_BY_ID.ciclovia_solar.baseDamage * (1 + (lv - 1) * 0.25) * this.s.damageMult * 0.9 * (trailEvolved ? 1.6 : 1); // v5.9: was 0.5 (still ~1–6% of damage in the audit)
+      WEAPONS_BY_ID.ciclovia_solar.baseDamage *
+      (1 + (lv - 1) * 0.25) *
+      this.s.damageMult *
+      0.9 *
+      (trailEvolved ? 1.6 : 1); // v5.9: was 0.5 (still ~1–6% of damage in the audit)
     for (let i = this.s.enemies.length - 1; i >= 0; i--) {
       const e = this.s.enemies[i];
       const reach = r + e.radius;
-      if (this.s.trailSegs.some((seg) => Math.abs(seg.x - e.sprite.x) < reach && Math.abs(seg.y - e.sprite.y) < reach)) {
+      if (
+        this.s.trailSegs.some((seg) => Math.abs(seg.x - e.sprite.x) < reach && Math.abs(seg.y - e.sprite.y) < reach)
+      ) {
         this.s.enemySys.damageEnemy(e, i, dmg);
       }
     }
@@ -374,7 +377,9 @@ export class WeaponSystem {
     this.s.weaponCooldowns.seed_bomb -= dtMs * rate;
     if (this.s.weaponCooldowns.seed_bomb > 0) return;
     const def = WEAPONS_BY_ID.seed_bomb;
-    const inRange = this.s.enemies.filter((e) => Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y) < 430);
+    const inRange = this.s.enemies.filter(
+      (e) => Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y) < 430,
+    );
     if (!inRange.length) {
       this.s.weaponCooldowns.seed_bomb = 300; // retry soon instead of wasting the throw
       return;
@@ -447,7 +452,9 @@ export class WeaponSystem {
     this.s.weaponCooldowns.caneta_reforma -= dtMs * rate;
     if (this.s.weaponCooldowns.caneta_reforma > 0) return;
     const reach = 520;
-    const near = this.s.enemies.filter((e) => Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y) < reach);
+    const near = this.s.enemies.filter(
+      (e) => Math.hypot(e.sprite.x - this.s.player.x, e.sprite.y - this.s.player.y) < reach,
+    );
     if (near.length === 0) {
       this.s.weaponCooldowns.caneta_reforma = 400;
       return;
@@ -500,7 +507,11 @@ export class WeaponSystem {
     for (const spot of spots) {
       const { x: cx, y: cy } = spot;
       if (this.s.textures.exists('congress_lei_stamp')) {
-        const stamp = this.s.add.image(cx, cy, 'congress_lei_stamp').setDisplaySize(R * 2.4, R * 2.4).setDepth(31).setAlpha(0);
+        const stamp = this.s.add
+          .image(cx, cy, 'congress_lei_stamp')
+          .setDisplaySize(R * 2.4, R * 2.4)
+          .setDepth(31)
+          .setAlpha(0);
         if (evolved) stamp.setTint(0xfef08a);
         const target = stamp.scale;
         stamp.setScale(target * 1.6);
@@ -589,7 +600,12 @@ export class WeaponSystem {
     const right = Math.cos(ang) >= 0;
     const hasArt = this.s.textures.exists('fire_water_bomber');
     const plane = hasArt
-      ? this.s.add.image(x1, y1, 'fire_water_bomber').setScale(evolved ? 1.12 : 1.05).setDepth(88).setFlipX(right).setRotation(right ? ang : ang - Math.PI)
+      ? this.s.add
+          .image(x1, y1, 'fire_water_bomber')
+          .setScale(evolved ? 1.12 : 1.05)
+          .setDepth(88)
+          .setFlipX(right)
+          .setRotation(right ? ang : ang - Math.PI)
       : this.s.add.image(x1, y1, '__WHITE').setDisplaySize(70, 30).setTint(0xef4444).setDepth(88).setRotation(ang);
     this.s.transientObjects.add(plane);
     const hit = new Set<number>();
@@ -817,7 +833,11 @@ export class WeaponSystem {
             const y1 = this.s.player.y + oy - Math.sin(ang) * 420;
             const x2 = this.s.player.x + ox + Math.cos(ang) * 620;
             const y2 = this.s.player.y + oy + Math.sin(ang) * 620;
-            const tram = this.s.add.rectangle(x1, y1, 88, 28, evolved ? 0x34d399 : 0x10b981, 0.92).setStrokeStyle(3, 0xfacc15).setDepth(58).setRotation(ang);
+            const tram = this.s.add
+              .rectangle(x1, y1, 88, 28, evolved ? 0x34d399 : 0x10b981, 0.92)
+              .setStrokeStyle(3, 0xfacc15)
+              .setDepth(58)
+              .setRotation(ang);
             this.s.transientObjects.add(tram);
             const hit = new Set<number>();
             this.s.tweens.add({
@@ -897,7 +917,8 @@ export class WeaponSystem {
       if (this.s.weaponCooldowns.catavento_cerrado <= 0) {
         const def = WEAPONS_BY_ID.catavento_cerrado;
         const evolved = this.s.evolvedWeapons.has('catavento_cerrado');
-        this.s.weaponCooldowns.catavento_cerrado = def.baseCooldownMs * Math.pow(0.91, cataLv - 1) * (evolved ? 0.8 : 1);
+        this.s.weaponCooldowns.catavento_cerrado =
+          def.baseCooldownMs * Math.pow(0.91, cataLv - 1) * (evolved ? 0.8 : 1);
         const count = (evolved ? 8 : 3 + cataLv) + this.s.extraProjectiles;
         const dmg = def.baseDamage * (1 + (cataLv - 1) * 0.22) * this.s.damageMult * (evolved ? 1.25 : 1);
         const spin = this.s.timeSurvivedSec * 1.9;
@@ -1035,7 +1056,15 @@ export class WeaponSystem {
             if (!this.s.running) return;
             const prev = this.s.dmgSource;
             this.s.dmgSource = 'coro_popular';
-            this.s.fx.triggerShockwave(this.s.player.x, this.s.player.y, radius * 1.15, dmg * 0.85, kb, 0xfacc15, false);
+            this.s.fx.triggerShockwave(
+              this.s.player.x,
+              this.s.player.y,
+              radius * 1.15,
+              dmg * 0.85,
+              kb,
+              0xfacc15,
+              false,
+            );
             this.s.dmgSource = prev;
           });
         }

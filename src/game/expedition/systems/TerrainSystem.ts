@@ -69,7 +69,11 @@ export class TerrainSystem {
   colliders: WorldCollider[] = [];
   private pulseTime = 0;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
 
   private resolveMapTexture(mapDef: MapDef, baseKey: string): [string, string | undefined] {
     const skinned = mapDef.skins[baseKey];
@@ -110,13 +114,16 @@ export class TerrainSystem {
 
     // Avoid waist-high miniature multi-story buildings inside Act I lanes:
     // keep grand buildings on the canyon rims (scale 0.72) and render interior cover as lush street-scale solar groves!
-    const effectiveKind = isInteriorIsland && (kind === 'bldgA' || kind === 'bldgB')
-      ? kind === 'bldgA' ? 'treeA' : 'treeB'
-      : kind;
+    const effectiveKind =
+      isInteriorIsland && (kind === 'bldgA' || kind === 'bldgB') ? (kind === 'bldgA' ? 'treeA' : 'treeB') : kind;
     const [tex, frame] = textures[effectiveKind];
     const scale = isInteriorIsland
-      ? effectiveKind === 'treeA' ? 0.64 : 0.62
-      : effectiveKind.startsWith('bldg') ? 0.72 : 0.58;
+      ? effectiveKind === 'treeA'
+        ? 0.64
+        : 0.62
+      : effectiveKind.startsWith('bldg')
+        ? 0.72
+        : 0.58;
     if (this.scene.textures.exists(tex)) {
       const sp = this.scene.add
         .image(x, y, tex, frame)
@@ -150,7 +157,13 @@ export class TerrainSystem {
         ? EXP_TEX.tileStone
         : TEXTURE_KEYS.cityBlockSolar;
     const groundStone = this.scene.add
-      .tileSprite(this.scene.scale.width * 0.5, this.scene.scale.height * 0.5, this.scene.scale.width + 16, this.scene.scale.height + 16, stoneKey)
+      .tileSprite(
+        this.scene.scale.width * 0.5,
+        this.scene.scale.height * 0.5,
+        this.scene.scale.width + 16,
+        this.scene.scale.height + 16,
+        stoneKey,
+      )
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(0);
@@ -237,12 +250,8 @@ export class TerrainSystem {
       const upper = exp.tiers[i + 1];
       const yTop = upper.yMax;
       const cliffH = Math.max(120, lower.yMin - upper.yMax + 8);
-      const shadow = this.scene.add
-        .rectangle(w / 2, yTop + cliffH + 12, fullW, 36, 0x051410, 0.46)
-        .setDepth(3);
-      const cliff = this.scene.add
-        .tileSprite(w / 2, yTop + cliffH / 2, fullW, cliffH, cliffKey)
-        .setDepth(4);
+      const shadow = this.scene.add.rectangle(w / 2, yTop + cliffH + 12, fullW, 36, 0x051410, 0.46).setDepth(3);
+      const cliff = this.scene.add.tileSprite(w / 2, yTop + cliffH / 2, fullW, cliffH, cliffKey).setDepth(4);
       if (!hasDedicatedCliff || exp.mapId === 'goiania') {
         cliff.setTint(exp.palette.cliffTint);
       }
@@ -334,14 +343,20 @@ export class TerrainSystem {
         ];
         const [barTex, barFrame] = this.resolveMapTexture(mapDef, TEXTURE_KEYS.propBarricade);
         for (const bp of bPositions) {
-          const bSh = this.scene.add.image(bp.x, bp.y + 18, TEXTURE_KEYS.shadowOval).setScale(1.15, 0.9).setDepth(4);
+          const bSh = this.scene.add
+            .image(bp.x, bp.y + 18, TEXTURE_KEYS.shadowOval)
+            .setScale(1.15, 0.9)
+            .setDepth(4);
           const bSp = this.scene.add
             .image(bp.x, bp.y, barTex, barFrame)
             .setScale(0.56)
             .setOrigin(0.5, 0.72)
             .setDepth(10 + bp.y / 400);
           this.objects.push(bSh, bSp);
-          this.cullables.push({ obj: bSh, x: bp.x, y: bp.y + 18, visible: true }, { obj: bSp, x: bp.x, y: bp.y, visible: true });
+          this.cullables.push(
+            { obj: bSh, x: bp.x, y: bp.y + 18, visible: true },
+            { obj: bSp, x: bp.x, y: bp.y, visible: true },
+          );
           this.barricades.push({
             x: bp.x,
             y: bp.y,
@@ -362,7 +377,14 @@ export class TerrainSystem {
 
     // 6. Warm atmospheric tint layer (viewport-sized, fixed to screen)
     this.ambientRect = this.scene.add
-      .rectangle(0, 0, this.scene.scale.width, this.scene.scale.height, exp.palette.ambientColor, exp.palette.ambientAlpha)
+      .rectangle(
+        0,
+        0,
+        this.scene.scale.width,
+        this.scene.scale.height,
+        exp.palette.ambientColor,
+        exp.palette.ambientAlpha,
+      )
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(82);

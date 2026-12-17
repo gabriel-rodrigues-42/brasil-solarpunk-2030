@@ -60,7 +60,11 @@ export class HazardSystem {
   /** Walkways and fixed drain gardens: map dressing that lives for the run. */
   private props: Phaser.GameObjects.Image[] = [];
 
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   get active() {
     return this.s.mapDef.hazard === 'flood';
@@ -139,9 +143,12 @@ export class HazardSystem {
         const y1 = y0 + CELL;
         const seed = (gx * 17 + gy * 31) * 0.7;
         if (!isWet(gx, gy - 1)) this.shoreEdges.push({ x1: x0, y1: y0, x2: x1, y2: y0, nx: 0, ny: 1, phase: seed });
-        if (!isWet(gx, gy + 1)) this.shoreEdges.push({ x1: x0, y1: y1, x2: x1, y2: y1, nx: 0, ny: -1, phase: seed + 1.4 });
-        if (!isWet(gx - 1, gy)) this.shoreEdges.push({ x1: x0, y1: y0, x2: x0, y2: y1, nx: 1, ny: 0, phase: seed + 2.8 });
-        if (!isWet(gx + 1, gy)) this.shoreEdges.push({ x1: x1, y1: y0, x2: x1, y2: y1, nx: -1, ny: 0, phase: seed + 4.1 });
+        if (!isWet(gx, gy + 1))
+          this.shoreEdges.push({ x1: x0, y1: y1, x2: x1, y2: y1, nx: 0, ny: -1, phase: seed + 1.4 });
+        if (!isWet(gx - 1, gy))
+          this.shoreEdges.push({ x1: x0, y1: y0, x2: x0, y2: y1, nx: 1, ny: 0, phase: seed + 2.8 });
+        if (!isWet(gx + 1, gy))
+          this.shoreEdges.push({ x1: x1, y1: y0, x2: x1, y2: y1, nx: -1, ny: 0, phase: seed + 4.1 });
       }
     }
   }
@@ -155,7 +162,12 @@ export class HazardSystem {
     } else if (this.phase === 'dry') {
       const rem = this.nextAtSec - this.s.timeSurvivedSec;
       if (rem > FLOOD_WARN_SEC) {
-        this.nextAtSec = this.s.timeSurvivedSec + Math.min(rem * this.s.floodPeriodMult, (FLOOD_PERIOD_SEC * this.s.floodPeriodMult) / this.s.hazardSpeedPactMult);
+        this.nextAtSec =
+          this.s.timeSurvivedSec +
+          Math.min(
+            rem * this.s.floodPeriodMult,
+            (FLOOD_PERIOD_SEC * this.s.floodPeriodMult) / this.s.hazardSpeedPactMult,
+          );
       }
     }
   }
@@ -196,7 +208,12 @@ export class HazardSystem {
   drainAround(x: number, y: number, showGarden = false) {
     if (!this.active) return;
     if (showGarden && this.s.textures.exists(DRAIN_FIXED_KEY)) {
-      this.props.push(this.s.add.image(x, y + 10, DRAIN_FIXED_KEY).setDepth(3.5).setScale(0.9));
+      this.props.push(
+        this.s.add
+          .image(x, y + 10, DRAIN_FIXED_KEY)
+          .setDepth(3.5)
+          .setScale(0.9),
+      );
     }
     const c = this.cellAt(x, y);
     const gx = c % GRID;
@@ -222,7 +239,13 @@ export class HazardSystem {
     });
     if (dried > 0) {
       this.rebuildShoreEdges();
-      this.s.fx.spawnFloatingText(x, y - 60, this.s.lang === 'pt' ? 'MARÉ CONTIDA AQUI!' : 'FLOOD HELD BACK HERE!', '#7dd3fc', 15);
+      this.s.fx.spawnFloatingText(
+        x,
+        y - 60,
+        this.s.lang === 'pt' ? 'MARÉ CONTIDA AQUI!' : 'FLOOD HELD BACK HERE!',
+        '#7dd3fc',
+        15,
+      );
     }
   }
 
@@ -252,7 +275,10 @@ export class HazardSystem {
     if (this.phase === 'dry' && t >= this.nextAtSec - FLOOD_WARN_SEC) {
       this.phase = 'warn';
       this.phaseLeftSec = FLOOD_WARN_SEC;
-      this.s.fx.showBanner(this.s.lang === 'pt' ? 'A MARÉ ESTÁ SUBINDO! Suba nas passarelas!' : 'THE TIDE IS RISING! Get on the walkways!', '🌊');
+      this.s.fx.showBanner(
+        this.s.lang === 'pt' ? 'A MARÉ ESTÁ SUBINDO! Suba nas passarelas!' : 'THE TIDE IS RISING! Get on the walkways!',
+        '🌊',
+      );
       soundEngine.playAlert('tide');
     } else if (this.phase === 'warn') {
       this.phaseLeftSec -= dtSec;
@@ -265,7 +291,10 @@ export class HazardSystem {
       this.phaseLeftSec -= dtSec;
       if (this.phaseLeftSec <= 0) {
         this.phase = 'dry';
-        const dryGap = Math.max(15, FLOOD_PERIOD_SEC * this.s.floodPeriodMult - FLOOD_UP_SEC * this.s.floodDurationMult);
+        const dryGap = Math.max(
+          15,
+          FLOOD_PERIOD_SEC * this.s.floodPeriodMult - FLOOD_UP_SEC * this.s.floodDurationMult,
+        );
         this.nextAtSec = t + dryGap / this.s.hazardSpeedPactMult;
       }
     }

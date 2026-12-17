@@ -6,12 +6,24 @@ import { createSeededRng } from '../../../data/dailyCities';
 import { randFloat } from '../../../services/seed';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
-import { WORLD_SIZE, BLOCK_SIZE, HALF_WORLD, CityBuilding, DestructibleProp, GREY_BUILDING_KEYS, SOLAR_BUILDING_KEYS } from '../shared';
+import {
+  WORLD_SIZE,
+  BLOCK_SIZE,
+  HALF_WORLD,
+  CityBuilding,
+  DestructibleProp,
+  GREY_BUILDING_KEYS,
+  SOLAR_BUILDING_KEYS,
+} from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** City layout, buildings, plaza, light and atmosphere, destructible props. */
 export class WorldSystem {
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   drawCentralPlaza(solarRatio: number) {
     this.s.plazaGfx.clear();
@@ -58,7 +70,7 @@ export class WorldSystem {
       for (let by = 180; by < WORLD_SIZE - 140; by += BLOCK_SIZE) {
         if (Math.hypot(bx - HALF_WORLD, by - HALF_WORLD) < 280) continue;
 
-        let variant = (Math.floor(rng() * 3) as 0 | 1 | 2);
+        let variant = Math.floor(rng() * 3) as 0 | 1 | 2;
         if (useUniqueVariant0 && variant === 0) {
           const dId = getDistrictIdForPos(bx, by, HALF_WORLD);
           const nearDistrictCore =
@@ -73,7 +85,10 @@ export class WorldSystem {
         const y = by + (rng() - 0.5) * 18;
         const scale = useUniqueVariant0 && variant === 0 ? 0.82 : variant === 2 ? 0.64 : 0.68;
 
-        const shadow = this.s.add.image(x + 6, y + 34, TEXTURE_KEYS.shadowOval).setScale(2.3, 1.8).setDepth(4);
+        const shadow = this.s.add
+          .image(x + 6, y + 34, TEXTURE_KEYS.shadowOval)
+          .setScale(2.3, 1.8)
+          .setDepth(4);
         const [bTex, bFrame] = this.s.resolveTexture(GREY_BUILDING_KEYS[variant]);
         const sprite = this.s.add
           .image(x, y, bTex, bFrame)
@@ -97,7 +112,10 @@ export class WorldSystem {
           const px = x - 118;
           const py = y + 34;
           if (Math.hypot(px - HALF_WORLD, py - HALF_WORLD) > 220) {
-            const pShadow = this.s.add.image(px, py + 18, TEXTURE_KEYS.shadowOval).setScale(1.05, 0.85).setDepth(4);
+            const pShadow = this.s.add
+              .image(px, py + 18, TEXTURE_KEYS.shadowOval)
+              .setScale(1.05, 0.85)
+              .setDepth(4);
             const [pTex, pFrame] = this.s.resolveTexture(TEXTURE_KEYS.propBarricade);
             const pSprite = this.s.add
               .image(px, py, pTex, pFrame)
@@ -187,12 +205,17 @@ export class WorldSystem {
     });
     this.s.fx.spawnDebrisBurst(b.x, b.y - 20, 0xfacc15, 6, 130);
 
-    const [tTex, tFrame] = this.s.resolveTexture(this.s.trees.length % 2 === 0 ? TEXTURE_KEYS.treeIpeYellow : TEXTURE_KEYS.treeIpePink);
+    const [tTex, tFrame] = this.s.resolveTexture(
+      this.s.trees.length % 2 === 0 ? TEXTURE_KEYS.treeIpeYellow : TEXTURE_KEYS.treeIpePink,
+    );
     if (!this.s.textures.exists(tTex)) return;
     const angle = randFloat(0.4, 2.7);
     const tx = Phaser.Math.Clamp(b.x + Math.cos(angle) * 92, 80, WORLD_SIZE - 80);
     const ty = Phaser.Math.Clamp(b.y + Math.sin(angle) * 74, 80, WORLD_SIZE - 80);
-    const shadow = this.s.add.image(tx, ty + 20, TEXTURE_KEYS.shadowOval).setScale(1.2, 0.9).setDepth(4);
+    const shadow = this.s.add
+      .image(tx, ty + 20, TEXTURE_KEYS.shadowOval)
+      .setScale(1.2, 0.9)
+      .setDepth(4);
     const sprite = this.s.add
       .image(tx, ty, tTex, tFrame)
       .setOrigin(0.5, 0.78)

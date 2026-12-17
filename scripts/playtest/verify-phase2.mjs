@@ -98,7 +98,11 @@ await evalJs(`(() => {
   setTimeout(() => document.querySelector('[data-primary-play-btn]')?.click(), 80);
   return true;
 })()`);
-await waitFor(`Boolean(window.__game?.scene?.isActive('ExpeditionScene') && window.__game.scene.getScene('ExpeditionScene')?.running)`, 15000, 'Expedition running');
+await waitFor(
+  `Boolean(window.__game?.scene?.isActive('ExpeditionScene') && window.__game.scene.getScene('ExpeditionScene')?.running)`,
+  15000,
+  'Expedition running',
+);
 await sleep(400);
 
 // 1. Test ActionBuffer: 6/6 early dash presses (100 ms before CD ends) + 6/6 early skill presses
@@ -218,7 +222,9 @@ await evalJs(`(() => {
 await sleep(50);
 await snap('01_exp_vfx_smear_and_gauntlet_beam.png');
 
-const expJoyRadius = await evalJs(`window.__game.scene.getScene('ExpeditionScene').inputCtrl.getJoystickScreenRadius()`);
+const expJoyRadius = await evalJs(
+  `window.__game.scene.getScene('ExpeditionScene').inputCtrl.getJoystickScreenRadius()`,
+);
 
 // Switch to Arena and verify matching joystick screen radius + zero mouse click hijack
 await evalJs(`(() => {
@@ -226,15 +232,25 @@ await evalJs(`(() => {
   if (btn) btn.click();
   return true;
 })()`);
-await waitFor(`Boolean([...document.querySelectorAll('button')].find((b) => /Início|Título|Title|Sair/i.test(b.innerText)))`, 6000, 'Pause modal');
-await evalJs(`[...document.querySelectorAll('button')].find((b) => /Início|Título|Title|Sair/i.test(b.innerText)).click()`);
+await waitFor(
+  `Boolean([...document.querySelectorAll('button')].find((b) => /Início|Título|Title|Sair/i.test(b.innerText)))`,
+  6000,
+  'Pause modal',
+);
+await evalJs(
+  `[...document.querySelectorAll('button')].find((b) => /Início|Título|Title|Sair/i.test(b.innerText)).click()`,
+);
 await waitFor(`Boolean(document.querySelector('[data-primary-play-btn]'))`, 8000, 'Title');
 await evalJs(`(() => {
   document.querySelector('[data-act-tab="arena"]')?.click();
   setTimeout(() => document.querySelector('[data-primary-play-btn]')?.click(), 80);
   return true;
 })()`);
-await waitFor(`Boolean(window.__game?.scene?.isActive('ArenaScene') && window.__game.scene.getScene('ArenaScene')?.running)`, 15000, 'Arena running');
+await waitFor(
+  `Boolean(window.__game?.scene?.isActive('ArenaScene') && window.__game.scene.getScene('ArenaScene')?.running)`,
+  15000,
+  'Arena running',
+);
 await sleep(300);
 
 const arenaJoyRadius = await evalJs(`window.__game.scene.getScene('ArenaScene').inputCtrl.getJoystickScreenRadius()`);
@@ -268,10 +284,13 @@ ws.close();
 
 const fails = [];
 if (errors.length > 0) fails.push(`errors: ${errors.join('; ')}`);
-if (bufferTest.dashFired !== 6 || bufferTest.skillFired !== 6) fails.push(`ActionBuffer < 6/6: ${JSON.stringify(bufferTest)}`);
-if (mouseHijackDist > 1 || arenaMouseHijackDist > 1) fails.push(`Mouse hijacked joystick: exp=${mouseHijackDist}, arena=${arenaMouseHijackDist}`);
+if (bufferTest.dashFired !== 6 || bufferTest.skillFired !== 6)
+  fails.push(`ActionBuffer < 6/6: ${JSON.stringify(bufferTest)}`);
+if (mouseHijackDist > 1 || arenaMouseHijackDist > 1)
+  fails.push(`Mouse hijacked joystick: exp=${mouseHijackDist}, arena=${arenaMouseHijackDist}`);
 if (!coverTest.blocked) fails.push(`Cover failed to block shot: ${JSON.stringify(coverTest)}`);
-if (!summary.slideTest.clearedObstacle) fails.push(`Hero did not slide past head-on obstacle: ${JSON.stringify(summary.slideTest)}`);
+if (!summary.slideTest.clearedObstacle)
+  fails.push(`Hero did not slide past head-on obstacle: ${JSON.stringify(summary.slideTest)}`);
 if (!summary.joystickParity.match) fails.push(`Joystick radius mismatch: ${JSON.stringify(summary.joystickParity)}`);
 
 if (fails.length > 0) {

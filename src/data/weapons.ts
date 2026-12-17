@@ -235,7 +235,7 @@ export const WEAPONS: WeaponDef[] = [
     color: '#38bdf8',
     name: { pt: 'Avião-Tanque', en: 'Water Bomber' },
     description: {
-      pt: 'Um avião de combate a incêndio despeja uma cortina d\'água em linha: dano em quem estiver nela e apaga todo fogo que cruzar.',
+      pt: "Um avião de combate a incêndio despeja uma cortina d'água em linha: dano em quem estiver nela e apaga todo fogo que cruzar.",
       en: 'A firefighting plane drops a water curtain in a line: damages everything under it and puts out every fire it crosses.',
     },
     upgradeDesc: {
@@ -525,6 +525,7 @@ export const WEAPONS: WeaponDef[] = [
   },
 ];
 
-export const WEAPONS_BY_ID: Record<WeaponId, WeaponDef> = Object.fromEntries(
-  WEAPONS.map((w) => [w.id, w]),
-) as Record<WeaponId, WeaponDef>;
+export const WEAPONS_BY_ID: Record<WeaponId, WeaponDef> = Object.fromEntries(WEAPONS.map((w) => [w.id, w])) as Record<
+  WeaponId,
+  WeaponDef
+>;

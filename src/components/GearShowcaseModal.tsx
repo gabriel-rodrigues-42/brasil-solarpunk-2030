@@ -64,9 +64,21 @@ function getAllStatChips(def: GearItemDef, level: number, lang: Lang): { label: 
   if (s.maxHp) out.push({ label: `+${s.maxHp} HP`, tone: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50' });
   if (s.armor) out.push({ label: `+${s.armor} DEF`, tone: 'bg-slate-400/20 text-slate-200 border-slate-400/50' });
   if (s.critPct) out.push({ label: `+${s.critPct}% CRIT`, tone: 'bg-rose-500/20 text-rose-200 border-rose-400/50' });
-  if (s.hastePct) out.push({ label: `+${s.hastePct}% ${lang === 'pt' ? 'REC' : 'CDR'}`, tone: 'bg-sky-500/20 text-sky-200 border-sky-400/50' });
-  if (s.speedPct) out.push({ label: `+${s.speedPct}% ${lang === 'pt' ? 'VEL' : 'SPD'}`, tone: 'bg-teal-500/20 text-teal-200 border-teal-400/50' });
-  if (s.gatherPct) out.push({ label: `+${s.gatherPct}% ${lang === 'pt' ? 'COLETA' : 'YIELD'}`, tone: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/50' });
+  if (s.hastePct)
+    out.push({
+      label: `+${s.hastePct}% ${lang === 'pt' ? 'REC' : 'CDR'}`,
+      tone: 'bg-sky-500/20 text-sky-200 border-sky-400/50',
+    });
+  if (s.speedPct)
+    out.push({
+      label: `+${s.speedPct}% ${lang === 'pt' ? 'VEL' : 'SPD'}`,
+      tone: 'bg-teal-500/20 text-teal-200 border-teal-400/50',
+    });
+  if (s.gatherPct)
+    out.push({
+      label: `+${s.gatherPct}% ${lang === 'pt' ? 'COLETA' : 'YIELD'}`,
+      tone: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/50',
+    });
   return out;
 }
 
@@ -83,9 +95,7 @@ export function GearShowcaseModal({
   const landscapePhone = useShortLandscape();
   const [slotFilter, setSlotFilter] = useState<GearSlot | 'all'>('all');
   const [flashSlot, setFlashSlot] = useState<GearSlot | null>(null);
-  const [selectedId, setSelectedId] = useState<string>(
-    equippedGear.tool ?? ownedGear[0]?.id ?? 'tool_manopla_base',
-  );
+  const [selectedId, setSelectedId] = useState<string>(equippedGear.tool ?? ownedGear[0]?.id ?? 'tool_manopla_base');
 
   const ownedById = useMemo(() => {
     const map = new Map<string, OwnedGearItem>();
@@ -97,10 +107,7 @@ export function GearShowcaseModal({
     () => computeExpeditionStats(equippedGear, ownedGear, heroLevel),
     [equippedGear, ownedGear, heroLevel],
   );
-  const arenaPerks = useMemo(
-    () => computeArenaGearPerks(equippedGear, ownedGear),
-    [equippedGear, ownedGear],
-  );
+  const arenaPerks = useMemo(() => computeArenaGearPerks(equippedGear, ownedGear), [equippedGear, ownedGear]);
 
   const selectedDef: GearItemDef = GEAR_BY_ID[selectedId] ?? GEAR_CATALOG[0];
   const selectedOwned = ownedById.get(selectedDef.id) ?? null;
@@ -134,8 +141,7 @@ export function GearShowcaseModal({
   }, [equippedGear]);
 
   const filteredItems = useMemo(() => {
-    const base =
-      slotFilter === 'all' ? GEAR_CATALOG : GEAR_CATALOG.filter((g) => g.slot === slotFilter);
+    const base = slotFilter === 'all' ? GEAR_CATALOG : GEAR_CATALOG.filter((g) => g.slot === slotFilter);
     return [...base].sort((a, b) => {
       const aEq = equippedGear[a.slot] === a.id ? 1 : 0;
       const bEq = equippedGear[b.slot] === b.id ? 1 : 0;
@@ -214,7 +220,9 @@ export function GearShowcaseModal({
             )}
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-1">
-                <span className={`text-[10px] font-bold uppercase text-emerald-300/80 truncate ${dense ? 'tracking-normal' : 'tracking-wider'}`}>
+                <span
+                  className={`text-[10px] font-bold uppercase text-emerald-300/80 truncate ${dense ? 'tracking-normal' : 'tracking-wider'}`}
+                >
                   {SLOT_LABELS[slot][lang]}
                 </span>
                 {owned && !dense && (
@@ -223,7 +231,9 @@ export function GearShowcaseModal({
                   </span>
                 )}
               </div>
-              <div className={`font-bold text-white truncate ${dense ? 'text-[11px] leading-tight' : 'text-xs mt-0.5'}`}>
+              <div
+                className={`font-bold text-white truncate ${dense ? 'text-[11px] leading-tight' : 'text-xs mt-0.5'}`}
+              >
                 {def ? def.name[lang] : lang === 'pt' ? 'Vazio' : 'Empty'}
               </div>
             </div>
@@ -242,7 +252,10 @@ export function GearShowcaseModal({
           { k: 'CRIT', v: `${stats.critPct}%`, c: 'text-rose-300' },
           { k: lang === 'pt' ? 'VEL' : 'SPD', v: `+${stats.speedPct}%`, c: 'text-sky-300' },
         ].map((s) => (
-          <div key={s.k} className={`rounded-xl bg-[#0d2820] border border-emerald-500/20 px-1 ${dense ? 'py-1' : 'py-1.5'}`}>
+          <div
+            key={s.k}
+            className={`rounded-xl bg-[#0d2820] border border-emerald-500/20 px-1 ${dense ? 'py-1' : 'py-1.5'}`}
+          >
             <div className="text-[10px] font-bold text-emerald-300/75">{s.k}</div>
             <div className={`font-display tabular-nums ${dense ? 'text-xs' : 'text-sm'} ${s.c}`}>{s.v}</div>
           </div>
@@ -298,9 +311,7 @@ export function GearShowcaseModal({
   const renderItemGrid = (dense: boolean) => (
     <div
       className={
-        dense
-          ? 'grid gap-1.5 grid-cols-[repeat(auto-fill,minmax(88px,1fr))]'
-          : 'grid grid-cols-3 gap-2 sm:gap-2.5'
+        dense ? 'grid gap-1.5 grid-cols-[repeat(auto-fill,minmax(88px,1fr))]' : 'grid grid-cols-3 gap-2 sm:gap-2.5'
       }
     >
       {filteredItems.map((def) => {
@@ -366,7 +377,9 @@ export function GearShowcaseModal({
             <GearItemArt def={def} size={dense ? 46 : 68} locked={!owned} className="my-0.5" />
 
             {/* Compact 1-line Title + Primary Stat Pill */}
-            <div className={`w-full font-bold text-white leading-tight truncate mt-0.5 ${dense ? 'text-[11px]' : 'text-xs'}`}>
+            <div
+              className={`w-full font-bold text-white leading-tight truncate mt-0.5 ${dense ? 'text-[11px]' : 'text-xs'}`}
+            >
               {def.name[lang]}
             </div>
             <div className="mt-1 inline-flex items-center rounded-md bg-[#061511]/85 border border-emerald-400/25 px-1.5 py-0.5 font-display text-[11px] text-[#fde047] leading-none tabular-nums">
@@ -440,7 +453,9 @@ export function GearShowcaseModal({
 
       {dense && <div className="flex items-center flex-wrap gap-1">{statChips}</div>}
 
-      <div className={`grid ${dense ? 'grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-1.5' : 'grid-cols-2 gap-2.5'}`}>
+      <div
+        className={`grid ${dense ? 'grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-1.5' : 'grid-cols-2 gap-2.5'}`}
+      >
         <button
           type="button"
           disabled={!selectedOwned || isSelectedEquipped}
@@ -549,10 +564,7 @@ export function GearShowcaseModal({
         <div className="flex-1 min-h-0 flex flex-row bg-[#071813]" data-armory-layout="landscape">
           <div className="w-[clamp(240px,40%,330px)] shrink-0 min-h-0 overflow-y-auto overscroll-contain touch-pan-y flex flex-col gap-2 p-2 bg-gradient-to-b from-[#0b241d] to-[#061511] border-r border-emerald-500/20">
             {renderSlots(true)}
-            <div
-              data-armory-inspector
-              className="rounded-xl border border-emerald-500/25 bg-[#0b231c] p-2 space-y-2"
-            >
+            <div data-armory-inspector className="rounded-xl border border-emerald-500/25 bg-[#0b231c] p-2 space-y-2">
               {renderInspector(true)}
             </div>
             {renderStats(true)}
@@ -575,7 +587,9 @@ export function GearShowcaseModal({
           {/* LEFT COLUMN: Live Layered Gabriel Paper-Doll + 4 Equipped Slots + Compact RPG Stats */}
           <div className="md:w-[340px] lg:w-[368px] shrink-0 flex flex-col gap-2.5 p-3 sm:p-3.5 bg-gradient-to-b from-[#0b241d] to-[#061511] border-b md:border-b-0 md:border-r border-emerald-500/20 md:overflow-y-auto md:overscroll-contain">
             {/* Paper-Doll Pedestal Stage */}
-            <div className={`relative rounded-2xl border border-emerald-400/25 bg-[radial-gradient(circle_at_50%_42%,rgba(16,185,129,0.22),rgba(4,16,12,0.92))] p-2.5 flex items-center justify-center ${activeSetInfo ? 'pb-8' : ''}`}>
+            <div
+              className={`relative rounded-2xl border border-emerald-400/25 bg-[radial-gradient(circle_at_50%_42%,rgba(16,185,129,0.22),rgba(4,16,12,0.92))] p-2.5 flex items-center justify-center ${activeSetInfo ? 'pb-8' : ''}`}
+            >
               <span className="absolute top-2.5 left-2.5 rounded-lg bg-[#061511]/90 border border-[#facc15]/55 px-2 py-0.5 font-display text-xs text-[#fde047] tabular-nums">
                 Lv.{heroLevel}
               </span>
@@ -615,7 +629,9 @@ export function GearShowcaseModal({
             {renderTabs(false, 'sticky top-0 z-10 md:static')}
 
             {/* 3-Column Big-Icon RPG Inventory Grid (zero clipping!) */}
-            <div className="md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain p-3">{renderItemGrid(false)}</div>
+            <div className="md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain p-3">
+              {renderItemGrid(false)}
+            </div>
 
             {/* BOTTOM RPG INSPECTOR & ACTION FOOTER */}
             <div

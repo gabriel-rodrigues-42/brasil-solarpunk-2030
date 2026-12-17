@@ -5,14 +5,7 @@
  */
 
 export type MechanicId =
-  | 'flood'
-  | 'fire'
-  | 'vote'
-  | 'wind_pad'
-  | 'tidal_water'
-  | 'ember_vent'
-  | 'laser_pillar'
-  | (string & {});
+  'flood' | 'fire' | 'vote' | 'wind_pad' | 'tidal_water' | 'ember_vent' | 'laser_pillar' | (string & {});
 
 export interface MoveModifiers {
   speedMult?: number;
@@ -60,8 +53,13 @@ export interface ActiveMechanicInstance<S = unknown> {
  * Registry mapping `MechanicId` -> plugin factory. New biome mechanics (Maps 5-8) register here
  * without editing ArenaScene or ExpeditionScene update loops.
  */
+// Plugins carry different private state types; the registry stores them side by side, and `unknown` would
+// reject them (state appears in parameter position, so MapMechanicPlugin<S> is not assignable to <unknown>).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- heterogeneous plugin state, see above
+type AnyMechanicPlugin = MapMechanicPlugin<any>;
+
 export class MechanicRegistry {
-  private readonly plugins = new Map<MechanicId, MapMechanicPlugin<any>>();
+  private readonly plugins = new Map<MechanicId, AnyMechanicPlugin>();
 
   register<S>(plugin: MapMechanicPlugin<S>): void {
     this.plugins.set(plugin.id, plugin);
@@ -71,7 +69,7 @@ export class MechanicRegistry {
     return this.plugins.has(id);
   }
 
-  get(id: MechanicId): MapMechanicPlugin<any> | undefined {
+  get(id: MechanicId): AnyMechanicPlugin | undefined {
     return this.plugins.get(id);
   }
 

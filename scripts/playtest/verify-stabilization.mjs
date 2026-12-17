@@ -76,7 +76,11 @@ await cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, devi
 
 // Navigate without ?mute=1 to exercise real AudioContext + onended disconnect cleanup too!
 await cdp('Page.navigate', { url: 'http://127.0.0.1:5173/?seed=1' });
-await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-primary-play-btn]'))`, 15000, 'title ready');
+await waitFor(
+  `document.readyState === 'complete' && Boolean(document.querySelector('[data-primary-play-btn]'))`,
+  15000,
+  'title ready',
+);
 
 await evalJs(`(() => {
   const key = 'brasil_solarpunk_profile_v2';
@@ -107,7 +111,11 @@ await waitFor(`Boolean(document.querySelector('[data-primary-play-btn]'))`, 1500
 
 // 0. Open Dark-Emerald RPG Armory & verify Paper-Doll + big icons render cleanly
 await evalJs(`document.querySelector('[data-gear-btn]').click()`);
-await waitFor(`Boolean(document.querySelector('[role="dialog"]')) && document.body.innerText.includes('ARSENAL DO HERÓI')`, 5000, 'RPG Armory opened');
+await waitFor(
+  `Boolean(document.querySelector('[role="dialog"]')) && document.body.innerText.includes('ARSENAL DO HERÓI')`,
+  5000,
+  'RPG Armory opened',
+);
 await sleep(220);
 await snap('00_dark_emerald_rpg_armory.png');
 await evalJs(`document.querySelector('[role="dialog"] button[aria-label="Fechar"]').click()`);
@@ -139,7 +147,11 @@ await evalJs(`(() => {
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] });
   window.dispatchEvent(new Event('gamepadconnected'));
 })()`);
-await waitFor(`Array.from(document.querySelectorAll('kbd')).map(k => k.textContent.trim()).includes('LB')`, 5000, 'Gamepad HUD glyphs');
+await waitFor(
+  `Array.from(document.querySelectorAll('kbd')).map(k => k.textContent.trim()).includes('LB')`,
+  5000,
+  'Gamepad HUD glyphs',
+);
 const gpGlyphs = await evalJs(`Array.from(document.querySelectorAll('kbd')).map(k => k.textContent.trim())`);
 for (const expected of ['X', 'Y', 'B', 'LB', 'A']) {
   if (!gpGlyphs.includes(expected)) throw new Error(`Missing Gamepad glyph ${expected}; got ${gpGlyphs.join(',')}`);
@@ -162,18 +174,26 @@ await waitFor(`!document.body.innerText.includes('Mapa da Expedição')`, 4000, 
 for (let i = 0; i < 5; i++) {
   await evalJs(`document.querySelector('button[aria-label*="Pausar"], button[aria-label*="Pause"]').click()`);
   await waitFor(`Boolean(document.querySelector('[data-pause-modal="true"]'))`, 4000, `pause #${i}`);
-  await evalJs(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Voltar ao Início')).click()`);
+  await evalJs(
+    `Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Voltar ao Início')).click()`,
+  );
   await waitFor(`Boolean(document.querySelector('[data-resume-run-btn]'))`, 4000, `resume btn #${i}`);
   if (i === 0) await snap('02_title_resume_run_banner.png');
   await evalJs(`document.querySelector('[data-resume-run-btn]').click()`);
-  await waitFor(`Boolean(document.querySelector('[data-hud-map-badge]')) && !document.querySelector('[data-primary-play-btn]')`, 4000, `resumed #${i}`);
+  await waitFor(
+    `Boolean(document.querySelector('[data-hud-map-badge]')) && !document.querySelector('[data-primary-play-btn]')`,
+    4000,
+    `resumed #${i}`,
+  );
 }
 
 // 4. 5x Quit to Title -> Switch Act I <-> Act II & Restart cleanly (Wife's exact flow!)
 for (let i = 0; i < 5; i++) {
   await evalJs(`document.querySelector('button[aria-label*="Pausar"], button[aria-label*="Pause"]').click()`);
   await waitFor(`Boolean(document.querySelector('[data-pause-modal="true"]'))`, 4000, `switch pause #${i}`);
-  await evalJs(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Voltar ao Início')).click()`);
+  await evalJs(
+    `Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Voltar ao Início')).click()`,
+  );
   await waitFor(`Boolean(document.querySelector('[data-primary-play-btn]'))`, 4000, `switch title #${i}`);
   const targetTab = i % 2 === 0 ? 'arena' : 'expedition';
   await evalJs(`document.querySelector('[data-act-tab="${targetTab}"]').click()`);
@@ -220,12 +240,18 @@ await evalJs(`(() => {
 await sleep(150);
 await evalJs(`document.querySelector('button[aria-label*="Pausar"], button[aria-label*="Pause"]').click()`);
 await waitFor(`Boolean(document.querySelector('[data-pause-modal="true"]'))`, 4000, 'pause before exp soak');
-await evalJs(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Voltar ao Início')).click()`);
+await evalJs(
+  `Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Voltar ao Início')).click()`,
+);
 await waitFor(`Boolean(document.querySelector('[data-primary-play-btn]'))`, 4000, 'title before exp soak');
 await evalJs(`document.querySelector('[data-act-tab="expedition"]').click()`);
 await sleep(60);
 await evalJs(`document.querySelector('[data-primary-play-btn]').click()`);
-await waitFor(`Boolean(window.__game?.scene?.getScene('ExpeditionScene')?.scene?.isActive()) && Boolean(document.querySelector('[data-hud-map-badge]'))`, 10000, 'exp active for soak');
+await waitFor(
+  `Boolean(window.__game?.scene?.getScene('ExpeditionScene')?.scene?.isActive()) && Boolean(document.querySelector('[data-hud-map-badge]'))`,
+  10000,
+  'exp active for soak',
+);
 
 const expSoak = await evalJs(`(() => {
   const sc = window.__game.scene.getScene('ExpeditionScene');

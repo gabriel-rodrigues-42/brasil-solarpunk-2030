@@ -27,7 +27,13 @@ import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
 import { registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
 import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../map1Atlas';
-import { applyCameraZoom, computeBaseZoom, getSceneRenderDpr, getSceneWorldZoomPref, safeCameraShake } from '../shared/camera';
+import {
+  applyCameraZoom,
+  computeBaseZoom,
+  getSceneRenderDpr,
+  getSceneWorldZoomPref,
+  safeCameraShake,
+} from '../shared/camera';
 import { SharedInputController } from '../shared/joystick';
 import { ActionBuffer, type ActionId, type AimIntent } from '../shared/input/InputIntent';
 import {
@@ -41,7 +47,11 @@ import {
 import { SharedFxPool } from '../shared/fxPool';
 import { SerializedAssetQueue, applyHeroCosmeticSheet } from '../shared/mapLoader';
 import { mapTextureBudget } from '../shared/textureBudget';
-import { EXPEDITION_SHARED_ART, ensureExpeditionFallbackTextures, getExpeditionBiomeArt } from '../expedition/expeditionAssets';
+import {
+  EXPEDITION_SHARED_ART,
+  ensureExpeditionFallbackTextures,
+  getExpeditionBiomeArt,
+} from '../expedition/expeditionAssets';
 import { TerrainSystem } from '../expedition/systems/TerrainSystem';
 import { LadderSystem } from '../expedition/systems/LadderSystem';
 import { EncounterSystem, type EncounterCallbacks, type ExpeditionEnemy } from '../expedition/systems/EncounterSystem';
@@ -299,12 +309,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const visibleW = this.scale.width / zoom;
     const padX = Math.max(0, (visibleW - this.expDef.worldWidth) / 2);
     // Top -120 px headroom lets the +68 px followOffset keep Tier 4 Summit Lieutenants clear of the Top HUD!
-    this.cameras.main.setBounds(
-      -padX,
-      -120,
-      this.expDef.worldWidth + padX * 2,
-      this.expDef.worldHeight + 120,
-    );
+    this.cameras.main.setBounds(-padX, -120, this.expDef.worldWidth + padX * 2, this.expDef.worldHeight + 120);
   }
 
   private setupHotkeys(): void {
@@ -340,11 +345,15 @@ export class ExpeditionScene extends Phaser.Scene {
     if (!this.running || this.paused || this.completed || this.defeated || this.ladders.climb.active) return;
     const now = this.simNowMs;
     this.actionBuffer.consume('dash', now, () => this.tryDash());
-    this.actionBuffer.consume('skill1', now, () => this.trySkill('solar_arc', Boolean(this.bufferedPointerAim.solar_arc)));
+    this.actionBuffer.consume('skill1', now, () =>
+      this.trySkill('solar_arc', Boolean(this.bufferedPointerAim.solar_arc)),
+    );
     this.actionBuffer.consume('skill2', now, () =>
       this.trySkill('transparency_lance', Boolean(this.bufferedPointerAim.transparency_lance)),
     );
-    this.actionBuffer.consume('skill3', now, () => this.trySkill('civic_slam', Boolean(this.bufferedPointerAim.civic_slam)));
+    this.actionBuffer.consume('skill3', now, () =>
+      this.trySkill('civic_slam', Boolean(this.bufferedPointerAim.civic_slam)),
+    );
     this.actionBuffer.consume('heal', now, () => this.tryHeal());
   }
 
@@ -577,7 +586,12 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.applyHeroOutfit();
     this.playerAuraKey = '';
-    this.player.setPosition(this.px, this.py).setVisible(true).setAlpha(1).setScale(this.playerBaseScale).setRotation(0);
+    this.player
+      .setPosition(this.px, this.py)
+      .setVisible(true)
+      .setAlpha(1)
+      .setScale(this.playerBaseScale)
+      .setRotation(0);
     this.playerShadow.setPosition(this.px, this.py + 26 * HERO_K);
     this.playerAura.setPosition(this.px, this.py);
     this.playerLabel.setText(`Gabriel • Lv.${this.heroLevel}`).setPosition(this.px, this.py - 88 * HERO_K);
@@ -816,15 +830,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * (hasOleMaster ? 0.12 : 0.06)));
     this.fx.spawnRing(this.px, this.py, hasOleMaster ? 128 : 72, 0xfde047, 290);
     this.fx.spawnSparks(this.px, this.py, 0xfde047, hasOleMaster ? 16 : 10, 175);
-    this.fx.spawnText(
-      this.px,
-      this.py - 56,
-      hasOleMaster ? 'OLÉ! -45% CD' : 'OLÉ! -25% CD',
-      '#fde047',
-      22,
-      -52,
-      950,
-    );
+    this.fx.spawnText(this.px, this.py - 56, hasOleMaster ? 'OLÉ! -45% CD' : 'OLÉ! -25% CD', '#fde047', 22, -52, 950);
     if (hasOleMaster) {
       for (const e of [...this.encounters.enemies]) {
         if (e.tierIndex !== this.currentTier || e.hp <= 0) continue;
@@ -910,13 +916,7 @@ export class ExpeditionScene extends Phaser.Scene {
         }
         if (grantFlaskCharge && this.flaskCharges < EXP_FLASK_MAX_CHARGES) {
           this.flaskCharges = Math.min(EXP_FLASK_MAX_CHARGES, this.flaskCharges + 1);
-          this.fx.spawnText(
-            this.px,
-            this.py - 68,
-            this.lang === 'pt' ? '+1 FRASCO!' : '+1 FLASK!',
-            '#4ade80',
-            16,
-          );
+          this.fx.spawnText(this.px, this.py - 68, this.lang === 'pt' ? '+1 FRASCO!' : '+1 FLASK!', '#4ade80', 16);
         }
         if (hitStopMs && !this.reduceShake) this.hitStopMs = Math.max(this.hitStopMs, hitStopMs);
         if (shake) safeCameraShake(this, 130, shake, this.reduceShake);
@@ -947,8 +947,8 @@ export class ExpeditionScene extends Phaser.Scene {
             880,
           );
           // OLÉ! perfect dodge applies heavy +45 Stagger pressure to nearby Elites & Summit Lieutenants!
-    this.encounters.applyStaggerPulse(this.currentTier, this.px, this.py, 220, 45, this.encounterCallbacks);
-    soundEngine.playRicochet();
+          this.encounters.applyStaggerPulse(this.currentTier, this.px, this.py, 220, 45, this.encounterCallbacks);
+          soundEngine.playRicochet();
           haptics.trigger('dash');
           return;
         }
@@ -1052,7 +1052,12 @@ export class ExpeditionScene extends Phaser.Scene {
           for (const other of [...this.encounters.enemies]) {
             if (other === enemy || other.tierIndex !== enemy.tierIndex || other.hp <= 0) continue;
             if (Math.hypot(other.x - enemy.x, other.y - enemy.y) <= 185 + other.radius) {
-              this.encounters.damageEnemy(other, Math.round(this.stats.atk * 1.4), { stunMs: 700 }, this.encounterCallbacks);
+              this.encounters.damageEnemy(
+                other,
+                Math.round(this.stats.atk * 1.4),
+                { stunMs: 700 },
+                this.encounterCallbacks,
+              );
             }
           }
         }
@@ -1065,8 +1070,10 @@ export class ExpeditionScene extends Phaser.Scene {
           this.loot.spawnShardPillar(enemy.x + 36, enemy.y + 12, 12 * shardMult, 18, this.lang);
         } else {
           const pool = getLootPoolForMap(this.expDef.mapId);
-          const unowned = pool.filter((g) => !this.ownedGear.some((o) => o.id === g.id) && !this.lootedGearIds.includes(g.id));
-          const dropChance = enemy.isElite ? (this.heroic ? 0.85 : 0.65) : (this.heroic ? 0.34 : 0.22);
+          const unowned = pool.filter(
+            (g) => !this.ownedGear.some((o) => o.id === g.id) && !this.lootedGearIds.includes(g.id),
+          );
+          const dropChance = enemy.isElite ? (this.heroic ? 0.85 : 0.65) : this.heroic ? 0.34 : 0.22;
           if (randFloat(0, 1) < dropChance && (unowned.length > 0 || (this.heroic && pool.length > 0))) {
             const srcPool = unowned.length > 0 ? unowned : pool;
             const pick = srcPool[randInt(0, srcPool.length - 1)];
@@ -1166,12 +1173,7 @@ export class ExpeditionScene extends Phaser.Scene {
       soundEngine.setSolarpunkPct(pct);
     }
     const lt = this.encounters.getActiveLieutenant(this.currentTier);
-    const bossEngaged = Boolean(
-      !this.completed &&
-        lt &&
-        lt.hp > 0 &&
-        Math.hypot(this.px - lt.x, this.py - lt.y) < 580,
-    );
+    const bossEngaged = Boolean(!this.completed && lt && lt.hp > 0 && Math.hypot(this.px - lt.x, this.py - lt.y) < 580);
     soundEngine.setBossActive(bossEngaged);
   }
 
@@ -1245,7 +1247,9 @@ export class ExpeditionScene extends Phaser.Scene {
     // Hidden Solar Chests guarantee a bonus Gear pillar!
     if (isChest) {
       const pool = getLootPoolForMap(this.expDef.mapId);
-      const unowned = pool.filter((g) => !this.ownedGear.some((o) => o.id === g.id) && !this.lootedGearIds.includes(g.id));
+      const unowned = pool.filter(
+        (g) => !this.ownedGear.some((o) => o.id === g.id) && !this.lootedGearIds.includes(g.id),
+      );
       const pick = unowned.length > 0 ? unowned[randInt(0, unowned.length - 1)] : pool[randInt(0, pool.length - 1)];
       if (pick) {
         this.loot.spawnGearPillar(ev.x + 28, ev.y + 18, pick.id, this.lang);
@@ -1286,9 +1290,7 @@ export class ExpeditionScene extends Phaser.Scene {
           this.fx.spawnText(
             ev.x,
             ev.y - 56,
-            this.lang === 'pt'
-              ? `DUPLICADO → +${dismantleShards} Frag.!`
-              : `DUPLICATE → +${dismantleShards} Shards!`,
+            this.lang === 'pt' ? `DUPLICADO → +${dismantleShards} Frag.!` : `DUPLICATE → +${dismantleShards} Shards!`,
             '#7dd3fc',
             17,
             -44,
@@ -1314,7 +1316,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.emitHud();
   }
 
-  update(_time: number, delta: number): void {
+  override update(_time: number, delta: number): void {
     if (this.running && this.paused && !this.defeated && !this.completed) {
       this.inputCtrl?.pollPauseOnly();
     }
@@ -1375,8 +1377,7 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     this.drainBufferedActions();
 
-    const use4FrameWalk =
-      this.playerTexture === TEXTURE_KEYS.player && this.anims.exists('gabriel_walk_side');
+    const use4FrameWalk = this.playerTexture === TEXTURE_KEYS.player && this.anims.exists('gabriel_walk_side');
 
     let speedMag = 0;
     if (this.ladders.climb.active) {
@@ -1422,7 +1423,10 @@ export class ExpeditionScene extends Phaser.Scene {
             if (this.activeBlessings.has('solar_vanguard')) {
               this.civicShieldReady = true;
             }
-            if ((this.currentTier === 2 || this.currentTier === 3) && !this.offeredBlessingTiers.has(this.currentTier)) {
+            if (
+              (this.currentTier === 2 || this.currentTier === 3) &&
+              !this.offeredBlessingTiers.has(this.currentTier)
+            ) {
               this.offeredBlessingTiers.add(this.currentTier);
               const options = pickRandomBlessings(this.activeBlessings, 3);
               if (options.length > 0) {
@@ -1502,20 +1506,11 @@ export class ExpeditionScene extends Phaser.Scene {
           ...this.gathering.colliders,
         ];
 
-        stepMotor(
-          this.motorBody,
-          move.x,
-          move.y,
-          baseSpeed,
-          dtSec,
-          solidColliders,
-          DEFAULT_MOTOR_TUNING,
-          {
-            overrideVelocity: isDashing,
-            aimX: intent.aim?.x,
-            aimY: intent.aim?.y,
-          },
-        );
+        stepMotor(this.motorBody, move.x, move.y, baseSpeed, dtSec, solidColliders, DEFAULT_MOTOR_TUNING, {
+          overrideVelocity: isDashing,
+          aimX: intent.aim?.x,
+          aimY: intent.aim?.y,
+        });
 
         // Soft separation against enemies when not dashing
         if (!isDashing) {
@@ -1549,7 +1544,11 @@ export class ExpeditionScene extends Phaser.Scene {
             this.playHeroAnim(this.playerAnim('gabriel_cast'));
           } else if (speedMag > 24) {
             if (use4FrameWalk) {
-              const walkAnim = runningNorth ? 'gabriel_walk_up' : runningSouth ? 'gabriel_walk_down' : 'gabriel_walk_side';
+              const walkAnim = runningNorth
+                ? 'gabriel_walk_up'
+                : runningSouth
+                  ? 'gabriel_walk_down'
+                  : 'gabriel_walk_side';
               this.playHeroAnim(walkAnim);
             } else {
               this.playHeroAnim(this.playerAnim(runningNorth ? 'gabriel_run_up' : 'gabriel_run_side'));
@@ -1597,7 +1596,9 @@ export class ExpeditionScene extends Phaser.Scene {
     const playerDepth = 10 + this.py / 400;
     this.player.setPosition(this.px, this.py - pose.liftPx).setDepth(playerDepth);
     this.player.setAlpha(this.invulnMs > 0 && Math.floor(this.invulnMs / 65) % 2 === 0 ? 0.55 : 1);
-    this.playerShadow.setPosition(this.px, this.py + 26 * HERO_K).setScale(1.15 - pose.liftPx * 0.02, 0.85 - pose.liftPx * 0.015);
+    this.playerShadow
+      .setPosition(this.px, this.py + 26 * HERO_K)
+      .setScale(1.15 - pose.liftPx * 0.02, 0.85 - pose.liftPx * 0.015);
     this.playerLabel.setPosition(this.px, this.py - 88 * HERO_K);
     this.drawInGameGearRig(playerDepth, speedMag);
 
@@ -1629,13 +1630,7 @@ export class ExpeditionScene extends Phaser.Scene {
       if (this.campFlaskRefillArmed && this.flaskCharges < EXP_FLASK_MAX_CHARGES) {
         this.flaskCharges = EXP_FLASK_MAX_CHARGES;
         this.fx.spawnRing(this.px, this.py, 72, 0x4ade80, 320);
-        this.fx.spawnText(
-          this.px,
-          this.py - 68,
-          this.lang === 'pt' ? 'FRASCO 3/3!' : 'FLASK 3/3!',
-          '#4ade80',
-          16,
-        );
+        this.fx.spawnText(this.px, this.py - 68, this.lang === 'pt' ? 'FRASCO 3/3!' : 'FLASK 3/3!', '#4ade80', 16);
         soundEngine.playGratitudeBurst();
       }
       if (this.hp < this.maxHp) {
@@ -1705,10 +1700,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.fx.spawnRing(this.px, this.py, 150, 0xfacc15, 380);
         this.victoryLootStage = 'vacuuming';
         this.victoryStageMs = 2400;
-      } else if (
-        this.victoryLootStage === 'vacuuming' &&
-        (this.loot.pendingCount === 0 || this.victoryStageMs <= 0)
-      ) {
+      } else if (this.victoryLootStage === 'vacuuming' && (this.loot.pendingCount === 0 || this.victoryStageMs <= 0)) {
         this.player.play(this.playerAnim('gabriel_victory'), true);
         this.fx.spawnRing(this.px, this.py, 130, 0x34d399, 460);
         this.fx.spawnSparks(this.px, this.py - 12, 0xfde047, 18, 200);
@@ -1778,7 +1770,12 @@ export class ExpeditionScene extends Phaser.Scene {
       this.playerCapeGfx.fillPath();
       this.playerCapeGfx.strokePath();
       this.playerCapeGfx.lineStyle(2.2, rig.mantle.secondaryHex, 0.95);
-      this.playerCapeGfx.lineBetween(x - half * 1.3 + backX + flutter * 0.6, hem - 2, x + half * 1.3 + backX + flutter, hem - 4);
+      this.playerCapeGfx.lineBetween(
+        x - half * 1.3 + backX + flutter * 0.6,
+        hem - 2,
+        x + half * 1.3 + backX + flutter,
+        hem - 4,
+      );
     }
 
     this.playerGearGfx.clear();
@@ -1959,15 +1956,16 @@ export class ExpeditionScene extends Phaser.Scene {
         healUseful: this.hp < this.maxHp,
       },
       skills: this.combat.getSkillHud(this.stats.hastePct, this.activeBlessings),
-      lieutenant: lt && lt.lieutenantDef
-        ? {
-            name: lt.lieutenantDef.name,
-            subtitle: lt.lieutenantDef.subtitle,
-            hp: Math.round(lt.hp),
-            maxHp: Math.round(lt.maxHp),
-            phase2: lt.phase2,
-          }
-        : null,
+      lieutenant:
+        lt && lt.lieutenantDef
+          ? {
+              name: lt.lieutenantDef.name,
+              subtitle: lt.lieutenantDef.subtitle,
+              hp: Math.round(lt.hp),
+              maxHp: Math.round(lt.maxHp),
+              phase2: lt.phase2,
+            }
+          : null,
       bannerText: this.bannerText,
       lootToasts: this.lootToasts.map(({ ms: _ms, ...rest }) => rest),
       community: this.communityState,

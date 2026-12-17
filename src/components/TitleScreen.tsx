@@ -133,11 +133,7 @@ function HeroKeyartPicture({
 }) {
   return (
     <picture>
-      <source
-        type="image/webp"
-        srcSet={`${HERO_KEYART_480_WEBP} 480w, ${HERO_KEYART_WEBP} 768w`}
-        sizes={sizes}
-      />
+      <source type="image/webp" srcSet={`${HERO_KEYART_480_WEBP} 480w, ${HERO_KEYART_WEBP} 768w`} sizes={sizes} />
       <img
         src="/assets/hero-keyart.jpg"
         fetchPriority="high"
@@ -214,8 +210,7 @@ function AnimatedPetalsLayer() {
       <div
         className="animate-sunbeam absolute left-1/2 top-[38%] w-[560px] h-[560px] rounded-full"
         style={{
-          background:
-            'repeating-conic-gradient(from 0deg, rgba(254,240,138,0.24) 0deg 14deg, transparent 14deg 36deg)',
+          background: 'repeating-conic-gradient(from 0deg, rgba(254,240,138,0.24) 0deg 14deg, transparent 14deg 36deg)',
           maskImage: 'radial-gradient(circle, black 10%, transparent 66%)',
           WebkitMaskImage: 'radial-gradient(circle, black 10%, transparent 66%)',
         }}
@@ -378,7 +373,8 @@ export function TitleScreen({
 
   const ctaText = big ? 'text-xl lg:text-2xl' : 'text-base';
   const ctaPad = big ? 'py-3 px-4 lg:py-3.5' : 'py-2 px-3';
-  const subText = 'block text-[10px] lg:text-[11px] font-black uppercase tracking-wider leading-none opacity-80 truncate';
+  const subText =
+    'block text-[10px] lg:text-[11px] font-black uppercase tracking-wider leading-none opacity-80 truncate';
 
   // One row: [Continue] [New run] [☰]  — or —  [▶ Play] [☰]
   const actionRow = (
@@ -428,7 +424,9 @@ export function TitleScreen({
         >
           <Play className={`${big ? 'w-7 h-7' : 'w-5 h-5'} fill-[#0d261e] shrink-0`} aria-hidden />
           <span className="min-w-0 text-left">
-            <span className={`block font-display tracking-wide leading-none ${big ? 'text-2xl lg:text-3xl' : 'text-lg'}`}>
+            <span
+              className={`block font-display tracking-wide leading-none ${big ? 'text-2xl lg:text-3xl' : 'text-lg'}`}
+            >
               {lang === 'pt' ? 'JOGAR' : 'PLAY'}
             </span>
             <span className={`${subText} mt-1`}>{campaignLabel}</span>
@@ -734,7 +732,11 @@ function TitleMenuSheet({
           <span className="min-w-0">
             <span className={tileTitle}>{lang === 'pt' ? 'Desafio do Dia' : 'Daily Challenge'}</span>
             <span className={`${tileSub} tabular-nums`}>
-              {dailyAttempt ? `${dailyAttempt.submitted ? '✓' : '⏳'} ${formatScore(dailyAttempt.score, lang)} pts` : <DailyCountdown />}
+              {dailyAttempt ? (
+                `${dailyAttempt.submitted ? '✓' : '⏳'} ${formatScore(dailyAttempt.score, lang)} pts`
+              ) : (
+                <DailyCountdown />
+              )}
             </span>
           </span>
           {!dailyAttempt && (
@@ -745,7 +747,9 @@ function TitleMenuSheet({
           <HudActionComicIcon kind="law" className="w-6 h-6 shrink-0" />
           <span className="min-w-0">
             <span className={tileTitle}>{tText(UI_STRINGS.civicHubShort, lang)}</span>
-            <span className={tileSub}>{lang === 'pt' ? `Bairro Nv. ${totalMetaLevels}` : `Perks Lv. ${totalMetaLevels}`}</span>
+            <span className={tileSub}>
+              {lang === 'pt' ? `Bairro Nv. ${totalMetaLevels}` : `Perks Lv. ${totalMetaLevels}`}
+            </span>
           </span>
         </button>
         <button type="button" onClick={onOpenHowToPlay} className={tile}>
@@ -773,7 +777,10 @@ function TitleMenuSheet({
             <Settings className="w-4 h-4 text-emerald-700" aria-hidden />
             {lang === 'pt' ? 'Configurações' : 'Settings'}
           </span>
-          <span className="inline-flex items-center gap-1 text-xs font-black text-amber-800 tabular-nums" title={tText(UI_STRINGS.gratitude, lang)}>
+          <span
+            className="inline-flex items-center gap-1 text-xs font-black text-amber-800 tabular-nums"
+            title={tText(UI_STRINGS.gratitude, lang)}
+          >
             <GratitudeCrestIcon className="w-4 h-4" />
             {profile.metaGratitude}
           </span>
@@ -837,7 +844,10 @@ function CrashNotice({ lang }: { lang: Lang }) {
     }
   };
   return (
-    <div className="mb-3 rounded-2xl border-[2.5px] border-[#0d261e] bg-rose-50 shadow-[0_2.5px_0_#0d261e] px-3 py-2.5 text-[#0d261e]" data-crash-notice>
+    <div
+      className="mb-3 rounded-2xl border-[2.5px] border-[#0d261e] bg-rose-50 shadow-[0_2.5px_0_#0d261e] px-3 py-2.5 text-[#0d261e]"
+      data-crash-notice
+    >
       <p className="font-display text-sm leading-tight">
         {lang === 'pt' ? 'O jogo travou na última partida' : 'The game froze last session'}
       </p>
@@ -847,7 +857,11 @@ function CrashNotice({ lang }: { lang: Lang }) {
           : 'Copy the report and send it to help fix it.'}
       </p>
       <div className="flex gap-2 mt-2">
-        <button type="button" onClick={copy} className="flex-1 comic-btn-gold rounded-xl py-1.5 text-xs font-black cursor-pointer">
+        <button
+          type="button"
+          onClick={copy}
+          className="flex-1 comic-btn-gold rounded-xl py-1.5 text-xs font-black cursor-pointer"
+        >
           {copied ? (lang === 'pt' ? 'Copiado!' : 'Copied!') : lang === 'pt' ? 'Copiar relatório' : 'Copy report'}
         </button>
         <button

@@ -28,12 +28,7 @@ export function computePortraitZoom(
 }
 
 /** Respects the user's reduceShake accessibility setting. */
-export function safeCameraShake(
-  scene: Phaser.Scene,
-  duration: number,
-  intensity: number,
-  reduceShake: boolean,
-): void {
+export function safeCameraShake(scene: Phaser.Scene, duration: number, intensity: number, reduceShake: boolean): void {
   if (reduceShake || !scene.cameras?.main) return;
   scene.cameras.main.shake(duration, intensity);
 }
@@ -89,12 +84,7 @@ export function computeBaseZoom(
  * transform: the backbuffer stays at the render DPR, so nothing is CSS-upscaled. `onStep` runs on every
  * zoom change (use it to resize zoom-dependent backdrops / bounds).
  */
-export function applyCameraZoom(
-  scene: Phaser.Scene,
-  zoom: number,
-  animate: boolean,
-  onStep?: () => void,
-): void {
+export function applyCameraZoom(scene: Phaser.Scene, zoom: number, animate: boolean, onStep?: () => void): void {
   const cam = scene.cameras?.main;
   if (!cam) return;
   if (!animate || Math.abs(cam.zoom - zoom) < 0.001) {

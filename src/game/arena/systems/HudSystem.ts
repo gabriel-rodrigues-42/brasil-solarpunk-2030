@@ -8,16 +8,29 @@ import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** HUD snapshots and the end-of-run summary. */
 export class HudSystem {
-  constructor(readonly s: ArenaScene) {}
+  readonly s: ArenaScene;
+
+  constructor(s: ArenaScene) {
+    this.s = s;
+  }
 
   buildRunSummary(isVictoryEnd: boolean, dailyFinishedByTime = false): RunSummary {
     const metaGratitudeAwarded = Math.max(5, Math.floor(this.s.gratitudeEarned * 0.1));
-    const totalDmg = Math.max(1, Object.values(this.s.damageBySource).reduce((a, b) => a + (b ?? 0), 0));
+    const totalDmg = Math.max(
+      1,
+      Object.values(this.s.damageBySource).reduce((a, b) => a + (b ?? 0), 0),
+    );
     const arsenal: ArsenalEntry[] = (Object.entries(this.s.weaponLevels) as [WeaponId, number][])
       .filter(([, lv]) => lv > 0)
       .map(([weaponId, level]) => {
         const damage = Math.round(this.s.damageBySource[weaponId] ?? 0);
-        return { weaponId, level, evolved: this.s.evolvedWeapons.has(weaponId), damage, pct: Math.round((damage / totalDmg) * 100) };
+        return {
+          weaponId,
+          level,
+          evolved: this.s.evolvedWeapons.has(weaponId),
+          damage,
+          pct: Math.round((damage / totalDmg) * 100),
+        };
       })
       .sort((a, b) => b.damage - a.damage);
     return {
@@ -64,7 +77,8 @@ export class HudSystem {
       kind: 'hotspot',
     }));
     for (const e of this.s.enemies) {
-      if (e.kind === 'camp') radarPoints.push({ nx: e.sprite.x / WORLD_SIZE, ny: e.sprite.y / WORLD_SIZE, kind: 'camp' });
+      if (e.kind === 'camp')
+        radarPoints.push({ nx: e.sprite.x / WORLD_SIZE, ny: e.sprite.y / WORLD_SIZE, kind: 'camp' });
     }
     if (this.s.vote.active) radarPoints.push(...this.s.vote.radarPoints());
     if (activeBoss) {
@@ -104,7 +118,10 @@ export class HudSystem {
     const canPassMoreLaws = availableLaws.some((l) => !this.s.passedLaws.includes(l.id));
 
     const snapshot: HudSnapshot = {
-      meter: { label: this.s.mapDef.progressLabel, icon: this.s.mapDef.hazard === 'fire' ? 'forest' : this.s.mapDef.hazard === 'vote' ? 'votes' : 'sun' },
+      meter: {
+        label: this.s.mapDef.progressLabel,
+        icon: this.s.mapDef.hazard === 'fire' ? 'forest' : this.s.mapDef.hazard === 'vote' ? 'votes' : 'sun',
+      },
       hp: Math.ceil(this.s.hp),
       maxHp: this.s.maxHp,
       shieldSec: this.s.shieldSec,

@@ -67,6 +67,8 @@ export function DailyLeaderboardPanel({
   );
 
   useEffect(() => {
+    // Fetch on mount / day change / refresh; `load` flips the loading flag before the request starts.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect (external system)
     void load(false);
   }, [load, refreshToken]);
 
@@ -94,9 +96,7 @@ export function DailyLeaderboardPanel({
           </div>
           {alreadySubmittedToday && nickname !== (localAttempt?.nickname ?? data?.self?.nickname) && (
             <div className="text-[10px] font-bold text-amber-800 leading-tight">
-              {lang === 'pt'
-                ? `Próximo desafio: ${nickname}`
-                : `Next challenge: ${nickname}`}
+              {lang === 'pt' ? `Próximo desafio: ${nickname}` : `Next challenge: ${nickname}`}
             </div>
           )}
         </div>
@@ -134,7 +134,8 @@ export function DailyLeaderboardPanel({
           <div className="flex items-center gap-1.5">
             {data && data.total > 0 && (
               <span className="text-[10px] font-extrabold text-emerald-900/80 tabular-nums">
-                {data.total} {lang === 'pt' ? (data.total === 1 ? 'jogador' : 'jogadores') : data.total === 1 ? 'player' : 'players'}
+                {data.total}{' '}
+                {lang === 'pt' ? (data.total === 1 ? 'jogador' : 'jogadores') : data.total === 1 ? 'player' : 'players'}
               </span>
             )}
             <button
@@ -287,9 +288,7 @@ export function DailyLeaderboardPanel({
                     <span className="mr-1.5">{rankBadge(row.rank)}</span>
                     {row.nickname}
                   </span>
-                  <span className="font-black tabular-nums text-[#0d261e]">
-                    {formatScore(row.score, lang)}
-                  </span>
+                  <span className="font-black tabular-nums text-[#0d261e]">{formatScore(row.score, lang)}</span>
                 </div>
               ))}
             </div>

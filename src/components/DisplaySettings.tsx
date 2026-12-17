@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Hand, MousePointerClick, RotateCcw, ScanSearch, SunDim } from 'lucide-react';
 import type { PlayerProfile } from '../services/storage';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
@@ -96,7 +96,10 @@ export function DisplaySettings({ lang, prefs, onChange, onPeekChange, compact =
   const holdingRef = useRef(false);
   const timerRef = useRef<number | null>(null);
   const peekRef = useRef(onPeekChange);
-  peekRef.current = onPeekChange;
+  // Only read from timers/pointer handlers, so syncing after commit is enough.
+  useLayoutEffect(() => {
+    peekRef.current = onPeekChange;
+  });
 
   const clearTimer = () => {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
@@ -223,7 +226,9 @@ export function DisplaySettings({ lang, prefs, onChange, onPeekChange, compact =
               aria-checked={prefs.hudHand === hand}
               onClick={() => set({ hudHand: hand })}
               className={`min-h-[32px] rounded-lg border-2 border-[#0d261e] px-2.5 text-[11px] font-black cursor-pointer ${
-                prefs.hudHand === hand ? 'bg-[#fde047] text-[#0d261e] shadow-[0_2px_0_#0d261e]' : 'bg-white text-[#0d261e]/70'
+                prefs.hudHand === hand
+                  ? 'bg-[#fde047] text-[#0d261e] shadow-[0_2px_0_#0d261e]'
+                  : 'bg-white text-[#0d261e]/70'
               }`}
             >
               {tText(hand === 'right' ? UI_STRINGS.displayHandRight : UI_STRINGS.displayHandLeft, lang)}
