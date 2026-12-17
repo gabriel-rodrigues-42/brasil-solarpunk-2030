@@ -40,13 +40,25 @@
       "synopsis": "2-Act Brazilian Solarpunk action-RPG & roguelite",
       "artifactName": "Brasil-Solarpunk-2030-${arch}.${ext}",
       "executableArgs": [
-        "--no-sandbox",
         "--autoplay-policy=no-user-gesture-required"
       ]
+    },
+    "asar": true,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "grantFileProtocolExtraPrivileges": false,
+      "onlyLoadAppFromAsar": true,
+      "enableEmbeddedAsarIntegrityValidation": false
     }
   },
   "devDependencies": {
-    "electron": "^35.1.5",
+    "electron": "^45.8.1",
     "electron-builder": "^26.0.12"
+  },
+  "overrides": {
+    "tar": "^8.1.9",
+    "semver@>=7.0.0 <7.8.6": "^7.8.6"
   }
 }
