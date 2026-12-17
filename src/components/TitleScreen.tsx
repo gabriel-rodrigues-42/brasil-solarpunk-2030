@@ -345,7 +345,7 @@ export function TitleScreen({
 
   const big = !isCompactLandscape;
 
-  const menuButton = (
+  const renderMenuButton = (compact: boolean) => (
     <button
       type="button"
       data-title-menu-btn
@@ -354,12 +354,14 @@ export function TitleScreen({
       aria-haspopup="dialog"
       aria-label="Menu"
       title="Menu"
-      className={`comic-btn-cream relative shrink-0 rounded-2xl inline-flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-        big ? 'w-[64px] lg:w-[72px]' : 'w-[52px]'
+      className={`comic-btn-cream !overflow-visible relative shrink-0 inline-flex items-center justify-center cursor-pointer ${
+        compact ? 'w-11 h-11 rounded-2xl' : 'rounded-2xl px-3.5 py-2 gap-1.5'
       }`}
     >
-      <MenuIcon className={big ? 'w-6 h-6 text-[#0d261e]' : 'w-5 h-5 text-[#0d261e]'} aria-hidden />
-      <span className="text-[9px] font-black uppercase tracking-wider text-emerald-900 leading-none">Menu</span>
+      <MenuIcon className="w-5 h-5 text-[#0d261e]" aria-hidden />
+      {!compact && (
+        <span className="text-[11px] font-black uppercase tracking-wider text-emerald-900 leading-none">Menu</span>
+      )}
       {!dailyAttempt && (
         <span
           data-daily-unplayed
@@ -371,14 +373,17 @@ export function TitleScreen({
     </button>
   );
 
-  const ctaText = big ? 'text-xl lg:text-2xl' : 'text-base';
-  const ctaPad = big ? 'py-3 px-4 lg:py-3.5' : 'py-2 px-3';
+  const primaryCtaText = big ? 'text-xl lg:text-2xl' : 'text-base';
+  const primaryCtaPad = big ? 'py-3 px-4 lg:py-3.5 lg:px-5' : 'py-2 px-3';
+  const secondaryCtaText = big ? 'text-base lg:text-lg' : 'text-sm';
+  const secondaryCtaPad = big ? 'py-2 px-4 lg:py-2.5 lg:px-5' : 'py-1.5 px-3';
   const subText =
-    'block text-[10px] lg:text-[11px] font-black uppercase tracking-wider leading-none opacity-80 truncate';
+    'block text-[10px] lg:text-[11px] font-black uppercase tracking-wider leading-snug opacity-80 whitespace-normal';
 
-  // One row: [Continue] [New run] [☰]  — or —  [▶ Play] [☰]
+  // Stacked CTAs when a run is suspended ([▶ Continue] above [↻ New Run]), or single full-width [▶ Play].
+  // Menu lives in the top-right corner of the TitleScreen so CTAs always have full width without ellipsis.
   const actionRow = (
-    <div className={`animate-dock-up w-full flex items-stretch ${big ? 'gap-2.5' : 'gap-2'}`}>
+    <div className={`animate-dock-up w-full flex flex-col ${big ? 'gap-2.5' : 'gap-2'}`}>
       {suspendedRun && onResumeSuspendedRun ? (
         <>
           <button
@@ -386,29 +391,29 @@ export function TitleScreen({
             data-resume-run-btn
             data-gp-default="true"
             onClick={onResumeSuspendedRun}
-            className={`flex-1 min-w-0 comic-btn-gold btn-shine rounded-2xl ${ctaPad} inline-flex items-center gap-2 cursor-pointer text-left`}
+            className={`w-full comic-btn-gold btn-shine rounded-2xl ${primaryCtaPad} inline-flex items-center gap-3 cursor-pointer text-left`}
           >
             <Play className={`${big ? 'w-6 h-6' : 'w-5 h-5'} fill-[#0d261e] shrink-0`} aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className={`block font-display leading-tight truncate ${ctaText}`}>
+              <span className={`block font-display leading-tight ${primaryCtaText}`}>
                 {lang === 'pt' ? 'Continuar' : 'Continue'}
               </span>
-              <span className={subText}>{lang === 'pt' ? suspendedRun.labelPt : suspendedRun.labelEn}</span>
+              <span className={`${subText} mt-0.5`}>{lang === 'pt' ? suspendedRun.labelPt : suspendedRun.labelEn}</span>
             </span>
-            {glyph('A', 'Enter', 'hidden lg:inline-flex shrink-0')}
+            {glyph('A', 'Enter', 'hidden sm:inline-flex shrink-0')}
           </button>
           <button
             type="button"
             data-primary-play-btn
             onClick={playSelected}
-            className={`flex-1 min-w-0 comic-btn-emerald text-[#051410] rounded-2xl ${ctaPad} inline-flex items-center gap-2 cursor-pointer text-left`}
+            className={`w-full comic-btn-emerald text-[#051410] rounded-2xl ${secondaryCtaPad} inline-flex items-center gap-2.5 cursor-pointer text-left`}
           >
-            <RotateCcw className={`${big ? 'w-5 h-5' : 'w-4 h-4'} shrink-0`} aria-hidden />
+            <RotateCcw className={`${big ? 'w-4 h-4 lg:w-5 lg:h-5' : 'w-4 h-4'} shrink-0`} aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className={`block font-display leading-tight truncate ${ctaText}`}>
+              <span className={`block font-display leading-tight ${secondaryCtaText}`}>
                 {lang === 'pt' ? 'Nova Partida' : 'New Run'}
               </span>
-              <span className={subText}>{campaignLabel}</span>
+              <span className={`${subText} mt-0.5`}>{campaignLabel}</span>
             </span>
           </button>
         </>
@@ -418,7 +423,7 @@ export function TitleScreen({
           data-primary-play-btn
           data-gp-default="true"
           onClick={playSelected}
-          className={`flex-1 min-w-0 btn-shine animate-cta-pulse rounded-2xl ${ctaPad} inline-flex items-center justify-center gap-2.5 cursor-pointer ${
+          className={`w-full btn-shine animate-cta-pulse rounded-2xl ${primaryCtaPad} inline-flex items-center justify-center gap-2.5 cursor-pointer ${
             effectiveAct === 'expedition' ? 'comic-btn-emerald text-[#051410]' : 'comic-btn-gold'
           }`}
         >
@@ -434,7 +439,6 @@ export function TitleScreen({
           {glyph('A', 'Enter', 'ml-1 shrink-0')}
         </button>
       )}
-      {menuButton}
     </div>
   );
 
@@ -474,7 +478,9 @@ export function TitleScreen({
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[22%] bg-gradient-to-b from-[#0b231b]/60 via-[#0b231b]/20 to-transparent z-[5]" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[20%] bg-gradient-to-t from-[#091e17]/90 via-[#0b241c]/45 to-transparent z-[5]" />
 
-          <div className="relative z-10 max-w-lg w-full mx-auto px-4 pt-3 safe-top flex flex-col items-center text-center animate-logo-pop">
+          <div className="absolute top-3 right-3 safe-top z-20">{renderMenuButton(true)}</div>
+
+          <div className="relative z-10 max-w-lg w-full mx-auto px-14 pt-3 safe-top flex flex-col items-center text-center animate-logo-pop">
             <div className="animate-logo-float flex flex-col items-center">
               {editionRibbon('px-3 py-0.5 text-[10px]')}
               <h1 className="game-logo-text mt-1 text-[30px] leading-[0.96] tracking-wide">
@@ -504,8 +510,9 @@ export function TitleScreen({
             />
             <AnimatedPetalsLayer />
           </div>
-          <div className="flex-1 min-w-0 flex flex-col overflow-hidden" style={LOBBY_HALFTONE_STYLE}>
+          <div className="flex-1 min-w-0 relative flex flex-col overflow-hidden" style={LOBBY_HALFTONE_STYLE}>
             <div className="comic-azulejo-strip shrink-0" />
+            <div className="absolute top-4 right-3 safe-right z-20">{renderMenuButton(false)}</div>
             <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 safe-right flex flex-col justify-center gap-3">
               <div className="flex flex-col items-center text-center animate-logo-pop">
                 {editionRibbon('px-2.5 py-0.5 text-[9px]')}
@@ -535,8 +542,9 @@ export function TitleScreen({
             <AnimatedPetalsLayer />
           </div>
 
-          <div className="flex-1 flex flex-col overflow-y-auto" style={LOBBY_HALFTONE_STYLE}>
+          <div className="flex-1 relative flex flex-col overflow-y-auto" style={LOBBY_HALFTONE_STYLE}>
             <div className="comic-azulejo-strip shrink-0" />
+            <div className="absolute top-5 right-5 lg:top-6 lg:right-6 z-20">{renderMenuButton(false)}</div>
             <div className="flex-1 w-full max-w-xl mx-auto px-8 lg:px-12 py-8 flex flex-col justify-center gap-8">
               <div className="animate-logo-pop flex flex-col items-center text-center">
                 {editionRibbon('px-3.5 py-0.5 text-xs lg:text-sm')}
