@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, protocol, session, shell, net } = require('
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { checkForUpdates, downloadAndApplyUpdate } = require('./updater.cjs');
 
 // ---------------------------------------------------------------------------------------------
 // Chromium sandbox (Linux) — decision and rationale
@@ -206,6 +207,15 @@ function isSteamGamescope() {
 }
 
 let mainWindow = null;
+/** Last verified GitHub Release check result (renderer never supplies download URLs). */
+let pendingUpdateInfo = null;
+let updateInProgress = false;
+
+function getAppImagePath() {
+  if (process.platform !== 'linux') return null;
+  const p = process.env.APPIMAGE;
+  return typeof p === 'string' && p.length > 0 ? p : null;
+}
 
 function createWindow() {
   const startFullscreen = isSteamGamescope();
@@ -383,6 +393,72 @@ if (!gotSingleInstance) {
 
     ipcMain.on('app:openExternal', (event, url) => {
       if (isTrustedSender(event) && typeof url === 'string') openExternalSafely(url);
+    });
+
+    ipcMain.on('app:versionSync', (event) => {
+      event.returnValue = isTrustedSender(event) ? app.getVersion() : null;
+    });
+
+    ipcMain.on('updater:canAutoUpdateSync', (event) => {
+      event.returnValue = isTrustedSender(event) ? Boolean(getAppImagePath()) : false;
+    });
+
+    ipcMain.handle('updater:check', async (event) => {
+      if (!isTrustedSender(event)) {
+        return { status: 'error', currentVersion: app.getVersion(), canAutoUpdate: false, error: 'Untrusted sender' };
+      }
+      const result = await checkForUpdates({
+        currentVersion: app.getVersion(),
+        appImagePath: getAppImagePath(),
+        fetchImpl: (url, init) => net.fetch(url, init),
+      });
+      pendingUpdateInfo = result.status === 'available' ? result : null;
+      return {
+        status: result.status,
+        currentVersion: result.currentVersion,
+        latestVersion: result.latestVersion,
+        releaseUrl: result.releaseUrl,
+        assetSize: result.assetSize,
+        canAutoUpdate: result.canAutoUpdate,
+        error: result.error,
+      };
+    });
+
+    ipcMain.handle('updater:install', async (event) => {
+      if (!isTrustedSender(event)) return { ok: false, error: 'Untrusted sender' };
+      if (updateInProgress) return { ok: false, error: 'Update already in progress' };
+      const appImagePath = getAppImagePath();
+      if (!appImagePath) {
+        return { ok: false, error: 'Auto-update is only supported in the SteamOS/Linux AppImage build.' };
+      }
+      if (!pendingUpdateInfo || !pendingUpdateInfo.downloadUrl) {
+        return { ok: false, error: 'No verified update available. Check for updates first.' };
+      }
+      updateInProgress = true;
+      try {
+        await downloadAndApplyUpdate({
+          downloadUrl: pendingUpdateInfo.downloadUrl,
+          assetName: pendingUpdateInfo.assetName,
+          sha256Url: pendingUpdateInfo.sha256Url,
+          expectedSize: pendingUpdateInfo.assetSize,
+          appImagePath,
+          fetchImpl: (url, init) => net.fetch(url, init),
+          onProgress: (progress) => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('updater:progress', progress);
+            }
+          },
+        });
+        // Relaunch the newly replaced AppImage directly (process.execPath points to the old FUSE mount).
+        setTimeout(() => {
+          app.relaunch({ execPath: appImagePath, args: process.argv.slice(1) });
+          app.exit(0);
+        }, 350);
+        return { ok: true };
+      } catch (err) {
+        updateInProgress = false;
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
     });
 
     createWindow();

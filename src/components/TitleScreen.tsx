@@ -15,7 +15,20 @@ import {
   Map as MapIcon,
   Menu as MenuIcon,
   RotateCcw,
+  RefreshCw,
+  Download,
+  Check,
 } from 'lucide-react';
+import {
+  checkDesktopUpdates,
+  getDesktopAppVersion,
+  installDesktopUpdate,
+  isDesktopApp,
+  openExternalUrl,
+  subscribeDesktopUpdateProgress,
+  type DesktopUpdateCheckResult,
+  type DesktopUpdateProgress,
+} from '../services/desktopBridge';
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import { VolumeSliders } from './VolumeSliders';
@@ -832,8 +845,142 @@ function TitleMenuSheet({
             <span>{profile.autoUpgrade ? 'ON' : 'OFF'}</span>
           </button>
         )}
+        <DesktopUpdateControl lang={lang} />
       </div>
     </ComicSheet>
+  );
+}
+
+/** SteamOS / Linux AppImage self-updater inside Settings (hidden on Web/Mobile). */
+function DesktopUpdateControl({ lang }: { lang: Lang }) {
+  const [phase, setPhase] = useState<'idle' | 'checking' | 'up-to-date' | 'available' | 'installing' | 'error'>('idle');
+  const [info, setInfo] = useState<DesktopUpdateCheckResult | null>(null);
+  const [progress, setProgress] = useState<DesktopUpdateProgress | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isDesktopApp()) return;
+    return subscribeDesktopUpdateProgress((p) => setProgress(p));
+  }, []);
+
+  if (!isDesktopApp()) return null;
+
+  const currentVersion = info?.currentVersion ?? getDesktopAppVersion();
+
+  const handleCheck = async () => {
+    setPhase('checking');
+    setErrorMsg(null);
+    setProgress(null);
+    const res = await checkDesktopUpdates();
+    setInfo(res);
+    if (res.status === 'available') {
+      setPhase('available');
+    } else if (res.status === 'up-to-date') {
+      setPhase('up-to-date');
+    } else {
+      setErrorMsg(res.error ?? (lang === 'pt' ? 'Sem conexão com o GitHub.' : 'Could not reach GitHub.'));
+      setPhase('error');
+    }
+  };
+
+  const handleInstall = async () => {
+    if (!info) return;
+    if (!info.canAutoUpdate) {
+      if (info.releaseUrl) openExternalUrl(info.releaseUrl);
+      return;
+    }
+    setPhase('installing');
+    setErrorMsg(null);
+    setProgress({ phase: 'downloading', receivedBytes: 0, totalBytes: info.assetSize ?? 0, pct: 0 });
+    const res = await installDesktopUpdate();
+    if (!res.ok) {
+      setErrorMsg(res.error ?? (lang === 'pt' ? 'Falha ao atualizar.' : 'Update failed.'));
+      setPhase('error');
+    }
+  };
+
+  const sizeMb = info?.assetSize ? `${Math.round(info.assetSize / (1024 * 1024))} MB` : null;
+
+  return (
+    <div className="pt-1 border-t border-[#0d261e]/15 space-y-1.5" data-desktop-updater>
+      {phase === 'installing' ? (
+        <div className="rounded-xl border-2 border-[#0d261e] bg-[#efe4c8] px-3 py-2 space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-black text-[#0d261e]">
+            <span>
+              {progress?.phase === 'applying'
+                ? lang === 'pt'
+                  ? 'Aplicando atualização e reiniciando...'
+                  : 'Applying update and restarting...'
+                : lang === 'pt'
+                  ? `Baixando v${info?.latestVersion ?? ''}...`
+                  : `Downloading v${info?.latestVersion ?? ''}...`}
+            </span>
+            <span className="tabular-nums">{progress?.pct ?? 0}%</span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-[#0d261e]/15 overflow-hidden">
+            <div
+              className="h-full bg-emerald-600 transition-all duration-150"
+              style={{ width: `${Math.max(4, progress?.pct ?? 0)}%` }}
+            />
+          </div>
+        </div>
+      ) : phase === 'available' && info?.latestVersion ? (
+        <button
+          type="button"
+          onClick={() => void handleInstall()}
+          className="w-full comic-btn-gold rounded-xl px-3 py-2 text-xs font-black inline-flex items-center justify-between gap-2 cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Download className="w-4 h-4 shrink-0" aria-hidden />
+            {info.canAutoUpdate
+              ? lang === 'pt'
+                ? `Atualizar para v${info.latestVersion}`
+                : `Update to v${info.latestVersion}`
+              : lang === 'pt'
+                ? `Baixar v${info.latestVersion}`
+                : `Download v${info.latestVersion}`}
+          </span>
+          <span className="text-[10px] opacity-80 tabular-nums">{sizeMb ?? `v${currentVersion}`}</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={phase === 'checking'}
+          onClick={() => void handleCheck()}
+          className="w-full inline-flex items-center justify-between gap-2 rounded-xl border-2 border-[#0d261e] bg-[#efe4c8] hover:bg-[#e7d9b5] disabled:opacity-70 px-3 py-2 text-xs font-black text-[#0d261e] cursor-pointer transition shadow-[0_2px_0_#0d261e]"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            {phase === 'up-to-date' ? (
+              <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden />
+            ) : (
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-emerald-800 shrink-0 ${phase === 'checking' ? 'animate-spin' : ''}`}
+                aria-hidden
+              />
+            )}
+            {phase === 'checking'
+              ? lang === 'pt'
+                ? 'Verificando atualizações...'
+                : 'Checking for updates...'
+              : phase === 'up-to-date'
+                ? lang === 'pt'
+                  ? 'Jogo atualizado!'
+                  : 'Game is up to date!'
+                : phase === 'error'
+                  ? lang === 'pt'
+                    ? 'Tentar verificar novamente'
+                    : 'Retry update check'
+                  : lang === 'pt'
+                    ? 'Verificar atualizações'
+                    : 'Check for updates'}
+          </span>
+          <span className="text-[10px] font-black text-emerald-900/75 tabular-nums">v{currentVersion}</span>
+        </button>
+      )}
+      {phase === 'error' && errorMsg && (
+        <p className="text-[11px] font-bold text-rose-700 leading-snug px-1">{errorMsg}</p>
+      )}
+    </div>
   );
 }
 

@@ -22,6 +22,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "updater.cjs",
       "icon.png",
       "app-dist/**/*"
     ],
