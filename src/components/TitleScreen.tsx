@@ -796,7 +796,13 @@ function TitleMenuSheet({
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 font-display text-base text-[#0d261e]">
             <Settings className="w-4 h-4 text-emerald-700" aria-hidden />
-            {lang === 'pt' ? 'Configurações' : 'Settings'}
+            <span>{lang === 'pt' ? 'Configurações' : 'Settings'}</span>
+            <span
+              data-app-version
+              className="rounded-md border border-[#0d261e]/25 bg-[#efe4c8] px-1.5 py-0.5 font-sans text-[10px] font-black tracking-wide text-emerald-900/80 tabular-nums"
+            >
+              v{getDesktopAppVersion()}
+            </span>
           </span>
           <span
             className="inline-flex items-center gap-1 text-xs font-black text-amber-800 tabular-nums"

@@ -25,27 +25,35 @@ curl -fsSL "$GAME_URL/assets/posters/steamos-library-hero.jpg" -o "$HERO_PATH" |
 curl -fsSL "$GAME_URL/assets/posters/steamos-capsule-vertical.jpg" -o "$PORTRAIT_CAPSULE_PATH" || true
 curl -fsSL "$GAME_URL/assets/posters/banner-readme-hero.jpg" -o "$WIDE_CAPSULE_PATH" || true
 
-# 2. Prefer local AppImage if present, otherwise download the official standalone offline AppImage from GitHub Releases
+# 2. Download the latest official standalone offline AppImage from GitHub Releases (always updates existing installs).
+#    Falls back to a local AppImage only if the download fails (offline) or USE_LOCAL_APPIMAGE=1 is set.
 FOUND_APPIMAGE=""
-for candidate in \
-  "./Brasil-Solarpunk-2030-x86_64.AppImage" \
-  "$HOME/Downloads/Brasil-Solarpunk-2030-x86_64.AppImage" \
-  "$APPIMAGE_TARGET"; do
-  if [ -f "$candidate" ]; then
-    FOUND_APPIMAGE="$candidate"
-    break
-  fi
-done
-
-if [ -z "$FOUND_APPIMAGE" ]; then
-  echo "⬇️  Downloading standalone offline AppImage (~114 MB)..."
+if [ "${USE_LOCAL_APPIMAGE:-0}" != "1" ]; then
+  echo "⬇️  Downloading latest standalone offline AppImage..."
   if curl -fL --progress-bar "$RELEASE_APPIMAGE_URL" -o "${APPIMAGE_TARGET}.part"; then
     mv -f "${APPIMAGE_TARGET}.part" "$APPIMAGE_TARGET"
     FOUND_APPIMAGE="$APPIMAGE_TARGET"
   else
     rm -f "${APPIMAGE_TARGET}.part"
-    echo "⚠️  AppImage download unavailable right now — falling back to SteamOS fullscreen browser launcher."
+    echo "⚠️  AppImage download failed — checking for a local copy..."
   fi
+fi
+
+if [ -z "$FOUND_APPIMAGE" ]; then
+  for candidate in \
+    "./Brasil-Solarpunk-2030-x86_64.AppImage" \
+    "$HOME/Downloads/Brasil-Solarpunk-2030-x86_64.AppImage" \
+    "$APPIMAGE_TARGET"; do
+    if [ -f "$candidate" ]; then
+      FOUND_APPIMAGE="$candidate"
+      echo "ℹ️  Using local AppImage: $FOUND_APPIMAGE"
+      break
+    fi
+  done
+fi
+
+if [ -z "$FOUND_APPIMAGE" ]; then
+  echo "⚠️  AppImage unavailable — falling back to SteamOS fullscreen browser launcher."
 fi
 
 if [ -n "$FOUND_APPIMAGE" ]; then
