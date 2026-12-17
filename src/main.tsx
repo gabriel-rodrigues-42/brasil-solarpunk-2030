@@ -4,8 +4,10 @@ import './index.css';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { initAnalytics } from './services/analytics';
+import { installCrashLog } from './services/crashLog';
 
 initAnalytics();
+installCrashLog();
 
 /**
  * Syncs --app-h to the exact real visible viewport height on iOS Safari, Chrome,

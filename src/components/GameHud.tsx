@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { KeyCap, isTypingTarget } from './KeyCap';
 import { UiScale } from './UiScale';
+import { TouchActionCluster } from './hud/TouchActionCluster';
+import { useTouchHud } from './hud/touchLayout';
 import { Zap, Check, Map as MapIcon, X, Skull, Store, Package } from 'lucide-react';
 import { useHudSnapshot } from '../game/hudStore';
 import { gameBus } from '../game/eventBus';
@@ -260,6 +262,7 @@ function GameHudView({
   gamepadActive = false,
 }: GameHudProps & { hud: HudSnapshot }) {
   const [mapOpen, setMapOpen] = useState(false);
+  const touchHud = useTouchHud();
   const [dismissedHint, setDismissedHint] = useState<string | null>(null);
   // Compact mode: tapping 📜 reveals the latest story line for a few seconds.
   const [newsOpen, setNewsOpen] = useState(false);
@@ -305,6 +308,35 @@ function GameHudView({
   >;
   const completedDistricts = hud.districts.filter((d) => d.completed).length;
   const currentDistrict = districtsById[hud.currentDistrictId];
+
+  const allyHint = hud.shop.maxAlliesReached ? (lang === 'pt' ? 'equipe cheia' : 'team is full') : lang === 'pt' ? `chame um aliado (${hud.shop.allyCost} ✦)` : `hire an ally (${hud.shop.allyCost} ✦)`;
+  const lawHint = lang === 'pt' ? `aprove uma lei (${hud.shop.lawCost} ✦)` : `pass a law (${hud.shop.lawCost} ✦)`;
+  const mutiraoHint = lang === 'pt' ? `ataque coletivo na tela toda (${hud.shop.mutiraoCost} ✦)` : `screen-wide team strike (${hud.shop.mutiraoCost} ✦)`;
+  const healHint = hud.shop.healDisabled
+    ? lang === 'pt'
+      ? 'desativado no Desafio do Dia'
+      : 'disabled in Daily Challenge'
+    : !hud.shop.healUseful
+      ? lang === 'pt'
+        ? 'vida já está cheia'
+        : 'health is full'
+      : lang === 'pt'
+        ? `cura (${hud.shop.healCost} ✦)`
+        : `heal (${hud.shop.healCost} ✦)`;
+  const allyLabel = lang === 'pt' ? 'Apoio' : 'Ally';
+  const lawLabel = lang === 'pt' ? 'Lei' : 'Law';
+  const healLabel = lang === 'pt' ? 'Vida' : 'Heal';
+  const healBadge = hud.shop.healDisabled
+    ? lang === 'pt'
+      ? 'BLOQ.'
+      : 'OFF'
+    : !hud.shop.healUseful
+      ? lang === 'pt'
+        ? 'CHEIO'
+        : 'FULL'
+      : <CrestCost n={hud.shop.healCost} />;
+  const mutiraoBadge =
+    hud.shop.mutiraoCooldownRatio < 0.99 ? `${Math.round(hud.shop.mutiraoCooldownRatio * 100)}%` : <CrestCost n={hud.shop.mutiraoCost} />;
 
   return (
     <div className="fixed inset-0 app-viewport w-full z-20 pointer-events-none overflow-hidden">
@@ -449,7 +481,7 @@ function GameHudView({
           </div>
 
           {/* Centered Avatar + Floating Inked HP Cluster (compact max-w-xl on wide desktop) */}
-          <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0 max-w-xl mx-auto">
+          <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0 max-w-xl short-landscape:max-w-[min(27rem,52vw)] mx-auto">
           {/* Unified Portrait with XP ring + level badge */}
           <HeroAvatarXpRing
             level={hud.level}
@@ -504,7 +536,7 @@ function GameHudView({
               </>
             }
             subRow={
-              <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 overflow-hidden text-[11px] sm:text-xs lg:text-sm short-landscape:text-[10px]">
+              <div className="flex items-center flex-wrap gap-x-1 gap-y-0.5 sm:gap-x-1.5 min-w-0 text-[11px] sm:text-xs lg:text-sm short-landscape:text-[10px] short-landscape:flex-nowrap short-landscape:overflow-hidden">
                 <button
                   type="button"
                   data-hud-map-badge
@@ -858,7 +890,8 @@ function GameHudView({
         )}
       </div>
 
-      {/* RIGHT-HAND ACTION STACK — vertical on portrait/desktop, 2-row thumb-arc L-cluster in short-landscape */}
+      {/* DESKTOP / MOUSE ACTION STACK (touch devices get the thumb-arc TouchActionCluster below) */}
+      {!touchHud.touch && (
       <div className="safe-bottom relative flex items-end justify-end w-full">
         <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-2.5 mb-0.5 short-landscape:grid short-landscape:grid-cols-3 short-landscape:grid-rows-2 short-landscape:items-end short-landscape:justify-items-center short-landscape:gap-1.5 short-landscape:mb-0">
           <SkillSlot hotkey={gamepadActive ? 'X' : 2} gamepad={gamepadActive} kind="allies" enabled={canAlly} activeClass="comic-btn-emerald" onPress={onBuyAlly}
@@ -927,7 +960,6 @@ function GameHudView({
             <button
               type="button"
               {...pressHandlers(onDash)}
-              disabled={!dashReady}
               aria-label={
                 dashReady
                   ? lang === 'pt'
@@ -972,7 +1004,82 @@ function GameHudView({
           </div>
         </div>
       </div>
+      )}
       </UiScale>
+
+      {touchHud.touch && (
+        <TouchActionCluster
+          vw={touchHud.vw}
+          vh={touchHud.vh}
+          hand={touchHud.hand}
+          scale={touchHud.scale}
+          gamepadActive={gamepadActive}
+          dash={{
+            label: tText(UI_STRINGS.dash, lang),
+            ariaLabel: dashReady
+              ? lang === 'pt'
+                ? 'Dash (pronto)'
+                : 'Dash (ready)'
+              : lang === 'pt'
+                ? 'Dash (em recarga)'
+                : 'Dash (cooling down)',
+            cooldownRatio: 1 - Math.max(0, Math.min(1, hud.dashCooldownRatio)),
+            onPress: onDash,
+            gpKey: 'A',
+          }}
+          arc={[
+            {
+              id: 'ally',
+              ariaLabel: `${allyLabel}: ${allyHint}`,
+              ready: canAlly,
+              readyClass: 'comic-btn-emerald',
+              icon: <HudActionComicIcon kind="allies" className="w-full h-full" />,
+              label: hud.shop.maxAlliesReached ? 'MAX' : <CrestCost n={hud.shop.allyCost} />,
+              onPress: onBuyAlly,
+              lockedTip: `${allyLabel}: ${allyHint}`,
+              progress: hud.shop.maxAlliesReached ? 0 : hud.gratitude / Math.max(1, hud.shop.allyCost),
+              corner: `${hud.alliesCount}/${hud.maxAllies}`,
+              gpKey: 'X',
+            },
+            {
+              id: 'law',
+              ariaLabel: `${lawLabel}: ${lawHint}`,
+              ready: canLaw,
+              readyClass: 'comic-btn-gold animate-gold-glow',
+              icon: <HudActionComicIcon kind="law" className="w-full h-full" />,
+              label: hud.shop.canPassMoreLaws ? <CrestCost n={hud.shop.lawCost} /> : 'MAX',
+              onPress: onOpenLawShop,
+              lockedTip: `${lawLabel}: ${lawHint}`,
+              progress: hud.shop.canPassMoreLaws ? hud.gratitude / Math.max(1, hud.shop.lawCost) : 0,
+              gpKey: 'Y',
+            },
+            {
+              id: 'mutirao',
+              ariaLabel: `Mutirão: ${mutiraoHint}`,
+              ready: canMutirao,
+              readyClass: 'comic-btn-gold animate-gold-glow',
+              icon: <HudActionComicIcon kind="mutirao" className="w-full h-full" />,
+              label: mutiraoBadge,
+              onPress: onTriggerMutirao,
+              lockedTip: `Mutirão: ${mutiraoHint}`,
+              progress: Math.min(hud.shop.mutiraoCooldownRatio, hud.gratitude / Math.max(1, hud.shop.mutiraoCost)),
+              gpKey: 'B',
+            },
+          ]}
+          outer={{
+            id: 'heal',
+            ariaLabel: `${healLabel}: ${healHint}`,
+            ready: canHeal,
+            readyClass: 'comic-btn-emerald',
+            icon: <HudActionComicIcon kind="heal" className="w-full h-full" />,
+            label: healBadge,
+            onPress: onBuyHeal,
+            lockedTip: `${healLabel}: ${healHint}`,
+            progress: !hud.shop.healDisabled && hud.shop.healUseful ? hud.gratitude / Math.max(1, hud.shop.healCost) : 0,
+            gpKey: 'LB',
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -46,6 +46,14 @@ export interface PlayerProfile {
   freeMandate: boolean;
   /** Desktop UI size (phones always use 1×). */
   uiSize: UiSize;
+  /** World zoom multiplier (0.8–1.4): bigger hero/map without losing sharpness. Phone + desktop. */
+  worldZoom: number;
+  /** HUD + touch-control size multiplier (0.8–1.4). Phone + desktop. */
+  hudScale: number;
+  /** Which thumb holds the skill/DASH cluster ('right' = joystick left, skills right). */
+  hudHand: 'right' | 'left';
+  /** Touch button opacity (0.5–1). */
+  hudOpacity: number;
   /** Runs started, for first-run helpers (skill labels for the first 3). */
   runsStarted: number;
   /** The player switched compact notifications themselves (otherwise it follows the default: on). */
@@ -118,6 +126,10 @@ const DEFAULT_PROFILE: PlayerProfile = {
   compactNotifs: true,
   freeMandate: false,
   uiSize: 'auto',
+  worldZoom: 1,
+  hudScale: 1,
+  hudHand: 'right',
+  hudOpacity: 1,
   runsStarted: 0,
   // New players pick their own upgrades (Interview 11); the choice dialog offers "Auto from now on".
   autoUpgrade: false,
@@ -152,6 +164,10 @@ const DEFAULT_PROFILE: PlayerProfile = {
 export function getTodayKey(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function clampSetting(v: unknown, min: number, max: number, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v * 100) / 100)) : fallback;
 }
 
 function freshProfile(): PlayerProfile {
@@ -292,6 +308,10 @@ export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] =
     // Compact notifications are the default everywhere now (v5.7), unless the player chose otherwise.
     compactNotifs: parsed.compactNotifsChosen ? (parsed.compactNotifs ?? true) : true,
     uiSize: parsed.uiSize ?? 'auto',
+    worldZoom: clampSetting(parsed.worldZoom, 0.8, 1.4, 1),
+    hudScale: clampSetting(parsed.hudScale, 0.8, 1.4, 1),
+    hudHand: parsed.hudHand === 'left' ? 'left' : 'right',
+    hudOpacity: clampSetting(parsed.hudOpacity, 0.5, 1, 1),
     runsStarted: typeof parsed.runsStarted === 'number' ? parsed.runsStarted : (parsed.bestScore ?? 0) > 0 ? 3 : 0,
     autoUpgrade: parsed.autoUpgrade ?? false,
     metaGratitude: (typeof parsed.metaGratitude === 'number' ? parsed.metaGratitude : 0) + backfillBonus,

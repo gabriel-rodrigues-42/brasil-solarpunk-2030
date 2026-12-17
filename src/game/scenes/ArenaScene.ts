@@ -5,7 +5,7 @@ import type { AutoUpgradeToast, DistrictId, HudAlert, HudSnapshot, StartRunConfi
 import { MAPS, BASE_ALLY_ART, EVENT_ART, SHARED_REWARD_ART, CANETA_ART, getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import { ALLIES, allyPool, type AllyDef } from '../../data/allies';
 import { registerAllyAnimations, registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
-import { computePortraitZoom } from '../shared/camera';
+import { applyCameraZoom, computeBaseZoom, getSceneRenderDpr, getSceneWorldZoomPref } from '../shared/camera';
 import { SharedInputController } from '../shared/joystick';
 import { ActionBuffer, type ActionId } from '../shared/input/InputIntent';
 import { SerializedAssetQueue } from '../shared/mapLoader';
@@ -50,6 +50,8 @@ import type { MedalId } from '../../data/medals';
 import { pactRewardMult, sanitizePacts, type PactId } from '../../data/pacts';
 import type { RelicId } from '../../data/relics';
 import { DAILY_DURATION_SEC, type DailyTwistId } from '../../data/dailyChallenge';
+import { HERO_SCALE } from '../shared/heroMotion';
+import { crashHeartbeat, crashRunEnded } from '../../services/crashLog';
 
 export class ArenaScene extends Phaser.Scene {
   // Systems (src/game/arena/systems): behaviour lives there, run state lives here.
@@ -107,7 +109,7 @@ export class ArenaScene extends Phaser.Scene {
   playerShadow!: Phaser.GameObjects.Image;
   playerAura!: Phaser.GameObjects.Graphics;
   pointerArrow!: Phaser.GameObjects.Graphics;
-  playerBaseScale = 0.41;
+  playerBaseScale = HERO_SCALE;
   playerCastPoseMs = 0;
   playerMajorCastMs = 0;
   playerVictoryPoseMs = 0;
@@ -483,9 +485,11 @@ export class ArenaScene extends Phaser.Scene {
     this.aimGfx = this.add.graphics().setDepth(8);
     this.cameras.main.startFollow(this.player, true, 0.11, 0.11);
 
-    // World-space lighting tint (immune to camera zoom distortion!)
+    // World-space lighting tint (immune to camera zoom distortion!). MULTIPLY keeps colours
+    // saturated: the old normal-blend navy wash greyed every sprite by up to 31%.
     this.lightOverlay = this.add
-      .rectangle(HALF_WORLD, HALF_WORLD, WORLD_SIZE + 400, WORLD_SIZE + 400, 0x0b1622, 0.2)
+      .rectangle(HALF_WORLD, HALF_WORLD, WORLD_SIZE + 400, WORLD_SIZE + 400, 0xb9cde6, 0.3)
+      .setBlendMode(Phaser.BlendModes.MULTIPLY)
       .setDepth(86);
 
     // Unified dual-first input controller (touch-only joystick, desktop keyboard/mouse aim, Gamepad API)
@@ -543,10 +547,11 @@ export class ArenaScene extends Phaser.Scene {
     gameBus.emit('mode:ready', 'arena');
   }
 
-  updateCameraZoom() {
+  /** Base zoom for this screen × the player's Game size (Settings). `animate` eases live setting changes. */
+  updateCameraZoom(animate = false) {
     if (!this.cameras?.main) return;
-    const zoom = computePortraitZoom(this.scale.width, this.scale.height, TARGET_WORLD_HEIGHT, MIN_WORLD_WIDTH);
-    this.cameras.main.setZoom(zoom);
+    const base = computeBaseZoom(this.scale.width, this.scale.height, getSceneRenderDpr(this), TARGET_WORLD_HEIGHT, MIN_WORLD_WIDTH);
+    applyCameraZoom(this, base * getSceneWorldZoomPref(this), animate, () => this.syncGroundSize());
     if (this.oleFlashRect?.scene) {
       this.oleFlashRect.setSize(this.scale.width, this.scale.height);
     }
@@ -786,6 +791,10 @@ export class ArenaScene extends Phaser.Scene {
       }),
       gameBus.on('cmd:set_reduce_shake', (r) => {
         this.reduceShake = r;
+      }),
+      gameBus.on('cmd:set_world_zoom', (z) => {
+        this.registry.set('worldZoom', z);
+        this.updateCameraZoom(true);
       }),
       gameBus.on('cmd:set_auto_upgrade', (enabled) => {
         this.autoUpgrade = enabled;
@@ -1296,7 +1305,18 @@ export class ArenaScene extends Phaser.Scene {
     if (this.running && this.paused) {
       this.inputCtrl?.pollPauseOnly();
     }
-    if (!this.running || this.paused) return;
+    if (!this.running || this.paused) {
+      crashRunEnded();
+      return;
+    }
+    crashHeartbeat({
+      mode: 'arena',
+      map: this.mapDef.id,
+      t: Math.round(this.timeSurvivedSec),
+      fps: Math.round(this.game.loop.actualFps),
+      enemies: this.enemies.length,
+      objects: this.children.list.length,
+    });
 
     // Brief OLÉ! slow-mo flash (~120 ms at 0.4×) and light golden screen flash.
     let timeScale = 1;

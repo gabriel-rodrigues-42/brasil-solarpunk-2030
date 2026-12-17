@@ -60,6 +60,8 @@ type EventMap = {
   'cmd:continue_endless': void;
   'cmd:finish_victory': void;
   'cmd:set_cosmetic': CosmeticId;
+  /** Player's world-zoom multiplier (0.8–1.4) from Settings. */
+  'cmd:set_world_zoom': number;
   'cmd:set_lang': Lang;
   'cmd:set_reduce_shake': boolean;
   'cmd:set_auto_upgrade': boolean;

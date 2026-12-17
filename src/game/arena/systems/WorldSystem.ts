@@ -136,16 +136,16 @@ export class WorldSystem {
    * early and warmed by Solarpunk progress late.
    */
   applyLightOverlay(ratio: number) {
+    // Multiply-blend light: a pale tint shades the scene without washing colours toward grey.
     const PHASE_LIGHT: Record<number, { color: number; alpha: number }> = {
-      1: { color: 0x1e3a5f, alpha: 0.2 }, // cool blue dawn
-      2: { color: 0xfffbeb, alpha: 0.05 }, // bright, flat noon
-      3: { color: 0xf59e0b, alpha: 0.13 }, // amber golden hour
+      1: { color: 0xb9cde6, alpha: 0.28 }, // cool blue dawn
+      2: { color: 0xfff7e6, alpha: 0.08 }, // bright, flat noon
+      3: { color: 0xffd08a, alpha: 0.3 }, // amber golden hour
     };
     const phase = Math.min(3, this.s.bossesDefeated + 1);
     const base = PHASE_LIGHT[phase];
-    const dark = ratio < 0.45 ? 0.12 * (1 - ratio / 0.45) : 0;
-    const alpha = base.alpha + dark + (ratio >= 0.45 ? 0.04 * ((ratio - 0.45) / 0.55) : 0);
-    this.s.lightOverlay.setFillStyle(base.color, Math.min(0.32, alpha));
+    const dark = ratio < 0.45 ? 0.1 * (1 - ratio / 0.45) : 0;
+    this.s.lightOverlay.setFillStyle(base.color, Math.min(0.38, base.alpha + dark));
   }
 
   updateAtmosphere(pct: number) {

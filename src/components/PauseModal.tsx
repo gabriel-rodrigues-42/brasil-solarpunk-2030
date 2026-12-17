@@ -19,6 +19,8 @@ import { ALLIES, BRIGADISTA, RIVER_ALLIES } from '../data/allies';
 import { HeroPortraitBadge, LawEmblem, PassiveEmblem, WeaponEmblem } from './GameIcons';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import { VolumeSliders } from './VolumeSliders';
+import { DisplaySettings, type DisplayPrefs } from './DisplaySettings';
+import { useState } from 'react';
 import { formatTime } from '../services/shareCard';
 
 function ToggleRow({
@@ -84,6 +86,9 @@ interface PauseModalProps {
   onToggleCompactNotifs: () => void;
   uiSize: UiSize;
   onSetUiSize: (s: UiSize) => void;
+  /** Game size / Button size / Hand / Button opacity, adjustable mid-run with live preview. */
+  displayPrefs?: DisplayPrefs;
+  onChangeDisplayPrefs?: (patch: Partial<DisplayPrefs>) => void;
   onToggleAutoUpgrade: () => void;
   onToggleLang: () => void;
   onOpenHowToPlay: () => void;
@@ -94,13 +99,49 @@ const EXP_ICON_SHARD = assetUrl('/assets/expedition/icons/icon_shard.webp');
 const EXP_ICON_GRAT = assetUrl('/assets/icons/icon_gratitude.webp');
 const EXP_ICON_GEAR_BAG = assetUrl('/assets/expedition/icons/icon_gear_bag.webp');
 
+type ViewExtras = { onPeekChange: (peek: boolean) => void };
+
+/** Desktop-only menu text size (`--ui-scale`); phones and short landscape always use the 1× layout. */
+function MenuTextSizeRow({ lang, uiSize, onSetUiSize }: { lang: Lang; uiSize: UiSize; onSetUiSize: (s: UiSize) => void }) {
+  const label = tText(UI_STRINGS.menuTextSize, lang);
+  return (
+    <div className="hidden [@media(min-width:768px)_and_(min-height:560px)]:flex short-landscape:hidden items-center justify-between gap-2 rounded-2xl border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_3px_0_#0d261e] px-3 py-2">
+      <span className="inline-flex items-center gap-2 text-sm font-black text-[#0d261e]">
+        <Monitor className="w-4 h-4 text-sky-700" />
+        {label}
+      </span>
+      <div className="flex gap-1" role="radiogroup" aria-label={label}>
+        {UI_SIZES.map((sz) => (
+          <button
+            key={sz}
+            type="button"
+            role="radio"
+            aria-checked={uiSize === sz}
+            onClick={() => onSetUiSize(sz)}
+            className={`rounded-lg border-2 border-[#0d261e] px-2 py-0.5 text-xs font-black uppercase cursor-pointer ${
+              uiSize === sz ? 'bg-sky-300 text-[#0d261e]' : 'bg-white text-[#0d261e]/70'
+            }`}
+          >
+            {sz === 'auto' ? 'Auto' : sz}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function PauseModal(props: PauseModalProps) {
   const arenaHud = useHudSnapshot();
   const expHud = useExpeditionHudSnapshot();
-  if (props.gameMode === 'expedition') {
-    return <ExpeditionPauseModalView expHud={expHud} {...props} />;
-  }
-  return arenaHud ? <PauseModalView hud={arenaHud} {...props} /> : null;
+  // While a Display slider is held, everything but its card hides so the live game + HUD show through.
+  const [peek, setPeek] = useState(false);
+  const view =
+    props.gameMode === 'expedition' ? (
+      <ExpeditionPauseModalView expHud={expHud} {...props} onPeekChange={setPeek} />
+    ) : arenaHud ? (
+      <PauseModalView hud={arenaHud} {...props} onPeekChange={setPeek} />
+    ) : null;
+  return view ? <div data-display-peek={peek ? 'true' : 'false'}>{view}</div> : null;
 }
 
 function ExpeditionPauseModalView({
@@ -125,9 +166,12 @@ function ExpeditionPauseModalView({
   onToggleReduceShake,
   uiSize,
   onSetUiSize,
+  displayPrefs,
+  onChangeDisplayPrefs,
+  onPeekChange,
   onToggleLang,
   onOpenHowToPlay,
-}: PauseModalProps & { expHud: ExpeditionHudSnapshot | null }) {
+}: PauseModalProps & ViewExtras & { expHud: ExpeditionHudSnapshot | null }) {
   return (
     <ComicModal
       overlayClassName="p-3.5"
@@ -234,6 +278,9 @@ function ExpeditionPauseModalView({
             onChangeMusicVolume={onChangeMusicVolume}
             onChangeSfxVolume={onChangeSfxVolume}
           />
+          {displayPrefs && onChangeDisplayPrefs && (
+            <DisplaySettings lang={lang} prefs={displayPrefs} onChange={onChangeDisplayPrefs} onPeekChange={onPeekChange} />
+          )}
           <ToggleRow
             icon={<ShieldAlert className="w-4 h-4 text-emerald-700" />}
             label={lang === 'pt' ? 'Reduzir tremor de tela' : 'Reduce screen shake'}
@@ -242,33 +289,7 @@ function ExpeditionPauseModalView({
             lang={lang}
             onClick={onToggleReduceShake}
           />
-          {/* Desktop only: phones and short landscape viewports always use the 1× layout. */}
-          <div className="hidden [@media(min-width:768px)_and_(min-height:560px)]:flex short-landscape:hidden items-center justify-between gap-2 rounded-2xl border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_3px_0_#0d261e] px-3 py-2">
-            <span className="inline-flex items-center gap-2 text-sm font-black text-[#0d261e]">
-              <Monitor className="w-4 h-4 text-sky-700" />
-              {lang === 'pt' ? 'Tamanho da interface' : 'Interface size'}
-            </span>
-            <div
-              className="flex gap-1"
-              role="radiogroup"
-              aria-label={lang === 'pt' ? 'Tamanho da interface' : 'Interface size'}
-            >
-              {UI_SIZES.map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  role="radio"
-                  aria-checked={uiSize === sz}
-                  onClick={() => onSetUiSize(sz)}
-                  className={`rounded-lg border-2 border-[#0d261e] px-2 py-0.5 text-xs font-black uppercase cursor-pointer ${
-                    uiSize === sz ? 'bg-sky-300 text-[#0d261e]' : 'bg-white text-[#0d261e]/70'
-                  }`}
-                >
-                  {sz === 'auto' ? 'Auto' : sz}
-                </button>
-              ))}
-            </div>
-          </div>
+          <MenuTextSizeRow lang={lang} uiSize={uiSize} onSetUiSize={onSetUiSize} />
         </div>
 
         <button
@@ -339,10 +360,13 @@ function PauseModalView({
   onToggleCompactNotifs,
   uiSize,
   onSetUiSize,
+  displayPrefs,
+  onChangeDisplayPrefs,
+  onPeekChange,
   onToggleAutoUpgrade,
   onToggleLang,
   onOpenHowToPlay,
-}: PauseModalProps & { hud: HudSnapshot }) {
+}: PauseModalProps & ViewExtras & { hud: HudSnapshot }) {
   const activeWeapons = Object.entries(hud.weapons) as [WeaponId, number][];
 
   return (
@@ -663,6 +687,9 @@ function PauseModalView({
             onChangeMusicVolume={onChangeMusicVolume}
             onChangeSfxVolume={onChangeSfxVolume}
           />
+          {displayPrefs && onChangeDisplayPrefs && (
+            <DisplaySettings lang={lang} prefs={displayPrefs} onChange={onChangeDisplayPrefs} onPeekChange={onPeekChange} />
+          )}
           <ToggleRow
             icon={<Sparkles className="w-4 h-4 text-amber-600" />}
             label={lang === 'pt' ? 'Auto-Upgrade de Armas' : 'Auto-Level Weapons'}
@@ -687,33 +714,7 @@ function PauseModalView({
             lang={lang}
             onClick={onToggleCompactNotifs}
           />
-          {/* Desktop only: phones and short landscape viewports always use the 1× layout. */}
-          <div className="hidden [@media(min-width:768px)_and_(min-height:560px)]:flex short-landscape:hidden items-center justify-between gap-2 rounded-2xl border-2 border-[#0d261e] bg-[#fffaf0] shadow-[0_3px_0_#0d261e] px-3 py-2">
-            <span className="inline-flex items-center gap-2 text-sm font-black text-[#0d261e]">
-              <Monitor className="w-4 h-4 text-sky-700" />
-              {lang === 'pt' ? 'Tamanho da interface' : 'Interface size'}
-            </span>
-            <div
-              className="flex gap-1"
-              role="radiogroup"
-              aria-label={lang === 'pt' ? 'Tamanho da interface' : 'Interface size'}
-            >
-              {UI_SIZES.map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  role="radio"
-                  aria-checked={uiSize === sz}
-                  onClick={() => onSetUiSize(sz)}
-                  className={`rounded-lg border-2 border-[#0d261e] px-2 py-0.5 text-xs font-black uppercase cursor-pointer ${
-                    uiSize === sz ? 'bg-sky-300 text-[#0d261e]' : 'bg-white text-[#0d261e]/70'
-                  }`}
-                >
-                  {sz === 'auto' ? (lang === 'pt' ? 'Auto' : 'Auto') : sz}
-                </button>
-              ))}
-            </div>
-          </div>
+          <MenuTextSizeRow lang={lang} uiSize={uiSize} onSetUiSize={onSetUiSize} />
         </div>
 
 

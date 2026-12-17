@@ -8,6 +8,7 @@ import {
   WeaponEmblem,
 } from './GameIcons';
 import { UiScale } from './UiScale';
+import { useHotkeys } from './KeyCap';
 
 interface HowToPlayModalProps {
   lang: Lang;
@@ -15,9 +16,19 @@ interface HowToPlayModalProps {
 }
 
 export function HowToPlayModal({ lang, onClose }: HowToPlayModalProps) {
+  useHotkeys((e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    }
+  });
+
   return (
     <div
-      className="fixed inset-0 app-viewport w-full z-50 text-[#0d261e] overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label={tText(UI_STRINGS.howToPlay, lang)}
+      className="fixed inset-0 app-viewport w-full z-50 text-[#0d261e] animate-modal-pop overflow-hidden"
       style={{
         backgroundColor: '#fbf4e2',
         backgroundImage:
@@ -29,10 +40,11 @@ export function HowToPlayModal({ lang, onClose }: HowToPlayModalProps) {
       <div className="comic-azulejo-strip shrink-0" />
 
       {/* Sticky Comic Header */}
-      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 safe-top bg-[#efe0bb] border-b-[3px] border-[#0d261e]">
+      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 short-landscape:py-1.5 safe-top safe-x [--safe-x-min:1rem] bg-[#efe0bb] border-b-[3px] border-[#0d261e]">
         <button
           type="button"
           onClick={onClose}
+          data-gp-back="true"
           className="comic-btn-cream inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 text-[#0d261e]" />
@@ -47,7 +59,7 @@ export function HowToPlayModal({ lang, onClose }: HowToPlayModalProps) {
       </div>
 
       {/* Scrollable Guide Body */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 max-w-xl w-full mx-auto space-y-3">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 short-landscape:py-3 safe-x [--safe-x-min:1rem] max-w-xl short-landscape:max-w-2xl w-full mx-auto space-y-3">
         <div className="flex items-center gap-3">
           <HeroPortraitBadge mood="coach" className="w-16 h-16" />
           <div className="comic-speech flex-1 rounded-2xl px-3.5 py-2 text-sm sm:text-base font-bold leading-snug">
@@ -166,12 +178,13 @@ export function HowToPlayModal({ lang, onClose }: HowToPlayModalProps) {
       </div>
 
       {/* Bottom Close CTA */}
-      <div className="shrink-0 px-4 py-3 safe-bottom bg-[#efe0bb] border-t-[3px] border-[#0d261e]">
+      <div className="shrink-0 px-4 py-3 short-landscape:py-2 safe-bottom safe-x [--safe-x-min:1rem] bg-[#efe0bb] border-t-[3px] border-[#0d261e]">
         <div className="max-w-xl mx-auto">
           <button
             type="button"
             onClick={onClose}
-            className="w-full comic-btn-gold rounded-2xl py-3 font-display text-lg cursor-pointer"
+            data-gp-default="true"
+            className="w-full comic-btn-gold rounded-2xl py-3 short-landscape:py-2 font-display text-lg short-landscape:text-base cursor-pointer"
           >
             {lang === 'pt' ? 'Entendi — Bora Jogar!' : 'Got It — Let’s Play!'}
           </button>

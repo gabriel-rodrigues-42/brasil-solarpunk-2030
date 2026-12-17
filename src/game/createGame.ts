@@ -46,6 +46,8 @@ export function createSolarpunkGame(
   parent: HTMLElement,
   initialMapId: MapId = 'goiania',
   initialMode: GameMode = 'arena',
+  /** Player's Game size (0.8–1.4) so the first scene frames correctly before any `cmd:set_world_zoom`. */
+  initialWorldZoom = 1,
 ): Phaser.Game {
   const dpr = getRenderDpr();
   const w = Math.max(320, Math.round(parent.clientWidth * dpr));
@@ -77,6 +79,9 @@ export function createSolarpunkGame(
       preBoot: (g) => {
         g.registry.set('initialMapId', initialMapId);
         g.registry.set('initialMode', initialMode);
+        // Scenes derive phone framing from CSS px (backbuffer px / renderDpr) × the player's Game size.
+        g.registry.set('renderDpr', dpr);
+        g.registry.set('worldZoom', initialWorldZoom);
       },
     },
   };
@@ -100,6 +105,8 @@ export function createSolarpunkGame(
     const nw = Math.max(320, Math.round(parent.clientWidth * nextDpr));
     const nh = Math.max(320, Math.round(parent.clientHeight * nextDpr));
     if (nw !== game.scale.width || nh !== game.scale.height) {
+      // Set before resize: the scenes' resize handlers read it to recompute zoom.
+      game.registry.set('renderDpr', nextDpr);
       game.scale.resize(nw, nh);
       syncCanvasCss();
     }

@@ -384,7 +384,7 @@ export function App() {
     void import('./game/createGame')
       .then(({ createSolarpunkGame }) => {
         if (!containerRef.current || gameRef.current) return;
-        gameRef.current = createSolarpunkGame(containerRef.current, mapId, targetMode);
+        gameRef.current = createSolarpunkGame(containerRef.current, mapId, targetMode, profileRef.current.worldZoom);
       })
       .catch(() => {
         gameBootingRef.current = false;
@@ -916,6 +916,23 @@ export function App() {
   };
 
   useUiScale(profile.uiSize);
+  // Shared HUD prefs as CSS vars / data attributes so every HUD component and the Phaser
+  // joystick read the same values: --hud-scale, --hud-opacity, <html data-hud-hand="right|left">.
+  useEffect(() => {
+    const el = document.documentElement;
+    el.style.setProperty('--hud-scale', String(profile.hudScale));
+    el.style.setProperty('--hud-opacity', String(profile.hudOpacity));
+    el.dataset.hudHand = profile.hudHand;
+    window.dispatchEvent(new Event('hudprefs'));
+  }, [profile.hudScale, profile.hudOpacity, profile.hudHand]);
+  useEffect(() => {
+    // Registry keeps the value for scenes that start later (switchGameMode); the event updates live ones.
+    gameRef.current?.registry.set('worldZoom', profile.worldZoom);
+    gameBus.emit('cmd:set_world_zoom', profile.worldZoom);
+  }, [profile.worldZoom]);
+  const setDisplayPrefs = (patch: Partial<Pick<PlayerProfile, 'worldZoom' | 'hudScale' | 'hudHand' | 'hudOpacity'>>) => {
+    updateProfile((p) => ({ ...p, ...patch }));
+  };
   const setUiSize = (uiSize: UiSize) => {
     soundEngine.playUiClick();
     updateProfile((p) => ({ ...p, uiSize }));
@@ -1136,6 +1153,7 @@ export function App() {
           onToggleHaptics={toggleHaptics}
           onToggleAutoUpgrade={toggleAutoUpgrade}
           onToggleFreeMandate={toggleFreeMandate}
+          onChangeDisplayPrefs={setDisplayPrefs}
           onPlay={() => startSelectedCampaignMap()}
           onPlayExpedition={() => startExpedition()}
           selectedAct={selectedAct}
@@ -1530,6 +1548,8 @@ export function App() {
           onToggleCompactNotifs={toggleCompactNotifs}
           uiSize={profile.uiSize}
           onSetUiSize={setUiSize}
+          displayPrefs={profile}
+          onChangeDisplayPrefs={setDisplayPrefs}
           autoUpgrade={profile.autoUpgrade}
           hasNewGear={hasUnseenGearLoot}
           equippedGearCount={Object.values(profile.equippedGear).filter(Boolean).length}

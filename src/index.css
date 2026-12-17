@@ -740,3 +740,29 @@ input:focus-visible,
   box-shadow: 0 2px 0 #0d261e;
   cursor: pointer;
 }
+
+/* ---- Touch thumb-arc action cluster (src/components/hud/TouchActionCluster.tsx) ---- */
+.touch-cluster,
+.touch-cluster .touch-hit {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-cluster .touch-hit {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.touch-cluster .touch-face {
+  transition: transform 0.07s ease, filter 0.07s ease;
+}
+.touch-cluster .touch-hit:active > .touch-face {
+  transform: translateY(2px) scale(0.94);
+  filter: brightness(1.08);
+}
+.touch-cluster .touch-face img {
+  -webkit-user-drag: none;
+  pointer-events: none;
+}

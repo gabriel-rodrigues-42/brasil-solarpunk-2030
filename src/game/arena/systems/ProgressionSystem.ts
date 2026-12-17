@@ -743,7 +743,8 @@ export class ProgressionSystem {
   syncOrbitBlades() {
     const lv = this.s.weaponLevels.dumont_blades ?? 0;
     const evolved = this.s.evolvedWeapons.has('dumont_blades');
-    const desired = lv > 0 ? lv + 1 + this.s.extraProjectiles + (evolved ? 2 : 0) : 0;
+    // Clamped so a bad stat value can never spin this loop forever (iOS freeze guard).
+    const desired = Math.min(16, lv > 0 ? lv + 1 + this.s.extraProjectiles + (evolved ? 2 : 0) : 0);
     const key = evolved ? TEXTURE_KEYS.droneBladeGold : TEXTURE_KEYS.droneBlade;
     while (this.s.orbitBladeSprites.length < desired) {
       const blade = this.s.add.image(this.s.player.x, this.s.player.y, key).setScale(0.9).setDepth(24);

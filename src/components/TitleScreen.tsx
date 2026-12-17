@@ -1,3 +1,4 @@
+import { clearCrashReport, formatCrashReport, getCrashReport } from '../services/crashLog';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { formatScore } from '../services/shareCard';
@@ -18,6 +19,7 @@ import {
 import { UI_STRINGS, tText, type Lang } from '../i18n/translations';
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import { VolumeSliders } from './VolumeSliders';
+import { DisplaySettings, type DisplayPrefs } from './DisplaySettings';
 import type { PlayerProfile } from '../services/storage';
 import type { ActiveChallenge, BrazilianCityDef } from '../data/dailyCities';
 import { formatCountdown, getSecondsUntilNextDaily, type DailyChallengeDef } from '../data/dailyChallenge';
@@ -176,6 +178,8 @@ interface TitleScreenProps {
   onSelectStarter: (id: StarterWeaponId) => void;
   onTogglePact: (mapId: MapId, pactId: PactId) => void;
   onToggleFreeMandate: () => void;
+  /** Game size / Button size / Hand / Button opacity (Menu → Settings). */
+  onChangeDisplayPrefs?: (patch: Partial<DisplayPrefs>) => void;
   dailyChallenge: DailyChallengeDef;
   dailyAttempt: LocalDailyAttempt | null;
   onPlayDaily: () => void;
@@ -270,6 +274,7 @@ export function TitleScreen({
   onSelectStarter,
   onTogglePact,
   onToggleFreeMandate,
+  onChangeDisplayPrefs,
   dailyChallenge,
   dailyAttempt,
   onPlayDaily,
@@ -581,6 +586,7 @@ export function TitleScreen({
           }}
           onToggleLang={onToggleLang}
           onToggleMute={onToggleMute}
+          onChangeDisplayPrefs={onChangeDisplayPrefs}
           onToggleHaptics={onToggleHaptics}
           onToggleAutoUpgrade={onToggleAutoUpgrade}
           onChangeMusicVolume={onChangeMusicVolume}
@@ -643,6 +649,7 @@ function TitleMenuSheet({
   onToggleAutoUpgrade,
   onChangeMusicVolume,
   onChangeSfxVolume,
+  onChangeDisplayPrefs,
 }: {
   lang: Lang;
   profile: PlayerProfile;
@@ -661,6 +668,7 @@ function TitleMenuSheet({
   onToggleAutoUpgrade: () => void;
   onChangeMusicVolume: (val: number) => void;
   onChangeSfxVolume: (val: number) => void;
+  onChangeDisplayPrefs?: (patch: Partial<DisplayPrefs>) => void;
 }) {
   const expStats = useMemo(
     () => computeExpeditionStats(profile.equippedGear, profile.ownedGear, profile.expeditionLevel),
@@ -703,6 +711,7 @@ function TitleMenuSheet({
         </>
       }
     >
+      <CrashNotice lang={lang} />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" data-gear-btn onClick={onOpenGear} className={tile}>
           <Backpack className="w-6 h-6 shrink-0 text-emerald-700" aria-hidden />
@@ -788,6 +797,9 @@ function TitleMenuSheet({
           onChangeSfxVolume={onChangeSfxVolume}
           compact
         />
+        {onChangeDisplayPrefs && (
+          <DisplaySettings lang={lang} prefs={profile} onChange={onChangeDisplayPrefs} compact />
+        )}
         {arenaEverUnlocked && (
           <button
             type="button"
@@ -807,5 +819,48 @@ function TitleMenuSheet({
         )}
       </div>
     </ComicSheet>
+  );
+}
+
+/** Shown in the Menu only after the previous session froze or was killed mid-run. */
+function CrashNotice({ lang }: { lang: Lang }) {
+  const [report, setReport] = useState(() => getCrashReport());
+  const [copied, setCopied] = useState(false);
+  if (!report) return null;
+  const text = formatCrashReport(report);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      window.prompt(lang === 'pt' ? 'Copie o relatório:' : 'Copy the report:', text);
+    }
+  };
+  return (
+    <div className="mb-3 rounded-2xl border-[2.5px] border-[#0d261e] bg-rose-50 shadow-[0_2.5px_0_#0d261e] px-3 py-2.5 text-[#0d261e]" data-crash-notice>
+      <p className="font-display text-sm leading-tight">
+        {lang === 'pt' ? 'O jogo travou na última partida' : 'The game froze last session'}
+      </p>
+      <p className="text-[11px] font-bold text-[#3a5449] mt-0.5">
+        {lang === 'pt'
+          ? 'Copie o relatório e envie para ajudar a corrigir.'
+          : 'Copy the report and send it to help fix it.'}
+      </p>
+      <div className="flex gap-2 mt-2">
+        <button type="button" onClick={copy} className="flex-1 comic-btn-gold rounded-xl py-1.5 text-xs font-black cursor-pointer">
+          {copied ? (lang === 'pt' ? 'Copiado!' : 'Copied!') : lang === 'pt' ? 'Copiar relatório' : 'Copy report'}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            clearCrashReport();
+            setReport(null);
+          }}
+          className="comic-btn-cream rounded-xl px-3 py-1.5 text-xs font-black cursor-pointer"
+        >
+          {lang === 'pt' ? 'Dispensar' : 'Dismiss'}
+        </button>
+      </div>
+    </div>
   );
 }

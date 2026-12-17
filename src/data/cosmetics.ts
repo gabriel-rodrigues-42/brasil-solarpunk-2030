@@ -15,7 +15,7 @@ export interface CosmeticDef {
   requiresMap?: string;
   /** Tints Gabriel's sprite until/unless the outfit sheet is available. */
   playerTint?: number;
-  /** Gabriel's 8-frame outfit sheet (2048×256, same poses as gabriel_sheet.png). */
+  /** Gabriel's 9-frame outfit sheet (2304×256, frame 8 = run passing pose, same poses as gabriel_sheet.png). */
   sheet?: string;
   /** 256² idle preview for the skin card. */
   preview?: string;
@@ -51,7 +51,7 @@ export const COSMETICS: CosmeticDef[] = [
     requiredDeeds: 1,
     ringColor: 0xfacc15,
     trailColor: 0xfde047,
-    sheet: assetUrl('/assets/sprites/skins/gabriel_ipe_cape_sheet.webp'),
+    sheet: assetUrl('/assets/sprites/skins/gabriel_ipe_cape_sheet9.webp'),
     preview: assetUrl('/assets/sprites/skins/gabriel_ipe_cape_preview.webp'),
   },
   {
@@ -68,7 +68,7 @@ export const COSMETICS: CosmeticDef[] = [
     requiredDeeds: 3,
     ringColor: 0x38bdf8,
     trailColor: 0x7dd3fc,
-    sheet: assetUrl('/assets/sprites/skins/gabriel_cerrado_visor_sheet.webp'),
+    sheet: assetUrl('/assets/sprites/skins/gabriel_cerrado_visor_sheet9.webp'),
     preview: assetUrl('/assets/sprites/skins/gabriel_cerrado_visor_preview.webp'),
   },
   {
@@ -85,7 +85,7 @@ export const COSMETICS: CosmeticDef[] = [
     requiredDeeds: 5,
     ringColor: 0x4ade80,
     trailColor: 0xfacc15,
-    sheet: assetUrl('/assets/sprites/skins/gabriel_solar_aura_sheet.webp'),
+    sheet: assetUrl('/assets/sprites/skins/gabriel_solar_aura_sheet9.webp'),
     preview: assetUrl('/assets/sprites/skins/gabriel_solar_aura_preview.webp'),
   },
   {
@@ -101,7 +101,7 @@ export const COSMETICS: CosmeticDef[] = [
     ringColor: 0xfacc15,
     trailColor: 0xfde047,
     playerTint: 0xffe39a,
-    sheet: assetUrl('/assets/sprites/skins/gabriel_mandato_dourado_sheet.webp'),
+    sheet: assetUrl('/assets/sprites/skins/gabriel_mandato_dourado_sheet9.webp'),
     preview: assetUrl('/assets/sprites/skins/gabriel_mandato_dourado_preview.webp'),
   },
 ];

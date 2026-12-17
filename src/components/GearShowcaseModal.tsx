@@ -23,6 +23,7 @@ import { assetUrl } from '../services/assetUrl';
 import { soundEngine } from '../services/audio';
 import { ComicModal } from './ComicModal';
 import { GabrielPaperDoll, GearItemArt } from './GabrielPaperDoll';
+import { useShortLandscape } from './ModalViewport';
 
 interface GearShowcaseModalProps {
   lang: Lang;
@@ -79,6 +80,7 @@ export function GearShowcaseModal({
   onUpgrade,
   onClose,
 }: GearShowcaseModalProps) {
+  const landscapePhone = useShortLandscape();
   const [slotFilter, setSlotFilter] = useState<GearSlot | 'all'>('all');
   const [flashSlot, setFlashSlot] = useState<GearSlot | null>(null);
   const [selectedId, setSelectedId] = useState<string>(
@@ -166,6 +168,336 @@ export function GearShowcaseModal({
   const selFrame = RARITY_FRAME_STYLE[selectedDef.rarity];
   const selRarityMeta = RARITY_META[selectedDef.rarity];
 
+  // ── Building blocks (shared by the stacked portrait/desktop layout and the two-pane landscape-phone layout) ──
+
+  const renderSlots = (dense: boolean) => (
+    <div className={`grid grid-cols-2 ${dense ? 'gap-1.5' : 'gap-2'}`}>
+      {GEAR_SLOTS.map((slot) => {
+        const eqId = equippedGear[slot];
+        const def = eqId ? GEAR_BY_ID[eqId] : null;
+        const owned = eqId ? ownedById.get(eqId) : null;
+        const frame = def ? RARITY_FRAME_STYLE[def.rarity] : null;
+        const isSelected = def?.id === selectedDef.id;
+        const artSize = dense ? 32 : 42;
+        return (
+          <button
+            key={slot}
+            type="button"
+            data-armory-slot={slot}
+            onClick={() => {
+              setSlotFilter(slot);
+              if (def) setSelectedId(def.id);
+            }}
+            style={
+              frame
+                ? {
+                    borderColor: isSelected ? '#facc15' : frame.border,
+                    background: `linear-gradient(145deg, ${frame.bgFrom}, ${frame.bgTo})`,
+                  }
+                : undefined
+            }
+            className={`relative rounded-xl border-2 text-left flex items-center cursor-pointer transition ${
+              dense ? 'p-1.5 gap-1.5' : 'p-2 gap-2'
+            } ${!frame ? 'border-emerald-500/20 bg-[#0b211a]/70' : ''} ${
+              isSelected ? 'ring-2 ring-[#facc15]/80' : 'hover:brightness-110'
+            } ${flashSlot === slot ? 'brightness-125' : ''}`}
+          >
+            {def ? (
+              <GearItemArt def={def} size={artSize} />
+            ) : (
+              <div
+                className="rounded-lg bg-[#061511]/80 border border-dashed border-emerald-500/30 flex items-center justify-center shrink-0"
+                style={{ width: artSize, height: artSize }}
+              >
+                <Shield className={`${dense ? 'w-4 h-4' : 'w-5 h-5'} text-emerald-500/40`} />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className={`text-[10px] font-bold uppercase text-emerald-300/80 truncate ${dense ? 'tracking-normal' : 'tracking-wider'}`}>
+                  {SLOT_LABELS[slot][lang]}
+                </span>
+                {owned && !dense && (
+                  <span className="shrink-0 rounded bg-[#061511] px-1.5 py-px font-display text-[10px] text-[#fde047] tabular-nums">
+                    Lv.{owned.level}
+                  </span>
+                )}
+              </div>
+              <div className={`font-bold text-white truncate ${dense ? 'text-[11px] leading-tight' : 'text-xs mt-0.5'}`}>
+                {def ? def.name[lang] : lang === 'pt' ? 'Vazio' : 'Empty'}
+              </div>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const renderStats = (dense: boolean) => (
+    <>
+      <div className={`grid grid-cols-4 text-center ${dense ? 'gap-1' : 'gap-1.5'}`}>
+        {[
+          { k: 'ATK', v: `${stats.atk}`, c: 'text-amber-300' },
+          { k: 'HP', v: `${stats.maxHp}`, c: 'text-emerald-300' },
+          { k: 'CRIT', v: `${stats.critPct}%`, c: 'text-rose-300' },
+          { k: lang === 'pt' ? 'VEL' : 'SPD', v: `+${stats.speedPct}%`, c: 'text-sky-300' },
+        ].map((s) => (
+          <div key={s.k} className={`rounded-xl bg-[#0d2820] border border-emerald-500/20 px-1 ${dense ? 'py-1' : 'py-1.5'}`}>
+            <div className="text-[10px] font-bold text-emerald-300/75">{s.k}</div>
+            <div className={`font-display tabular-nums ${dense ? 'text-xs' : 'text-sm'} ${s.c}`}>{s.v}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-xl bg-[#0a211a] border border-emerald-500/20 px-2.5 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-semibold text-emerald-200/90 tabular-nums">
+        <span className="font-display text-[11px] uppercase tracking-wider text-[#fde047]">
+          {lang === 'pt' ? 'Ato II:' : 'Act II:'}
+        </span>
+        <span>+{arenaPerks.damageBonusPct}% DMG</span>
+        <span>+{arenaPerks.bonusMaxHp} HP</span>
+        <span>-{arenaPerks.dashCdReductionPct}% Dash</span>
+      </div>
+    </>
+  );
+
+  const renderTabs = (dense: boolean, extraCls: string) => (
+    <div
+      className={`shrink-0 flex items-center gap-1.5 bg-[#081b15] border-b border-emerald-500/20 overflow-x-auto overscroll-x-contain no-scrollbar ${
+        dense ? 'px-2 py-1.5' : 'px-3 py-2.5'
+      } ${extraCls}`}
+    >
+      {(['all', ...GEAR_SLOTS] as const).map((tab) => {
+        const active = slotFilter === tab;
+        const label =
+          tab === 'all'
+            ? `${lang === 'pt' ? 'Todos' : 'All'} (${ownedGear.length}/${GEAR_CATALOG.length})`
+            : SLOT_LABELS[tab][lang];
+        return (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            data-gp-tab="true"
+            aria-selected={active}
+            onClick={() => setSlotFilter(tab)}
+            className={`shrink-0 rounded-xl text-xs font-bold cursor-pointer transition border ${
+              dense ? 'px-2.5 py-1.5' : 'px-3 py-1.5'
+            } ${
+              active
+                ? 'bg-[#facc15] text-[#061511] border-[#fef08a] shadow-[0_2px_0_#061511]'
+                : 'bg-[#0e2a21] text-emerald-100/85 border-emerald-500/25 hover:bg-[#153b2f]'
+            }`}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const renderItemGrid = (dense: boolean) => (
+    <div
+      className={
+        dense
+          ? 'grid gap-1.5 grid-cols-[repeat(auto-fill,minmax(88px,1fr))]'
+          : 'grid grid-cols-3 gap-2 sm:gap-2.5'
+      }
+    >
+      {filteredItems.map((def) => {
+        const owned = ownedById.get(def.id) ?? null;
+        const isEquipped = equippedGear[def.slot] === def.id;
+        const isSelected = selectedDef.id === def.id;
+        const frame = RARITY_FRAME_STYLE[def.rarity];
+
+        const equippedInSlotId = equippedGear[def.slot];
+        const equippedInSlotDef = equippedInSlotId ? GEAR_BY_ID[equippedInSlotId] : null;
+        const equippedInSlotLv = equippedInSlotId ? (ownedById.get(equippedInSlotId)?.level ?? 1) : 1;
+        const curSlotPower = equippedInSlotDef ? computeGearItemPower(equippedInSlotDef, equippedInSlotLv) : 0;
+        const itemPower = computeGearItemPower(def, owned?.level ?? 1);
+        const powerDelta = itemPower - curSlotPower;
+
+        return (
+          <button
+            key={def.id}
+            type="button"
+            data-armory-item={def.id}
+            data-gp-default={isSelected ? 'true' : undefined}
+            aria-pressed={isSelected}
+            onClick={() => setSelectedId(def.id)}
+            onDoubleClick={() => triggerEquip(def)}
+            style={{
+              borderColor: isSelected ? '#facc15' : owned ? frame.border : 'rgba(148,163,184,0.22)',
+              background: owned
+                ? `linear-gradient(160deg, ${frame.bgFrom}, ${frame.bgTo})`
+                : 'linear-gradient(160deg, #0d1d1a, #081310)',
+              boxShadow: isSelected ? `0 0 18px ${frame.glow}` : undefined,
+            }}
+            className={`relative border-2 flex flex-col items-center text-center cursor-pointer transition hover:brightness-110 ${
+              dense ? 'rounded-xl p-1.5' : 'rounded-2xl p-2.5'
+            } ${isSelected ? 'scale-[1.01]' : ''}`}
+          >
+            {/* Top micro-badges: Equipped or Lock on left, Delta/Level on right */}
+            <div className="w-full flex items-center justify-between gap-1 mb-0.5">
+              {isEquipped ? (
+                <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-400 text-[#061511] px-1.5 py-0.5 text-[10px] font-extrabold leading-none">
+                  <Check className="w-3 h-3 stroke-[3]" />
+                  <span>{lang === 'pt' ? 'EM USO' : 'ON'}</span>
+                </span>
+              ) : !owned ? (
+                <span className="inline-flex items-center gap-0.5 rounded-md bg-slate-800/90 text-slate-300 px-1.5 py-0.5 text-[10px] font-bold leading-none">
+                  <Lock className="w-2.5 h-2.5" />
+                </span>
+              ) : (
+                <span
+                  className="rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none"
+                  style={{ backgroundColor: frame.badgeBg, color: frame.badgeText }}
+                >
+                  Lv.{owned.level}
+                </span>
+              )}
+
+              {!isEquipped && powerDelta > 0 && (
+                <span className="rounded-md bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 px-1 py-0.5 text-[10px] font-bold leading-none tabular-nums">
+                  +{powerDelta}▲
+                </span>
+              )}
+            </div>
+
+            <GearItemArt def={def} size={dense ? 46 : 68} locked={!owned} className="my-0.5" />
+
+            {/* Compact 1-line Title + Primary Stat Pill */}
+            <div className={`w-full font-bold text-white leading-tight truncate mt-0.5 ${dense ? 'text-[11px]' : 'text-xs'}`}>
+              {def.name[lang]}
+            </div>
+            <div className="mt-1 inline-flex items-center rounded-md bg-[#061511]/85 border border-emerald-400/25 px-1.5 py-0.5 font-display text-[11px] text-[#fde047] leading-none tabular-nums">
+              {getPrimaryStatChip(def, owned?.level ?? 1, lang)}
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const statChips = (
+    <>
+      {getAllStatChips(selectedDef, selectedLevel, lang).map((chip) => (
+        <span
+          key={chip.label}
+          className={`rounded-md border px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${chip.tone}`}
+        >
+          {chip.label}
+        </span>
+      ))}
+      {!selectedOwned && selectedDef.mapOrigin !== 'starter' && (
+        <span className="text-[11px] font-semibold text-emerald-200/80">
+          {lang === 'pt'
+            ? `Drop: Mapa ${getMap(selectedDef.mapOrigin).order} (${getMap(selectedDef.mapOrigin).cityName})`
+            : `Drops in Map ${getMap(selectedDef.mapOrigin).order} (${getMap(selectedDef.mapOrigin).cityName})`}
+        </span>
+      )}
+    </>
+  );
+
+  const renderInspector = (dense: boolean) => (
+    <>
+      <div className={`flex items-center ${dense ? 'gap-2' : 'gap-3'}`}>
+        <div
+          className="rounded-xl border-2 p-1 shrink-0"
+          style={{
+            borderColor: selFrame.border,
+            background: `linear-gradient(145deg, ${selFrame.bgFrom}, ${selFrame.bgTo})`,
+          }}
+        >
+          <GearItemArt def={selectedDef} size={dense ? 40 : 54} locked={!selectedOwned} />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className={`font-display text-white leading-tight ${dense ? 'text-sm' : 'hidden'}`}>
+            {selectedDef.name[lang]}
+          </div>
+          <div className={`flex items-center flex-wrap gap-1.5 ${dense ? 'mt-1' : ''}`}>
+            {!dense && (
+              <span className="font-display text-sm sm:text-base text-white leading-tight truncate">
+                {selectedDef.name[lang]}
+              </span>
+            )}
+            <span
+              className="rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider leading-none"
+              style={{ backgroundColor: selFrame.badgeBg, color: selFrame.badgeText }}
+            >
+              {selRarityMeta.label[lang]}
+            </span>
+            {selectedOwned && (
+              <span className="rounded-md bg-[#061511] border border-[#facc15]/50 px-1.5 py-0.5 font-display text-[11px] text-[#fde047] leading-none tabular-nums">
+                Lv.{selectedLevel}/{MAX_GEAR_LEVEL}
+              </span>
+            )}
+          </div>
+
+          {!dense && <div className="flex items-center flex-wrap gap-1.5 mt-1.5">{statChips}</div>}
+        </div>
+      </div>
+
+      {dense && <div className="flex items-center flex-wrap gap-1">{statChips}</div>}
+
+      <div className={`grid ${dense ? 'grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-1.5' : 'grid-cols-2 gap-2.5'}`}>
+        <button
+          type="button"
+          disabled={!selectedOwned || isSelectedEquipped}
+          onClick={() => triggerEquip(selectedDef)}
+          className={`rounded-xl font-display inline-flex items-center justify-center min-w-0 transition border-2 ${
+            dense ? 'py-2 px-1.5 min-h-[42px] text-[13px] gap-1' : 'py-2.5 px-3 text-sm gap-1.5'
+          } ${
+            !selectedOwned
+              ? 'bg-slate-800/70 text-slate-400 border-slate-700 cursor-not-allowed'
+              : isSelectedEquipped
+                ? 'bg-[#102e25] text-emerald-300 border-emerald-500/40 cursor-default'
+                : 'bg-gradient-to-b from-[#fde047] to-[#eab308] text-[#061511] border-[#fef08a] cursor-pointer hover:brightness-105 shadow-[0_3px_0_#061511]'
+          }`}
+        >
+          {!dense && <Check className="w-4 h-4 shrink-0" />}
+          <span className="truncate">
+            {!selectedOwned
+              ? lang === 'pt'
+                ? 'Bloqueado'
+                : 'Locked'
+              : isSelectedEquipped
+                ? lang === 'pt'
+                  ? 'Equipado'
+                  : 'Equipped'
+                : lang === 'pt'
+                  ? 'Equipar'
+                  : 'Equip'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          disabled={!canUpgrade}
+          onClick={triggerUpgrade}
+          className={`rounded-xl font-display inline-flex items-center justify-center min-w-0 transition border-2 ${
+            dense ? 'py-2 px-1.5 min-h-[42px] text-[13px] gap-1' : 'py-2.5 px-3 text-sm gap-1.5'
+          } ${
+            canUpgrade
+              ? 'bg-gradient-to-b from-[#34d399] to-[#059669] text-[#051410] border-[#6ee7b7] cursor-pointer hover:brightness-105 shadow-[0_3px_0_#061511]'
+              : 'bg-slate-800/70 text-slate-400 border-slate-700 cursor-not-allowed'
+          }`}
+        >
+          {!dense && <ArrowUpCircle className="w-4 h-4 shrink-0" />}
+          <span>
+            {selectedOwned && selectedOwned.level >= MAX_GEAR_LEVEL ? 'MAX' : lang === 'pt' ? 'Melhorar' : 'Upgrade'}
+          </span>
+          {upgradeCost !== null && selectedOwned && selectedOwned.level < MAX_GEAR_LEVEL && (
+            <span className="shrink-0 inline-flex items-center gap-1 rounded-md bg-[#061511] text-sky-200 px-1.5 py-0.5 text-xs font-bold tabular-nums">
+              <img src={ICON_SHARD} alt="" className="w-3.5 h-3.5 object-contain" />
+              {upgradeCost}
+            </span>
+          )}
+        </button>
+      </div>
+    </>
+  );
+
   return (
     <ComicModal
       overlayClassName="p-2 sm:p-3.5 z-50"
@@ -174,11 +506,19 @@ export function GearShowcaseModal({
       ariaLabel={lang === 'pt' ? 'Arsenal do Herói' : 'Hero Armory'}
     >
       {/* TOP HEADER: Dark-Emerald Armory Ribbon + Shards + Close */}
-      <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 bg-[#0b231c] border-b border-emerald-500/25">
+      <div
+        className={`shrink-0 flex items-center justify-between gap-2 bg-[#0b231c] border-b border-emerald-500/25 ${
+          landscapePhone ? 'px-3 py-1' : 'px-4 py-2.5'
+        }`}
+      >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#facc15] to-[#eab308] text-[#061511] px-3 py-1 font-display text-base sm:text-lg leading-none shadow-[0_2px_0_#061511]">
+          <div
+            className={`inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#facc15] to-[#eab308] text-[#061511] px-3 py-1 font-display leading-none shadow-[0_2px_0_#061511] ${
+              landscapePhone ? 'text-sm' : 'text-base sm:text-lg'
+            }`}
+          >
             <Swords className="w-4 h-4 shrink-0" />
-            <span>{lang === 'pt' ? 'ARSENAL DO HERÓI' : 'HERO ARMORY'}</span>
+            <span className="truncate">{lang === 'pt' ? 'ARSENAL DO HERÓI' : 'HERO ARMORY'}</span>
           </div>
 
           <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#061511] border border-sky-400/45 text-sky-200 px-2.5 py-1 text-xs sm:text-sm font-bold tabular-nums">
@@ -195,353 +535,98 @@ export function GearShowcaseModal({
         <button
           type="button"
           onClick={onClose}
+          data-gp-back="true"
           aria-label={lang === 'pt' ? 'Fechar' : 'Close'}
-          className="w-10 h-10 rounded-xl bg-[#113328] hover:bg-[#194738] border border-emerald-400/40 text-emerald-100 flex items-center justify-center cursor-pointer transition"
+          className="w-10 h-10 shrink-0 rounded-xl bg-[#113328] hover:bg-[#194738] border border-emerald-400/40 text-emerald-100 flex items-center justify-center cursor-pointer transition"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      {/* BODY: 2-Column RPG Armory on Desktop/Handheld. On portrait phones the WHOLE body is one
-          scroll surface (hero → sticky tabs → grid → sticky inspector) so the inventory is never a tiny strip. */}
-      <div
-        className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto overscroll-contain md:overflow-hidden bg-[#071813]"
-      >
-        {/* LEFT COLUMN: Live Layered Gabriel Paper-Doll + 4 Equipped Slots + Compact RPG Stats */}
-        <div className="md:w-[340px] lg:w-[368px] shrink-0 flex flex-col gap-2.5 p-3 sm:p-3.5 bg-gradient-to-b from-[#0b241d] to-[#061511] border-b md:border-b-0 md:border-r border-emerald-500/20 md:overflow-y-auto">
-          {/* Paper-Doll Pedestal Stage */}
-          <div className="relative rounded-2xl border border-emerald-400/25 bg-[radial-gradient(circle_at_50%_42%,rgba(16,185,129,0.22),rgba(4,16,12,0.92))] p-2.5 flex items-center justify-center">
-            <span className="absolute top-2.5 left-2.5 rounded-lg bg-[#061511]/90 border border-[#facc15]/55 px-2 py-0.5 font-display text-xs text-[#fde047] tabular-nums">
-              Lv.{heroLevel}
-            </span>
-            <span className="absolute top-2.5 right-2.5 rounded-lg bg-[#061511]/90 border border-emerald-400/45 px-2 py-0.5 font-display text-xs text-emerald-200 tabular-nums">
-              PWR {stats.powerScore}
-            </span>
-
-            <GabrielPaperDoll
-              equippedGear={equippedGear}
-              flashSlot={flashSlot}
-              highestRarity={stats.highestRarity}
-              className="h-[128px] sm:h-[190px] md:h-[245px]"
-            />
-
-            {activeSetInfo && (
-              <div className="absolute bottom-2 inset-x-2 flex justify-center">
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#061511]/92 border border-[#facc15]/60 px-2.5 py-0.5 text-[11px] font-bold text-[#fde047]">
-                  <Sparkles className="w-3 h-3" />
-                  <span>
-                    {activeSetInfo.map.cityName} ({activeSetInfo.count}/4)
-                  </span>
-                </span>
-              </div>
-            )}
+      {landscapePhone ? (
+        /* LANDSCAPE PHONE: two panes side by side, each its own finger-scroll surface.
+           Left = equipped slots + inspector (always-reachable Equip/Upgrade) + stats; right = tabs + item grid. */
+        <div className="flex-1 min-h-0 flex flex-row bg-[#071813]" data-armory-layout="landscape">
+          <div className="w-[clamp(240px,40%,330px)] shrink-0 min-h-0 overflow-y-auto overscroll-contain touch-pan-y flex flex-col gap-2 p-2 bg-gradient-to-b from-[#0b241d] to-[#061511] border-r border-emerald-500/20">
+            {renderSlots(true)}
+            <div
+              data-armory-inspector
+              className="rounded-xl border border-emerald-500/25 bg-[#0b231c] p-2 space-y-2"
+            >
+              {renderInspector(true)}
+            </div>
+            {renderStats(true)}
           </div>
 
-          {/* 4 Equipped RPG Armor Slots (2x2 clean grid, zero overlap) */}
-          <div className="grid grid-cols-2 gap-2">
-            {GEAR_SLOTS.map((slot) => {
-              const eqId = equippedGear[slot];
-              const def = eqId ? GEAR_BY_ID[eqId] : null;
-              const owned = eqId ? ownedById.get(eqId) : null;
-              const frame = def ? RARITY_FRAME_STYLE[def.rarity] : null;
-              const isSelected = def?.id === selectedDef.id;
-              return (
-                <button
-                  key={slot}
-                  type="button"
-                  onClick={() => {
-                    setSlotFilter(slot);
-                    if (def) setSelectedId(def.id);
-                  }}
-                  style={
-                    frame
-                      ? {
-                          borderColor: isSelected ? '#facc15' : frame.border,
-                          background: `linear-gradient(145deg, ${frame.bgFrom}, ${frame.bgTo})`,
-                        }
-                      : undefined
-                  }
-                  className={`relative rounded-xl border-2 p-2 text-left flex items-center gap-2 cursor-pointer transition ${
-                    !frame ? 'border-emerald-500/20 bg-[#0b211a]/70' : ''
-                  } ${isSelected ? 'ring-2 ring-[#facc15]/80' : 'hover:brightness-110'}`}
-                >
-                  {def ? (
-                    <GearItemArt def={def} size={42} />
-                  ) : (
-                    <div className="w-[42px] h-[42px] rounded-lg bg-[#061511]/80 border border-dashed border-emerald-500/30 flex items-center justify-center shrink-0">
-                      <Shield className="w-5 h-5 text-emerald-500/40" />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/80">
-                        {SLOT_LABELS[slot][lang]}
-                      </span>
-                      {owned && (
-                        <span className="rounded bg-[#061511] px-1.5 py-px font-display text-[10px] text-[#fde047] tabular-nums">
-                          Lv.{owned.level}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs font-bold text-white truncate mt-0.5">
-                      {def ? def.name[lang] : lang === 'pt' ? 'Vazio' : 'Empty'}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Crisp RPG Stats Summary (ATK / HP / CRIT / VEL + Act II Bonus) */}
-          <div className="grid grid-cols-4 gap-1.5 text-center">
-            <div className="rounded-xl bg-[#0d2820] border border-emerald-500/20 py-1.5 px-1">
-              <div className="text-[10px] font-bold text-emerald-300/75">ATK</div>
-              <div className="font-display text-sm text-amber-300 tabular-nums">{stats.atk}</div>
-            </div>
-            <div className="rounded-xl bg-[#0d2820] border border-emerald-500/20 py-1.5 px-1">
-              <div className="text-[10px] font-bold text-emerald-300/75">HP</div>
-              <div className="font-display text-sm text-emerald-300 tabular-nums">{stats.maxHp}</div>
-            </div>
-            <div className="rounded-xl bg-[#0d2820] border border-emerald-500/20 py-1.5 px-1">
-              <div className="text-[10px] font-bold text-emerald-300/75">CRIT</div>
-              <div className="font-display text-sm text-rose-300 tabular-nums">{stats.critPct}%</div>
-            </div>
-            <div className="rounded-xl bg-[#0d2820] border border-emerald-500/20 py-1.5 px-1">
-              <div className="text-[10px] font-bold text-emerald-300/75">
-                {lang === 'pt' ? 'VEL' : 'SPD'}
-              </div>
-              <div className="font-display text-sm text-sky-300 tabular-nums">+{stats.speedPct}%</div>
-            </div>
-          </div>
-
-          <div className="rounded-xl bg-[#0a211a] border border-emerald-500/20 px-2.5 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-semibold text-emerald-200/90 tabular-nums">
-            <span className="font-display text-[11px] uppercase tracking-wider text-[#fde047]">
-              {lang === 'pt' ? 'Ato II:' : 'Act II:'}
-            </span>
-            <span>+{arenaPerks.damageBonusPct}% DMG</span>
-            <span>+{arenaPerks.bonusMaxHp} HP</span>
-            <span>-{arenaPerks.dashCdReductionPct}% Dash</span>
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN: Slot Filter Tabs + Big-Icon 3-Column RPG Grid + Inspector Footer */}
-        <div className="md:flex-1 min-w-0 md:min-h-0 flex flex-col bg-[#081b15]">
-          {/* Filter Tabs (LB/RB navigable on SteamOS!) */}
-          <div className="sticky top-0 z-10 md:static shrink-0 flex items-center gap-1.5 px-3 py-2.5 bg-[#081b15] border-b border-emerald-500/20 overflow-x-auto no-scrollbar">
-            {(['all', ...GEAR_SLOTS] as const).map((tab) => {
-              const active = slotFilter === tab;
-              const label =
-                tab === 'all'
-                  ? `${lang === 'pt' ? 'Todos' : 'All'} (${ownedGear.length}/${GEAR_CATALOG.length})`
-                  : SLOT_LABELS[tab][lang];
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  data-gp-tab="true"
-                  aria-selected={active}
-                  onClick={() => setSlotFilter(tab)}
-                  className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer transition border ${
-                    active
-                      ? 'bg-[#facc15] text-[#061511] border-[#fef08a] shadow-[0_2px_0_#061511]'
-                      : 'bg-[#0e2a21] text-emerald-100/85 border-emerald-500/25 hover:bg-[#153b2f]'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 3-Column Big-Icon RPG Inventory Grid (zero clipping!) */}
-          <div className="md:flex-1 md:min-h-0 md:overflow-y-auto p-3">
-            <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-              {filteredItems.map((def) => {
-                const owned = ownedById.get(def.id) ?? null;
-                const isEquipped = equippedGear[def.slot] === def.id;
-                const isSelected = selectedDef.id === def.id;
-                const frame = RARITY_FRAME_STYLE[def.rarity];
-
-                const equippedInSlotId = equippedGear[def.slot];
-                const equippedInSlotDef = equippedInSlotId ? GEAR_BY_ID[equippedInSlotId] : null;
-                const equippedInSlotLv = equippedInSlotId ? (ownedById.get(equippedInSlotId)?.level ?? 1) : 1;
-                const curSlotPower = equippedInSlotDef
-                  ? computeGearItemPower(equippedInSlotDef, equippedInSlotLv)
-                  : 0;
-                const itemPower = computeGearItemPower(def, owned?.level ?? 1);
-                const powerDelta = itemPower - curSlotPower;
-
-                return (
-                  <button
-                    key={def.id}
-                    type="button"
-                    data-gp-default={isSelected ? 'true' : undefined}
-                    onClick={() => setSelectedId(def.id)}
-                    onDoubleClick={() => triggerEquip(def)}
-                    style={{
-                      borderColor: isSelected ? '#facc15' : owned ? frame.border : 'rgba(148,163,184,0.22)',
-                      background: owned
-                        ? `linear-gradient(160deg, ${frame.bgFrom}, ${frame.bgTo})`
-                        : 'linear-gradient(160deg, #0d1d1a, #081310)',
-                      boxShadow: isSelected ? `0 0 18px ${frame.glow}` : undefined,
-                    }}
-                    className={`relative rounded-2xl border-2 p-2.5 flex flex-col items-center text-center cursor-pointer transition hover:brightness-110 ${
-                      isSelected ? 'scale-[1.01]' : ''
-                    }`}
-                  >
-                    {/* Top micro-badges: Equipped or Lock on left, Delta/Level on right */}
-                    <div className="w-full flex items-center justify-between gap-1 mb-0.5">
-                      {isEquipped ? (
-                        <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-400 text-[#061511] px-1.5 py-0.5 text-[10px] font-extrabold leading-none">
-                          <Check className="w-3 h-3 stroke-[3]" />
-                          <span>{lang === 'pt' ? 'EM USO' : 'ON'}</span>
-                        </span>
-                      ) : !owned ? (
-                        <span className="inline-flex items-center gap-0.5 rounded-md bg-slate-800/90 text-slate-300 px-1.5 py-0.5 text-[10px] font-bold leading-none">
-                          <Lock className="w-2.5 h-2.5" />
-                        </span>
-                      ) : (
-                        <span
-                          className="rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none"
-                          style={{ backgroundColor: frame.badgeBg, color: frame.badgeText }}
-                        >
-                          Lv.{owned.level}
-                        </span>
-                      )}
-
-                      {!isEquipped && powerDelta > 0 && (
-                        <span className="rounded-md bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums">
-                          +{powerDelta} ▲
-                        </span>
-                      )}
-                    </div>
-
-                    {/* BIG 68px RPG Gear Art */}
-                    <GearItemArt def={def} size={68} locked={!owned} className="my-0.5" />
-
-                    {/* Compact 1-line Title + Primary Stat Pill */}
-                    <div className="w-full text-xs font-bold text-white leading-tight truncate mt-0.5">
-                      {def.name[lang]}
-                    </div>
-                    <div className="mt-1 inline-flex items-center rounded-md bg-[#061511]/85 border border-emerald-400/25 px-2 py-0.5 font-display text-[11px] text-[#fde047] leading-none tabular-nums">
-                      {getPrimaryStatChip(def, owned?.level ?? 1, lang)}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* BOTTOM RPG INSPECTOR & ACTION FOOTER */}
-          <div className="sticky bottom-0 z-10 md:static shrink-0 border-t border-emerald-500/25 bg-[#0b231c] p-3 space-y-2.5 shadow-[0_-8px_18px_rgba(2,10,8,0.65)] md:shadow-none">
-            <div className="flex items-center gap-3">
-              <div
-                className="rounded-xl border-2 p-1 shrink-0"
-                style={{
-                  borderColor: selFrame.border,
-                  background: `linear-gradient(145deg, ${selFrame.bgFrom}, ${selFrame.bgTo})`,
-                }}
-              >
-                <GearItemArt def={selectedDef} size={54} locked={!selectedOwned} />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center flex-wrap gap-1.5">
-                  <span className="font-display text-sm sm:text-base text-white leading-tight truncate">
-                    {selectedDef.name[lang]}
-                  </span>
-                  <span
-                    className="rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider leading-none"
-                    style={{ backgroundColor: selFrame.badgeBg, color: selFrame.badgeText }}
-                  >
-                    {selRarityMeta.label[lang]}
-                  </span>
-                  {selectedOwned && (
-                    <span className="rounded-md bg-[#061511] border border-[#facc15]/50 px-1.5 py-0.5 font-display text-[11px] text-[#fde047] leading-none tabular-nums">
-                      Lv.{selectedLevel}/{MAX_GEAR_LEVEL}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center flex-wrap gap-1.5 mt-1.5">
-                  {getAllStatChips(selectedDef, selectedLevel, lang).map((chip) => (
-                    <span
-                      key={chip.label}
-                      className={`rounded-md border px-2 py-0.5 text-[11px] font-bold leading-none tabular-nums ${chip.tone}`}
-                    >
-                      {chip.label}
-                    </span>
-                  ))}
-                  {!selectedOwned && selectedDef.mapOrigin !== 'starter' && (
-                    <span className="text-[11px] font-semibold text-emerald-200/80">
-                      {lang === 'pt'
-                        ? `Drop: Mapa ${getMap(selectedDef.mapOrigin).order} (${getMap(selectedDef.mapOrigin).cityName})`
-                        : `Drops in Map ${getMap(selectedDef.mapOrigin).order} (${getMap(selectedDef.mapOrigin).cityName})`}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={!selectedOwned || isSelectedEquipped}
-                onClick={() => triggerEquip(selectedDef)}
-                className={`rounded-xl py-2.5 px-3 font-display text-sm inline-flex items-center justify-center gap-1.5 transition border-2 ${
-                  !selectedOwned
-                    ? 'bg-slate-800/70 text-slate-400 border-slate-700 cursor-not-allowed'
-                    : isSelectedEquipped
-                      ? 'bg-[#102e25] text-emerald-300 border-emerald-500/40 cursor-default'
-                      : 'bg-gradient-to-b from-[#fde047] to-[#eab308] text-[#061511] border-[#fef08a] cursor-pointer hover:brightness-105 shadow-[0_3px_0_#061511]'
-                }`}
-              >
-                <Check className="w-4 h-4 shrink-0" />
-                <span>
-                  {!selectedOwned
-                    ? lang === 'pt'
-                      ? 'Bloqueado'
-                      : 'Locked'
-                    : isSelectedEquipped
-                      ? lang === 'pt'
-                        ? 'Equipado'
-                        : 'Equipped'
-                      : lang === 'pt'
-                        ? 'Equipar'
-                        : 'Equip'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!canUpgrade}
-                onClick={triggerUpgrade}
-                className={`rounded-xl py-2.5 px-3 font-display text-sm inline-flex items-center justify-center gap-1.5 transition border-2 ${
-                  canUpgrade
-                    ? 'bg-gradient-to-b from-[#34d399] to-[#059669] text-[#051410] border-[#6ee7b7] cursor-pointer hover:brightness-105 shadow-[0_3px_0_#061511]'
-                    : 'bg-slate-800/70 text-slate-400 border-slate-700 cursor-not-allowed'
-                }`}
-              >
-                <ArrowUpCircle className="w-4 h-4 shrink-0" />
-                <span>
-                  {selectedOwned && selectedOwned.level >= MAX_GEAR_LEVEL
-                    ? 'MAX'
-                    : lang === 'pt'
-                      ? 'Melhorar'
-                      : 'Upgrade'}
-                </span>
-                {upgradeCost !== null && selectedOwned && selectedOwned.level < MAX_GEAR_LEVEL && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-[#061511] text-sky-200 px-1.5 py-0.5 text-xs font-bold tabular-nums">
-                    <img src={ICON_SHARD} alt="" className="w-3.5 h-3.5 object-contain" />
-                    {upgradeCost}
-                  </span>
-                )}
-              </button>
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#081b15]">
+            {renderTabs(true, '')}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-2">
+              {renderItemGrid(true)}
             </div>
           </div>
         </div>
-      </div>
+      ) : (
+        /* BODY: 2-Column RPG Armory on Desktop/Handheld. On portrait phones the WHOLE body is one
+           scroll surface (hero → sticky tabs → grid → sticky inspector) so the inventory is never a tiny strip. */
+        <div
+          className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto overscroll-contain md:overflow-hidden bg-[#071813]"
+          data-armory-layout="stacked"
+        >
+          {/* LEFT COLUMN: Live Layered Gabriel Paper-Doll + 4 Equipped Slots + Compact RPG Stats */}
+          <div className="md:w-[340px] lg:w-[368px] shrink-0 flex flex-col gap-2.5 p-3 sm:p-3.5 bg-gradient-to-b from-[#0b241d] to-[#061511] border-b md:border-b-0 md:border-r border-emerald-500/20 md:overflow-y-auto md:overscroll-contain">
+            {/* Paper-Doll Pedestal Stage */}
+            <div className={`relative rounded-2xl border border-emerald-400/25 bg-[radial-gradient(circle_at_50%_42%,rgba(16,185,129,0.22),rgba(4,16,12,0.92))] p-2.5 flex items-center justify-center ${activeSetInfo ? 'pb-8' : ''}`}>
+              <span className="absolute top-2.5 left-2.5 rounded-lg bg-[#061511]/90 border border-[#facc15]/55 px-2 py-0.5 font-display text-xs text-[#fde047] tabular-nums">
+                Lv.{heroLevel}
+              </span>
+              <span className="absolute top-2.5 right-2.5 rounded-lg bg-[#061511]/90 border border-emerald-400/45 px-2 py-0.5 font-display text-xs text-emerald-200 tabular-nums">
+                PWR {stats.powerScore}
+              </span>
+
+              <GabrielPaperDoll
+                equippedGear={equippedGear}
+                flashSlot={flashSlot}
+                highestRarity={stats.highestRarity}
+                className="h-[128px] sm:h-[190px] md:h-[245px]"
+              />
+
+              {activeSetInfo && (
+                <div className="absolute bottom-2 inset-x-2 flex justify-center">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#061511]/92 border border-[#facc15]/60 px-2.5 py-0.5 text-[11px] font-bold text-[#fde047]">
+                    <Sparkles className="w-3 h-3" />
+                    <span>
+                      {activeSetInfo.map.cityName} ({activeSetInfo.count}/4)
+                    </span>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* 4 Equipped RPG Armor Slots (2x2 clean grid, zero overlap) */}
+            {renderSlots(false)}
+
+            {/* Crisp RPG Stats Summary (ATK / HP / CRIT / VEL + Act II Bonus) */}
+            {renderStats(false)}
+          </div>
+
+          {/* RIGHT COLUMN: Slot Filter Tabs + Big-Icon 3-Column RPG Grid + Inspector Footer */}
+          <div className="md:flex-1 min-w-0 md:min-h-0 flex flex-col bg-[#081b15]">
+            {/* Filter Tabs (LB/RB navigable on SteamOS!) */}
+            {renderTabs(false, 'sticky top-0 z-10 md:static')}
+
+            {/* 3-Column Big-Icon RPG Inventory Grid (zero clipping!) */}
+            <div className="md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain p-3">{renderItemGrid(false)}</div>
+
+            {/* BOTTOM RPG INSPECTOR & ACTION FOOTER */}
+            <div
+              data-armory-inspector
+              className="sticky bottom-0 z-10 md:static shrink-0 border-t border-emerald-500/25 bg-[#0b231c] p-3 space-y-2.5 shadow-[0_-8px_18px_rgba(2,10,8,0.65)] md:shadow-none"
+            >
+              {renderInspector(false)}
+            </div>
+          </div>
+        </div>
+      )}
     </ComicModal>
   );
 }

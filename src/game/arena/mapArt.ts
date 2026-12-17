@@ -16,16 +16,16 @@ interface BaseAnimDef {
  */
 export const BASE_ANIMS: readonly BaseAnimDef[] = [
   // Gabriel Hero Multi-Pose Animations (base sheet + cosmetic skin sheets)
-  // Smooth [0, 1, 2, 1] stride eliminates the legacy same-leg-forward [1, 2] hop on cosmetic skins!
+  // Side run = stride, passing, stride, passing (frame 8 is the generated passing pose); never the front-facing idle frame 0.
   { key: 'gabriel_idle', texture: TEXTURE_KEYS.player, frames: [0], frameRate: 2, repeat: -1 },
-  { key: 'gabriel_run_side', texture: TEXTURE_KEYS.player, frames: [0, 1, 2, 1], frameRate: 9.5, repeat: -1 },
+  { key: 'gabriel_run_side', texture: TEXTURE_KEYS.player, frames: [1, 8, 2, 8], frameRate: 10.5, repeat: -1 },
   { key: 'gabriel_run_up', texture: TEXTURE_KEYS.player, frames: [4, 5], frameRate: 8, repeat: -1 },
   { key: 'gabriel_cast', texture: TEXTURE_KEYS.player, frames: [3], frameRate: 6, repeat: 0 },
   { key: 'gabriel_dash', texture: TEXTURE_KEYS.player, frames: [6], frameRate: 6, repeat: 0 },
   { key: 'gabriel_victory', texture: TEXTURE_KEYS.player, frames: [7], frameRate: 4, repeat: -1 },
 
   // Smooth 4-frame directional walk cycles for default Gabriel (12-frame 4x3 walk sheet)
-  { key: 'gabriel_walk_side', texture: TEXTURE_KEYS.playerWalk, frames: [0, 1, 3, 1], frameRate: 10.5, repeat: -1 },
+  { key: 'gabriel_walk_side', texture: TEXTURE_KEYS.playerWalk, frames: [0, 1, 2, 1], frameRate: 10.5, repeat: -1 },
   { key: 'gabriel_walk_up', texture: TEXTURE_KEYS.playerWalk, frames: [4, 5, 6, 7], frameRate: 10, repeat: -1 },
   { key: 'gabriel_walk_down', texture: TEXTURE_KEYS.playerWalk, frames: [8, 9, 10, 11], frameRate: 10, repeat: -1 },
 

@@ -27,7 +27,7 @@ import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
 import { registerLoadedBaseAnimations, registerSkinAnimations, skinAnimKey } from '../arena/mapArt';
 import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../map1Atlas';
-import { computePortraitZoom, safeCameraShake } from '../shared/camera';
+import { applyCameraZoom, computeBaseZoom, getSceneRenderDpr, getSceneWorldZoomPref, safeCameraShake } from '../shared/camera';
 import { SharedInputController } from '../shared/joystick';
 import { ActionBuffer, type ActionId, type AimIntent } from '../shared/input/InputIntent';
 import {
@@ -58,6 +58,8 @@ import type {
   ExpeditionTierIndex,
   StartExpeditionConfig,
 } from '../expedition/types';
+import { HERO_K, HERO_SCALE, updateHeroRunPose } from '../shared/heroMotion';
+import { crashHeartbeat, crashRunEnded } from '../../services/crashLog';
 
 const EXP_DASH_CD_MS = 2100;
 const EXP_DASH_DUR_MS = 220;
@@ -123,8 +125,9 @@ export class ExpeditionScene extends Phaser.Scene {
   private py = 2240;
   private vx = 0;
   private vy = 0;
-  private playerBaseScale = 0.41;
+  private playerBaseScale = HERO_SCALE;
   private stridePhase = 0;
+  private heroLiftPx = 0;
   private footstepDustMs = 0;
   private lastAimX = 0;
   private lastAimY = -1;
@@ -243,7 +246,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.playerCapeGfx = this.add.graphics().setDepth(19);
     this.player = this.add
       .sprite(480, 2240, TEXTURE_KEYS.player, 0)
-      .setScale(0.41)
+      .setScale(HERO_SCALE)
       .setOrigin(0.5, 0.72)
       .setDepth(20);
     this.playerGearGfx = this.add.graphics().setDepth(21);
@@ -279,14 +282,20 @@ export class ExpeditionScene extends Phaser.Scene {
     gameBus.emit('mode:ready', 'expedition');
   }
 
-  private updateZoom(): void {
+  /** Base zoom for this screen × the player's Game size (Settings). `animate` eases live setting changes. */
+  private updateZoom(animate = false): void {
     if (!this.cameras?.main) return;
-    const baseZoom = computePortraitZoom(this.scale.width, this.scale.height, 780, 460);
+    const baseZoom = computeBaseZoom(this.scale.width, this.scale.height, getSceneRenderDpr(this), 780, 460);
     // On wide desktop monitors, gently zoom to fill worldWidth (up to 1.45x) and center any ultrawide margin symmetrically
     const fillZoom = Math.min(1.45, this.scale.width / Math.max(1, this.expDef.worldWidth));
-    const zoom = Math.max(baseZoom, fillZoom);
-    this.cameras.main.setZoom(zoom);
+    const zoom = Math.max(baseZoom, fillZoom) * getSceneWorldZoomPref(this);
+    applyCameraZoom(this, zoom, animate, () => this.syncCameraBounds());
+  }
 
+  /** Camera bounds depend on the live zoom (ultrawide margins are centred symmetrically). */
+  private syncCameraBounds(): void {
+    if (!this.cameras?.main) return;
+    const zoom = Math.max(0.1, this.cameras.main.zoom || 1);
     const visibleW = this.scale.width / zoom;
     const padX = Math.max(0, (visibleW - this.expDef.worldWidth) / 2);
     // Top -120 px headroom lets the +68 px followOffset keep Tier 4 Summit Lieutenants clear of the Top HUD!
@@ -388,6 +397,10 @@ export class ExpeditionScene extends Phaser.Scene {
       }),
       gameBus.on('cmd:set_reduce_shake', (r) => {
         this.reduceShake = r;
+      }),
+      gameBus.on('cmd:set_world_zoom', (z) => {
+        this.registry.set('worldZoom', z);
+        this.updateZoom(true);
       }),
     );
   }
@@ -565,9 +578,9 @@ export class ExpeditionScene extends Phaser.Scene {
     this.applyHeroOutfit();
     this.playerAuraKey = '';
     this.player.setPosition(this.px, this.py).setVisible(true).setAlpha(1).setScale(this.playerBaseScale).setRotation(0);
-    this.playerShadow.setPosition(this.px, this.py + 26);
+    this.playerShadow.setPosition(this.px, this.py + 26 * HERO_K);
     this.playerAura.setPosition(this.px, this.py);
-    this.playerLabel.setText(`Gabriel • Lv.${this.heroLevel}`).setPosition(this.px, this.py - 88);
+    this.playerLabel.setText(`Gabriel • Lv.${this.heroLevel}`).setPosition(this.px, this.py - 88 * HERO_K);
 
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
     // Positive Y offset shifts camera center 68 world px NORTH so Gabriel sits lower (~58% screen height),
@@ -1305,7 +1318,18 @@ export class ExpeditionScene extends Phaser.Scene {
     if (this.running && this.paused && !this.defeated && !this.completed) {
       this.inputCtrl?.pollPauseOnly();
     }
-    if (!this.running || this.paused || this.defeated) return;
+    if (!this.running || this.paused || this.defeated) {
+      crashRunEnded();
+      return;
+    }
+    crashHeartbeat({
+      mode: 'expedition',
+      map: this.expDef.mapId,
+      t: Math.round(this.timeSec),
+      fps: Math.round(this.game.loop.actualFps),
+      enemies: this.encounters.enemies.length,
+      objects: this.children.list.length,
+    });
     const rawDtMs = Math.min(50, delta);
 
     if (this.hitStopMs > 0) {
@@ -1560,17 +1584,21 @@ export class ExpeditionScene extends Phaser.Scene {
         soundEngine.playFootstep(surf);
       }
     }
-    const strideBob = speedMag > 24 ? Math.sin(this.stridePhase) * 0.036 : Math.sin(this.timeSec * 3.4) * 0.014;
-    this.player.scaleX = Phaser.Math.Linear(this.player.scaleX, this.playerBaseScale * (1 - strideBob), 0.24);
-    this.player.scaleY = Phaser.Math.Linear(this.player.scaleY, this.playerBaseScale * (1 + strideBob), 0.24);
-    this.player.setRotation(speedMag > 24 && this.dashTimerMs <= 0 ? Math.sin(this.stridePhase) * 0.035 : 0);
+    // Natural run: cadence follows ground speed, body bounces on footfalls, leans into side runs.
+    const onFoot = speedMag > 24 && this.dashTimerMs <= 0 && !this.ladders.climb.active;
+    const curAnim = this.player.anims.currentAnim?.key ?? '';
+    const pose = updateHeroRunPose(this.player, speedMag, onFoot, /(run|walk)_side/.test(curAnim), this.timeSec);
+    this.heroLiftPx = pose.liftPx;
+    this.player.scaleX = Phaser.Math.Linear(this.player.scaleX, this.playerBaseScale * pose.scaleX, 0.35);
+    this.player.scaleY = Phaser.Math.Linear(this.player.scaleY, this.playerBaseScale * pose.scaleY, 0.35);
+    this.player.setRotation(Phaser.Math.Linear(this.player.rotation, pose.rotation, 0.2));
 
     // Sync hero rig, boots shadow & overhead nameplate cleanly ABOVE Gabriel's hair!
     const playerDepth = 10 + this.py / 400;
-    this.player.setPosition(this.px, this.py).setDepth(playerDepth);
+    this.player.setPosition(this.px, this.py - pose.liftPx).setDepth(playerDepth);
     this.player.setAlpha(this.invulnMs > 0 && Math.floor(this.invulnMs / 65) % 2 === 0 ? 0.55 : 1);
-    this.playerShadow.setPosition(this.px, this.py + 26);
-    this.playerLabel.setPosition(this.px, this.py - 88);
+    this.playerShadow.setPosition(this.px, this.py + 26 * HERO_K).setScale(1.15 - pose.liftPx * 0.02, 0.85 - pose.liftPx * 0.015);
+    this.playerLabel.setPosition(this.px, this.py - 88 * HERO_K);
     this.drawInGameGearRig(playerDepth, speedMag);
 
     const rMeta = RARITY_META[this.stats.highestRarity];
@@ -1711,57 +1739,106 @@ export class ExpeditionScene extends Phaser.Scene {
     }
   }
 
-  /** Renders live equipped Mantle cape, Visor glint, Solar Gauntlet glow, and orbiting Emblem right onto Gabriel. */
+  /** Which way Gabriel's face points on the current frame (drives visor/cape placement). */
+  private heroView(): 'side' | 'front' | 'back' {
+    const f = Number(this.player.frame.name);
+    if (this.player.texture.key === TEXTURE_KEYS.playerWalk) return f >= 8 ? 'front' : f >= 4 ? 'back' : 'side';
+    if (f === 4 || f === 5) return 'back';
+    if (f === 0 || f === 7) return 'front';
+    return 'side';
+  }
+
+  /** Renders live equipped Mantle cape, glass Visor, Solar Gauntlet glow, and orbiting Emblem right onto Gabriel. */
   private drawInGameGearRig(playerDepth: number, speedMag: number): void {
     const rig = this.equippedVisualRig;
     const facing = this.player.flipX ? -1 : 1;
+    const K = HERO_K;
+    const view = this.heroView();
     const x = this.px;
-    const y = this.py;
+    const y = this.py - this.heroLiftPx;
 
     this.playerCapeGfx.clear();
-    this.playerCapeGfx.setDepth(playerDepth - 0.08);
-    if (rig.mantle) {
-      const flutter = Math.sin(this.timeSec * (speedMag > 20 ? 11 : 3.2)) * (speedMag > 20 ? 7 : 3);
-      const backX = -facing * (speedMag > 20 ? 11 : 4);
+    this.playerCapeGfx.setDepth(view === 'back' ? playerDepth + 0.06 : playerDepth - 0.08);
+    // Outfits that already wear a cape in their art skip the drawn mantle.
+    if (rig.mantle && this.cosmetic !== 'ipe_cape') {
+      const running = speedMag > 20;
+      const flutter = Math.sin(this.timeSec * (running ? 11 : 3.2)) * (running ? 6 : 2.5) * K;
+      const backX = view === 'side' ? -facing * (running ? 12 : 5) * K : 0;
+      const top = y - 40 * K;
+      const hem = y + (view === 'back' ? 8 : 4) * K;
+      const half = (view === 'side' ? 9 : 13) * K;
       this.playerCapeGfx.fillStyle(rig.mantle.primaryHex, 0.9);
-      this.playerCapeGfx.lineStyle(2, 0x061511, 0.85);
+      this.playerCapeGfx.lineStyle(1.6, 0x061511, 0.85);
       this.playerCapeGfx.beginPath();
-      this.playerCapeGfx.moveTo(x - 12, y - 34);
-      this.playerCapeGfx.lineTo(x + 12, y - 34);
-      this.playerCapeGfx.lineTo(x + 18 + backX + flutter, y + 12);
-      this.playerCapeGfx.lineTo(x - 18 + backX + flutter, y + 12);
+      this.playerCapeGfx.moveTo(x - half, top);
+      this.playerCapeGfx.lineTo(x + half, top);
+      this.playerCapeGfx.lineTo(x + half * 1.45 + backX + flutter, hem);
+      this.playerCapeGfx.lineTo(x - half * 1.45 + backX + flutter * 0.6, hem + 3 * K);
       this.playerCapeGfx.closePath();
       this.playerCapeGfx.fillPath();
       this.playerCapeGfx.strokePath();
-      // Mantle trim band along cape hem
-      this.playerCapeGfx.lineStyle(3, rig.mantle.secondaryHex, 0.95);
-      this.playerCapeGfx.lineBetween(
-        x - 15 + backX + flutter,
-        y + 8,
-        x + 15 + backX + flutter,
-        y + 8,
-      );
+      this.playerCapeGfx.lineStyle(2.2, rig.mantle.secondaryHex, 0.95);
+      this.playerCapeGfx.lineBetween(x - half * 1.3 + backX + flutter * 0.6, hem - 2, x + half * 1.3 + backX + flutter, hem - 4);
     }
 
     this.playerGearGfx.clear();
     this.playerGearGfx.setDepth(playerDepth + 0.08);
 
-    // 1. Equipped VISOR — glowing tactical visor band across Gabriel's eyes
-    if (rig.visor) {
-      const vx = x + facing * 3;
-      const vy = y - 56;
-      this.playerGearGfx.fillStyle(rig.visor.primaryHex, 0.92);
-      this.playerGearGfx.lineStyle(1.8, 0x061511, 0.9);
-      this.playerGearGfx.fillRoundedRect(vx - 11, vy - 3.5, 22, 7, 3);
-      this.playerGearGfx.strokeRoundedRect(vx - 11, vy - 3.5, 22, 7, 3);
-      this.playerGearGfx.lineStyle(1.6, 0xffffff, 0.85);
-      this.playerGearGfx.lineBetween(vx - 7, vy - 1.2, vx + 6, vy - 1.2);
+    // 1. Equipped VISOR — slim tinted glass lens that wraps the eyes (skipped for the visor outfit,
+    //    which already has one in its art). Seen from behind only the strap shows.
+    if (rig.visor && this.cosmetic !== 'cerrado_visor') {
+      const g = this.playerGearGfx;
+      const tint = rig.visor.primaryHex;
+      // eyes sit ~62 px down the 256 px frame; origin is 0.72 → (62 - 184) * scale
+      const ey = y - 122 * HERO_SCALE;
+      const rim = Phaser.Display.Color.IntegerToColor(tint).darken(45).color;
+      if (view === 'back') {
+        g.lineStyle(1.6, rim, 0.85);
+        g.lineBetween(x - 11, ey, x + 11, ey);
+      } else if (view === 'front') {
+        const cx = x + 1.5 * facing;
+        const pts = [
+          new Phaser.Geom.Point(cx - 12, ey - 2.5),
+          new Phaser.Geom.Point(cx + 12, ey - 2.5),
+          new Phaser.Geom.Point(cx + 11, ey + 2.5),
+          new Phaser.Geom.Point(cx + 2, ey + 3),
+          new Phaser.Geom.Point(cx, ey + 1.5),
+          new Phaser.Geom.Point(cx - 2, ey + 3),
+          new Phaser.Geom.Point(cx - 11, ey + 2.5),
+        ];
+        g.fillStyle(tint, 0.34);
+        g.fillPoints(pts, true);
+        g.fillStyle(0xffffff, 0.22);
+        g.fillRect(cx - 11, ey - 2.5, 22, 1.6);
+        g.lineStyle(1.2, rim, 0.9);
+        g.strokePoints(pts, true);
+        const glint = ((this.timeSec * 0.45) % 1) * 26 - 13;
+        g.lineStyle(1.1, 0xffffff, 0.7);
+        g.lineBetween(cx + glint - 1.5, ey - 1, cx + glint + 1.5, ey - 1);
+      } else {
+        // Side profile: wraparound lens on the face front, thin strap back to the ear.
+        const fx = x + 13 * facing;
+        g.lineStyle(1.1, rim, 0.75);
+        g.lineBetween(x - 3 * facing, ey - 0.5, fx - 5 * facing, ey - 0.5);
+        const pts = [
+          new Phaser.Geom.Point(fx - 5.5 * facing, ey - 2.5),
+          new Phaser.Geom.Point(fx + 4 * facing, ey - 2),
+          new Phaser.Geom.Point(fx + 5 * facing, ey + 1.5),
+          new Phaser.Geom.Point(fx - 5.5 * facing, ey + 2.5),
+        ];
+        g.fillStyle(tint, 0.38);
+        g.fillPoints(pts, true);
+        g.lineStyle(1.2, rim, 0.9);
+        g.strokePoints(pts, true);
+        g.lineStyle(1, 0xffffff, 0.75 * (0.5 + 0.5 * Math.sin(this.timeSec * 3)));
+        g.lineBetween(fx - 2 * facing, ey - 1.2, fx + 3 * facing, ey - 0.8);
+      }
     }
 
     // 2. Equipped TOOL — pulsing Solar Gauntlet energy halo on Gabriel's weapon hand
     if (rig.tool) {
-      const gx = x + facing * 17;
-      const gy = y - 22;
+      const gx = x + facing * 17 * K;
+      const gy = y - 22 * K;
       const pulse = 0.72 + 0.28 * Math.sin(this.timeSec * 6.5);
       this.playerGearGfx.fillStyle(rig.tool.primaryHex, 0.32 * pulse);
       this.playerGearGfx.fillCircle(gx, gy, rig.toolTier >= 3 ? 11 : 8);
@@ -1774,8 +1851,8 @@ export class ExpeditionScene extends Phaser.Scene {
     // 3. Equipped EMBLEM — orbiting holographic diamond crest circling Gabriel's shoulders
     if (rig.emblem) {
       const ang = this.timeSec * 2.4;
-      const ex = x + Math.cos(ang) * 27;
-      const ey = y - 42 + Math.sin(ang) * 7;
+      const ex = x + Math.cos(ang) * 27 * K;
+      const ey = y - 42 * K + Math.sin(ang) * 7;
       this.playerGearGfx.fillStyle(rig.emblem.primaryHex, 0.95);
       this.playerGearGfx.lineStyle(1.6, 0x061511, 0.9);
       this.playerGearGfx.fillPoints(
@@ -1802,7 +1879,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (rig.setActive) {
       const pulse = 0.55 + 0.45 * Math.sin(this.timeSec * 4.5);
       this.playerGearGfx.lineStyle(2.4, rig.accentHex, 0.55 + pulse * 0.35);
-      this.playerGearGfx.strokeEllipse(x, y + 20, 62 + pulse * 6, 28 + pulse * 3);
+      this.playerGearGfx.strokeEllipse(x, this.py + 20 * K, (62 + pulse * 6) * K, (28 + pulse * 3) * K);
     }
   }
 

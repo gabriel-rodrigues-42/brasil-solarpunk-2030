@@ -25,7 +25,7 @@ export class BootScene extends Phaser.Scene {
 
   preload() {
     // Core shared sprites needed on frame 1 of every mode (player + 4-frame walk sheet + boss chest icon).
-    this.load.spritesheet(TEXTURE_KEYS.player, assetUrl('/assets/sprites/gabriel_sheet.webp'), {
+    this.load.spritesheet(TEXTURE_KEYS.player, assetUrl('/assets/sprites/gabriel_sheet9.webp'), {
       frameWidth: 256,
       frameHeight: 256,
     });

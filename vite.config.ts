@@ -33,6 +33,7 @@ const ASSET_REV = computeAssetRev();
 export default defineConfig({
   define: {
     __ASSET_REV__: JSON.stringify(ASSET_REV),
+    __APP_VERSION__: JSON.stringify(JSON.parse(fs.readFileSync('package.json', 'utf8')).version),
   },
   plugins: [
     react(),

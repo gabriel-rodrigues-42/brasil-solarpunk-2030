@@ -7,6 +7,7 @@ import { track } from '../../../services/analytics';
 import { WORLD_SIZE, DASH_DURATION_MS, HOTSPOT_HIT_PAUSE_MS, POSE_RUN_OVERRIDE_SPEED, OLE_DASH_REFUND, OLE_GRATITUDE, OLE_BURST_MS, OLE_SLOWMO_MS, OLE_SLOWMO_SCALE, HeldPose } from '../shared';
 import { DEFAULT_MOTOR_TUNING, applyKnockback, clampBodyToBounds, stepMotor, type CircleCollider } from '../../shared/physics/CharacterMotor';
 import type { ArenaScene } from '../../scenes/ArenaScene';
+import { HERO_K, updateHeroRunPose } from '../../shared/heroMotion';
 
 /** Player movement, dash, poses, damage and revive. */
 export class PlayerSystem {
@@ -371,20 +372,17 @@ export class PlayerSystem {
       }
     }
 
+    // Natural run: cadence follows ground speed, body bounces on footfalls, leans into side runs.
     const isRunning = speedMag > 24 && this.s.dashTimerMs <= 0;
-    const isSkinned2Frame = !use4FrameWalk;
-    const strideWave = Math.sin(this.s.stridePhase);
-    const runBobAmp = isSkinned2Frame ? 0.055 : 0.036;
-    const runHopAmp = isSkinned2Frame ? 0.06 : 0.045;
-    const runTiltAmp = isSkinned2Frame ? 0.052 : 0.038;
-    const strideBob = isRunning ? strideWave * runBobAmp : Math.sin(this.s.timeSurvivedSec * 3.4) * 0.014;
-    this.s.player.scaleX = Phaser.Math.Linear(this.s.player.scaleX, this.s.playerBaseScale * (1 - strideBob), 0.22);
-    this.s.player.scaleY = Phaser.Math.Linear(this.s.player.scaleY, this.s.playerBaseScale * (1 + strideBob), 0.22);
-    this.s.player.setOrigin(0.5, isRunning ? 0.78 + Math.abs(strideWave) * runHopAmp : 0.78);
-    this.s.player.rotation = isRunning ? strideWave * runTiltAmp : 0;
+    const pose = updateHeroRunPose(this.s.player, speedMag, isRunning, /(run|walk)_side/.test(animKey), this.s.timeSurvivedSec);
+    const frameH = this.s.player.frame.realHeight || 256;
+    this.s.player.scaleX = Phaser.Math.Linear(this.s.player.scaleX, this.s.playerBaseScale * pose.scaleX, 0.35);
+    this.s.player.scaleY = Phaser.Math.Linear(this.s.player.scaleY, this.s.playerBaseScale * pose.scaleY, 0.35);
+    this.s.player.setOrigin(0.5, 0.78 + pose.liftPx / (frameH * this.s.playerBaseScale));
+    this.s.player.rotation = Phaser.Math.Linear(this.s.player.rotation, pose.rotation, 0.2);
     this.s.player.setDepth(10 + this.s.player.y / 400);
     this.s.player.setAlpha(this.s.invulnMs > 0 && Math.floor(this.s.invulnMs / 60) % 2 === 0 ? 0.45 : 1);
-    this.s.playerShadow.setPosition(this.s.player.x, this.s.player.y + 16);
+    this.s.playerShadow.setPosition(this.s.player.x, this.s.player.y + 16 * HERO_K);
   }
 
   get cosmeticDef() {

@@ -11,6 +11,8 @@ import type { ExpeditionSkillId } from '../game/expedition/types';
 import { HudActionComicIcon } from './GameIcons';
 import { KeyCap, isTypingTarget } from './KeyCap';
 import { UiScale } from './UiScale';
+import { TouchActionCluster, type ClusterSlot } from './hud/TouchActionCluster';
+import { useTouchHud } from './hud/touchLayout';
 import {
   HeroAvatarXpRing,
   UnifiedHpCluster,
@@ -87,6 +89,7 @@ export function ExpeditionHud({
   const [dismissedTierBeat, setDismissedTierBeat] = useState<number>(0);
   const [mapOpen, setMapOpen] = useState(false);
   const [flaskTip, setFlaskTip] = useState(false);
+  const touchHud = useTouchHud();
 
   // Auto-hide tier story tip after 5.5s so the playfield stays clean
   useEffect(() => {
@@ -295,7 +298,7 @@ export function ExpeditionHud({
             </div>
 
             {/* Centered Avatar + Floating Inked HP Cluster (compact max-w-xl on wide desktop) */}
-            <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0 max-w-xl mx-auto">
+            <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0 max-w-xl short-landscape:max-w-[min(27rem,52vw)] mx-auto">
               {/* Unified Circular XP-Ring Avatar + Level Badge */}
               <HeroAvatarXpRing
                 level={hud.level}
@@ -480,7 +483,8 @@ export function ExpeditionHud({
           )}
         </div>
 
-        {/* BOTTOM-RIGHT 5-BUTTON ACTION STACK — vertical on portrait/desktop, 2-row thumb-arc L-cluster in short-landscape */}
+        {/* DESKTOP / MOUSE ACTION STACK (touch devices get the thumb-arc TouchActionCluster below) */}
+        {!touchHud.touch && (
         <div className="safe-bottom relative flex items-end justify-end w-full">
           <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-2.5 mb-0.5 short-landscape:grid short-landscape:grid-cols-3 short-landscape:grid-rows-2 short-landscape:items-end short-landscape:justify-items-center short-landscape:gap-1.5 short-landscape:mb-0">
             {hud.skills.map((sk) => {
@@ -594,7 +598,6 @@ export function ExpeditionHud({
               <button
                 type="button"
                 {...pressHandlers(onDash)}
-                disabled={!dashReady}
                 aria-label={
                   dashReady
                     ? lang === 'pt'
@@ -637,7 +640,70 @@ export function ExpeditionHud({
             </div>
           </div>
         </div>
+        )}
       </UiScale>
+
+      {touchHud.touch && (
+        <TouchActionCluster
+          vw={touchHud.vw}
+          vh={touchHud.vh}
+          hand={touchHud.hand}
+          scale={touchHud.scale}
+          gamepadActive={gamepadActive}
+          dash={{
+            label: 'DASH',
+            ariaLabel: dashReady
+              ? lang === 'pt'
+                ? 'Dash (pronto)'
+                : 'Dash (ready)'
+              : lang === 'pt'
+                ? 'Dash (em recarga)'
+                : 'Dash (cooling down)',
+            cooldownRatio: hud.dashCooldownRatio,
+            onPress: onDash,
+            gpKey: 'A',
+          }}
+          arc={hud.skills.slice(0, 3).map((sk): ClusterSlot => {
+            const st = SKILL_STYLE[sk.id];
+            const cdSec = sk.cooldownLeftMs > 0 ? (sk.cooldownLeftMs / 1000).toFixed(1) : null;
+            return {
+              id: sk.id,
+              ariaLabel: `${sk.name[lang]} (${sk.ready ? (lang === 'pt' ? 'pronto' : 'ready') : lang === 'pt' ? `recarga ${cdSec}s` : `cooldown ${cdSec}s`})`,
+              ready: sk.ready,
+              readyClass: st.activeClass,
+              icon: <img src={st.iconSrc} alt="" draggable={false} className="w-full h-full object-contain drop-shadow-[0_1.5px_0_rgba(13,38,30,0.45)]" />,
+              label: lang === 'pt' ? st.shortPt : st.shortEn,
+              onPress: () => onSkill(sk.id),
+              cooldownRatio: sk.cooldownMaxMs > 0 ? sk.cooldownLeftMs / sk.cooldownMaxMs : 0,
+              cooldownText: cdSec,
+              gpKey: st.gpKey,
+            };
+          }) as [ClusterSlot, ClusterSlot, ClusterSlot]}
+          outer={{
+            id: 'flask',
+            ariaLabel: `${lang === 'pt' ? 'Vida' : 'Heal'} (${flaskAriaStatus})`,
+            ready: flaskReady,
+            readyClass: 'comic-btn-emerald',
+            icon: <HudActionComicIcon kind="heal" className="w-full h-full" />,
+            label:
+              hud.flask.charges <= 0
+                ? 'CAMP'
+                : !hud.flask.healUseful
+                  ? lang === 'pt'
+                    ? 'CHEIO'
+                    : 'FULL'
+                  : lang === 'pt'
+                    ? 'VIDA'
+                    : 'HEAL',
+            onPress: onHeal,
+            lockedTip: flaskCdSec ? null : `${lang === 'pt' ? 'Vida' : 'Heal'}: ${flaskHint}`,
+            cooldownRatio: hud.flask.cooldownRatio > 0.01 ? hud.flask.cooldownRatio : 0,
+            cooldownText: flaskCdSec,
+            corner: `${hud.flask.charges}/${hud.flask.maxCharges}`,
+            gpKey: 'LB',
+          }}
+        />
+      )}
     </div>
   );
 }

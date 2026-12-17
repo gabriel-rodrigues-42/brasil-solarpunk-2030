@@ -23,6 +23,7 @@ import { getTodayKey, type PlayerProfile } from '../services/storage';
 import { CosmeticEmblem, GratitudeCrestIcon, HeroPortraitBadge, LawEmblem } from './GameIcons';
 import { track } from '../services/analytics';
 import { UiScale } from './UiScale';
+import { useHotkeys } from './KeyCap';
 
 interface CivicHubModalProps {
   lang: Lang;
@@ -99,9 +100,18 @@ export function CivicHubModal({
     showToast(tText(UI_STRINGS.deedLoggedToast, lang));
   };
 
+  useHotkeys((e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    onClose();
+  });
+
   return (
     <div
-      className="fixed inset-0 app-viewport w-full z-50 text-[#0d261e] overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label={tText(UI_STRINGS.civicHub, lang)}
+      className="fixed inset-0 app-viewport w-full z-50 text-[#0d261e] animate-modal-pop overflow-hidden"
       style={{
         backgroundColor: '#fbf4e2',
         backgroundImage:
@@ -114,10 +124,11 @@ export function CivicHubModal({
 
       {/* Full-Screen Sticky Comic Header */}
       <div className="shrink-0 bg-[#efe0bb] border-b-[3px] border-[#0d261e] safe-top">
-        <div className="max-w-2xl mx-auto px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div className="max-w-2xl mx-auto px-3.5 py-2.5 short-landscape:py-1.5 safe-x [--safe-x-min:0.875rem] flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onClose}
+            data-gp-back="true"
             className="comic-btn-cream inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-black cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 text-[#0d261e]" />
@@ -141,7 +152,7 @@ export function CivicHubModal({
         </div>
 
         {/* 5 Tactile Comic Tabs */}
-        <div className="max-w-2xl mx-auto px-3.5 pb-2.5">
+        <div className="max-w-2xl mx-auto px-3.5 pb-2.5 short-landscape:pb-1.5 safe-x [--safe-x-min:0.875rem]">
           <div className="grid grid-cols-5 gap-1 rounded-2xl bg-[#e3d2a8] p-1 border-2 border-[#0d261e]">
             {(
               [
@@ -157,7 +168,10 @@ export function CivicHubModal({
                 type="button"
                 data-hub-tab={id}
                 onClick={() => setTab(id)}
-                className={`rounded-xl py-1.5 px-0.5 text-[11px] sm:text-[13px] font-display leading-tight transition cursor-pointer flex flex-col items-center justify-center min-w-0 ${
+                role="tab"
+                data-gp-tab="true"
+                aria-selected={tab === id}
+                className={`rounded-xl py-1.5 short-landscape:py-1 px-0.5 text-[11px] sm:text-[13px] font-display leading-tight transition cursor-pointer flex flex-col items-center justify-center min-w-0 ${
                   tab === id
                     ? 'bg-[#facc15] text-[#0d261e] border-2 border-[#0d261e] shadow-[0_2px_0_#0d261e]'
                     : 'text-[#214538] hover:text-[#0d261e]'
@@ -180,7 +194,7 @@ export function CivicHubModal({
       )}
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-3 safe-bottom">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-3 safe-bottom safe-x [--safe-x-min:0.875rem]">
         <div className="max-w-2xl mx-auto">
           {/* TAB 1: REAL PROPOSALS */}
           {tab === 'proposals' && (

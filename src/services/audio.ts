@@ -1,5 +1,11 @@
+import { MusicComposer } from './music/composer';
+import { makeImpulse, makeWhiteNoise } from './music/instruments';
+import { SONGS } from './music/songs';
+
 /**
  * Studio-grade Warm Brazilian Solarpunk Audio Engine.
+ * - Soundtrack: hand-written per-map songs (src/services/music) arranged live by MusicComposer —
+ *   chords, bass, comping, melody, reverb; Solarpunk % opens a low-pass so the city's music blooms.
  * - Phone-speaker audible: every impact layers a 600–2,000 Hz crisp wood/click transient above the sub-thump.
  * - Sample-accurate Web Audio lookahead scheduler (100 ms lookahead, 25 ms tick) so grooves never drift or stutter.
  * - Dynamic boss percussion layer (surdo + caixa) that fades in over ~1 s while a boss or arena lock is active and out over ~2 s after.
@@ -8,21 +14,9 @@
  * - Hard ?mute=1 / ?silent=1 lock never creates an AudioContext.
  */
 
+/** XP pickup chime climbs this pentatonic run. */
 const PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
-/** Carimbó banjo line: G mixolydian, bright and folky (Map 2, river capital). */
-const CARIMBO_HZ = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99];
-/** Toada de boi-bumbá (Parintins): a minor-ish Amazon scale for Map 3. */
-const BOI_HZ = [293.66, 329.63, 349.23, 392.0, 440.0, 466.16, 523.25, 587.33];
-/** Map 4 (Brasília): a bright marching-band fanfare in C major. */
-const MARCHA_HZ = [261.63, 329.63, 392.0, 523.25, 392.0, 440.0, 493.88, 523.25];
-/** Map 5 (Caatinga — Xote): D mixolydian northeastern sanfona feel. */
-const XOTE_HZ = [293.66, 369.99, 440.0, 523.25, 587.33, 523.25, 440.0, 369.99];
-/** Map 6 (Pantanal — Guarânia): warm G major harp/viola arpeggio. */
-const GUARANIA_HZ = [392.0, 493.88, 587.33, 739.99, 783.99, 659.25, 587.33, 493.88];
-/** Map 7 (Mata Atlântica — Samba-Funk): energetic E dorian coastal groove. */
-const SAMBA_FUNK_HZ = [329.63, 392.0, 440.0, 493.88, 587.33, 659.25, 493.88, 392.0];
-/** Map 8 (Serra Geral — Milonga Épica): heroic A minor → C major summit anthem. */
-const MILONGA_HZ = [220.0, 261.63, 329.63, 392.0, 440.0, 523.25, 659.25, 523.25];
+
 
 export type MusicStyle =
   | 'baiao'
@@ -34,23 +28,14 @@ export type MusicStyle =
   | 'samba_funk'
   | 'milonga_epica';
 
-const STEP_DUR_SEC: Record<MusicStyle, number> = {
-  baiao: 0.139,
-  carimbo: 0.126,
-  boi: 0.148,
-  marcha: 0.132,
-  xote: 0.152,
-  guarania: 0.164,
-  samba_funk: 0.122,
-  milonga_epica: 0.136,
-};
+const STEP_DUR_SEC = Object.fromEntries(Object.entries(SONGS).map(([k, v]) => [k, v.stepSec])) as Record<MusicStyle, number>;
 
 const LOOKAHEAD_SEC = 0.1;
 const SCHEDULER_TICK_MS = 25;
 const BOSS_FADE_IN_SEC = 1.0;
 const BOSS_FADE_OUT_SEC = 2.0;
 const MAX_CONCURRENT_SFX_VOICES = 24;
-const MAX_CONCURRENT_MUSIC_VOICES = 22;
+const MAX_CONCURRENT_MUSIC_VOICES = 56;
 const MAX_SCHEDULED_LOG = 800;
 
 /**
@@ -79,6 +64,9 @@ class SoundEngine {
   private analyser: AnalyserNode | null = null;
   private analyserBuf: Float32Array<ArrayBuffer> | null = null;
   private pinkNoiseBuffer: AudioBuffer | null = null;
+  private composer: MusicComposer | null = null;
+  /** Low-pass on the soundtrack: closed (muffled) in a polluted city, opens as it recovers. */
+  private musicTone: BiquadFilterNode | null = null;
   private muted = false;
   private forceSilent = false;
   private mediaSessionUnlocked = false;
@@ -258,7 +246,13 @@ class SoundEngine {
 
   /** Per-map groove: Map 1 baião, Map 2 carimbó, Map 3 boi, Map 4 marcha. Takes effect on the next startMusic(). */
   setMusicStyle(style: MusicStyle) {
+    if (style === this.musicStyle) return;
     this.musicStyle = style;
+    this.composer?.setSong(SONGS[style]);
+  }
+
+  private musicToneHz(): number {
+    return 1600 + Math.pow(this.solarpunkPct / 100, 1.3) * 10400;
   }
 
   /** Phase 2 adds an agogô bell call; phase 3 adds a driving surdo + caixa backbeat. */
@@ -292,6 +286,9 @@ class SoundEngine {
 
   setSolarpunkPct(pct: number) {
     this.solarpunkPct = Math.max(0, Math.min(100, pct));
+    if (this.musicTone && this.ctx) {
+      this.musicTone.frequency.setTargetAtTime(this.musicToneHz(), this.ctx.currentTime, 0.8);
+    }
     if (this.breezeFilter && this.ctx) {
       const targetFreq = 320 + (this.solarpunkPct / 100) * 560;
       this.breezeFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.4);
@@ -377,6 +374,36 @@ class SoundEngine {
       this.bossLayerGain.gain.value = 0.0001;
       this.bossLayerGain.connect(this.musicRunGain);
 
+      // Soundtrack chain: composer → (dry + hall reverb) → tone low-pass → run gain.
+      this.musicTone = this.ctx.createBiquadFilter();
+      this.musicTone.type = 'lowpass';
+      this.musicTone.Q.value = 0.5;
+      this.musicTone.frequency.value = this.musicToneHz();
+      this.musicTone.connect(this.musicRunGain);
+      const composerOut = this.ctx.createGain();
+      composerOut.gain.value = 0.17;
+      composerOut.connect(this.musicTone);
+      const reverbSend = this.ctx.createGain();
+      reverbSend.gain.value = 1;
+      const convolver = this.ctx.createConvolver();
+      convolver.buffer = makeImpulse(this.ctx, 1.7, 3.4);
+      const reverbWet = this.ctx.createGain();
+      reverbWet.gain.value = 0.05;
+      reverbSend.connect(convolver);
+      convolver.connect(reverbWet);
+      reverbWet.connect(this.musicTone);
+      const ctxRef = this.ctx;
+      this.composer = new MusicComposer(
+        {
+          ctx: ctxRef,
+          out: composerOut,
+          send: reverbSend,
+          noise: makeWhiteNoise(ctxRef),
+          reserve: (d) => this.tryReserveVoice(d + LOOKAHEAD_SEC, true),
+        },
+        SONGS[this.musicStyle],
+      );
+
       const sr = this.ctx.sampleRate;
       const len = Math.floor(sr * 2.5);
       const buf = this.ctx.createBuffer(1, len, sr);
@@ -408,7 +435,7 @@ class SoundEngine {
           if (this.ambientGain) {
             this.ambientGain.gain.cancelScheduledValues(now);
             this.ambientGain.gain.setValueAtTime(Math.max(0.01, this.ambientGain.gain.value), now);
-            this.ambientGain.gain.linearRampToValueAtTime(0.26, now + 0.5);
+            this.ambientGain.gain.linearRampToValueAtTime(0.12, now + 0.5);
           }
           this.nextNoteTime = Math.max(this.nextNoteTime, now + 0.03);
           this.schedulerTick();
@@ -444,6 +471,7 @@ class SoundEngine {
 
     this.ambientRunning = true;
     this.grooveStep = 0;
+    this.composer?.reset();
     const now = this.ctx.currentTime;
 
     const src = this.ctx.createBufferSource();
@@ -470,7 +498,7 @@ class SoundEngine {
 
     this.ambientGain.gain.cancelScheduledValues(now);
     this.ambientGain.gain.setValueAtTime(0.01, now);
-    this.ambientGain.gain.linearRampToValueAtTime(0.26, now + 0.8);
+    this.ambientGain.gain.linearRampToValueAtTime(0.12, now + 0.8);
 
     // 2.6x music bus trim lifts procedural groove instruments cleanly into -14..-9 dBFS
     this.musicRunGain.gain.cancelScheduledValues(now);
@@ -594,14 +622,11 @@ class SoundEngine {
   }
 
   private scheduleGrooveStep(step: number, when: number) {
-    if (this.musicStyle === 'carimbo') this.playCarimboStep(step, when);
-    else if (this.musicStyle === 'boi') this.playBoiStep(step, when);
-    else if (this.musicStyle === 'marcha') this.playMarchaStep(step, when);
-    else if (this.musicStyle === 'xote') this.playXoteStep(step, when);
-    else if (this.musicStyle === 'guarania') this.playGuaraniaStep(step, when);
-    else if (this.musicStyle === 'samba_funk') this.playSambaFunkStep(step, when);
-    else if (this.musicStyle === 'milonga_epica') this.playMilongaStep(step, when);
-    else this.playBrazilianGrooveStep(step, when);
+    this.composer?.step(step, when, {
+      phase: this.musicPhase,
+      solar: this.solarpunkPct / 100,
+      boss: this.bossActive,
+    });
 
     // Schedule boss percussion layer while active or still fading out
     if (this.bossLayerGain && (this.bossActive || this.bossLayerGain.gain.value > 0.002)) {
@@ -629,178 +654,6 @@ class SoundEngine {
       this.playFilteredNoise(0.04, 3200, 1900, 'bandpass', 0.028, 1.8, 0, when, dest, true);
     } else if (step === 7 || step === 15) {
       this.playFilteredNoise(0.05, 2900, 1700, 'bandpass', 0.038, 1.6, 0, when, dest, true);
-    }
-  }
-
-  private playBrazilianGrooveStep(step: number, when: number) {
-    const dest = this.musicRunGain;
-    if (!dest) return;
-    const solar = this.solarpunkPct / 100;
-    // Classic baião syncopation (0, 3, 6, 8, 11, 14) on soft brushed shaker & warm hand-drum
-    if (step === 0 || step === 6 || step === 8 || step === 14) {
-      // Soft hand-drum / zabumba tap audible on phones (~195Hz warm body)
-      this.playSubThump(210, 92, 0.11, 0.042 + solar * 0.02, 0, when, dest, true);
-    }
-    if (step % 2 === 1) {
-      // Delicate ganzá / brushed shaker
-      const accent = step === 3 || step === 11 ? 0.045 : 0.022;
-      this.playFilteredNoise(0.04, 4200, 2600, 'bandpass', accent, 2.4, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 2 && (step === 2 || step === 5 || step === 10)) {
-      // Agogô: two-tone metallic bell call
-      const hi = step === 5 ? 1320 : 990;
-      this.playPluck(hi, 0.16, 0.022, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 3) {
-      if (step % 4 === 0) this.playSubThump(120, 52, 0.18, 0.05, 0, when, dest, true); // surdo marcação
-      if (step === 4 || step === 12) this.playFilteredNoise(0.07, 2400, 1600, 'bandpass', 0.05, 1.6, 0, when, dest, true); // caixa
-    }
-    // Warm marimba / sanfona accent right from 0% Solarpunk, blooming brighter as the city recovers
-    if (step === 0 || step === 10 || (solar >= 0.35 && step === 6)) {
-      const octave = solar >= 0.45 ? 1.0 : 0.5;
-      const note = PENTATONIC_HZ[(Math.floor(this.solarpunkPct / 12) + step) % PENTATONIC_HZ.length] * octave;
-      this.playPluck(note, 0.42, 0.028 + solar * 0.02, 0, when, dest, true);
-    }
-  }
-
-  /**
-   * Carimbó (Pará): curimbó hand-drum on the "1" and the push before the "3", maracas on every
-   * 8th, a folky banjo riff; phase 2 adds a reco-reco scrape, phase 3 a low drum on every beat.
-   */
-  private playCarimboStep(step: number, when: number) {
-    const dest = this.musicRunGain;
-    if (!dest) return;
-    const solar = this.solarpunkPct / 100;
-    if (step === 0 || step === 7 || step === 8 || step === 11) {
-      this.playSubThump(step === 0 || step === 8 ? 170 : 230, 80, 0.12, 0.048 + solar * 0.02, 0, when, dest, true);
-    }
-    if (step % 2 === 0) {
-      const accent = step % 4 === 2 ? 0.04 : 0.024;
-      this.playFilteredNoise(0.035, 5200, 3400, 'bandpass', accent, 2.8, 0, when, dest, true);
-    }
-    if (step === 2 || step === 6 || step === 10 || step === 13) {
-      const note = CARIMBO_HZ[(step + this.musicPhase * 2 + Math.floor(this.solarpunkPct / 20)) % CARIMBO_HZ.length];
-      this.playPluck(note, 0.14, 0.02 + solar * 0.012, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 2 && (step === 4 || step === 12)) {
-      this.playFilteredNoise(0.09, 3000, 1800, 'bandpass', 0.032, 3.2, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 3 && step % 4 === 0) this.playSubThump(110, 50, 0.16, 0.045, 0, when, dest, true);
-  }
-
-  /** Map 4: a 2/4 march — bass drum on the beat, snare on the off-beat, a fanfare that climbs with the vote. */
-  private playMarchaStep(step: number, when: number) {
-    const dest = this.musicRunGain;
-    if (!dest) return;
-    const votes = this.solarpunkPct / 100;
-    if (step % 4 === 0) this.playSubThump(step % 8 === 0 ? 110 : 125, 50, 0.18, 0.05 + votes * 0.015, 0, when, dest, true);
-    if (step % 4 === 2) this.playFilteredNoise(0.06, 3200, 1800, 'bandpass', 0.04, 1.6, 0, when, dest, true);
-    if (step % 2 === 0) {
-      const note = MARCHA_HZ[(step / 2 + this.musicPhase + Math.floor(this.solarpunkPct / 25)) % MARCHA_HZ.length];
-      this.playPluck(votes > 0.6 ? note * 2 : note, 0.22, 0.018 + votes * 0.012, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 2 && step % 8 === 6) this.playFilteredNoise(0.04, 6000, 4200, 'bandpass', 0.022, 2.4, 0, when, dest, true);
-  }
-
-  /**
-   * Toada de boi-bumbá: a big marcação drum on every beat, palminhas (claps) on the off-beats and a
-   * low toada melody; phase 2 adds rattles, phase 3 doubles the drum. It brightens as the forest recovers.
-   */
-  private playBoiStep(step: number, when: number) {
-    const dest = this.musicRunGain;
-    if (!dest) return;
-    const forest = this.solarpunkPct / 100;
-    if (step % 4 === 0) this.playSubThump(step === 0 ? 120 : 140, 55, 0.2, 0.05 + forest * 0.015, 0, when, dest, true);
-    if (step % 4 === 2) this.playFilteredNoise(0.05, 2600, 1500, 'bandpass', 0.034, 2, 0, when, dest, true);
-    if (step === 3 || step === 7 || step === 11 || step === 14) {
-      const note = BOI_HZ[(step + this.musicPhase + Math.floor(this.solarpunkPct / 25)) % BOI_HZ.length];
-      this.playPluck(forest > 0.6 ? note * 1.5 : note, 0.3, 0.02 + forest * 0.012, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 2 && step % 2 === 1) this.playFilteredNoise(0.03, 5600, 3800, 'bandpass', 0.02, 2.6, 0, when, dest, true);
-    if (this.musicPhase >= 3 && step % 4 === 2) this.playSubThump(100, 46, 0.16, 0.04, 0, when, dest, true);
-  }
-
-  /** Map 5 (Caatinga): warm northeastern Xote with zabumba bounce and triângulo shimmer. */
-  private playXoteStep(step: number, when: number) {
-    const dest = this.musicRunGain;
-    if (!dest) return;
-    const solar = this.solarpunkPct / 100;
-    if (step === 0 || step === 4 || step === 8 || step === 14) {
-      this.playSubThump(step === 4 ? 220 : 155, 76, 0.14, 0.046 + solar * 0.018, 0, when, dest, true);
-    }
-    if (step % 2 === 1) {
-      this.playPluck(step % 4 === 3 ? 2180 : 1760, 0.055, 0.015 + solar * 0.008, 0, when, dest, true);
-    }
-    if (step === 0 || step === 6 || step === 10 || step === 12) {
-      const note = XOTE_HZ[(step + this.musicPhase) % XOTE_HZ.length];
-      this.playPluck(note, 0.24, 0.022 + solar * 0.015, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 2 && (step === 2 || step === 10)) {
-      this.playFilteredNoise(0.05, 4800, 3000, 'bandpass', 0.028, 2.5, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 3 && step % 4 === 0) {
-      this.playSubThump(112, 48, 0.18, 0.045, 0, when, dest, true);
-    }
-  }
-
-  /** Map 6 (Pantanal): flowing Guarânia arpeggio and soft wetland hand-drums. */
-  private playGuaraniaStep(step: number, when: number) {
-    const dest = this.musicRunGain;
-    if (!dest) return;
-    const solar = this.solarpunkPct / 100;
-    if (step === 0 || step === 6 || step === 12) {
-      this.playSubThump(145, 68, 0.18, 0.042 + solar * 0.016, 0, when, dest, true);
-    }
-    if (step % 2 === 0) {
-      const note = GUARANIA_HZ[(step / 2 + this.musicPhase) % GUARANIA_HZ.length];
-      this.playPluck(note, 0.32, 0.02 + solar * 0.014, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 2 && (step === 3 || step === 9 || step === 15)) {
-      this.playFilteredNoise(0.04, 4600, 2900, 'bandpass', 0.024, 2.2, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 3 && step === 8) {
-      this.playSubThump(122, 54, 0.2, 0.048, 0, when, dest, true);
-    }
-  }
-
-  /** Map 7 (Mata Atlântica — Porto Verde): snappy coastal Samba-Funk pulse. */
-  private playSambaFunkStep(step: number, when: number) {
-    const dest = this.musicRunGain;
-    if (!dest) return;
-    const solar = this.solarpunkPct / 100;
-    if (step === 0 || step === 6 || step === 8 || step === 12) {
-      this.playSubThump(step === 8 ? 140 : 118, 52, 0.13, 0.05 + solar * 0.018, 0, when, dest, true);
-    }
-    if (step === 4 || step === 12 || step === 15) {
-      this.playFilteredNoise(0.055, 3100, 1750, 'bandpass', 0.042, 1.7, 0, when, dest, true);
-    }
-    if (step === 0 || step === 3 || step === 7 || step === 10 || step === 14) {
-      const note = SAMBA_FUNK_HZ[(step + this.musicPhase * 2) % SAMBA_FUNK_HZ.length];
-      this.playPluck(note, 0.16, 0.024 + solar * 0.014, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 2 && (step === 2 || step === 6 || step === 11)) {
-      this.playPluck(step === 6 ? 1240 : 940, 0.12, 0.02, 0, when, dest, true);
-    }
-  }
-
-  /** Map 8 (Serra Geral: Cúpula 2030): grand southern Milonga Épica anthem. */
-  private playMilongaStep(step: number, when: number) {
-    const dest = this.musicRunGain;
-    if (!dest) return;
-    const solar = this.solarpunkPct / 100;
-    // Classic milonga 3-3-2 highland bombo pulse
-    if (step === 0 || step === 3 || step === 6 || step === 8 || step === 11 || step === 14) {
-      this.playSubThump(step % 8 === 0 ? 114 : 152, 50, 0.17, 0.048 + solar * 0.02, 0, when, dest, true);
-    }
-    if (step % 2 === 0) {
-      const note = MILONGA_HZ[(step / 2 + this.musicPhase + Math.floor(solar * 4)) % MILONGA_HZ.length];
-      this.playPluck(solar > 0.65 ? note * 2 : note, 0.28, 0.024 + solar * 0.016, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 2 && (step === 4 || step === 12)) {
-      this.playFilteredNoise(0.065, 2900, 1600, 'bandpass', 0.042, 1.8, 0, when, dest, true);
-    }
-    if (this.musicPhase >= 3 && (step === 0 || step === 8)) {
-      this.playPluck(MILONGA_HZ[4] * 2, 0.36, 0.026, 0, when, dest, true);
     }
   }
 

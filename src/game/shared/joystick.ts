@@ -10,6 +10,7 @@ import {
   type InputDevice,
   type InputIntent,
 } from './input/InputIntent';
+import { HUD_PREFS_EVENT, TOUCH_CLUSTER_ATTR, readHudPrefs, type HudPrefs } from './input/hudPrefs';
 
 export interface MovementVector {
   x: number;
@@ -65,6 +66,14 @@ export class SharedInputController {
   private onPointerMove: (p: Phaser.Input.Pointer) => void;
   private onPointerUp: (p: Phaser.Input.Pointer) => void;
   private onContextMenu: ((ev: MouseEvent) => void) | null = null;
+  private hudPrefs: HudPrefs = readHudPrefs();
+  private readonly onHudPrefs = () => {
+    this.hudPrefs = readHudPrefs();
+  };
+  private readonly onWindowBlur = () => this.reset();
+  private readonly onVisibility = () => {
+    if (typeof document !== 'undefined' && document.hidden) this.reset();
+  };
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -99,6 +108,9 @@ export class SharedInputController {
       if (this.isTouchPointer(pointer)) {
         this.lastDevice = 'touch';
         if (this.joyPointerId !== null) return;
+        // Movement half only (left for right-handed players, right for left-handed) and never under
+        // the skill/DASH cluster: a thumb that just misses DASH must not hijack the stick.
+        if (!this.isInMovementZone(pointer)) return;
         this.joyPointerId = pointer.id;
         this.joyOriginX = pointer.x;
         this.joyOriginY = pointer.y;
@@ -169,6 +181,12 @@ export class SharedInputController {
       this.reset();
     };
 
+    if (typeof window !== 'undefined') {
+      window.addEventListener(HUD_PREFS_EVENT, this.onHudPrefs);
+      window.addEventListener('blur', this.onWindowBlur);
+      document.addEventListener('visibilitychange', this.onVisibility);
+    }
+
     scene.input.on('pointerdown', this.onPointerDown);
     scene.input.on('pointermove', this.onPointerMove);
     scene.input.on('pointerup', this.onPointerUp);
@@ -186,9 +204,41 @@ export class SharedInputController {
     return Boolean(pointer.wasTouch);
   }
 
-  /** Consistent 56 CSS px joystick radius scaled into canvas pixel coordinates across both acts. */
+  /** CSS-pixel position of a Phaser pointer (canvas pixels are CSS px × render DPR). */
+  private pointerClientPos(pointer: Phaser.Input.Pointer): { x: number; y: number; rect: DOMRect } | null {
+    const canvas = this.scene.game.canvas;
+    if (!canvas || typeof canvas.getBoundingClientRect !== 'function') return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0 || canvas.width <= 0 || canvas.height <= 0) return null;
+    return {
+      x: rect.left + (pointer.x * rect.width) / canvas.width,
+      y: rect.top + (pointer.y * rect.height) / canvas.height,
+      rect,
+    };
+  }
+
+  /** Touch joystick zone: the movement half of the screen, minus the action cluster (with a small pad). */
+  isInMovementZone(pointer: Phaser.Input.Pointer): boolean {
+    const pos = this.pointerClientPos(pointer);
+    if (!pos) return true;
+    const midX = pos.rect.left + pos.rect.width / 2;
+    if (this.hudPrefs.hand === 'left' ? pos.x < midX : pos.x > midX) return false;
+    if (typeof document !== 'undefined') {
+      const cluster = document.querySelector(`[${TOUCH_CLUSTER_ATTR}]`);
+      if (cluster) {
+        const c = cluster.getBoundingClientRect();
+        const pad = 12;
+        if (pos.x >= c.left - pad && pos.x <= c.right + pad && pos.y >= c.top - pad && pos.y <= c.bottom + pad) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /** 56 CSS px joystick radius × the player's HUD scale, in canvas pixel coordinates (both acts). */
   getJoystickScreenRadius(): number {
-    return DEFAULT_JOYSTICK_CSS_RADIUS * getRenderDpr();
+    return DEFAULT_JOYSTICK_CSS_RADIUS * this.hudPrefs.scale * getRenderDpr();
   }
 
   private drawJoystick(): void {
@@ -206,15 +256,23 @@ export class SharedInputController {
     const knobX = dist > worldMaxR && dist > 1e-6 ? orig.x + (dx / dist) * worldMaxR : cur.x;
     const knobY = dist > worldMaxR && dist > 1e-6 ? orig.y + (dy / dist) * worldMaxR : cur.y;
 
-    this.joyGfx.lineStyle(3, 0x34d399, 0.72);
-    this.joyGfx.fillStyle(0x052e16, 0.28);
+    // Cream + ink comic stick (deliberately NOT emerald/gold, so it never reads like a world wind-pad).
+    const a = Math.max(0.5, Math.min(1, this.hudPrefs.opacity));
+    const px = 1 / Math.max(0.1, cam.zoom || 1);
+    const knobR = Math.max(15 * px, worldMaxR * 0.36);
+    this.joyGfx.fillStyle(0x0d261e, 0.22 * a);
     this.joyGfx.fillCircle(orig.x, orig.y, worldMaxR);
+    this.joyGfx.lineStyle(4 * px, 0x0d261e, 0.55 * a);
+    this.joyGfx.strokeCircle(orig.x, orig.y, worldMaxR);
+    this.joyGfx.lineStyle(2 * px, 0xfffaf0, 0.8 * a);
     this.joyGfx.strokeCircle(orig.x, orig.y, worldMaxR);
 
-    this.joyGfx.lineStyle(2.5, 0x422006, 0.88);
-    this.joyGfx.fillStyle(0xfacc15, 0.92);
-    this.joyGfx.fillCircle(knobX, knobY, Math.max(15, worldMaxR * 0.34));
-    this.joyGfx.strokeCircle(knobX, knobY, Math.max(15, worldMaxR * 0.34));
+    this.joyGfx.fillStyle(0x0d261e, 0.35 * a);
+    this.joyGfx.fillCircle(knobX, knobY + 3 * px, knobR);
+    this.joyGfx.fillStyle(0xfffaf0, 0.92 * a);
+    this.joyGfx.fillCircle(knobX, knobY, knobR);
+    this.joyGfx.lineStyle(3 * px, 0x0d261e, 0.9 * a);
+    this.joyGfx.strokeCircle(knobX, knobY, knobR);
   }
 
   /** Polls ONLY Gamepad Start (button 9) while keeping all button edge states synced so closing modals never leaks a ghost dash/skill. */
@@ -415,6 +473,11 @@ export class SharedInputController {
   }
 
   destroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener(HUD_PREFS_EVENT, this.onHudPrefs);
+      window.removeEventListener('blur', this.onWindowBlur);
+      document.removeEventListener('visibilitychange', this.onVisibility);
+    }
     this.scene.input.off('pointerdown', this.onPointerDown);
     this.scene.input.off('pointermove', this.onPointerMove);
     this.scene.input.off('pointerup', this.onPointerUp);
