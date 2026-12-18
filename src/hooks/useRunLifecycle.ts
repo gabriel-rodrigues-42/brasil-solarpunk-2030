@@ -136,6 +136,7 @@ export function useRunLifecycle({
       activePacts,
       earnedMedals: [...earnedMedalsRef.current],
       gearPerks: computeArenaGearPerks(curProfile.equippedGear, curProfile.ownedGear),
+      equippedGear: curProfile.equippedGear,
     };
     engine.launchArena(config);
   };
@@ -229,6 +230,7 @@ export function useRunLifecycle({
       startingWeapon: dailyChallenge.startingWeapon,
       activePacts: [],
       earnedMedals: [...earnedMedalsRef.current],
+      equippedGear: curProfile.equippedGear,
       daily: {
         dayKey: dailyChallenge.dayKey,
         seed: dailyChallenge.seed,

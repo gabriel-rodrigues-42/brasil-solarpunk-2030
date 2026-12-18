@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { GEAR_BY_ID } from '../data/gear';
+import { useEffect, useRef } from 'react';
+import { GEAR_BY_ID, rollArenaGearDrop } from '../data/gear';
 import { getMap } from '../data/maps';
 import { MAP_REWARDS } from '../data/rewards';
 import { gameBus } from '../game/eventBus';
@@ -53,6 +53,8 @@ export function useGameBridge({ session, profileStore, medals, launch, getActive
     consumeAutoNext,
   } = session;
 
+  const arenaRunLootRef = useRef<{ shards: number; gearIds: string[] }>({ shards: 0, gearIds: [] });
+
   useEffect(() => {
     const onExpeditionComplete = (res: ExpeditionSummary, clearReward: ExpeditionDef['clearReward']) => {
       const firstClear = !profileRef.current.clearedExpeditions.includes(res.mapId);
@@ -99,6 +101,40 @@ export function useGameBridge({ session, profileStore, medals, launch, getActive
     };
 
     const unsubs = [
+      gameBus.on('cmd:start', () => {
+        arenaRunLootRef.current = { shards: 0, gearIds: [] };
+      }),
+      gameBus.on('arena:boss_loot', ({ mapId, isFinalBoss }) => {
+        const baseShards = isFinalBoss ? 12 : 6;
+        const shouldRollGear = isFinalBoss || Math.random() < 0.5;
+        let droppedNewGearId: string | null = null;
+        let bonusDuplicateShards = 0;
+
+        updateProfile((prev) => {
+          const ownedIds = new Set(prev.ownedGear.map((o) => o.id));
+          let ownedGear = prev.ownedGear;
+          if (shouldRollGear) {
+            const candidate = rollArenaGearDrop(mapId, ownedIds);
+            if (!ownedIds.has(candidate.id)) {
+              droppedNewGearId = candidate.id;
+              ownedGear = [...prev.ownedGear, { id: candidate.id, level: 1, obtainedAt: getTodayKey() }];
+            } else {
+              bonusDuplicateShards = 6;
+            }
+          }
+          return {
+            ...prev,
+            solarShards: prev.solarShards + baseShards + bonusDuplicateShards,
+            ownedGear,
+          };
+        });
+
+        arenaRunLootRef.current.shards += baseShards + bonusDuplicateShards;
+        if (droppedNewGearId) {
+          arenaRunLootRef.current.gearIds.push(droppedNewGearId);
+          setHasUnseenGearLoot(true);
+        }
+      }),
       gameBus.on('exp:loot_picked', ({ gearId, shards, gratitude }) => {
         if (gearId && GEAR_BY_ID[gearId] && !profileRef.current.ownedGear.some((o) => o.id === gearId)) {
           setHasUnseenGearLoot(true);
@@ -194,24 +230,66 @@ export function useGameBridge({ session, profileStore, medals, launch, getActive
         setVictorySummary(null);
         setSuspendedRun(null);
         setPaused(false);
-        setSummary(runSummary);
+
+        const wonRun = Boolean(
+          runSummary.isVictoryEnd || runSummary.reachedSolarpunk100 || runSummary.dailyFinishedByTime,
+        );
+        const endShards = wonRun ? 8 : Math.min(6, Math.floor(runSummary.timeSurvivedSec / 45));
+        const shouldGrantEndGear = wonRun && arenaRunLootRef.current.gearIds.length === 0;
+        let endNewGearId: string | null = null;
+        let endDupShards = 0;
+
+        if (endShards > 0 || shouldGrantEndGear) {
+          const ownedSnapshot = new Set(profileRef.current.ownedGear.map((o) => o.id));
+          if (shouldGrantEndGear) {
+            const candidate = rollArenaGearDrop(runSummary.mapId, ownedSnapshot);
+            if (!ownedSnapshot.has(candidate.id)) {
+              endNewGearId = candidate.id;
+              setHasUnseenGearLoot(true);
+            } else {
+              endDupShards = 6;
+            }
+          }
+        }
+
+        const totalEndShards = endShards + endDupShards;
+        const totalRunShards = arenaRunLootRef.current.shards + totalEndShards;
+        const totalRunGearIds = [...arenaRunLootRef.current.gearIds, ...(endNewGearId ? [endNewGearId] : [])];
+        arenaRunLootRef.current = { shards: 0, gearIds: [] };
+
+        const enrichedSummary = {
+          ...runSummary,
+          shardsEarned: totalRunShards,
+          lootedGearIds: totalRunGearIds,
+        };
+
+        setSummary(enrichedSummary);
         setScreen('gameover');
         if (consumeAutoNext()) {
           window.setTimeout(() => setAutoStart((n) => n + 1), 0);
         }
-        recordRun(runSummary, runSummary.mapId);
+        recordRun(enrichedSummary, enrichedSummary.mapId);
 
         if (runSummary.isDaily) {
           setDailyResolution(null);
-          void resolveFinishedDailyRun(runSummary, profileRef.current.dailyNicknameSeed).then((res) => {
+          void resolveFinishedDailyRun(enrichedSummary, profileRef.current.dailyNicknameSeed).then((res) => {
             setDailyResolution(res);
           });
-          // Daily runs do NOT change campaign unlocks, clearedMaps, bestScore, crowns, or clear medals.
-          updateProfile((prev) => ({
-            ...prev,
-            totalProblemsFixed: prev.totalProblemsFixed + runSummary.problemsFixed,
-            metaGratitude: prev.metaGratitude + runSummary.metaGratitudeAwarded,
-          }));
+          // Daily runs do NOT change campaign unlocks, clearedMaps, bestScore, crowns, or clear medals,
+          // but still award shared Solar Shards & Gear loot at run end.
+          updateProfile((prev) => {
+            const ownedGear =
+              endNewGearId && GEAR_BY_ID[endNewGearId] && !prev.ownedGear.some((o) => o.id === endNewGearId)
+                ? [...prev.ownedGear, { id: endNewGearId, level: 1, obtainedAt: getTodayKey() }]
+                : prev.ownedGear;
+            return {
+              ...prev,
+              totalProblemsFixed: prev.totalProblemsFixed + runSummary.problemsFixed,
+              metaGratitude: prev.metaGratitude + runSummary.metaGratitudeAwarded,
+              solarShards: prev.solarShards + totalEndShards,
+              ownedGear,
+            };
+          });
           return;
         }
 
@@ -221,16 +299,22 @@ export function useGameBridge({ session, profileStore, medals, launch, getActive
           const prevCrowns = prev.mapCrowns[runSummary.mapId] ?? 0;
           const mapCrowns =
             earnedCrowns > prevCrowns ? { ...prev.mapCrowns, [runSummary.mapId]: earnedCrowns } : prev.mapCrowns;
+          const ownedGear =
+            endNewGearId && GEAR_BY_ID[endNewGearId] && !prev.ownedGear.some((o) => o.id === endNewGearId)
+              ? [...prev.ownedGear, { id: endNewGearId, level: 1, obtainedAt: getTodayKey() }]
+              : prev.ownedGear;
           return {
             ...prev,
             bestScore: Math.max(prev.bestScore, runSummary.score),
             bestSolarpunkPct: Math.max(prev.bestSolarpunkPct, Math.round(runSummary.solarpunkPct)),
             totalProblemsFixed: prev.totalProblemsFixed + runSummary.problemsFixed,
             metaGratitude: prev.metaGratitude + runSummary.metaGratitudeAwarded,
+            solarShards: prev.solarShards + totalEndShards,
+            ownedGear,
             mapCrowns,
           };
         });
-        evaluateClearAndEndMedals(runSummary, clearedThisRun);
+        evaluateClearAndEndMedals(enrichedSummary, clearedThisRun);
       }),
     ];
     return () => unsubs.forEach((unsubscribe) => unsubscribe());

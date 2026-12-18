@@ -35,6 +35,11 @@ import { WEAPONS_BY_ID, type WeaponId } from '../../data/weapons';
 import { type PassiveId } from '../../data/passives';
 import { type LawId } from '../../data/laws';
 import { type CosmeticId } from '../../data/cosmetics';
+import { ARENA_PERK_CAPS, GEAR_BY_ID, type ArenaGearPerks, type EquippedGearMap } from '../../data/gear';
+import { resolveEquippedVisualRig, type EquippedVisualRig } from '../../data/gearVisuals';
+import { EXP_TEX } from '../expedition/expeditionAssets';
+import { assetUrl } from '../../services/assetUrl';
+import { HERO_K } from '../shared/heroMotion';
 import { randFloat, randInt, reseedRandom } from '../../services/seed';
 import { soundEngine } from '../../services/audio';
 import { haptics } from '../../services/haptics';
@@ -249,6 +254,14 @@ export class ArenaScene extends Phaser.Scene {
   dashShockwave = false;
   /** 4-piece Biome Set bonus (disabled in Daily Challenge): OLÉ! unleashes a wind knockback pulse. */
   oleWindBurst = false;
+  equippedGear: EquippedGearMap = {};
+  equippedVisualRig: EquippedVisualRig = resolveEquippedVisualRig({});
+  playerCapeSprite!: Phaser.GameObjects.Image;
+  playerGearGfx!: Phaser.GameObjects.Graphics;
+  private appliedGearHp = 0;
+  private appliedGearDmgPct = 0;
+  private appliedGearDashPct = 0;
+  private appliedGearMagPct = 0;
   damageMult = 1;
   /** Ladder rewards (see data/rewards.ts): ally slots and item slots grow with every map cleared. */
   maxAllies = 2;
@@ -528,6 +541,12 @@ export class ArenaScene extends Phaser.Scene {
       .setOrigin(0.5, 0.78)
       .setDepth(15);
     this.player.play('gabriel_idle');
+    this.playerCapeSprite = this.add
+      .image(HALF_WORLD, HALF_WORLD, TEXTURE_KEYS.shadowOval)
+      .setOrigin(0.5, 0.14)
+      .setDepth(14.9)
+      .setVisible(false);
+    this.playerGearGfx = this.add.graphics().setDepth(15.1);
 
     // X-ray silhouette drawn cleanly when Gabriel walks behind a tall building
     this.playerSilhouette = this.add
@@ -856,7 +875,147 @@ export class ArenaScene extends Phaser.Scene {
         this.autoUpgrade = enabled;
         this.hud.emitHud();
       }),
+      gameBus.on('cmd:gear_updated', ({ equippedGear, gearPerks }) => {
+        this.equippedGear = { ...equippedGear };
+        this.refreshGearVisuals();
+        if (this.running) {
+          this.applyLiveGearPerks(gearPerks);
+          this.drawInGameGearRig();
+          this.hud.emitHud();
+        }
+      }),
     );
+  }
+
+  private refreshGearVisuals() {
+    this.equippedVisualRig = resolveEquippedVisualRig({
+      visor: this.equippedGear.visor ? GEAR_BY_ID[this.equippedGear.visor] : undefined,
+      mantle: this.equippedGear.mantle ? GEAR_BY_ID[this.equippedGear.mantle] : undefined,
+      tool: this.equippedGear.tool ? GEAR_BY_ID[this.equippedGear.tool] : undefined,
+      emblem: this.equippedGear.emblem ? GEAR_BY_ID[this.equippedGear.emblem] : undefined,
+    });
+  }
+
+  private applyLiveGearPerks(gp: ArenaGearPerks | null) {
+    const active = this.isDaily ? null : gp;
+    const nextHp = active ? Math.min(ARENA_PERK_CAPS.bonusMaxHp, Math.max(0, active.bonusMaxHp)) : 0;
+    const nextDmg = active ? Math.min(ARENA_PERK_CAPS.damageBonusPct, Math.max(0, active.damageBonusPct)) : 0;
+    const nextDash = active ? Math.min(ARENA_PERK_CAPS.dashCdReductionPct, Math.max(0, active.dashCdReductionPct)) : 0;
+    const nextMag = active ? Math.min(ARENA_PERK_CAPS.magnetBonusPct, Math.max(0, active.magnetBonusPct)) : 0;
+
+    const hpMult = (this.hasDailyTwist('glass_cannon') ? 0.75 : 1) * (this.hasPact('fragile_mandate') ? 0.75 : 1);
+    const hpDelta = Math.round((nextHp - this.appliedGearHp) * hpMult);
+    if (hpDelta !== 0) {
+      this.maxHp = Math.max(40, this.maxHp + hpDelta);
+      this.hp = Math.max(1, Math.min(this.maxHp, this.hp + Math.max(0, hpDelta)));
+    }
+    if (nextDmg !== this.appliedGearDmgPct) {
+      this.damageMult *= (1 + nextDmg / 100) / (1 + this.appliedGearDmgPct / 100);
+    }
+    if (nextDash !== this.appliedGearDashPct) {
+      this.dashCooldownMaxMs = Math.max(
+        400,
+        Math.round(this.dashCooldownMaxMs * ((1 - nextDash / 100) / (1 - this.appliedGearDashPct / 100))),
+      );
+    }
+    if (nextMag !== this.appliedGearMagPct) {
+      this.magnetMult = Math.max(0.5, this.magnetMult + (nextMag - this.appliedGearMagPct) / 100);
+    }
+
+    this.appliedGearHp = nextHp;
+    this.appliedGearDmgPct = nextDmg;
+    this.appliedGearDashPct = nextDash;
+    this.appliedGearMagPct = nextMag;
+    this.oleWindBurst = Boolean(active?.oleWindBurst);
+  }
+
+  private heroView(): 'side' | 'front' | 'back' {
+    const f = Number(this.player.frame.name);
+    if (this.player.texture.key === TEXTURE_KEYS.playerWalk) return f >= 8 ? 'front' : f >= 4 ? 'back' : 'side';
+    if (f === 4 || f === 5) return 'back';
+    if (f === 0 || f === 7) return 'front';
+    return 'side';
+  }
+
+  /** Renders equipped Mantle cape and tinted glass Visor onto Gabriel in Arena mode. */
+  drawInGameGearRig() {
+    if (!this.playerCapeSprite?.scene || !this.playerGearGfx?.scene) return;
+    const rig = this.equippedVisualRig;
+    const facing = this.player.flipX ? -1 : 1;
+    const K = HERO_K;
+    const view = this.heroView();
+    const x = this.player.x;
+    const y = this.player.y;
+    const playerDepth = this.player.depth;
+    const alpha = this.player.alpha;
+    const speedMag = Math.hypot(this.playerVx, this.playerVy);
+
+    if (rig.mantle && this.cosmetic !== 'ipe_cape' && this.textures.exists(EXP_TEX.gearCape)) {
+      if (this.playerCapeSprite.texture.key !== EXP_TEX.gearCape) {
+        this.playerCapeSprite.setTexture(EXP_TEX.gearCape);
+      }
+      const running = speedMag > 20;
+      const flutter = Math.sin(this.timeSurvivedSec * (running ? 11 : 3.2));
+      const backOffsetX = view === 'side' ? -facing * (running ? 8 : 4) * K : 0;
+      const capeScaleY = 0.145 * K;
+      const capeScaleX = (view === 'side' ? 0.115 : 0.145) * K * (1 + flutter * (running ? 0.06 : 0.025));
+      this.playerCapeSprite
+        .setVisible(true)
+        .setAlpha(alpha)
+        .setDepth(view === 'back' ? playerDepth + 0.06 : playerDepth - 0.08)
+        .setPosition(x + backOffsetX, y - 42 * K)
+        .setScale(capeScaleX, capeScaleY)
+        .setRotation(
+          view === 'side' ? facing * (running ? 0.22 : 0.08) + flutter * 0.06 : flutter * (running ? 0.05 : 0.02),
+        )
+        .setTint(rig.mantle.primaryHex);
+    } else {
+      this.playerCapeSprite.setVisible(false);
+    }
+
+    this.playerGearGfx.clear();
+    this.playerGearGfx.setDepth(playerDepth + 0.08).setAlpha(alpha);
+
+    if (rig.visor && this.cosmetic !== 'cerrado_visor') {
+      const g = this.playerGearGfx;
+      const tint = rig.visor.primaryHex;
+      // Arena originY is 0.78 on 256px frame → eyes (~52px) sit at (52 - 199.7) = -147.7 * playerBaseScale
+      const ey = y - 147 * this.playerBaseScale;
+      const rim = Phaser.Display.Color.IntegerToColor(tint).darken(45).color;
+      if (view === 'back') {
+        g.lineStyle(1.6, rim, 0.85);
+        g.lineBetween(x - 11, ey, x + 11, ey);
+      } else if (view === 'front') {
+        const cx = x + 1.5 * facing;
+        const pts = [
+          new Phaser.Geom.Point(cx - 12, ey - 2.5),
+          new Phaser.Geom.Point(cx + 12, ey - 2.5),
+          new Phaser.Geom.Point(cx + 11, ey + 2.5),
+          new Phaser.Geom.Point(cx + 2, ey + 3),
+          new Phaser.Geom.Point(cx, ey + 1.5),
+          new Phaser.Geom.Point(cx - 2, ey + 3),
+          new Phaser.Geom.Point(cx - 11, ey + 2.5),
+        ];
+        g.fillStyle(tint, 0.34);
+        g.fillPoints(pts, true);
+        g.fillStyle(0xffffff, 0.22);
+        g.fillRect(cx - 11, ey - 2.5, 22, 1.6);
+        g.lineStyle(1.2, rim, 0.9);
+        g.strokePoints(pts, true);
+      } else {
+        const cx = x + facing * 7.5;
+        const pts = [
+          new Phaser.Geom.Point(cx - 6.5 * facing, ey - 2.5),
+          new Phaser.Geom.Point(cx + 5.5 * facing, ey - 2.5),
+          new Phaser.Geom.Point(cx + 5 * facing, ey + 2.5),
+          new Phaser.Geom.Point(cx - 5.5 * facing, ey + 2.5),
+        ];
+        g.fillStyle(tint, 0.36);
+        g.fillPoints(pts, true);
+        g.lineStyle(1.2, rim, 0.9);
+        g.strokePoints(pts, true);
+      }
+    }
   }
 
   clearRunEntities() {
@@ -1121,14 +1280,20 @@ export class ArenaScene extends Phaser.Scene {
     this.playerVx = 0;
     this.playerVy = 0;
 
-    // Bounded Act I Expedition gear perks (strictly disabled in Daily Challenge for leaderboard fairness).
+    // Bounded gear perks (strictly disabled in Daily Challenge for leaderboard fairness).
     const gp = this.isDaily ? null : (cfg.gearPerks ?? null);
-    const gearHp = gp ? Math.min(24, Math.max(0, gp.bonusMaxHp)) : 0;
-    const gearDmgPct = gp ? Math.min(12, Math.max(0, gp.damageBonusPct)) : 0;
-    const gearDashPct = gp ? Math.min(12, Math.max(0, gp.dashCdReductionPct)) : 0;
-    const gearGrat = gp ? Math.min(15, Math.max(0, gp.startGratitude)) : 0;
-    const gearMagPct = gp ? Math.min(12, Math.max(0, gp.magnetBonusPct)) : 0;
+    const gearHp = gp ? Math.min(ARENA_PERK_CAPS.bonusMaxHp, Math.max(0, gp.bonusMaxHp)) : 0;
+    const gearDmgPct = gp ? Math.min(ARENA_PERK_CAPS.damageBonusPct, Math.max(0, gp.damageBonusPct)) : 0;
+    const gearDashPct = gp ? Math.min(ARENA_PERK_CAPS.dashCdReductionPct, Math.max(0, gp.dashCdReductionPct)) : 0;
+    const gearGrat = gp ? Math.min(ARENA_PERK_CAPS.startGratitude, Math.max(0, gp.startGratitude)) : 0;
+    const gearMagPct = gp ? Math.min(ARENA_PERK_CAPS.magnetBonusPct, Math.max(0, gp.magnetBonusPct)) : 0;
+    this.appliedGearHp = gearHp;
+    this.appliedGearDmgPct = gearDmgPct;
+    this.appliedGearDashPct = gearDashPct;
+    this.appliedGearMagPct = gearMagPct;
     this.oleWindBurst = Boolean(gp?.oleWindBurst);
+    this.equippedGear = { ...(cfg.equippedGear ?? {}) };
+    this.refreshGearVisuals();
 
     const baseMaxHp = 130 + clinicLv * 15 + gearHp;
     const hpMult = (this.hasDailyTwist('glass_cannon') ? 0.75 : 1) * (this.hasPact('fragile_mandate') ? 0.75 : 1);
@@ -1310,6 +1475,7 @@ export class ArenaScene extends Phaser.Scene {
       ...allySheets.map((sh) => ({ key: sh.key, path: sh.path, frame: 256 })),
       ...(this.clearedMaps.includes('fire') ? SHARED_REWARD_ART : []),
       ...(this.clearedMaps.includes('congress') ? CANETA_ART : []),
+      { key: EXP_TEX.gearCape, path: assetUrl('/assets/expedition/gear_cape.webp') },
     ];
     this.queueLoad(
       deferred,

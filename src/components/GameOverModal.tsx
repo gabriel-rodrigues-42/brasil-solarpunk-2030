@@ -32,6 +32,8 @@ import {
   WeaponEmblem,
 } from './GameIcons';
 import { WEAPONS_BY_ID } from '../data/weapons';
+import { GEAR_BY_ID, RARITY_META } from '../data/gear';
+import { assetUrl } from '../services/assetUrl';
 import { track } from '../services/analytics';
 import { FeedbackPanel } from './FeedbackPanel';
 
@@ -44,6 +46,7 @@ interface GameOverModalProps {
   onSavePlayerName: (name: string) => void;
   onPlayAgain: () => void;
   onOpenCivicHub: () => void;
+  onOpenGear?: () => void;
   onBackToTitle: () => void;
   /** The map "Play again" will start (it can differ from the one just played after a clear). */
   nextMapLabel: string;
@@ -64,6 +67,7 @@ export function GameOverModal({
   onSavePlayerName,
   onPlayAgain,
   onOpenCivicHub,
+  onOpenGear,
   onBackToTitle,
   nextMapLabel,
   nextIsExpedition = false,
@@ -323,6 +327,59 @@ export function GameOverModal({
             <GratitudeCrestIcon className="w-4 h-4" />+{summary.metaGratitudeAwarded}
           </span>
         </div>
+
+        {/* Shared Gear & Solar Shards Loot from Arena run */}
+        {((summary.shardsEarned ?? 0) > 0 || (summary.lootedGearIds?.length ?? 0) > 0) && (
+          <div className="rounded-2xl border-2 border-[#0d261e] bg-gradient-to-r from-[#ecfdf5] to-[#e0f2fe] px-3 py-2 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0d261e]">
+                <img
+                  src={assetUrl('/assets/expedition/icons/icon_shard.webp')}
+                  alt=""
+                  className="w-4 h-4 object-contain shrink-0"
+                />
+                <span>
+                  {lang === 'pt'
+                    ? `+${summary.shardsEarned ?? 0} Fragmentos Solares`
+                    : `+${summary.shardsEarned ?? 0} Solar Shards`}
+                </span>
+              </div>
+              {onOpenGear && (
+                <button
+                  type="button"
+                  onClick={onOpenGear}
+                  className="comic-btn-emerald inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-display text-[#0d261e] cursor-pointer"
+                >
+                  <img
+                    src={assetUrl('/assets/expedition/icons/icon_gear_bag.webp')}
+                    alt=""
+                    className="w-4 h-4 object-contain"
+                  />
+                  <span>{lang === 'pt' ? 'Equipar Gear' : 'Equip Gear'}</span>
+                </button>
+              )}
+            </div>
+            {summary.lootedGearIds && summary.lootedGearIds.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {summary.lootedGearIds.map((id) => {
+                  const def = GEAR_BY_ID[id];
+                  if (!def) return null;
+                  const meta = RARITY_META[def.rarity];
+                  return (
+                    <span
+                      key={id}
+                      className="inline-flex items-center gap-1 rounded-lg border-2 border-[#0d261e] px-2 py-0.5 text-[11px] font-black text-[#0d261e]"
+                      style={{ backgroundColor: meta.bg }}
+                    >
+                      <span aria-hidden>{def.icon}</span>
+                      <span>{def.name[lang]}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 3x2 Comic Stat Boxes */}
         <div className="grid grid-cols-3 gap-2">

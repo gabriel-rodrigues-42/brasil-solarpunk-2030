@@ -63,26 +63,26 @@ export interface GearRpgStats {
 }
 
 export interface ArenaGearPerks {
-  /** Bonus starting Max HP in Act II Arena (capped at +24). */
+  /** Bonus starting Max HP in Act II Arena (capped at +40). */
   bonusMaxHp: number;
-  /** Bonus starting weapon damage % in Act II Arena (capped at +12%). */
+  /** Bonus starting weapon damage % in Act II Arena (capped at +20%). */
   damageBonusPct: number;
-  /** Dash cooldown reduction % in Act II Arena (capped at 12%). */
+  /** Dash cooldown reduction % in Act II Arena (capped at 20%). */
   dashCdReductionPct: number;
-  /** Starting Gratitude bonus in Act II Arena (capped at +15). */
+  /** Starting Gratitude bonus in Act II Arena (capped at +30). */
   startGratitude: number;
-  /** Pickup magnet range bonus % in Act II Arena (capped at +12%). */
+  /** Pickup magnet range bonus % in Act II Arena (capped at +20%). */
   magnetBonusPct: number;
   /** 4-piece biome set rule: OLÉ! emits a speed/knockback burst in Act II Arena. */
   oleWindBurst?: boolean;
 }
 
 export const ARENA_PERK_CAPS: ArenaGearPerks = {
-  bonusMaxHp: 24,
-  damageBonusPct: 12,
-  dashCdReductionPct: 12,
-  startGratitude: 15,
-  magnetBonusPct: 12,
+  bonusMaxHp: 40,
+  damageBonusPct: 20,
+  dashCdReductionPct: 20,
+  startGratitude: 30,
+  magnetBonusPct: 20,
 };
 
 export const ZERO_ARENA_PERKS: ArenaGearPerks = {
@@ -1044,7 +1044,7 @@ export function computeArenaGearPerks(equipped: EquippedGearMap, owned: readonly
     const item = ownedById.get(id);
     if (!def || !item) continue;
     if (def.mapOrigin !== 'starter') setCounts.set(def.mapOrigin, (setCounts.get(def.mapOrigin) ?? 0) + 1);
-    const lvlBonus = 1 + (Math.max(1, item.level) - 1) * 0.08;
+    const lvlBonus = 1 + (Math.max(1, item.level) - 1) * 0.16;
     raw.bonusMaxHp += Math.round((def.arenaPerk.bonusMaxHp ?? 0) * lvlBonus);
     raw.damageBonusPct += Math.round((def.arenaPerk.damageBonusPct ?? 0) * lvlBonus);
     raw.dashCdReductionPct += Math.round((def.arenaPerk.dashCdReductionPct ?? 0) * lvlBonus);
@@ -1070,4 +1070,25 @@ export function getLootPoolForMap(mapId: MapId): GearItemDef[] {
   );
   if (mapItems.length > 0) return mapItems;
   return GEAR_CATALOG.filter((g) => g.rarity === 'common' || g.rarity === 'rare');
+}
+
+/**
+ * Picks a gear drop for an Arena boss defeat or run victory, preferring unowned items
+ * from the active map's loot pool (falling back to any unowned item, then map pool duplicate -> shards).
+ */
+export function rollArenaGearDrop(
+  mapId: MapId,
+  ownedIds: ReadonlySet<string>,
+  rng: () => number = Math.random,
+): GearItemDef {
+  const mapPool = getLootPoolForMap(mapId);
+  const unownedInMap = mapPool.filter((g) => !ownedIds.has(g.id));
+  if (unownedInMap.length > 0) {
+    return unownedInMap[Math.floor(rng() * unownedInMap.length)];
+  }
+  const anyUnowned = GEAR_CATALOG.filter((g) => g.id !== 'tool_manopla_base' && !ownedIds.has(g.id));
+  if (anyUnowned.length > 0) {
+    return anyUnowned[Math.floor(rng() * anyUnowned.length)];
+  }
+  return mapPool[Math.floor(rng() * mapPool.length)];
 }

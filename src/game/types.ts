@@ -10,7 +10,7 @@ import type { MedalId } from '../data/medals';
 import type { PactId } from '../data/pacts';
 import type { RelicId } from '../data/relics';
 import type { DailyTwistId } from '../data/dailyChallenge';
-import type { ArenaGearPerks } from '../data/gear';
+import type { ArenaGearPerks, EquippedGearMap } from '../data/gear';
 import type { Lang } from '../i18n/translations';
 
 export type PopUpEventKind = 'feira' | 'escolta' | 'fake_news';
@@ -245,6 +245,12 @@ export interface RunSummary {
   dailyFinishedByTime?: boolean;
   /** True when the player had already completed an official Daily attempt earlier today. */
   dailyIsPractice?: boolean;
+  /** Number of bosses defeated during this Arena run. */
+  bossesDefeated?: number;
+  /** Solar Shards earned from Arena boss kills & completion (shared with ARPG Gear upgrades). */
+  shardsEarned?: number;
+  /** New Gear item IDs dropped during this Arena run. */
+  lootedGearIds?: string[];
 }
 
 export interface ArsenalEntry {
@@ -276,8 +282,10 @@ export interface StartRunConfig {
   activePacts?: PactId[];
   /** Medal IDs already earned before this run so in-run detection won't re-toast them. */
   earnedMedals?: MedalId[];
-  /** Bounded perks carried over from Act I Expedition equipped gear (zeroed in Daily Challenge). */
+  /** Bounded perks carried over from equipped gear (zeroed in Daily Challenge). */
   gearPerks?: ArenaGearPerks;
+  /** Currently equipped gear slots (renders cape/visor on Gabriel in Arena). */
+  equippedGear?: EquippedGearMap;
   /** Daily Challenge config (v6.6): fixed 5:00 run, baseline meta (no Civic Hub perks), no pacts. */
   daily?: {
     dayKey: string;

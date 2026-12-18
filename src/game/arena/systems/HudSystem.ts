@@ -43,6 +43,7 @@ export class HudSystem {
       lawsPassed: [...this.s.passedLaws],
       problemsFixed: this.s.problemsFixed,
       enemiesDefeated: this.s.enemiesDefeated,
+      bossesDefeated: this.s.bossesDefeated,
       gratitudeEarned: this.s.gratitudeEarned,
       metaGratitudeAwarded,
       reachedSolarpunk100: this.s.reachedSolarpunk100,

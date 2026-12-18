@@ -392,6 +392,10 @@ function PauseModalView({
   onToggleAutoUpgrade,
   onToggleLang,
   onOpenHowToPlay,
+  hasNewGear = false,
+  equippedGearCount = 0,
+  ownedGearCount = 0,
+  onOpenGear,
 }: PauseModalProps & ViewExtras & { hud: HudSnapshot }) {
   const activeWeapons = Object.entries(hud.weapons) as [WeaponId, number][];
 
@@ -430,6 +434,41 @@ function PauseModalView({
             </p>
           </div>
         </div>
+
+        {/* Prominent Gear & Bag Button (works live in Arena too; perks stay off in Daily Challenge) */}
+        {onOpenGear && (
+          <button
+            type="button"
+            onClick={onOpenGear}
+            className="comic-btn-emerald w-full rounded-2xl px-3.5 py-2.5 flex items-center gap-3 text-left cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[#0d261e]/15 border-2 border-[#0d261e] flex items-center justify-center shrink-0">
+              <img src={EXP_ICON_GEAR_BAG} alt="" className="w-7 h-7 object-contain" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-display text-base text-[#0d261e] leading-none">
+                  {lang === 'pt' ? 'Equipar Gear' : 'Equip Gear'}
+                </span>
+                {hasNewGear && (
+                  <span className="rounded-md bg-[#facc15] border-2 border-[#0d261e] px-1.5 py-0.5 text-[10px] font-black text-[#0d261e] leading-none uppercase animate-pulse">
+                    {lang === 'pt' ? 'Novo' : 'New'}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] font-extrabold text-[#0d261e]/80 mt-0.5 truncate">
+                {hud.daily
+                  ? lang === 'pt'
+                    ? `${equippedGearCount}/4 equipados • ${ownedGearCount} na mochila (bônus off no Diário)`
+                    : `${equippedGearCount}/4 equipped • ${ownedGearCount} in bag (perks off in Daily)`
+                  : lang === 'pt'
+                    ? `${equippedGearCount}/4 equipados • ${ownedGearCount} na mochila`
+                    : `${equippedGearCount}/4 equipped • ${ownedGearCount} in bag`}
+              </p>
+            </div>
+            <ChevronRight className="w-5 h-5 text-[#0d261e] shrink-0" />
+          </button>
+        )}
 
         {/* Sunlit Comic Stat Stamps */}
         <div className="grid grid-cols-3 gap-2 text-center">

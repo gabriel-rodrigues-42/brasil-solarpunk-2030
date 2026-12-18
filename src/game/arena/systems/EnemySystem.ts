@@ -7,6 +7,7 @@ import { getBossTriggerDistrictThresholds } from '../../../data/mapRegistry';
 import type { MedalId } from '../../../data/medals';
 import { rand, randFloat, randInt } from '../../../services/seed';
 import { GABRIEL_BARKS_BOSS } from '../../../data/barks';
+import { gameBus } from '../../eventBus';
 import { soundEngine } from '../../../services/audio';
 import { haptics } from '../../../services/haptics';
 import {
@@ -344,6 +345,8 @@ export class EnemySystem {
 
         const isFinal = Boolean(enemy.bossDef?.isFinalBoss);
         if (isFinal) this.s.checkMedal(`boss_${this.s.mapDef.id}` as MedalId);
+        gameBus.emit('arena:boss_loot', { mapId: this.s.mapDef.id, isFinalBoss: isFinal });
+        this.s.fx.spawnFloatingText(ex, ey - 44, `+${isFinal ? 12 : 6} 💎`, '#38bdf8', 18);
         this.s.playerSys.triggerPose('victory', 750);
         const bark = Phaser.Utils.Array.GetRandom(GABRIEL_BARKS_BOSS);
         this.s.fx.showVignette(bark[this.s.lang]);

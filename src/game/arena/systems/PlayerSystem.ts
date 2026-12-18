@@ -406,6 +406,7 @@ export class PlayerSystem {
     this.s.player.setDepth(10 + this.s.player.y / 400);
     this.s.player.setAlpha(this.s.invulnMs > 0 && Math.floor(this.s.invulnMs / 60) % 2 === 0 ? 0.45 : 1);
     this.s.playerShadow.setPosition(this.s.player.x, this.s.player.y + 16 * HERO_K);
+    this.s.drawInGameGearRig();
   }
 
   get cosmeticDef() {

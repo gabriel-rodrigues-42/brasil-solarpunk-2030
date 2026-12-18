@@ -18,6 +18,7 @@ import { getMap, ENDING_PANELS, type MapId } from './data/maps';
 import {
   GEAR_BY_ID,
   MAX_GEAR_LEVEL,
+  computeArenaGearPerks,
   computeExpeditionStats,
   getGearUpgradeCost,
   type EquippedGearMap,
@@ -173,6 +174,7 @@ export function App() {
       void import('./components/ChoiceModal');
       void import('./components/RelicModal');
       void import('./components/GameOverModal');
+      void import('./components/GearShowcaseModal');
     }
   }, [screen, activeGameMode]);
 
@@ -366,6 +368,10 @@ export function App() {
       const equippedGear = { ...prev.equippedGear, [slot]: gearId };
       nextEquipped = equippedGear;
       gameBus.emit('exp:cmd_gear_updated', { equippedGear, ownedGear: prev.ownedGear });
+      gameBus.emit('cmd:gear_updated', {
+        equippedGear,
+        gearPerks: computeArenaGearPerks(equippedGear, prev.ownedGear),
+      });
       return { ...prev, equippedGear };
     });
     if (nextEquipped) {
@@ -390,6 +396,10 @@ export function App() {
       if (prev.solarShards < cost) return prev;
       const ownedGear = prev.ownedGear.map((o) => (o.id === gearId ? { ...o, level: o.level + 1 } : o));
       gameBus.emit('exp:cmd_gear_updated', { equippedGear: prev.equippedGear, ownedGear });
+      gameBus.emit('cmd:gear_updated', {
+        equippedGear: prev.equippedGear,
+        gearPerks: computeArenaGearPerks(prev.equippedGear, ownedGear),
+      });
       return { ...prev, solarShards: prev.solarShards - cost, ownedGear };
     });
   };
@@ -921,15 +931,11 @@ export function App() {
               hasNewGear={hasUnseenGearLoot}
               equippedGearCount={Object.values(profile.equippedGear).filter(Boolean).length}
               ownedGearCount={profile.ownedGear.length}
-              onOpenGear={
-                activeGameMode === 'expedition'
-                  ? () => {
-                      playClickFeedback();
-                      setHasUnseenGearLoot(false);
-                      setGearModalOpen(true);
-                    }
-                  : undefined
-              }
+              onOpenGear={() => {
+                playClickFeedback();
+                setHasUnseenGearLoot(false);
+                setGearModalOpen(true);
+              }}
               onResume={() => handlePauseToggle(false)}
               onRestart={restartRun}
               onQuitToTitle={suspendRunToTitle}
@@ -990,6 +996,11 @@ export function App() {
               soundEngine.playUiClick();
               setSummary(null);
               setScreen('title');
+            }}
+            onOpenGear={() => {
+              playClickFeedback();
+              setHasUnseenGearLoot(false);
+              setGearModalOpen(true);
             }}
             onOpenCivicHub={() => {
               haptics.trigger('tap');

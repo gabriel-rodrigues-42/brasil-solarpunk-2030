@@ -15,7 +15,8 @@ import type {
   StartExpeditionConfig,
 } from './expedition/types';
 import type { ExpeditionBlessingId } from '../data/expeditionBlessings';
-import type { EquippedGearMap, OwnedGearItem } from '../data/gear';
+import type { ArenaGearPerks, EquippedGearMap, OwnedGearItem } from '../data/gear';
+import type { MapId } from '../data/maps';
 
 type EventMap = {
   // Phaser -> React (Shared & Arena)
@@ -27,6 +28,7 @@ type EventMap = {
   'scene:ready': void;
   'mode:ready': GameMode;
   'medal:earned': { id: MedalId; mapOrder: number };
+  'arena:boss_loot': { mapId: MapId; isFinalBoss: boolean };
   'ui:toggle_pause': void;
   'ui:toggle_map': void;
 
@@ -60,6 +62,7 @@ type EventMap = {
   'cmd:set_lang': Lang;
   'cmd:set_reduce_shake': boolean;
   'cmd:set_auto_upgrade': boolean;
+  'cmd:gear_updated': { equippedGear: EquippedGearMap; gearPerks: ArenaGearPerks };
 
   // React -> Phaser (Expedition Act I)
   'exp:cmd_start': StartExpeditionConfig;
