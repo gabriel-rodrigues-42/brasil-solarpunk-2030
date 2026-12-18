@@ -18,6 +18,7 @@ export const EXP_TEX = {
   iconLock: 'exp_icon_lock',
   iconShard: 'exp_icon_shard',
   iconGearBag: 'exp_icon_gear_bag',
+  gearCape: 'exp_gear_cape',
 } as const;
 
 export const EXPEDITION_BIOME_KEYS: Record<MapId, { tile: string; cliff: string; hasDedicatedArt: boolean }> = {
@@ -79,6 +80,7 @@ export const EXPEDITION_SHARED_ART: MapArtFile[] = [
   { key: EXP_TEX.iconLock, path: assetUrl('/assets/expedition/icons/icon_lock.webp') },
   { key: EXP_TEX.iconShard, path: assetUrl('/assets/expedition/icons/icon_shard.webp') },
   { key: EXP_TEX.iconGearBag, path: assetUrl('/assets/expedition/icons/icon_gear_bag.webp') },
+  { key: EXP_TEX.gearCape, path: assetUrl('/assets/expedition/gear_cape.webp') },
 ];
 
 /**

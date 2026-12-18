@@ -48,6 +48,7 @@ import { SharedFxPool } from '../shared/fxPool';
 import { SerializedAssetQueue, applyHeroCosmeticSheet } from '../shared/mapLoader';
 import { mapTextureBudget } from '../shared/textureBudget';
 import {
+  EXP_TEX,
   EXPEDITION_SHARED_ART,
   ensureExpeditionFallbackTextures,
   getExpeditionBiomeArt,
@@ -126,7 +127,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   private playerShadow!: Phaser.GameObjects.Image;
   private playerAura!: Phaser.GameObjects.Graphics;
-  private playerCapeGfx!: Phaser.GameObjects.Graphics;
+  private playerCapeSprite!: Phaser.GameObjects.Image;
   private playerGearGfx!: Phaser.GameObjects.Graphics;
   private equippedVisualRig: EquippedVisualRig = resolveEquippedVisualRig({});
   private playerAuraKey = '';
@@ -253,7 +254,11 @@ export class ExpeditionScene extends Phaser.Scene {
     // Hero visual rig
     this.playerShadow = this.add.image(480, 2260, TEXTURE_KEYS.shadowOval).setScale(1.15, 0.85).setDepth(9);
     this.playerAura = this.add.graphics().setDepth(9);
-    this.playerCapeGfx = this.add.graphics().setDepth(19);
+    this.playerCapeSprite = this.add
+      .image(480, 2240, TEXTURE_KEYS.shadowOval)
+      .setOrigin(0.5, 0.08)
+      .setVisible(false)
+      .setDepth(19);
     this.player = this.add
       .sprite(480, 2240, TEXTURE_KEYS.player, 0)
       .setScale(HERO_SCALE)
@@ -1755,33 +1760,28 @@ export class ExpeditionScene extends Phaser.Scene {
     const x = this.px;
     const y = this.py - this.heroLiftPx;
 
-    this.playerCapeGfx.clear();
-    this.playerCapeGfx.setDepth(view === 'back' ? playerDepth + 0.06 : playerDepth - 0.08);
-    // Outfits that already wear a cape in their art skip the drawn mantle.
-    if (rig.mantle && this.cosmetic !== 'ipe_cape') {
+    // Illustrated flowing cape sprite (replaces flat polygon) with biome tint + dynamic run sway.
+    // Outfits that already wear a cape in their art skip the overlay.
+    if (rig.mantle && this.cosmetic !== 'ipe_cape' && this.textures.exists(EXP_TEX.gearCape)) {
+      if (this.playerCapeSprite.texture.key !== EXP_TEX.gearCape) {
+        this.playerCapeSprite.setTexture(EXP_TEX.gearCape);
+      }
       const running = speedMag > 20;
-      const flutter = Math.sin(this.timeSec * (running ? 11 : 3.2)) * (running ? 6 : 2.5) * K;
-      const backX = view === 'side' ? -facing * (running ? 12 : 5) * K : 0;
-      const top = y - 40 * K;
-      const hem = y + (view === 'back' ? 8 : 4) * K;
-      const half = (view === 'side' ? 9 : 13) * K;
-      this.playerCapeGfx.fillStyle(rig.mantle.primaryHex, 0.9);
-      this.playerCapeGfx.lineStyle(1.6, 0x061511, 0.85);
-      this.playerCapeGfx.beginPath();
-      this.playerCapeGfx.moveTo(x - half, top);
-      this.playerCapeGfx.lineTo(x + half, top);
-      this.playerCapeGfx.lineTo(x + half * 1.45 + backX + flutter, hem);
-      this.playerCapeGfx.lineTo(x - half * 1.45 + backX + flutter * 0.6, hem + 3 * K);
-      this.playerCapeGfx.closePath();
-      this.playerCapeGfx.fillPath();
-      this.playerCapeGfx.strokePath();
-      this.playerCapeGfx.lineStyle(2.2, rig.mantle.secondaryHex, 0.95);
-      this.playerCapeGfx.lineBetween(
-        x - half * 1.3 + backX + flutter * 0.6,
-        hem - 2,
-        x + half * 1.3 + backX + flutter,
-        hem - 4,
-      );
+      const flutter = Math.sin(this.timeSec * (running ? 11 : 3.2));
+      const backOffsetX = view === 'side' ? -facing * (running ? 8 : 4) * K : 0;
+      const capeScaleY = 0.145 * K;
+      const capeScaleX = (view === 'side' ? 0.115 : 0.145) * K * (1 + flutter * (running ? 0.06 : 0.025));
+      this.playerCapeSprite
+        .setVisible(true)
+        .setDepth(view === 'back' ? playerDepth + 0.06 : playerDepth - 0.08)
+        .setPosition(x + backOffsetX, y - 42 * K)
+        .setScale(capeScaleX, capeScaleY)
+        .setRotation(
+          view === 'side' ? facing * (running ? 0.22 : 0.08) + flutter * 0.06 : flutter * (running ? 0.05 : 0.02),
+        )
+        .setTint(rig.mantle.primaryHex);
+    } else {
+      this.playerCapeSprite.setVisible(false);
     }
 
     this.playerGearGfx.clear();
@@ -1792,8 +1792,8 @@ export class ExpeditionScene extends Phaser.Scene {
     if (rig.visor && this.cosmetic !== 'cerrado_visor') {
       const g = this.playerGearGfx;
       const tint = rig.visor.primaryHex;
-      // eyes sit ~62 px down the 256 px frame; origin is 0.72 → (62 - 184) * scale
-      const ey = y - 122 * HERO_SCALE;
+      // eyes sit ~52 px down the 256 px frame; origin is 0.72 (184 px) → (52 - 184) = -132 px
+      const ey = y - 132 * HERO_SCALE;
       const rim = Phaser.Display.Color.IntegerToColor(tint).darken(45).color;
       if (view === 'back') {
         g.lineStyle(1.6, rim, 0.85);
