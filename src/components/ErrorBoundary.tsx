@@ -22,19 +22,26 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
 
   override render() {
     if (!this.state.hasError) return this.props.children;
+    const isChunkStale = /dynamically imported module|module script failed|ChunkLoadError|Loading chunk/i.test(
+      this.state.message,
+    );
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#061511] p-6 text-[#0d261e]">
         <div className="comic-panel max-w-md w-full rounded-3xl p-6 text-center space-y-4">
           <div className="comic-ribbon-gold inline-block rounded-xl px-4 py-1 font-display text-lg">
-            Ops! Algo travou • Something went wrong
+            {isChunkStale ? 'Nova versão disponível • New version ready' : 'Ops! Algo travou • Something went wrong'}
           </div>
-          <p className="text-xs font-bold text-[#1d4537] break-words">{this.state.message}</p>
+          <p className="text-xs font-bold text-[#1d4537] break-words">
+            {isChunkStale
+              ? 'Uma atualização foi publicada enquanto você jogava. Recarregue para continuar na versão mais recente.'
+              : this.state.message}
+          </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
             className="comic-btn-emerald w-full rounded-2xl py-3 font-display text-base cursor-pointer"
           >
-            Recarregar Jogo / Reload Game
+            {isChunkStale ? 'Atualizar Jogo / Update Game' : 'Recarregar Jogo / Reload Game'}
           </button>
         </div>
       </div>

@@ -159,6 +159,23 @@ export function App() {
     return () => window.removeEventListener('keydown', onF11);
   }, []);
 
+  // Preload the active mode's in-run & end-of-run modals as soon as a run starts so a mid-run
+  // Cloudflare deploy never causes a stale lazy-chunk error when the victory/defeat modal opens.
+  useEffect(() => {
+    if (screen !== 'playing') return;
+    void import('./components/PauseModal');
+    if (activeGameMode === 'expedition') {
+      void import('./components/ExpeditionBlessingModal');
+      void import('./components/ExpeditionResultModal');
+      void import('./components/GearShowcaseModal');
+      void import('./components/StoryPrologue');
+    } else {
+      void import('./components/ChoiceModal');
+      void import('./components/RelicModal');
+      void import('./components/GameOverModal');
+    }
+  }, [screen, activeGameMode]);
+
   // Reset the reward reveal as soon as the victory card closes (state adjustment during render, no extra effect pass).
   if (!victorySummary && revealed !== 0) setRevealed(0);
   useEffect(() => {
