@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { ExpeditionDef } from '../../../data/expeditions';
 import type { MapDef } from '../../../data/maps';
+import type { Lang } from '../../../i18n/translations';
 import { TEXTURE_KEYS } from '../../assetManifest';
 import { MAP1_ATLAS_FRAMES, MAP1_ATLAS_KEY } from '../../map1Atlas';
 import { EXPEDITION_BIOME_KEYS, EXP_TEX } from '../expeditionAssets';
@@ -97,26 +98,13 @@ export class TerrainSystem {
     },
     isInteriorIsland = false,
   ): void {
-    if (isInteriorIsland) {
-      const islandBed = this.scene.add.graphics().setDepth(3);
-      islandBed.fillStyle(0x0b2e21, 0.36);
-      islandBed.fillEllipse(x, y + 12, colR * 2.5, colR * 1.55);
-      islandBed.lineStyle(2.5, 0x34d399, 0.35);
-      islandBed.strokeEllipse(x, y + 12, colR * 2.5, colR * 1.55);
-      this.objects.push(islandBed);
-      this.cullables.push({ obj: islandBed, x, y: y + 12, visible: true });
-    }
-
-    const sh = this.scene.add
-      .image(x, y + 24, TEXTURE_KEYS.shadowOval)
-      .setScale(kind.startsWith('bldg') ? 2.0 : 1.5, 1.2)
-      .setDepth(4);
-
     // Avoid waist-high miniature multi-story buildings inside Act I lanes:
     // keep grand buildings on the canyon rims (scale 0.72) and render interior cover as lush street-scale solar groves!
     const effectiveKind =
       isInteriorIsland && (kind === 'bldgA' || kind === 'bldgB') ? (kind === 'bldgA' ? 'treeA' : 'treeB') : kind;
     const [tex, frame] = textures[effectiveKind];
+    if (!this.scene.textures.exists(tex)) return;
+
     const scale = isInteriorIsland
       ? effectiveKind === 'treeA'
         ? 0.64
@@ -124,24 +112,26 @@ export class TerrainSystem {
       : effectiveKind.startsWith('bldg')
         ? 0.72
         : 0.58;
-    if (this.scene.textures.exists(tex)) {
-      const sp = this.scene.add
-        .image(x, y, tex, frame)
-        .setScale(scale)
-        .setOrigin(0.5, 0.78)
-        .setDepth(10 + y / 400);
-      this.objects.push(sp);
-      this.cullables.push({ obj: sp, x, y, visible: true });
-      if (effectiveKind === 'treeA' || effectiveKind === 'treeB') {
-        this.swayingTrees.push({ sprite: sp, baseScale: scale, phase: (x * 0.017 + y * 0.011) % (Math.PI * 2) });
-      }
+    const sh = this.scene.add
+      .image(x, y + 24, TEXTURE_KEYS.shadowOval)
+      .setScale(effectiveKind.startsWith('bldg') ? 2.0 : 1.15, effectiveKind.startsWith('bldg') ? 1.2 : 0.85)
+      .setAlpha(isInteriorIsland ? 0.5 : 0.75)
+      .setDepth(4);
+    const sp = this.scene.add
+      .image(x, y, tex, frame)
+      .setScale(scale)
+      .setOrigin(0.5, 0.78)
+      .setDepth(10 + y / 400);
+    this.objects.push(sh, sp);
+    this.cullables.push({ obj: sh, x, y: y + 24, visible: true }, { obj: sp, x, y, visible: true });
+    if (effectiveKind === 'treeA' || effectiveKind === 'treeB') {
+      this.swayingTrees.push({ sprite: sp, baseScale: scale, phase: (x * 0.017 + y * 0.011) % (Math.PI * 2) });
     }
-    this.objects.push(sh);
-    this.cullables.push({ obj: sh, x, y: y + 24, visible: true });
-    this.colliders.push({ x, y: y + 8, r: colR, blocksShots: true });
+    const effectiveColR = isInteriorIsland ? Math.min(colR, 14) : colR;
+    this.colliders.push({ x, y: y + 8, r: effectiveColR, blocksShots: true });
   }
 
-  build(exp: ExpeditionDef, mapDef: MapDef): void {
+  build(exp: ExpeditionDef, mapDef: MapDef, lang: Lang = 'pt'): void {
     this.destroy();
     const w = exp.worldWidth;
     const h = exp.worldHeight;
@@ -299,10 +289,23 @@ export class TerrainSystem {
         .setDepth(6);
       const isActive = tier.index === 1;
       if (!isActive) campSprite.setTint(0x94a3b8);
-      this.objects.push(campSh, campSprite);
+      const campLabel = this.scene.add
+        .text(tier.campPos.x, tier.campPos.y - 46, lang === 'pt' ? 'Acampamento • Cura' : 'Camp • Heal', {
+          fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
+          fontSize: '10px',
+          fontStyle: '800',
+          color: '#a7f3d0',
+          stroke: '#051410',
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5)
+        .setAlpha(isActive ? 0.92 : 0.6)
+        .setDepth(16);
+      this.objects.push(campSh, campSprite, campLabel);
       this.cullables.push(
         { obj: campSh, x: tier.campPos.x, y: tier.campPos.y + 18, visible: true },
         { obj: campSprite, x: tier.campPos.x, y: tier.campPos.y, visible: true },
+        { obj: campLabel, x: tier.campPos.x, y: tier.campPos.y - 46, visible: true },
       );
       this.camps.push({
         tierIndex: tier.index,
@@ -332,41 +335,6 @@ export class TerrainSystem {
             .setAlpha(0.14);
           this.objects.push(glow);
           this.cullables.push({ obj: glow, x: sunX[si], y: midY, visible: true });
-        }
-      }
-
-      // Destructible Act I lobby barricades guarding side-clearing flanks (smash with Dash or Skills for +4 Shards!)
-      if (tier.index <= 3) {
-        const bPositions = [
-          { x: Math.round(w * 0.27), y: Math.round((tier.yMin + tier.yMax) * 0.5) },
-          { x: Math.round(w * 0.73), y: Math.round((tier.yMin + tier.yMax) * 0.5 - 60) },
-        ];
-        const [barTex, barFrame] = this.resolveMapTexture(mapDef, TEXTURE_KEYS.propBarricade);
-        for (const bp of bPositions) {
-          const bSh = this.scene.add
-            .image(bp.x, bp.y + 18, TEXTURE_KEYS.shadowOval)
-            .setScale(1.15, 0.9)
-            .setDepth(4);
-          const bSp = this.scene.add
-            .image(bp.x, bp.y, barTex, barFrame)
-            .setScale(0.56)
-            .setOrigin(0.5, 0.72)
-            .setDepth(10 + bp.y / 400);
-          this.objects.push(bSh, bSp);
-          this.cullables.push(
-            { obj: bSh, x: bp.x, y: bp.y + 18, visible: true },
-            { obj: bSp, x: bp.x, y: bp.y, visible: true },
-          );
-          this.barricades.push({
-            x: bp.x,
-            y: bp.y,
-            r: 28,
-            hp: 45,
-            tierIndex: tier.index,
-            sprite: bSp,
-            shadow: bSh,
-            broken: false,
-          });
         }
       }
     }

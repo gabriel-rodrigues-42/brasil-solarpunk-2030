@@ -16,9 +16,9 @@ interface BaseAnimDef {
  */
 export const BASE_ANIMS: readonly BaseAnimDef[] = [
   // Gabriel Hero Multi-Pose Animations (base sheet + cosmetic skin sheets)
-  // Side run = stride, passing, stride, passing (frame 8 is the generated passing pose); never the front-facing idle frame 0.
+  // Side run uses the two intact stride frames (frame 8 on the 9-frame skin sheets has a severed back leg).
   { key: 'gabriel_idle', texture: TEXTURE_KEYS.player, frames: [0], frameRate: 2, repeat: -1 },
-  { key: 'gabriel_run_side', texture: TEXTURE_KEYS.player, frames: [1, 8, 2, 8], frameRate: 10.5, repeat: -1 },
+  { key: 'gabriel_run_side', texture: TEXTURE_KEYS.player, frames: [1, 2], frameRate: 8.5, repeat: -1 },
   { key: 'gabriel_run_up', texture: TEXTURE_KEYS.player, frames: [4, 5], frameRate: 8, repeat: -1 },
   { key: 'gabriel_cast', texture: TEXTURE_KEYS.player, frames: [3], frameRate: 6, repeat: 0 },
   { key: 'gabriel_dash', texture: TEXTURE_KEYS.player, frames: [6], frameRate: 6, repeat: 0 },

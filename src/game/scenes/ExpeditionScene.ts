@@ -530,7 +530,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.fx.clear();
     this.combat.reset();
-    this.terrain.build(this.expDef, this.mapDef);
+    this.terrain.build(this.expDef, this.mapDef, this.lang);
     this.hazards.build(this.expDef);
     this.ladders.build(this.expDef, this.lang);
     this.encounters.build(this.expDef, this.mapDef, this.lang, this.heroic);
