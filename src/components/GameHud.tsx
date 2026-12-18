@@ -396,56 +396,59 @@ function GameHudView({
                 onClick={() => setMapOpen((prev) => !prev)}
                 aria-label={lang === 'pt' ? 'Mapa dos Bairros (M)' : 'District Map (M)'}
                 title={lang === 'pt' ? 'Clique ou aperte M para ver os bairros' : 'Click or press M for districts'}
-                className="pointer-events-auto relative w-13 h-13 sm:w-[76px] sm:h-[76px] lg:w-[88px] lg:h-[88px] short-landscape:w-11 short-landscape:h-11 rounded-xl sm:rounded-2xl short-landscape:rounded-xl comic-hud-plaque overflow-hidden cursor-pointer active:scale-95 transition"
+                className="pointer-events-auto flex flex-col w-13 sm:w-[76px] lg:w-[88px] short-landscape:w-11 rounded-xl sm:rounded-2xl short-landscape:rounded-xl comic-hud-plaque overflow-hidden cursor-pointer active:scale-95 transition"
               >
-                {/* 4-Quadrant Color-Coded Map: Emerald = Liberated, Warm Stone = Missing */}
-                <div className="absolute inset-0 grid grid-cols-2 grid-rows-2">
-                  {QUADRANT_ORDER.map((qId) => {
-                    const d = districtsById[qId];
-                    const done = d?.completed;
-                    return (
-                      <div
-                        key={qId}
-                        className={`relative border-[0.5px] border-[#0d261e]/25 flex items-center justify-center ${
-                          done ? 'bg-emerald-400/75' : 'bg-[#ebe1c7]'
-                        }`}
-                      >
-                        {done && <Check className="w-3 h-3 lg:w-4 lg:h-4 text-[#0d261e] stroke-[3] opacity-75" />}
-                      </div>
-                    );
-                  })}
+                {/* Dedicated 1:1 map canvas so radar markers never sit behind the MAPA footer */}
+                <div className="relative w-full aspect-square">
+                  {/* 4-Quadrant Color-Coded Map: Emerald = Liberated, Warm Stone = Missing */}
+                  <div className="absolute inset-0 grid grid-cols-2 grid-rows-2">
+                    {QUADRANT_ORDER.map((qId) => {
+                      const d = districtsById[qId];
+                      const done = d?.completed;
+                      return (
+                        <div
+                          key={qId}
+                          className={`relative border-[0.5px] border-[#0d261e]/25 flex items-center justify-center ${
+                            done ? 'bg-emerald-400/75' : 'bg-[#ebe1c7]'
+                          }`}
+                        >
+                          {done && <Check className="w-3 h-3 lg:w-4 lg:h-4 text-[#0d261e] stroke-[3] opacity-75" />}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Active Hotspots & Boss Pings */}
+                  {hud.radar.points.map((pt, idx) => (
+                    <span
+                      key={idx}
+                      className={`absolute rounded-full -translate-x-1/2 -translate-y-1/2 border border-[#0d261e] ${
+                        pt.kind === 'boss'
+                          ? 'w-2.5 h-2.5 lg:w-3.5 lg:h-3.5 bg-rose-500 animate-pulse'
+                          : pt.kind === 'event'
+                            ? 'w-2.5 h-2.5 lg:w-3 lg:h-3 bg-yellow-300 ring-1 ring-amber-600 animate-pulse'
+                            : pt.kind === 'zone_ours'
+                              ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-emerald-400 border-2'
+                              : pt.kind === 'zone_lobby'
+                                ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-violet-600 border-2 animate-pulse'
+                                : pt.kind === 'zone'
+                                  ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-white/90 border-2'
+                                  : pt.kind === 'camp'
+                                    ? 'w-2.5 h-2.5 lg:w-3 lg:h-3 rounded-sm bg-orange-600'
+                                    : 'w-2 h-2 lg:w-2.5 lg:h-2.5 bg-amber-400 shadow-[0_0_4px_#f59e0b]'
+                      }`}
+                      style={{ left: `${pt.nx * 100}%`, top: `${pt.ny * 100}%` }}
+                    />
+                  ))}
+
+                  {/* Gabriel Live Marker */}
+                  <span
+                    className="absolute w-2.5 h-2.5 lg:w-3 lg:h-3 rounded-full bg-emerald-600 border-[1.5px] border-white -translate-x-1/2 -translate-y-1/2 shadow"
+                    style={{ left: `${hud.radar.playerNx * 100}%`, top: `${hud.radar.playerNy * 100}%` }}
+                  />
                 </div>
 
-                {/* Active Hotspots & Boss Pings */}
-                {hud.radar.points.map((pt, idx) => (
-                  <span
-                    key={idx}
-                    className={`absolute rounded-full -translate-x-1/2 -translate-y-1/2 border border-[#0d261e] ${
-                      pt.kind === 'boss'
-                        ? 'w-2.5 h-2.5 lg:w-3.5 lg:h-3.5 bg-rose-500 animate-pulse'
-                        : pt.kind === 'event'
-                          ? 'w-2.5 h-2.5 lg:w-3 lg:h-3 bg-yellow-300 ring-1 ring-amber-600 animate-pulse'
-                          : pt.kind === 'zone_ours'
-                            ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-emerald-400 border-2'
-                            : pt.kind === 'zone_lobby'
-                              ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-violet-600 border-2 animate-pulse'
-                              : pt.kind === 'zone'
-                                ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-white/90 border-2'
-                                : pt.kind === 'camp'
-                                  ? 'w-2.5 h-2.5 lg:w-3 lg:h-3 rounded-sm bg-orange-600'
-                                  : 'w-2 h-2 lg:w-2.5 lg:h-2.5 bg-amber-400 shadow-[0_0_4px_#f59e0b]'
-                    }`}
-                    style={{ left: `${pt.nx * 100}%`, top: `${pt.ny * 100}%` }}
-                  />
-                ))}
-
-                {/* Gabriel Live Marker */}
-                <span
-                  className="absolute w-2.5 h-2.5 lg:w-3 lg:h-3 rounded-full bg-emerald-600 border-[1.5px] border-white -translate-x-1/2 -translate-y-1/2 shadow"
-                  style={{ left: `${hud.radar.playerNx * 100}%`, top: `${hud.radar.playerNy * 100}%` }}
-                />
-
-                <span className="absolute bottom-[1px] inset-x-0 text-center text-[7px] lg:text-[9px] font-black tracking-wider text-[#0d261e] bg-[#fffaf0]/80 leading-tight">
+                <span className="shrink-0 w-full border-t border-[#0d261e]/25 text-center text-[7px] lg:text-[9px] font-black tracking-wider text-[#0d261e] bg-[#fffaf0]/95 py-[1px] leading-tight">
                   {lang === 'pt' ? 'MAPA' : 'MAP'}
                 </span>
               </button>
