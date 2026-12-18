@@ -982,9 +982,9 @@ function GameHudView({
           )}
         </div>
 
-        {/* DESKTOP / MOUSE ACTION STACK (touch devices get the thumb-arc TouchActionCluster below) */}
+        {/* DESKTOP / MOUSE ACTION STACK (pinned bottom-right so top notifications never push Dash off-screen) */}
         {!touchHud.touch && (
-          <div className="safe-bottom relative flex items-end justify-end w-full">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 safe-x sm:[--safe-x-min:1.25rem] lg:[--safe-x-min:1.75rem] short-landscape:[--safe-x-min:0.625rem] safe-bottom flex items-end justify-end">
             <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-2.5 mb-0.5 short-landscape:grid short-landscape:grid-cols-3 short-landscape:grid-rows-2 short-landscape:items-end short-landscape:justify-items-center short-landscape:gap-1.5 short-landscape:mb-0">
               <SkillSlot
                 hotkey={gamepadActive ? 'X' : 2}
