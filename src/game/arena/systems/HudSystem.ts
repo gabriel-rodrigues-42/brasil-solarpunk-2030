@@ -216,6 +216,7 @@ export class HudSystem {
           }
         : null,
       defeatOverlay: this.s.defeatPending?.overlay ?? null,
+      revivePrompt: this.s.revivePrompt,
     };
 
     gameBus.emit('hud:update', snapshot);

@@ -109,6 +109,15 @@ export interface DefeatOverlay {
   reasonEn: string;
 }
 
+export interface RevivePromptPayload {
+  cause: 'hp' | 'votes' | 'forest';
+  titlePt: string;
+  titleEn: string;
+  reasonPt: string;
+  reasonEn: string;
+  revivesLeft: number;
+}
+
 export interface HudSnapshot {
   /** The map's main meter: its name and icon ("Solarpunk" sun, or Map 3's "Floresta em pé"). */
   meter: { label: LocalizedText; icon: 'sun' | 'forest' | 'votes' };
@@ -181,6 +190,8 @@ export interface HudSnapshot {
   } | null;
   /** Dramatic 1.2s slow-mo defeat callout shown before GameOverModal opens. */
   defeatOverlay?: DefeatOverlay | null;
+  /** Interactive Revive prompt when falling with a ready Revive token. */
+  revivePrompt?: RevivePromptPayload | null;
 }
 
 export interface WeaponChoiceOption {

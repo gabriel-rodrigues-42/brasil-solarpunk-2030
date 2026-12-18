@@ -579,13 +579,20 @@ export class FireSystem {
       this.s.world.updateAtmosphere(this.s.solarpunkPct);
     }
     if (this.s.solarpunkPct <= 0) {
-      if (this.s.reviveToken === 'ready' && !this.s.noRevivePact) {
-        this.warnedLow = false;
-        this.s.playerSys.revivedForMeter('forest');
-        return;
-      }
       this.s.lastDamageSourcePt = 'A floresta caiu (Floresta em pé 0%)';
       this.s.lastDamageSourceEn = 'The forest fell (Forest standing 0%)';
+      if (this.s.reviveToken === 'ready' && !this.s.noRevivePact) {
+        this.warnedLow = false;
+        this.s.openRevivePrompt({
+          cause: 'forest',
+          titlePt: 'A FLORESTA CAIU!',
+          titleEn: 'THE FOREST FELL!',
+          reasonPt: 'Floresta em pé chegou a 0% — use seu Reviver para salvar o bioma!',
+          reasonEn: 'Standing forest hit 0% — spend your Revive to save the biome!',
+          revivesLeft: 1,
+        });
+        return;
+      }
       track('forest_fell', { t: Math.round(this.s.timeSurvivedSec), peak: Math.round(this.peakBurnShare * 100) });
       this.s.beginDefeatSequence(
         {

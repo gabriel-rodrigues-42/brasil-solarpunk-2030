@@ -1,7 +1,15 @@
 import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
-import type { AutoUpgradeToast, DefeatOverlay, DistrictId, HudAlert, HudSnapshot, StartRunConfig } from '../types';
+import type {
+  AutoUpgradeToast,
+  DefeatOverlay,
+  DistrictId,
+  HudAlert,
+  HudSnapshot,
+  RevivePromptPayload,
+  StartRunConfig,
+} from '../types';
 import {
   MAPS,
   BASE_ALLY_ART,
@@ -188,6 +196,7 @@ export class ArenaScene extends Phaser.Scene {
     dailyFinishedByTime: boolean;
     overlay: DefeatOverlay;
   } | null = null;
+  revivePrompt: RevivePromptPayload | null = null;
   endlessMode = false;
   /** Mandato Livre: no victory card; at 100% the run rolls straight into endless escalation. */
   freeMandate = false;
@@ -582,7 +591,7 @@ export class ArenaScene extends Phaser.Scene {
       showMouseReticle: false,
       onAction: (action: ActionId) => {
         if (action === 'pause') {
-          if (this.running && !this.victoryHold) {
+          if (this.running && !this.victoryHold && !this.revivePrompt && !this.defeatPending) {
             gameBus.emit('ui:toggle_pause');
           }
           return;
@@ -889,6 +898,22 @@ export class ArenaScene extends Phaser.Scene {
           this.drawInGameGearRig();
           this.hud.emitHud();
         }
+      }),
+      gameBus.on('cmd:confirm_revive', () => {
+        if (!this.revivePrompt || !this.running) return;
+        const cause = this.revivePrompt.cause;
+        this.revivePrompt = null;
+        this.paused = false;
+        soundEngine.startMusic();
+        if (cause === 'hp') this.playerSys.revivedByThePeople();
+        else this.playerSys.revivedForMeter(cause);
+      }),
+      gameBus.on('cmd:decline_revive', () => {
+        if (!this.revivePrompt || !this.running) return;
+        this.revivePrompt = null;
+        this.paused = false;
+        if (this.endlessMode) track('overtime_end', { survived: false, bank: this.overtimeBank });
+        this.finalizeRun(this.isDaily ? false : this.endlessMode, false);
       }),
     );
   }
@@ -1321,6 +1346,7 @@ export class ArenaScene extends Phaser.Scene {
     this.victoryPending = false;
     this.victoryHold = false;
     this.defeatPending = null;
+    this.revivePrompt = null;
     this.endlessMode = false;
     this.freeMandate = this.isDaily ? false : Boolean(cfg.freeMandate);
     this.overtimeSteps = 0;
@@ -1501,7 +1527,25 @@ export class ArenaScene extends Phaser.Scene {
 
   /** Closing a pick/chest resumes play, except while a modal or the victory card holds the world frozen. */
   resumeUnlessHeld() {
-    this.paused = this.victoryHold || this.activeChoiceKind !== null || this.eventSys.relicModalOpen;
+    this.paused =
+      this.victoryHold || this.revivePrompt !== null || this.activeChoiceKind !== null || this.eventSys.relicModalOpen;
+  }
+
+  /** Pauses the run and opens an interactive Revive prompt showing remaining revives. */
+  openRevivePrompt(payload: RevivePromptPayload) {
+    if (this.revivePrompt || this.defeatPending || !this.running) return;
+    this.revivePrompt = payload;
+    this.paused = true;
+    this.joyPointerId = null;
+    this.joyVecX = 0;
+    this.joyVecY = 0;
+    this.joyGfx.clear();
+    this.inputCtrl?.reset();
+    this.actionBuffer.clear();
+    soundEngine.stopMusic();
+    this.fx.safeShake(240, 0.01);
+    haptics.trigger('hurt');
+    this.hud.emitHud();
   }
 
   /** True while a boss is alive or the boss arena lock is active (pauses off-screen Vote/Forest drain). */
@@ -1530,6 +1574,7 @@ export class ArenaScene extends Phaser.Scene {
     this.victoryPending = false;
     this.victoryHold = false;
     this.defeatPending = null;
+    this.revivePrompt = null;
     this.paused = false;
     this.joyPointerId = null;
     this.joyGfx.clear();

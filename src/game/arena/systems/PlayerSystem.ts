@@ -171,7 +171,14 @@ export class PlayerSystem {
   private checkDeath() {
     if (this.s.hp <= 0) {
       if (this.s.reviveToken === 'ready' && !this.s.noRevivePact) {
-        this.revivedByThePeople();
+        this.s.openRevivePrompt({
+          cause: 'hp',
+          titlePt: 'VOCÊ CAIU!',
+          titleEn: 'YOU FELL!',
+          reasonPt: `Derrubado por: ${this.s.lastDamageSourcePt}`,
+          reasonEn: `Defeated by: ${this.s.lastDamageSourceEn}`,
+          revivesLeft: 1,
+        });
       } else {
         if (this.s.endlessMode) track('overtime_end', { survived: false, bank: this.s.overtimeBank });
         // Dying in overtime still ends a cleared mandate: it's a victory run (except Daily, where death before 5:00 is not a timer finish).

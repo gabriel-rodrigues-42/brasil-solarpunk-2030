@@ -97,6 +97,7 @@ interface PauseModalProps {
 const EXP_ICON_HEART = assetUrl('/assets/expedition/icons/icon_heart.webp');
 const EXP_ICON_SHARD = assetUrl('/assets/expedition/icons/icon_shard.webp');
 const EXP_ICON_GRAT = assetUrl('/assets/icons/icon_gratitude.webp');
+const EXP_ICON_REVIVE = assetUrl('/assets/expedition/icons/icon_revive.webp');
 const EXP_ICON_GEAR_BAG = assetUrl('/assets/expedition/icons/icon_gear_bag.webp');
 
 type ViewExtras = { onPeekChange: (peek: boolean) => void };
@@ -559,16 +560,14 @@ function PauseModalView({
               hud.reviveToken === 'ready' ? 'bg-lime-200' : 'bg-stone-200 opacity-70'
             }`}
           >
-            <span className="text-lg" aria-hidden>
-              ✊
-            </span>
+            <img src={EXP_ICON_REVIVE} alt="" className="w-6 h-6 object-contain shrink-0" />
             {hud.reviveToken === 'ready'
               ? lang === 'pt'
-                ? 'Reviver pronto: o povo te levanta 1 vez'
-                : 'Revive ready: the people lift you up once'
+                ? 'Reviver pronto (1 restante): o povo te levanta 1 vez'
+                : 'Revive ready (1 left): the people lift you up once'
               : lang === 'pt'
-                ? 'Reviver já usado nesta partida'
-                : 'Revive already used this run'}
+                ? 'Reviver já usado nesta partida (0 restantes)'
+                : 'Revive already used this run (0 left)'}
           </div>
         )}
 

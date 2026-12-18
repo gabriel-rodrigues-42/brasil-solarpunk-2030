@@ -13,8 +13,10 @@ import type { MedalDef } from '../data/medals';
 import { PACTS_BY_ID, pactBonusPct } from '../data/pacts';
 import { DAILY_TWISTS_BY_ID } from '../data/dailyChallenge';
 import { formatTime, formatScore } from '../services/shareCard';
+import { assetUrl } from '../services/assetUrl';
 import {
   GratitudeCrestIcon,
+  HeroPortraitBadge,
   HudActionComicIcon,
   MeterIcon,
   PassiveEmblem,
@@ -22,6 +24,8 @@ import {
   type HudActionIconKind,
 } from './GameIcons';
 import { HeroAvatarXpRing, MeterFill, UnifiedHpCluster, UnifiedPauseButton, pressHandlers } from './UnifiedTopHud';
+
+const ICON_REVIVE = assetUrl('/assets/expedition/icons/icon_revive.webp');
 
 interface GameHudProps {
   lang: Lang;
@@ -311,6 +315,20 @@ function GameHudView({
     };
   }, []);
 
+  const reviveOpen = Boolean(hud.revivePrompt);
+  useEffect(() => {
+    if (!reviveOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (isTypingTarget(e)) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        gameBus.emit('cmd:confirm_revive');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [reviveOpen]);
+
   const xpPct = Math.max(0, Math.min(100, (hud.xp / Math.max(1, hud.xpToNext)) * 100));
   const solarPct = Math.max(0, Math.min(100, hud.solarpunkPct));
 
@@ -576,6 +594,18 @@ function GameHudView({
                       >
                         <span aria-hidden>🔥</span>
                         {formatCombo(hud.comboMult)}
+                      </span>
+                    )}
+                    {hud.reviveToken === 'ready' && (
+                      <span
+                        data-hud-revive-badge
+                        className="inline-flex items-center gap-0.5 rounded-full border-[1.5px] border-[#0d261e] bg-gradient-to-b from-[#fef08a] to-[#facc15] px-1.5 py-[1px] text-[10px] sm:text-xs font-black text-[#0d261e] leading-tight shadow-[0_2px_0_#0d261e] [text-shadow:none]"
+                        title={
+                          lang === 'pt' ? 'Reviver pronto (1 tentativa restante)' : 'Revive ready (1 attempt remaining)'
+                        }
+                      >
+                        <img src={ICON_REVIVE} alt="" className="w-4 h-4 object-contain shrink-0" />
+                        <span>1</span>
                       </span>
                     )}
                     <span
@@ -1016,6 +1046,75 @@ function GameHudView({
             </div>
           )}
         </div>
+
+        {/* Interactive Revive Prompt when falling with a ready Revive token */}
+        {hud.revivePrompt && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={lang === 'pt' ? hud.revivePrompt.titlePt : hud.revivePrompt.titleEn}
+            className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[#061812]/70 backdrop-blur-[2px] px-4"
+          >
+            <div className="animate-modal-pop max-w-md w-full rounded-3xl border-[3.5px] border-[#0d261e] bg-gradient-to-b from-[#fffaf0] to-[#f4ebd4] shadow-[0_8px_0_#0d261e] p-5 text-center space-y-3.5">
+              <div className="flex items-center justify-center gap-3">
+                <HeroPortraitBadge mood="resolute" className="w-16 h-16 shrink-0" />
+                <div className="text-left min-w-0">
+                  <div className="inline-block rounded-xl border-2 border-[#0d261e] bg-gradient-to-b from-rose-500 to-red-600 px-3 py-0.5 font-display text-lg sm:text-xl text-white uppercase tracking-wide shadow-[0_3px_0_#0d261e]">
+                    {lang === 'pt' ? hud.revivePrompt.titlePt : hud.revivePrompt.titleEn}
+                  </div>
+                  <p className="text-xs sm:text-sm font-extrabold text-[#1c4234] mt-1 leading-snug">
+                    {lang === 'pt' ? hud.revivePrompt.reasonPt : hud.revivePrompt.reasonEn}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border-2 border-[#0d261e] bg-gradient-to-r from-[#ecfdf5] via-[#fef9c3] to-[#ecfdf5] px-3.5 py-2.5 flex items-center gap-3 text-left">
+                <img src={ICON_REVIVE} alt="" className="w-12 h-12 object-contain shrink-0 drop-shadow" />
+                <div className="min-w-0">
+                  <div className="font-display text-sm sm:text-base text-[#0d261e] leading-tight">
+                    {lang === 'pt'
+                      ? `${hud.revivePrompt.revivesLeft} Reviver restante`
+                      : `${hud.revivePrompt.revivesLeft} Revive remaining`}
+                  </div>
+                  <p className="text-[11px] sm:text-xs font-bold text-[#1d4234] mt-0.5 leading-snug">
+                    {hud.revivePrompt.cause === 'hp'
+                      ? lang === 'pt'
+                        ? 'O povo te levanta com 75% de vida, escudo e onda de impacto!'
+                        : 'The people lift you up with 75% HP, shield, and shockwave!'
+                      : hud.revivePrompt.cause === 'votes'
+                        ? lang === 'pt'
+                          ? 'Recupera os Votos para 25% e limpa bancadas do lobby próximas!'
+                          : 'Restores Votes to 25% and clears nearby lobby caucuses!'
+                        : lang === 'pt'
+                          ? 'Salva a Floresta para 25% e apaga focos de fogo ao redor!'
+                          : 'Restores Forest to 25% and extinguishes fires around you!'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 pt-0.5">
+                <button
+                  type="button"
+                  data-revive-confirm
+                  onClick={() => gameBus.emit('cmd:confirm_revive')}
+                  className="comic-btn-gold w-full inline-flex items-center justify-center gap-2 rounded-2xl py-3 font-display text-lg text-[#0d261e] cursor-pointer"
+                >
+                  <img src={ICON_REVIVE} alt="" className="w-6 h-6 object-contain shrink-0" />
+                  <span>{lang === 'pt' ? 'Reviver Agora!' : 'Revive Now!'}</span>
+                  <KeyCap className="ml-1">{gamepadActive ? 'A' : lang === 'pt' ? 'Espaço' : 'Space'}</KeyCap>
+                </button>
+                <button
+                  type="button"
+                  data-revive-decline
+                  onClick={() => gameBus.emit('cmd:decline_revive')}
+                  className="comic-btn-cream w-full rounded-xl py-2 font-display text-xs sm:text-sm text-[#0d261e]/85 cursor-pointer"
+                >
+                  {lang === 'pt' ? 'Encerrar Partida' : 'End Run'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Dramatic 1.2s slow-mo defeat callout before GameOverModal opens */}
         {hud.defeatOverlay && (

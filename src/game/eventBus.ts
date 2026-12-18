@@ -63,6 +63,8 @@ type EventMap = {
   'cmd:set_reduce_shake': boolean;
   'cmd:set_auto_upgrade': boolean;
   'cmd:gear_updated': { equippedGear: EquippedGearMap; gearPerks: ArenaGearPerks };
+  'cmd:confirm_revive': void;
+  'cmd:decline_revive': void;
 
   // React -> Phaser (Expedition Act I)
   'exp:cmd_start': StartExpeditionConfig;

@@ -388,13 +388,20 @@ export class VoteSystem {
         soundEngine.playBossWarning();
       }
       if (this.s.solarpunkPct <= 0) {
-        if (this.s.reviveToken === 'ready' && !this.s.noRevivePact) {
-          this.warnedLow = false;
-          this.s.playerSys.revivedForMeter('votes');
-          return;
-        }
         this.s.lastDamageSourcePt = 'A reforma foi engavetada (Votos 0%)';
         this.s.lastDamageSourceEn = 'The reform was shelved (Votes 0%)';
+        if (this.s.reviveToken === 'ready' && !this.s.noRevivePact) {
+          this.warnedLow = false;
+          this.s.openRevivePrompt({
+            cause: 'votes',
+            titlePt: 'VOTOS ZERARAM!',
+            titleEn: 'VOTES HIT 0%!',
+            reasonPt: 'A reforma foi engavetada — use seu Reviver para virar o jogo!',
+            reasonEn: 'The reform was shelved — spend your Revive to rally back!',
+            revivesLeft: 1,
+          });
+          return;
+        }
         track('reform_shelved', { t: Math.round(this.s.timeSurvivedSec) });
         this.s.beginDefeatSequence(
           {
