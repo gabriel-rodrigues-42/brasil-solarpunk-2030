@@ -183,7 +183,7 @@ function ExpeditionPauseModalView({
   return (
     <ComicModal
       overlayClassName="p-3.5"
-      panelClassName="max-w-md flex flex-col"
+      panelClassName="max-w-md md:max-w-3xl flex flex-col"
       onClose={onResume}
       ariaLabel={tText(UI_STRINGS.paused, lang)}
     >
@@ -219,123 +219,133 @@ function ExpeditionPauseModalView({
           </div>
         </div>
 
-        {/* Prominent Gear & Equipment Button (moved out of live HUD to declutter playfield) */}
-        {onOpenGear && (
-          <button
-            type="button"
-            onClick={onOpenGear}
-            className="comic-btn-emerald w-full rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left cursor-pointer"
-          >
-            <div className="w-11 h-11 rounded-xl bg-[#0d261e]/15 border-2 border-[#0d261e] flex items-center justify-center shrink-0">
-              <img src={EXP_ICON_GEAR_BAG} alt="" className="w-8 h-8 object-contain" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-display text-base text-[#0d261e] leading-none">
-                  {lang === 'pt' ? 'Equipar Gear' : 'Equip Gear'}
-                </span>
-                {hasNewGear && (
-                  <span className="rounded-md bg-[#facc15] border-2 border-[#0d261e] px-1.5 py-0.5 text-[10px] font-black text-[#0d261e] leading-none uppercase animate-pulse">
-                    {lang === 'pt' ? 'Novo' : 'New'}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] font-extrabold text-[#0d261e]/80 mt-0.5">
-                {lang === 'pt'
-                  ? `${equippedGearCount}/4 equipados • ${ownedGearCount} na mochila`
-                  : `${equippedGearCount}/4 equipped • ${ownedGearCount} in bag`}
-              </p>
-            </div>
-            <ChevronRight className="w-5 h-5 text-[#0d261e] shrink-0" />
-          </button>
-        )}
+        {/* 2-column layout on desktop so all controls fit with zero vertical scrollbar */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 md:gap-4 items-start">
+          <div className="space-y-3">
+            {/* Prominent Gear & Equipment Button (moved out of live HUD to declutter playfield) */}
+            {onOpenGear && (
+              <button
+                type="button"
+                onClick={onOpenGear}
+                className="comic-btn-emerald w-full rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left cursor-pointer"
+              >
+                <div className="w-11 h-11 rounded-xl bg-[#0d261e]/15 border-2 border-[#0d261e] flex items-center justify-center shrink-0">
+                  <img src={EXP_ICON_GEAR_BAG} alt="" className="w-8 h-8 object-contain" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-base text-[#0d261e] leading-none">
+                      {lang === 'pt' ? 'Equipar Gear' : 'Equip Gear'}
+                    </span>
+                    {hasNewGear && (
+                      <span className="rounded-md bg-[#facc15] border-2 border-[#0d261e] px-1.5 py-0.5 text-[10px] font-black text-[#0d261e] leading-none uppercase animate-pulse">
+                        {lang === 'pt' ? 'Novo' : 'New'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] font-extrabold text-[#0d261e]/80 mt-0.5">
+                    {lang === 'pt'
+                      ? `${equippedGearCount}/4 equipados • ${ownedGearCount} na mochila`
+                      : `${equippedGearCount}/4 equipped • ${ownedGearCount} in bag`}
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-[#0d261e] shrink-0" />
+              </button>
+            )}
 
-        {/* Expedition Stat Stamps (zero OS emojis) */}
-        {expHud && (
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="comic-stat-box rounded-2xl py-2 px-1">
-              <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800 inline-flex items-center justify-center gap-1">
-                <img src={EXP_ICON_HEART} alt="" className="w-3.5 h-3.5 object-contain" />
-                HP
+            {/* Expedition Stat Stamps (zero OS emojis) */}
+            {expHud && (
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="comic-stat-box rounded-2xl py-2 px-1">
+                  <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800 inline-flex items-center justify-center gap-1">
+                    <img src={EXP_ICON_HEART} alt="" className="w-3.5 h-3.5 object-contain" />
+                    HP
+                  </div>
+                  <div className="font-display text-base text-emerald-700 tabular-nums mt-0.5">
+                    {expHud.hp}/{expHud.maxHp}
+                  </div>
+                </div>
+                <div className="comic-stat-box rounded-2xl py-2 px-1">
+                  <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800 inline-flex items-center justify-center gap-1">
+                    <img src={EXP_ICON_SHARD} alt="" className="w-3.5 h-3.5 object-contain" />
+                    {lang === 'pt' ? 'Frag.' : 'Shards'}
+                  </div>
+                  <div className="font-display text-base text-sky-700 tabular-nums mt-0.5">{expHud.shardsEarned}</div>
+                </div>
+                <div className="comic-stat-box rounded-2xl py-2 px-1">
+                  <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800 inline-flex items-center justify-center gap-1">
+                    <img src={EXP_ICON_GRAT} alt="" className="w-3.5 h-3.5 object-contain" />
+                    {lang === 'pt' ? 'Gratidão' : 'Gratitude'}
+                  </div>
+                  <div className="font-display text-base text-amber-700 tabular-nums mt-0.5">
+                    {expHud.gratitudeEarned}
+                  </div>
+                </div>
               </div>
-              <div className="font-display text-base text-emerald-700 tabular-nums mt-0.5">
-                {expHud.hp}/{expHud.maxHp}
-              </div>
-            </div>
-            <div className="comic-stat-box rounded-2xl py-2 px-1">
-              <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800 inline-flex items-center justify-center gap-1">
-                <img src={EXP_ICON_SHARD} alt="" className="w-3.5 h-3.5 object-contain" />
-                {lang === 'pt' ? 'Frag.' : 'Shards'}
-              </div>
-              <div className="font-display text-base text-sky-700 tabular-nums mt-0.5">{expHud.shardsEarned}</div>
-            </div>
-            <div className="comic-stat-box rounded-2xl py-2 px-1">
-              <div className="text-[9px] font-black uppercase tracking-wider text-emerald-800 inline-flex items-center justify-center gap-1">
-                <img src={EXP_ICON_GRAT} alt="" className="w-3.5 h-3.5 object-contain" />
-                {lang === 'pt' ? 'Gratidão' : 'Gratitude'}
-              </div>
-              <div className="font-display text-base text-amber-700 tabular-nums mt-0.5">{expHud.gratitudeEarned}</div>
-            </div>
-          </div>
-        )}
+            )}
 
-        {/* Audio Volume Sliders + Expedition Toggles */}
-        <div className="space-y-2">
-          <VolumeSliders
-            lang={lang}
-            musicVolume={musicVolume}
-            sfxVolume={sfxVolume}
-            muted={muted}
-            onChangeMusicVolume={onChangeMusicVolume}
-            onChangeSfxVolume={onChangeSfxVolume}
-          />
-          {displayPrefs && onChangeDisplayPrefs && (
-            <DisplaySettings
+            <ToggleRow
+              icon={<ShieldAlert className="w-4 h-4 text-emerald-700" />}
+              label={lang === 'pt' ? 'Reduzir tremor de tela' : 'Reduce screen shake'}
+              on={reduceShake}
+              onClass="bg-emerald-300 text-[#0d261e]"
               lang={lang}
-              prefs={displayPrefs}
-              onChange={onChangeDisplayPrefs}
-              onPeekChange={onPeekChange}
+              onClick={onToggleReduceShake}
             />
-          )}
-          <ToggleRow
-            icon={<ShieldAlert className="w-4 h-4 text-emerald-700" />}
-            label={lang === 'pt' ? 'Reduzir tremor de tela' : 'Reduce screen shake'}
-            on={reduceShake}
-            onClass="bg-emerald-300 text-[#0d261e]"
-            lang={lang}
-            onClick={onToggleReduceShake}
-          />
-          <MenuTextSizeRow lang={lang} uiSize={uiSize} onSetUiSize={onSetUiSize} />
-        </div>
+            <MenuTextSizeRow lang={lang} uiSize={uiSize} onSetUiSize={onSetUiSize} />
 
-        <button
-          type="button"
-          onClick={onOpenHowToPlay}
-          className="comic-btn-ink w-full inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2 text-xs cursor-pointer"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-yellow-300" />
-          {tText(UI_STRINGS.howToPlay, lang)}
-        </button>
+            <button
+              type="button"
+              onClick={onOpenHowToPlay}
+              className="comic-btn-ink w-full inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2 text-xs cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-yellow-300" />
+              {tText(UI_STRINGS.howToPlay, lang)}
+            </button>
+          </div>
+
+          {/* Right column: Audio Volume Sliders + Display & Controls */}
+          <div className="space-y-2.5">
+            <VolumeSliders
+              lang={lang}
+              musicVolume={musicVolume}
+              sfxVolume={sfxVolume}
+              muted={muted}
+              onChangeMusicVolume={onChangeMusicVolume}
+              onChangeSfxVolume={onChangeSfxVolume}
+              compact
+            />
+            {displayPrefs && onChangeDisplayPrefs && (
+              <DisplaySettings
+                lang={lang}
+                prefs={displayPrefs}
+                onChange={onChangeDisplayPrefs}
+                onPeekChange={onPeekChange}
+                compact
+              />
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Pinned footer: main actions within thumb reach */}
+      {/* Pinned footer: main actions within thumb reach (single row on desktop & short-landscape) */}
       <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 sm:px-5 pt-3 pb-3 short-landscape:px-3 short-landscape:py-2">
-        <div className="flex flex-col gap-2 short-landscape:flex-row short-landscape:items-stretch">
+        <div className="flex flex-col gap-2 md:flex-row md:items-stretch short-landscape:flex-row short-landscape:items-stretch">
           <button
             type="button"
             data-gp-default="true"
             data-gp-back="true"
             onClick={onResume}
-            className="comic-btn-gold w-full short-landscape:w-auto short-landscape:flex-[2] inline-flex items-center justify-center gap-2 rounded-2xl font-display py-3 short-landscape:py-2 short-landscape:px-3 text-lg short-landscape:text-base cursor-pointer"
+            className="comic-btn-gold w-full md:w-auto md:flex-[2] short-landscape:w-auto short-landscape:flex-[2] inline-flex items-center justify-center gap-2 rounded-2xl font-display py-3 md:py-2.5 short-landscape:py-2 short-landscape:px-3 text-lg short-landscape:text-base cursor-pointer"
           >
             <Play className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 fill-[#0d261e] shrink-0" />
             <span className="truncate">{tText(UI_STRINGS.resume, lang)}</span>
           </button>
-          <div className="grid grid-cols-2 gap-2 short-landscape:contents">
+          <div className="grid grid-cols-2 gap-2 md:contents short-landscape:contents">
             <button
               type="button"
               onClick={onRestart}
-              className="comic-btn-cream short-landscape:flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 short-landscape:py-2 short-landscape:px-2 text-sm short-landscape:text-xs cursor-pointer"
+              className="comic-btn-cream md:flex-1 short-landscape:flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 short-landscape:py-2 short-landscape:px-2 text-sm short-landscape:text-xs cursor-pointer"
             >
               <RotateCcw className="w-4 h-4 shrink-0" />
               <span className="truncate">{tText(UI_STRINGS.restart, lang)}</span>
@@ -343,7 +353,7 @@ function ExpeditionPauseModalView({
             <button
               type="button"
               onClick={onQuitToTitle}
-              className="comic-btn-cream short-landscape:flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 short-landscape:py-2 short-landscape:px-2 text-sm short-landscape:text-xs cursor-pointer"
+              className="comic-btn-cream md:flex-1 short-landscape:flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 short-landscape:py-2 short-landscape:px-2 text-sm short-landscape:text-xs cursor-pointer"
             >
               <Home className="w-4 h-4 shrink-0" />
               <span className="truncate">{tText(UI_STRINGS.backToTitle, lang)}</span>
@@ -388,7 +398,7 @@ function PauseModalView({
   return (
     <ComicModal
       overlayClassName="p-3.5"
-      panelClassName="max-w-md flex flex-col"
+      panelClassName="max-w-md md:max-w-3xl flex flex-col"
       onClose={onResume}
       ariaLabel={tText(UI_STRINGS.paused, lang)}
     >

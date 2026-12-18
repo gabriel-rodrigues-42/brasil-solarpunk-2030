@@ -9,6 +9,7 @@ interface ComicSheetProps {
   title: ReactNode;
   onClose: () => void;
   footer: ReactNode;
+  panelClassName?: string;
   children: ReactNode;
 }
 
@@ -18,7 +19,14 @@ const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), [tabi
  * Title-screen dialog: a bottom sheet on phones, a centred comic card from 640 px up.
  * Esc and a backdrop click close it; focus moves in on open and back to the opener on close.
  */
-export function ComicSheet({ lang, title, onClose, footer, children }: ComicSheetProps) {
+export function ComicSheet({
+  lang,
+  title,
+  onClose,
+  footer,
+  panelClassName = 'max-w-md short-landscape:max-w-[600px]',
+  children,
+}: ComicSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
@@ -67,7 +75,7 @@ export function ComicSheet({ lang, title, onClose, footer, children }: ComicShee
             aria-labelledby={titleId}
             tabIndex={-1}
             onKeyDown={trapTab}
-            className="comic-sheet animate-modal-pop comic-panel w-full max-w-md short-landscape:max-w-[600px] max-h-full flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl max-sm:!border-x-0 max-sm:!border-b-0 outline-none"
+            className={`comic-sheet animate-modal-pop comic-panel w-full ${panelClassName} max-h-full flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl max-sm:!border-x-0 max-sm:!border-b-0 outline-none`}
           >
             <div className="comic-azulejo-strip shrink-0" />
             <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-3 pb-2 short-landscape:pt-1.5 short-landscape:pb-1">

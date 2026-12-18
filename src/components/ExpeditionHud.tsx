@@ -163,45 +163,45 @@ export function ExpeditionHud({
         {/* UNIFIED TOP CLUSTER: MAPA top-left, Avatar+HP centered (max-w-xl), Pause top-right */}
         <div className="safe-top flex flex-col gap-1.5 short-landscape:gap-1 w-full">
           <div className="flex items-start justify-between gap-2 sm:gap-3 w-full">
-            {/* Top-Left Live 4-Terrace MAPA Minimap */}
+            {/* Top-Left Live 4-Terrace MAPA Minimap (vertical ~4:7 ratio matching the 4-tier expedition world) */}
             <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setMapOpen((v) => !v)}
                 aria-label={lang === 'pt' ? 'Abrir mapa dos terraços' : 'Open terrace map'}
-                className="pointer-events-auto relative w-13 h-13 sm:w-[68px] sm:h-[68px] lg:w-20 lg:h-20 short-landscape:w-11 short-landscape:h-11 rounded-xl border-[2.5px] border-[#0d261e] bg-[#f4ebd4] shadow-[0_3px_0_#0d261e] overflow-hidden cursor-pointer active:translate-y-0.5 transition-transform"
+                className="pointer-events-auto flex flex-col w-12 h-[84px] sm:w-14 sm:h-[98px] lg:w-16 lg:h-[112px] short-landscape:w-11 short-landscape:h-[76px] rounded-xl border-[2.5px] border-[#0d261e] bg-[#f4ebd4] shadow-[0_3px_0_#0d261e] overflow-hidden cursor-pointer active:translate-y-0.5 transition-transform"
               >
-                <div className="absolute inset-0 grid grid-rows-4">
-                  {tiersTopDown.map((tr) => (
-                    <div
-                      key={tr.index}
-                      className={`relative border-b border-[#0d261e]/25 last:border-b-0 flex items-center justify-end pr-1 ${
-                        tr.cleared ? 'bg-emerald-400/70' : tr.active ? 'bg-[#fef3c7]' : 'bg-[#e7dcc1]'
-                      }`}
-                    >
-                      {tr.cleared && <Check className="w-2.5 h-2.5 text-[#0d261e] stroke-[3] opacity-75" />}
-                    </div>
-                  ))}
-                </div>
+                {/* Shared 4-terrace canvas: background bands and live pins use the exact same 0..100% coordinate space */}
+                <div className="relative flex-1 w-full min-h-0">
+                  <div className="absolute inset-0 grid grid-rows-4">
+                    {tiersTopDown.map((tr) => (
+                      <div
+                        key={tr.index}
+                        className={`relative border-b border-[#0d261e]/25 last:border-b-0 flex items-center justify-end pr-0.5 ${
+                          tr.cleared ? 'bg-emerald-400/70' : tr.active ? 'bg-[#fef3c7]' : 'bg-[#e7dcc1]'
+                        }`}
+                      >
+                        {tr.cleared && <Check className="w-2 h-2 text-[#0d261e] stroke-[3] opacity-75" />}
+                      </div>
+                    ))}
+                  </div>
 
-                {/* Live pins inside the upper 82% map canvas so Tier 1 pins never sit behind the MAPA label */}
-                <div className="absolute inset-x-0 top-0 bottom-[11px]">
                   {hud.radar.points.map((pt, idx) => (
                     <span
                       key={idx}
                       className={`absolute -translate-x-1/2 -translate-y-1/2 border border-[#0d261e] ${
                         pt.kind === 'boss'
-                          ? 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse'
+                          ? 'w-2 h-2 lg:w-2.5 lg:h-2.5 rounded-full bg-rose-500 animate-pulse'
                           : pt.kind === 'elite'
-                            ? 'w-2.5 h-2.5 rounded-full bg-amber-400 ring-1 ring-rose-500 animate-pulse'
+                            ? 'w-2 h-2 rounded-full bg-amber-400 ring-1 ring-rose-500 animate-pulse'
                             : pt.kind === 'chest'
-                              ? 'w-2 h-2 rounded-[2px] bg-[#facc15] shadow-[0_0_4px_#f59e0b]'
+                              ? 'w-1.5 h-1.5 lg:w-2 lg:h-2 rounded-[2px] bg-[#facc15] shadow-[0_0_4px_#f59e0b]'
                               : pt.kind === 'ladder'
-                                ? 'w-2.5 h-2 rounded-sm bg-lime-400'
+                                ? 'w-2 h-1.5 rounded-sm bg-lime-400'
                                 : pt.kind === 'node'
                                   ? 'w-1.5 h-1.5 rounded-full bg-sky-400'
                                   : pt.kind === 'camp'
-                                    ? 'w-2 h-2 rounded-full bg-emerald-300'
+                                    ? 'w-1.5 h-1.5 lg:w-2 lg:h-2 rounded-full bg-emerald-300'
                                     : 'w-1.5 h-1.5 rounded-full bg-rose-500/90'
                       }`}
                       style={{ left: `${pt.nx * 100}%`, top: `${pt.ny * 100}%` }}
@@ -210,7 +210,7 @@ export function ExpeditionHud({
 
                   {/* Gabriel Live Marker */}
                   <span
-                    className="absolute w-2.5 h-2.5 lg:w-3 lg:h-3 rounded-full bg-emerald-600 border-[1.5px] border-white -translate-x-1/2 -translate-y-1/2 shadow"
+                    className="absolute w-2 h-2 lg:w-2.5 lg:h-2.5 rounded-full bg-emerald-600 border-[1.5px] border-white -translate-x-1/2 -translate-y-1/2 shadow"
                     style={{
                       left: `${hud.radar.playerNx * 100}%`,
                       top: `${hud.radar.playerNy * 100}%`,
@@ -218,7 +218,7 @@ export function ExpeditionHud({
                   />
                 </div>
 
-                <span className="absolute bottom-[1px] inset-x-0 text-center text-[7px] lg:text-[9px] font-black tracking-wider text-[#0d261e] bg-[#fffaf0]/85 leading-tight">
+                <span className="shrink-0 w-full border-t border-[#0d261e]/25 text-center text-[7px] lg:text-[9px] font-black tracking-wider text-[#0d261e] bg-[#fffaf0]/95 py-[1px] leading-tight">
                   {lang === 'pt' ? 'MAPA' : 'MAP'}
                 </span>
               </button>

@@ -708,6 +708,7 @@ function TitleMenuSheet({
     <ComicSheet
       lang={lang}
       title="Menu"
+      panelClassName="max-w-md md:max-w-3xl short-landscape:max-w-[600px]"
       onClose={onClose}
       footer={
         <>
@@ -731,127 +732,129 @@ function TitleMenuSheet({
       }
     >
       <CrashNotice lang={lang} />
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" data-gear-btn onClick={onOpenGear} className={tile}>
-          <Backpack className="w-6 h-6 shrink-0 text-emerald-700" aria-hidden />
-          <span className="min-w-0">
-            <span className={tileTitle}>{lang === 'pt' ? 'Arsenal' : 'Armory'}</span>
-            <span className={tileSub}>PWR {expStats.powerScore}</span>
-          </span>
-        </button>
-        <button type="button" data-loadout-pill onClick={onOpenChapters} className={tile}>
-          <MapIcon className="w-6 h-6 shrink-0 text-emerald-700" aria-hidden />
-          <span className="min-w-0">
-            <span className={tileTitle}>{lang === 'pt' ? 'Capítulos' : 'Chapters'}</span>
-            <span className={tileSub}>
-              {tText(UI_STRINGS.map, lang)} {selectedMapDef.order} • {selectedMapDef.cityName}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 md:gap-4 items-start">
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" data-gear-btn onClick={onOpenGear} className={tile}>
+            <Backpack className="w-6 h-6 shrink-0 text-emerald-700" aria-hidden />
+            <span className="min-w-0">
+              <span className={tileTitle}>{lang === 'pt' ? 'Arsenal' : 'Armory'}</span>
+              <span className={tileSub}>PWR {expStats.powerScore}</span>
             </span>
-          </span>
-        </button>
-        <button type="button" data-daily-pill onClick={onOpenDaily} className={`${tile} !overflow-visible`}>
-          <Calendar className="w-6 h-6 shrink-0 text-amber-700" aria-hidden />
-          <span className="min-w-0">
-            <span className={tileTitle}>{lang === 'pt' ? 'Desafio do Dia' : 'Daily Challenge'}</span>
-            <span className={`${tileSub} tabular-nums`}>
-              {dailyAttempt ? (
-                `${dailyAttempt.submitted ? '✓' : '⏳'} ${formatScore(dailyAttempt.score, lang)} pts`
-              ) : (
-                <DailyCountdown />
-              )}
-            </span>
-          </span>
-          {!dailyAttempt && (
-            <span className="absolute -top-1.5 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 border-2 border-[#0d261e]" />
-          )}
-        </button>
-        <button type="button" onClick={onOpenCivicHub} className={tile}>
-          <HudActionComicIcon kind="law" className="w-6 h-6 shrink-0" />
-          <span className="min-w-0">
-            <span className={tileTitle}>{tText(UI_STRINGS.civicHubShort, lang)}</span>
-            <span className={tileSub}>
-              {lang === 'pt' ? `Bairro Nv. ${totalMetaLevels}` : `Perks Lv. ${totalMetaLevels}`}
-            </span>
-          </span>
-        </button>
-        <button type="button" onClick={onOpenHowToPlay} className={tile}>
-          <CircleHelp className="w-6 h-6 shrink-0 text-[#0d261e]" aria-hidden />
-          <span className="min-w-0">
-            <span className={tileTitle}>{tText(UI_STRINGS.howToPlay, lang)}</span>
-            <span className={tileSub}>{lang === 'pt' ? 'Controles' : 'Controls'}</span>
-          </span>
-        </button>
-        <button type="button" onClick={onOpenHistory} className={tile}>
-          <History className="w-6 h-6 shrink-0 text-[#0d261e]" aria-hidden />
-          <span className="min-w-0">
-            <span className={tileTitle}>{tText(UI_STRINGS.history, lang)}</span>
-            <span className={`${tileSub} tabular-nums`}>
-              <Trophy className="inline w-3 h-3 -mt-0.5 mr-0.5 text-amber-600" aria-hidden />
-              {formatScore(profile.bestScore, lang)}
-            </span>
-          </span>
-        </button>
-      </div>
-
-      <div className="rounded-2xl border-[2.5px] border-[#0d261e] bg-[#fffaf0]/95 shadow-[0_2.5px_0_#0d261e] px-3 py-3 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 font-display text-base text-[#0d261e]">
-            <Settings className="w-4 h-4 text-emerald-700" aria-hidden />
-            <span>{lang === 'pt' ? 'Configurações' : 'Settings'}</span>
-            <span
-              data-app-version
-              className="rounded-md border border-[#0d261e]/25 bg-[#efe4c8] px-1.5 py-0.5 font-sans text-[10px] font-black tracking-wide text-emerald-900/80 tabular-nums"
-            >
-              v{getDesktopAppVersion()}
-            </span>
-          </span>
-          <span
-            className="inline-flex items-center gap-1 text-xs font-black text-amber-800 tabular-nums"
-            title={tText(UI_STRINGS.gratitude, lang)}
-          >
-            <GratitudeCrestIcon className="w-4 h-4" />
-            {profile.metaGratitude}
-          </span>
-        </div>
-        <SettingsQuickButtons
-          lang={lang}
-          muted={profile.muted}
-          hapticsEnabled={profile.hapticsEnabled}
-          onToggleLang={onToggleLang}
-          onToggleHaptics={onToggleHaptics}
-          onToggleMute={onToggleMute}
-          showControls={false}
-          className="gap-2"
-        />
-        <VolumeSliders
-          lang={lang}
-          musicVolume={profile.musicVolume}
-          sfxVolume={profile.sfxVolume}
-          muted={profile.muted}
-          onChangeMusicVolume={onChangeMusicVolume}
-          onChangeSfxVolume={onChangeSfxVolume}
-          compact
-        />
-        {onChangeDisplayPrefs && (
-          <DisplaySettings lang={lang} prefs={profile} onChange={onChangeDisplayPrefs} compact />
-        )}
-        {arenaEverUnlocked && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={profile.autoUpgrade}
-            onClick={onToggleAutoUpgrade}
-            className={`w-full inline-flex items-center justify-between gap-2 rounded-xl border-2 border-[#0d261e] px-3 py-2 text-xs font-black cursor-pointer transition shadow-[0_2px_0_#0d261e] ${
-              profile.autoUpgrade ? 'bg-[#fde047] text-[#0d261e]' : 'bg-[#efe4c8] text-[#3a5449]'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" aria-hidden />
-              {lang === 'pt' ? 'Auto-Upgrade no Ato II' : 'Auto-Build in Act II'}
-            </span>
-            <span>{profile.autoUpgrade ? 'ON' : 'OFF'}</span>
           </button>
-        )}
-        <DesktopUpdateControl lang={lang} />
+          <button type="button" data-loadout-pill onClick={onOpenChapters} className={tile}>
+            <MapIcon className="w-6 h-6 shrink-0 text-emerald-700" aria-hidden />
+            <span className="min-w-0">
+              <span className={tileTitle}>{lang === 'pt' ? 'Capítulos' : 'Chapters'}</span>
+              <span className={tileSub}>
+                {tText(UI_STRINGS.map, lang)} {selectedMapDef.order} • {selectedMapDef.cityName}
+              </span>
+            </span>
+          </button>
+          <button type="button" data-daily-pill onClick={onOpenDaily} className={`${tile} !overflow-visible`}>
+            <Calendar className="w-6 h-6 shrink-0 text-amber-700" aria-hidden />
+            <span className="min-w-0">
+              <span className={tileTitle}>{lang === 'pt' ? 'Desafio do Dia' : 'Daily Challenge'}</span>
+              <span className={`${tileSub} tabular-nums`}>
+                {dailyAttempt ? (
+                  `${dailyAttempt.submitted ? '✓' : '⏳'} ${formatScore(dailyAttempt.score, lang)} pts`
+                ) : (
+                  <DailyCountdown />
+                )}
+              </span>
+            </span>
+            {!dailyAttempt && (
+              <span className="absolute -top-1.5 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 border-2 border-[#0d261e]" />
+            )}
+          </button>
+          <button type="button" onClick={onOpenCivicHub} className={tile}>
+            <HudActionComicIcon kind="law" className="w-6 h-6 shrink-0" />
+            <span className="min-w-0">
+              <span className={tileTitle}>{tText(UI_STRINGS.civicHubShort, lang)}</span>
+              <span className={tileSub}>
+                {lang === 'pt' ? `Bairro Nv. ${totalMetaLevels}` : `Perks Lv. ${totalMetaLevels}`}
+              </span>
+            </span>
+          </button>
+          <button type="button" onClick={onOpenHowToPlay} className={tile}>
+            <CircleHelp className="w-6 h-6 shrink-0 text-[#0d261e]" aria-hidden />
+            <span className="min-w-0">
+              <span className={tileTitle}>{tText(UI_STRINGS.howToPlay, lang)}</span>
+              <span className={tileSub}>{lang === 'pt' ? 'Controles' : 'Controls'}</span>
+            </span>
+          </button>
+          <button type="button" onClick={onOpenHistory} className={tile}>
+            <History className="w-6 h-6 shrink-0 text-[#0d261e]" aria-hidden />
+            <span className="min-w-0">
+              <span className={tileTitle}>{tText(UI_STRINGS.history, lang)}</span>
+              <span className={`${tileSub} tabular-nums`}>
+                <Trophy className="inline w-3 h-3 -mt-0.5 mr-0.5 text-amber-600" aria-hidden />
+                {formatScore(profile.bestScore, lang)}
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <div className="rounded-2xl border-[2.5px] border-[#0d261e] bg-[#fffaf0]/95 shadow-[0_2.5px_0_#0d261e] px-3 py-3 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-display text-base text-[#0d261e]">
+              <Settings className="w-4 h-4 text-emerald-700" aria-hidden />
+              <span>{lang === 'pt' ? 'Configurações' : 'Settings'}</span>
+              <span
+                data-app-version
+                className="rounded-md border border-[#0d261e]/25 bg-[#efe4c8] px-1.5 py-0.5 font-sans text-[10px] font-black tracking-wide text-emerald-900/80 tabular-nums"
+              >
+                v{getDesktopAppVersion()}
+              </span>
+            </span>
+            <span
+              className="inline-flex items-center gap-1 text-xs font-black text-amber-800 tabular-nums"
+              title={tText(UI_STRINGS.gratitude, lang)}
+            >
+              <GratitudeCrestIcon className="w-4 h-4" />
+              {profile.metaGratitude}
+            </span>
+          </div>
+          <SettingsQuickButtons
+            lang={lang}
+            muted={profile.muted}
+            hapticsEnabled={profile.hapticsEnabled}
+            onToggleLang={onToggleLang}
+            onToggleHaptics={onToggleHaptics}
+            onToggleMute={onToggleMute}
+            showControls={false}
+            className="gap-2"
+          />
+          <VolumeSliders
+            lang={lang}
+            musicVolume={profile.musicVolume}
+            sfxVolume={profile.sfxVolume}
+            muted={profile.muted}
+            onChangeMusicVolume={onChangeMusicVolume}
+            onChangeSfxVolume={onChangeSfxVolume}
+            compact
+          />
+          {onChangeDisplayPrefs && (
+            <DisplaySettings lang={lang} prefs={profile} onChange={onChangeDisplayPrefs} compact />
+          )}
+          {arenaEverUnlocked && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={profile.autoUpgrade}
+              onClick={onToggleAutoUpgrade}
+              className={`w-full inline-flex items-center justify-between gap-2 rounded-xl border-2 border-[#0d261e] px-3 py-2 text-xs font-black cursor-pointer transition shadow-[0_2px_0_#0d261e] ${
+                profile.autoUpgrade ? 'bg-[#fde047] text-[#0d261e]' : 'bg-[#efe4c8] text-[#3a5449]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" aria-hidden />
+                {lang === 'pt' ? 'Auto-Upgrade no Ato II' : 'Auto-Build in Act II'}
+              </span>
+              <span>{profile.autoUpgrade ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+          <DesktopUpdateControl lang={lang} />
+        </div>
       </div>
     </ComicSheet>
   );
