@@ -412,9 +412,15 @@ export class TerrainSystem {
       this.syncGroundPosition();
     }
 
-    // Vertical frustum culling for static scenery props (only when camera scrollY moves > 24px)
-    if (cam && view && (Number.isNaN(this.lastCullScrollY) || Math.abs(cam.scrollY - this.lastCullScrollY) > 24)) {
-      this.lastCullScrollY = cam.scrollY;
+    // Vertical frustum culling for static scenery props.
+    // Wait until Phaser computes a real worldView (view.height > 0) and track view.y so frame 1 never hides Tier 1 props!
+    if (
+      cam &&
+      view &&
+      view.height > 0 &&
+      (Number.isNaN(this.lastCullScrollY) || Math.abs(view.y - this.lastCullScrollY) > 24)
+    ) {
+      this.lastCullScrollY = view.y;
       const minY = view.y - 240;
       const maxY = view.bottom + 240;
       for (let i = 0; i < this.cullables.length; i++) {
