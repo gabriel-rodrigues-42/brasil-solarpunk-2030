@@ -162,7 +162,20 @@ function isAllowedExternalUrl(raw) {
   return EXTERNAL_PATH_PREFIXES.some((r) => host === r.host && url.pathname.startsWith(r.prefix));
 }
 
+function isSteamOsGameMode() {
+  return Boolean(
+    process.env.GAMESCOPE_WAYLAND_DISPLAY ||
+      process.env.SteamDeck === '1' ||
+      process.env.SteamTenfoot === '1',
+  );
+}
+
 function openExternalSafely(raw) {
+  if (isSteamOsGameMode()) {
+    // Never spawn an external browser inside SteamOS Gamescope (no window chrome / close button).
+    console.info(`[solarpunk] suppressed external browser in SteamOS Game Mode: ${String(raw).slice(0, 120)}`);
+    return;
+  }
   if (isAllowedExternalUrl(raw)) {
     void shell.openExternal(raw);
   } else {

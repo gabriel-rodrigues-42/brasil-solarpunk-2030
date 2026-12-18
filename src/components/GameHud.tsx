@@ -1095,21 +1095,26 @@ function GameHudView({
               <div className="flex flex-col gap-2 pt-0.5">
                 <button
                   type="button"
+                  data-gp-default="true"
                   data-revive-confirm
                   onClick={() => gameBus.emit('cmd:confirm_revive')}
                   className="comic-btn-gold w-full inline-flex items-center justify-center gap-2 rounded-2xl py-3 font-display text-lg text-[#0d261e] cursor-pointer"
                 >
                   <img src={ICON_REVIVE} alt="" className="w-6 h-6 object-contain shrink-0" />
                   <span>{lang === 'pt' ? 'Reviver Agora!' : 'Revive Now!'}</span>
-                  <KeyCap className="ml-1">{gamepadActive ? 'A' : lang === 'pt' ? 'Espaço' : 'Space'}</KeyCap>
+                  <KeyCap gamepad={gamepadActive} className="ml-1">
+                    {gamepadActive ? 'A' : lang === 'pt' ? 'Espaço' : 'Space'}
+                  </KeyCap>
                 </button>
                 <button
                   type="button"
+                  data-gp-back="true"
                   data-revive-decline
                   onClick={() => gameBus.emit('cmd:decline_revive')}
-                  className="comic-btn-cream w-full rounded-xl py-2 font-display text-xs sm:text-sm text-[#0d261e]/85 cursor-pointer"
+                  className="comic-btn-cream w-full inline-flex items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs sm:text-sm text-[#0d261e]/85 cursor-pointer"
                 >
-                  {lang === 'pt' ? 'Encerrar Partida' : 'End Run'}
+                  <span>{lang === 'pt' ? 'Encerrar Partida' : 'End Run'}</span>
+                  {gamepadActive && <KeyCap gamepad>B</KeyCap>}
                 </button>
               </div>
             </div>

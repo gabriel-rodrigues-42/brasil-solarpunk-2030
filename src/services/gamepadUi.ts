@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { soundEngine } from './audio';
 import { haptics } from './haptics';
 
@@ -53,7 +53,9 @@ function getActiveUiScope(isGameplayScreen: boolean): HTMLElement | null {
 }
 
 function getFocusableElements(scope: HTMLElement): HTMLElement[] {
-  return Array.from(scope.querySelectorAll<HTMLElement>(INTERACTIVE_SELECTOR)).filter(isElementVisible);
+  return Array.from(scope.querySelectorAll<HTMLElement>(INTERACTIVE_SELECTOR)).filter(
+    (el) => el.dataset.gpSkip !== 'true' && isElementVisible(el),
+  );
 }
 
 function pickInitialFocus(scope: HTMLElement, items: HTMLElement[]): HTMLElement | null {
@@ -155,6 +157,16 @@ function cycleTabsInScope(scope: HTMLElement, dir: -1 | 1): HTMLElement | null {
   return target;
 }
 
+function cycleCardsInScope(scope: HTMLElement, current: HTMLElement | null, dir: -1 | 1): HTMLElement | null {
+  const cards = Array.from(scope.querySelectorAll<HTMLElement>('[data-gp-card="true"]:not([disabled])')).filter(
+    isElementVisible,
+  );
+  if (cards.length < 2) return null;
+  const idx = current ? cards.indexOf(current) : -1;
+  const nextIdx = idx < 0 ? (dir > 0 ? 0 : cards.length - 1) : (idx + dir + cards.length) % cards.length;
+  return cards[nextIdx];
+}
+
 function scrollActiveModal(scope: HTMLElement, deltaY: number): void {
   const scrollables = Array.from(scope.querySelectorAll<HTMLElement>('*')).filter((el) => {
     if (el.scrollHeight <= el.clientHeight + 8) return false;
@@ -167,6 +179,31 @@ function scrollActiveModal(scope: HTMLElement, deltaY: number): void {
   }
 }
 
+let sharedGamepadActive = false;
+const gamepadActiveListeners = new Set<() => void>();
+
+function setSharedGamepadActive(next: boolean): void {
+  if (sharedGamepadActive === next) return;
+  sharedGamepadActive = next;
+  gamepadActiveListeners.forEach((fn) => fn());
+}
+
+function subscribeGamepadActive(cb: () => void): () => void {
+  gamepadActiveListeners.add(cb);
+  return () => {
+    gamepadActiveListeners.delete(cb);
+  };
+}
+
+/** Reactive hook letting any modal swap keyboard KeyCaps to controller glyphs (A/B/X/Y/LB/RB). */
+export function useGamepadActive(): boolean {
+  return useSyncExternalStore(
+    subscribeGamepadActive,
+    () => sharedGamepadActive,
+    () => false,
+  );
+}
+
 /**
  * Full handheld / SteamOS controller navigator for all React screens, modals, and sheets.
  * Automatically yields to Phaser gameplay when `isGameplayScreen` is true and no dialog is open.
@@ -177,11 +214,17 @@ export function useGamepadUiNavigation(isGameplayScreen: boolean): boolean {
       return false;
     }
     try {
-      return Array.from(navigator.getGamepads()).some((p) => Boolean(p?.connected));
+      const connected = Array.from(navigator.getGamepads()).some((p) => Boolean(p?.connected));
+      setSharedGamepadActive(connected);
+      return connected;
     } catch {
       return false;
     }
   });
+
+  useEffect(() => {
+    setSharedGamepadActive(gamepadActive);
+  }, [gamepadActive]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -289,6 +332,11 @@ export function useGamepadUiNavigation(isGameplayScreen: boolean): boolean {
         if (focusedEl && !scope.contains(focusedEl)) {
           clearFocusRing();
         }
+        if (sharedGamepadActive && scope.getAttribute('role') === 'dialog') {
+          const initialItems = getFocusableElements(scope);
+          const initialTarget = pickInitialFocus(scope, initialItems);
+          if (initialTarget) applyFocus(initialTarget, false);
+        }
       }
 
       const lx = pad.axes[0] ?? 0;
@@ -369,16 +417,22 @@ export function useGamepadUiNavigation(isGameplayScreen: boolean): boolean {
         return;
       }
 
-      // LB (4) / RB (5): switch tabs in active scope
+      // LB (4) / RB (5): switch tabs in active scope, or cycle choice cards if no tabs exist
       if (rising[4] || rising[5]) {
-        const tab = cycleTabsInScope(scope, rising[4] ? -1 : 1);
+        const dirStep: -1 | 1 = rising[4] ? -1 : 1;
+        const tab = cycleTabsInScope(scope, dirStep);
         if (tab) {
           soundEngine.playUiClick();
           haptics.trigger('tap');
+        } else {
+          const card = cycleCardsInScope(scope, focusedEl, dirStep);
+          if (card) {
+            applyFocus(card, true);
+          }
         }
       }
 
-      // X (2): quick-trigger reroll / loadout action if present in scope
+      // X (2): quick-trigger primary secondary action (Reroll / Equip Gear / Copy link)
       if (rising[2]) {
         const quick = scope.querySelector<HTMLElement>('[data-gp-x="true"]:not([disabled])');
         if (quick && isElementVisible(quick)) {
@@ -386,6 +440,18 @@ export function useGamepadUiNavigation(isGameplayScreen: boolean): boolean {
           soundEngine.playUiClick();
           haptics.trigger('tap');
           quick.click();
+          return;
+        }
+      }
+
+      // Y (3): quick-trigger tertiary action (Auto-Upgrade / Read Proposal / Restart / Civic Hub)
+      if (rising[3]) {
+        const quickY = scope.querySelector<HTMLElement>('[data-gp-y="true"]:not([disabled])');
+        if (quickY && isElementVisible(quickY)) {
+          applyFocus(quickY, false);
+          soundEngine.playUiClick();
+          haptics.trigger('tap');
+          quickY.click();
           return;
         }
       }

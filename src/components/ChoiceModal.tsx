@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyCap, useHotkeys } from './KeyCap';
-import { ExternalLink, RefreshCw, Sparkles } from 'lucide-react';
+import { ExternalLink, RefreshCw, Sparkles, Smartphone } from 'lucide-react';
 import { ComicModal } from './ComicModal';
+import { ProposalQrModal, type ProposalQrInfo } from './ProposalQrModal';
+import { isDesktopApp } from '../services/desktopBridge';
+import { useGamepadActive } from '../services/gamepadUi';
 import type { ChoiceModalPayload } from '../game/types';
 import { useHudSnapshot } from '../game/hudStore';
 import { WEAPONS, WEAPONS_BY_ID, type WeaponId } from '../data/weapons';
@@ -43,6 +46,32 @@ export function ChoiceModal({
 }: ChoiceModalProps) {
   const isLaw = choice.kind === 'law';
   const hud = useHudSnapshot();
+  const gamepadActive = useGamepadActive();
+  const desktopApp = isDesktopApp();
+  const [qrProposal, setQrProposal] = useState<ProposalQrInfo | null>(null);
+  const [focusedLawId, setFocusedLawId] = useState<LawId | null>(null);
+  const activeLawId: LawId | null =
+    focusedLawId && choice.lawOptions?.includes(focusedLawId) ? focusedLawId : (choice.lawOptions?.[0] ?? null);
+
+  const openLawProposal = useCallback(
+    (lawId: LawId) => {
+      const law = LAWS_BY_ID[lawId];
+      if (!law) return;
+      track('proposal_open', { law: law.id, from: 'choice' });
+      onOpenProposalLink(lawId);
+      const url = tText(law.proposalUrl, lang);
+      if (desktopApp) {
+        setQrProposal({
+          title: tText(law.title, lang),
+          summary: tText(law.realProposalSummary, lang),
+          url,
+        });
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    },
+    [desktopApp, lang, onOpenProposalLink],
+  );
   const ownedWeapons = hud ? (Object.entries(hud.weapons) as [WeaponId, number][]).filter(([, lv]) => lv > 0) : [];
   const ownedPassives = hud ? (Object.entries(hud.passives) as [PassiveId, number][]).filter(([, lv]) => lv > 0) : [];
   const evolvedSet = new Set(hud?.evolvedWeapons ?? []);
@@ -163,6 +192,7 @@ export function ChoiceModal({
                   key={opt.weaponId}
                   type="button"
                   data-gp-default={idx === 0 ? 'true' : undefined}
+                  data-gp-card="true"
                   onClick={() => onPickWeapon(opt.weaponId)}
                   style={{ animationDelay: `${idx * 70}ms` }}
                   className={`relative animate-card-pop group text-left rounded-2xl cursor-pointer short-landscape:p-2 short-landscape:gap-1.5 ${
@@ -175,7 +205,7 @@ export function ChoiceModal({
                       : 'comic-card hover:bg-[#fffef9]'
                   }`}
                 >
-                  <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>
+                  {!gamepadActive && <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>}
                   {/* Top Icon + Status Badge row so title ALWAYS gets 100% full card width! */}
                   <div
                     className={`flex items-center justify-between gap-1.5 shrink-0 short-landscape:w-full ${
@@ -285,6 +315,7 @@ export function ChoiceModal({
                 <button
                   key={opt.passiveId}
                   type="button"
+                  data-gp-card="true"
                   onClick={() => onPickPassive(opt.passiveId)}
                   style={{ animationDelay: `${((choice.weaponOptions?.length ?? 0) + idx) * 70}ms` }}
                   className={`relative animate-card-pop group text-left rounded-2xl cursor-pointer short-landscape:p-2 short-landscape:gap-1.5 ${
@@ -397,9 +428,13 @@ export function ChoiceModal({
                     completes ? 'comic-card-evolve animate-gold-glow ring-2 ring-amber-400' : 'comic-card'
                   }`}
                 >
-                  <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>
+                  {!gamepadActive && <KeyCap className="absolute top-1.5 left-1.5">{String(idx + 1)}</KeyCap>}
                   <button
                     type="button"
+                    data-gp-default={idx === 0 ? 'true' : undefined}
+                    data-gp-card="true"
+                    onFocus={() => setFocusedLawId(lawId)}
+                    onMouseEnter={() => setFocusedLawId(lawId)}
                     onClick={() => onPickLaw(lawId)}
                     className="text-left flex-1 cursor-pointer group"
                   >
@@ -450,28 +485,40 @@ export function ChoiceModal({
                       href={tText(law.proposalUrl, lang)}
                       target="_blank"
                       rel="noreferrer"
+                      data-gp-skip="true"
                       onClick={(e) => {
                         e.stopPropagation();
-                        track('proposal_open', { law: law.id, from: 'choice' });
-                        onOpenProposalLink(lawId);
+                        if (desktopApp) {
+                          e.preventDefault();
+                          openLawProposal(lawId);
+                        } else {
+                          track('proposal_open', { law: law.id, from: 'choice' });
+                          onOpenProposalLink(lawId);
+                        }
                       }}
                       className="inline-flex items-center gap-1 text-xs font-extrabold text-sky-800 hover:underline"
                     >
                       <span>
                         {law.sourceLabel
                           ? lang === 'pt'
-                            ? 'Fonte pública ↗'
-                            : 'Public source ↗'
+                            ? 'Fonte pública'
+                            : 'Public source'
                           : tText(UI_STRINGS.readProposal, lang)}
                       </span>
-                      <ExternalLink className="w-3.5 h-3.5" />
+                      {desktopApp ? (
+                        <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      )}
                     </a>
                     <button
                       type="button"
+                      data-gp-skip="true"
                       onClick={() => onPickLaw(lawId)}
-                      className="comic-btn-gold rounded-xl text-xs lg:text-sm font-display px-4 py-1.5 cursor-pointer"
+                      className="comic-btn-gold inline-flex items-center gap-1.5 rounded-xl text-xs lg:text-sm font-display px-4 py-1.5 cursor-pointer"
                     >
-                      {lang === 'pt' ? 'Aprovar' : 'Pass'}
+                      <span>{lang === 'pt' ? 'Aprovar' : 'Pass'}</span>
+                      {gamepadActive && activeLawId === lawId && <KeyCap gamepad>A</KeyCap>}
                     </button>
                   </div>
                 </div>
@@ -538,7 +585,7 @@ export function ChoiceModal({
           <RefreshCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           <span className="max-[400px]:hidden truncate">{lang === 'pt' ? 'Sortear novamente' : 'Reroll'}</span>
           <span className="hidden max-[400px]:inline">{lang === 'pt' ? 'Sortear' : 'Reroll'}</span>
-          <KeyCap>R</KeyCap>
+          <KeyCap gamepad={gamepadActive}>{gamepadActive ? 'X' : 'R'}</KeyCap>
           {isFreeReroll ? (
             <span className="inline-flex items-center rounded-md bg-emerald-200 border border-[#0d261e] px-1.5 py-0.5 text-[10px] sm:text-[11px] font-black text-emerald-950 leading-none shrink-0">
               {lang === 'pt' ? 'Grátis' : 'Free'}
@@ -550,9 +597,26 @@ export function ChoiceModal({
             </span>
           )}
         </button>
+        {isLaw && gamepadActive && activeLawId && (
+          <button
+            type="button"
+            data-gp-y="true"
+            onClick={() => openLawProposal(activeLawId)}
+            className="min-h-[44px] short-landscape:min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-display comic-btn-cream cursor-pointer whitespace-nowrap"
+          >
+            {desktopApp ? (
+              <Smartphone className="w-4 h-4 text-emerald-700 shrink-0" />
+            ) : (
+              <ExternalLink className="w-4 h-4 text-sky-700 shrink-0" />
+            )}
+            <span>{lang === 'pt' ? 'Ler proposta' : 'Read proposal'}</span>
+            <KeyCap gamepad>Y</KeyCap>
+          </button>
+        )}
         {!isLaw && onAutoFromNow && (
           <button
             type="button"
+            data-gp-y="true"
             onClick={onAutoFromNow}
             title={
               lang === 'pt'
@@ -566,9 +630,11 @@ export function ChoiceModal({
               {lang === 'pt' ? 'Auto daqui pra frente' : 'Auto from now on'}
             </span>
             <span className="hidden max-[400px]:inline">Auto</span>
+            {gamepadActive && <KeyCap gamepad>Y</KeyCap>}
           </button>
         )}
       </div>
+      {qrProposal && <ProposalQrModal proposal={qrProposal} lang={lang} onClose={() => setQrProposal(null)} />}
     </ComicModal>
   );
 }

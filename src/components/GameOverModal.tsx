@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyCap, openModalCount, useHotkeys } from './KeyCap';
 import { ComicModal } from './ComicModal';
+import { ProposalQrModal, type ProposalQrInfo } from './ProposalQrModal';
+import { isDesktopApp } from '../services/desktopBridge';
+import { useGamepadActive } from '../services/gamepadUi';
 import {
   ArrowRight,
   Download,
@@ -80,6 +83,9 @@ export function GameOverModal({
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [displayScore, setDisplayScore] = useState(0);
 
+  const gamepadActive = useGamepadActive();
+  const desktopApp = isDesktopApp();
+  const [qrProposal, setQrProposal] = useState<ProposalQrInfo | null>(null);
   const isDaily = Boolean(summary.isDaily);
   const dailyDayKey = summary.dailyDayKey ?? getDailyDayKey();
   const isDailyFinish = isDaily && Boolean(summary.dailyFinishedByTime);
@@ -347,6 +353,7 @@ export function GameOverModal({
               {onOpenGear && (
                 <button
                   type="button"
+                  data-gp-x="true"
                   onClick={onOpenGear}
                   className="comic-btn-emerald inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-display text-[#0d261e] cursor-pointer"
                 >
@@ -356,6 +363,7 @@ export function GameOverModal({
                     className="w-4 h-4 object-contain"
                   />
                   <span>{lang === 'pt' ? 'Equipar Gear' : 'Equip Gear'}</span>
+                  {gamepadActive && <KeyCap gamepad>X</KeyCap>}
                 </button>
               )}
             </div>
@@ -477,7 +485,17 @@ export function GameOverModal({
                   href={tText(law.proposalUrl, lang)}
                   target="_blank"
                   rel="noreferrer"
-                  onClick={() => track('proposal_open', { law: law.id, from: 'gameover' })}
+                  onClick={(e) => {
+                    track('proposal_open', { law: law.id, from: 'gameover' });
+                    if (desktopApp) {
+                      e.preventDefault();
+                      setQrProposal({
+                        title: tText(law.title, lang),
+                        summary: tText(law.realProposalSummary, lang),
+                        url: tText(law.proposalUrl, lang),
+                      });
+                    }
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 border-2 border-[#0d261e] px-2.5 py-1 text-[11px] font-extrabold text-[#0d261e] hover:bg-amber-200"
                 >
                   <LawEmblem id={id} className="w-5 h-5 rounded-md border-[1.5px] shadow-none p-0.5" />
@@ -576,6 +594,7 @@ export function GameOverModal({
       <div className="shrink-0 px-4 py-3 bg-[#efe0bb] border-t-[3px] border-[#0d261e] flex items-center gap-2">
         <button
           type="button"
+          data-gp-default="true"
           onClick={onPlayAgain}
           className="flex-1 comic-btn-gold inline-flex items-center justify-center gap-2 rounded-2xl py-3 font-display text-lg cursor-pointer"
         >
@@ -598,26 +617,33 @@ export function GameOverModal({
             </span>
             <span className="text-[11px] font-black opacity-75 truncate max-w-full">{nextMapLabel}</span>
           </span>
-          <KeyCap className="ml-1">Enter</KeyCap>
+          <KeyCap gamepad={gamepadActive} className="ml-1">
+            {gamepadActive ? 'A' : 'Enter'}
+          </KeyCap>
         </button>
         <button
           type="button"
+          data-gp-back="true"
           onClick={onBackToTitle}
           aria-label={lang === 'pt' ? 'Voltar ao Início' : 'Back to Title'}
           title={lang === 'pt' ? 'Voltar ao Início' : 'Back to Title'}
-          className="comic-btn-cream rounded-2xl p-2.5 cursor-pointer"
+          className="comic-btn-cream inline-flex items-center gap-1 rounded-2xl p-2.5 cursor-pointer"
         >
           <Home className="w-7 h-7 text-[#0d261e]" />
+          {gamepadActive && <KeyCap gamepad>B</KeyCap>}
         </button>
         <button
           type="button"
+          data-gp-y="true"
           onClick={onOpenCivicHub}
           aria-label={tText(UI_STRINGS.civicHub, lang)}
-          className="comic-btn-cream rounded-2xl p-2.5 cursor-pointer"
+          className="comic-btn-cream inline-flex items-center gap-1 rounded-2xl p-2.5 cursor-pointer"
         >
           <HudActionComicIcon kind="law" className="w-7 h-7" />
+          {gamepadActive && <KeyCap gamepad>Y</KeyCap>}
         </button>
       </div>
+      {qrProposal && <ProposalQrModal proposal={qrProposal} lang={lang} onClose={() => setQrProposal(null)} />}
     </ComicModal>
   );
 }

@@ -20,6 +20,8 @@ import { HeroPortraitBadge, LawEmblem, PassiveEmblem, WeaponEmblem } from './Gam
 import { SettingsQuickButtons } from './SettingsQuickButtons';
 import { VolumeSliders } from './VolumeSliders';
 import { DisplaySettings, type DisplayPrefs } from './DisplaySettings';
+import { KeyCap } from './KeyCap';
+import { useGamepadActive } from '../services/gamepadUi';
 import { useState } from 'react';
 import { formatTime } from '../services/shareCard';
 
@@ -181,6 +183,7 @@ function ExpeditionPauseModalView({
   onToggleLang,
   onOpenHowToPlay,
 }: PauseModalProps & ViewExtras & { expHud: ExpeditionHudSnapshot | null }) {
+  const gamepadActive = useGamepadActive();
   return (
     <ComicModal
       overlayClassName="p-3.5"
@@ -227,6 +230,7 @@ function ExpeditionPauseModalView({
             {onOpenGear && (
               <button
                 type="button"
+                data-gp-x="true"
                 onClick={onOpenGear}
                 className="comic-btn-emerald w-full rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left cursor-pointer"
               >
@@ -250,7 +254,11 @@ function ExpeditionPauseModalView({
                       : `${equippedGearCount}/4 equipped • ${ownedGearCount} in bag`}
                   </p>
                 </div>
-                <ChevronRight className="w-5 h-5 text-[#0d261e] shrink-0" />
+                {gamepadActive ? (
+                  <KeyCap gamepad>X</KeyCap>
+                ) : (
+                  <ChevronRight className="w-5 h-5 text-[#0d261e] shrink-0" />
+                )}
               </button>
             )}
 
@@ -341,15 +349,18 @@ function ExpeditionPauseModalView({
           >
             <Play className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 fill-[#0d261e] shrink-0" />
             <span className="truncate">{tText(UI_STRINGS.resume, lang)}</span>
+            {gamepadActive && <KeyCap gamepad>A</KeyCap>}
           </button>
           <div className="grid grid-cols-2 gap-2 md:contents short-landscape:contents">
             <button
               type="button"
+              data-gp-y="true"
               onClick={onRestart}
               className="comic-btn-cream md:flex-1 short-landscape:flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 short-landscape:py-2 short-landscape:px-2 text-sm short-landscape:text-xs cursor-pointer"
             >
               <RotateCcw className="w-4 h-4 shrink-0" />
               <span className="truncate">{tText(UI_STRINGS.restart, lang)}</span>
+              {gamepadActive && <KeyCap gamepad>Y</KeyCap>}
             </button>
             <button
               type="button"
@@ -398,6 +409,7 @@ function PauseModalView({
   ownedGearCount = 0,
   onOpenGear,
 }: PauseModalProps & ViewExtras & { hud: HudSnapshot }) {
+  const gamepadActive = useGamepadActive();
   const activeWeapons = Object.entries(hud.weapons) as [WeaponId, number][];
 
   return (
@@ -440,6 +452,7 @@ function PauseModalView({
         {onOpenGear && (
           <button
             type="button"
+            data-gp-x="true"
             onClick={onOpenGear}
             className="comic-btn-emerald w-full rounded-2xl px-3.5 py-2.5 flex items-center gap-3 text-left cursor-pointer"
           >
@@ -467,7 +480,7 @@ function PauseModalView({
                     : `${equippedGearCount}/4 equipped • ${ownedGearCount} in bag`}
               </p>
             </div>
-            <ChevronRight className="w-5 h-5 text-[#0d261e] shrink-0" />
+            {gamepadActive ? <KeyCap gamepad>X</KeyCap> : <ChevronRight className="w-5 h-5 text-[#0d261e] shrink-0" />}
           </button>
         )}
 
@@ -848,15 +861,18 @@ function PauseModalView({
           >
             <Play className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 fill-[#0d261e] shrink-0" />
             <span className="truncate">{tText(UI_STRINGS.resume, lang)}</span>
+            {gamepadActive && <KeyCap gamepad>A</KeyCap>}
           </button>
           <div className="grid grid-cols-2 gap-2 short-landscape:contents">
             <button
               type="button"
+              data-gp-y="true"
               onClick={onRestart}
               className="comic-btn-cream short-landscape:flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl font-display py-2.5 short-landscape:py-2 short-landscape:px-2 text-sm short-landscape:text-xs cursor-pointer"
             >
               <RotateCcw className="w-4 h-4 shrink-0" />
               <span className="truncate">{tText(UI_STRINGS.restart, lang)}</span>
+              {gamepadActive && <KeyCap gamepad>Y</KeyCap>}
             </button>
             <button
               type="button"
