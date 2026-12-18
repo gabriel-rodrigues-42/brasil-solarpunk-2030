@@ -215,6 +215,7 @@ export class HudSystem {
             isPractice: this.s.dailyIsPractice,
           }
         : null,
+      defeatOverlay: this.s.defeatPending?.overlay ?? null,
     };
 
     gameBus.emit('hud:update', snapshot);

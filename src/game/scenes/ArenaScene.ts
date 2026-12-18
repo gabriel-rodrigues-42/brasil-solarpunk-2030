@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assetManifest';
 import { gameBus } from '../eventBus';
-import type { AutoUpgradeToast, DistrictId, HudAlert, HudSnapshot, StartRunConfig } from '../types';
+import type { AutoUpgradeToast, DefeatOverlay, DistrictId, HudAlert, HudSnapshot, StartRunConfig } from '../types';
 import {
   MAPS,
   BASE_ALLY_ART,
@@ -182,6 +182,12 @@ export class ArenaScene extends Phaser.Scene {
   victoryPending = false;
   /** True while the victory modal is open: nothing may unpause the world until the player picks. */
   victoryHold = false;
+  defeatPending: {
+    msLeft: number;
+    isVictoryEnd: boolean;
+    dailyFinishedByTime: boolean;
+    overlay: DefeatOverlay;
+  } | null = null;
   endlessMode = false;
   /** Mandato Livre: no victory card; at 100% the run rolls straight into endless escalation. */
   freeMandate = false;
@@ -1314,6 +1320,7 @@ export class ArenaScene extends Phaser.Scene {
     this.victoryOffered = false;
     this.victoryPending = false;
     this.victoryHold = false;
+    this.defeatPending = null;
     this.endlessMode = false;
     this.freeMandate = this.isDaily ? false : Boolean(cfg.freeMandate);
     this.overtimeSteps = 0;
@@ -1497,10 +1504,32 @@ export class ArenaScene extends Phaser.Scene {
     this.paused = this.victoryHold || this.activeChoiceKind !== null || this.eventSys.relicModalOpen;
   }
 
+  /** True while a boss is alive or the boss arena lock is active (pauses off-screen Vote/Forest drain). */
+  isBossActive(): boolean {
+    return Boolean(this.bossArenaLock) || this.enemies.some((e) => e.isBoss);
+  }
+
+  /** Plays a 1.2s slow-mo defeat callout showing the exact cause before opening GameOverModal. */
+  beginDefeatSequence(overlay: DefeatOverlay, isVictoryEnd: boolean, dailyFinishedByTime = false) {
+    if (this.defeatPending || !this.running) return;
+    this.defeatPending = { msLeft: 1200, isVictoryEnd, dailyFinishedByTime, overlay };
+    this.slowMoMs = 1200;
+    this.slowMoScale = 0.22;
+    this.invulnMs = 2000;
+    this.joyPointerId = null;
+    this.joyVecX = 0;
+    this.joyVecY = 0;
+    this.joyGfx.clear();
+    this.fx.safeShake(260, 0.011);
+    haptics.trigger('hurt');
+    this.hud.emitHud();
+  }
+
   finalizeRun(isVictoryEnd: boolean, dailyFinishedByTime = false) {
     this.running = false;
     this.victoryPending = false;
     this.victoryHold = false;
+    this.defeatPending = null;
     this.paused = false;
     this.joyPointerId = null;
     this.joyGfx.clear();
@@ -1541,6 +1570,16 @@ export class ArenaScene extends Phaser.Scene {
     }
     if (!this.running || this.paused) {
       crashRunEnded();
+      return;
+    }
+    if (this.defeatPending) {
+      this.defeatPending.msLeft -= rawDtMs;
+      this.fx.updateVisualEffects(rawDtMs * 0.25, (rawDtMs * 0.25) / 1000);
+      if (this.defeatPending.msLeft <= 0) {
+        const { isVictoryEnd, dailyFinishedByTime } = this.defeatPending;
+        this.defeatPending = null;
+        this.finalizeRun(isVictoryEnd, dailyFinishedByTime);
+      }
       return;
     }
     crashHeartbeat({

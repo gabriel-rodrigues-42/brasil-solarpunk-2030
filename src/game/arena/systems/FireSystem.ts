@@ -552,6 +552,7 @@ export class FireSystem {
     if (this.burning.size === 0) return;
     // Overtime (forest already saved): fires still burn, but the meter no longer drains.
     if (this.s.reachedSolarpunk100) return;
+    if (this.s.isBossActive()) return;
     let weighted = 0;
     for (const i of this.burning) {
       const [cx, cy] = this.center(i);
@@ -578,10 +579,24 @@ export class FireSystem {
       this.s.world.updateAtmosphere(this.s.solarpunkPct);
     }
     if (this.s.solarpunkPct <= 0) {
+      if (this.s.reviveToken === 'ready' && !this.s.noRevivePact) {
+        this.warnedLow = false;
+        this.s.playerSys.revivedForMeter('forest');
+        return;
+      }
       this.s.lastDamageSourcePt = 'A floresta caiu (Floresta em pé 0%)';
       this.s.lastDamageSourceEn = 'The forest fell (Forest standing 0%)';
       track('forest_fell', { t: Math.round(this.s.timeSurvivedSec), peak: Math.round(this.peakBurnShare * 100) });
-      this.s.finalizeRun(this.s.isDaily ? false : this.s.endlessMode, false);
+      this.s.beginDefeatSequence(
+        {
+          titlePt: 'A FLORESTA CAIU!',
+          titleEn: 'THE FOREST FELL!',
+          reasonPt: 'A floresta em pé chegou a 0%',
+          reasonEn: 'Standing forest dropped to 0%',
+        },
+        this.s.isDaily ? false : this.s.endlessMode,
+        false,
+      );
     }
   }
 

@@ -613,7 +613,9 @@ function GameHudView({
                     </button>
                     <span
                       className={`inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 ${
-                        hud.meter.icon === 'forest' && solarPct < 25 ? 'text-rose-300 animate-pulse' : 'text-lime-200'
+                        (hud.meter.icon === 'forest' || hud.meter.icon === 'votes') && solarPct < 25
+                          ? 'text-rose-300 animate-pulse'
+                          : 'text-lime-200'
                       }`}
                       title={hud.meter.label[lang]}
                     >
@@ -623,7 +625,11 @@ function GameHudView({
                     <div className="hidden sm:block relative flex-1 min-w-[24px] max-w-[120px] h-1.5 bg-[#0d261e] rounded-full overflow-hidden border border-[#0d261e]">
                       <MeterFill
                         pct={Math.max(3, solarPct)}
-                        fillClass="bg-gradient-to-r from-emerald-400 via-lime-300 to-yellow-300"
+                        fillClass={
+                          (hud.meter.icon === 'forest' || hud.meter.icon === 'votes') && solarPct < 25
+                            ? 'bg-gradient-to-r from-rose-600 via-red-500 to-amber-400'
+                            : 'bg-gradient-to-r from-emerald-400 via-lime-300 to-yellow-300'
+                        }
                         durationClass="duration-300"
                       />
                     </div>
@@ -733,6 +739,35 @@ function GameHudView({
                   {tText(hud.autoUpgradeToast.label, lang)}
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Persistent Critical Meter Danger Pill (NEVER hidden by boss bar or compactNotifs) */}
+          {(hud.meter.icon === 'votes' || hud.meter.icon === 'forest') && solarPct < 20 && !hud.defeatOverlay && (
+            <div
+              role="alert"
+              className="mx-auto inline-flex items-center gap-1.5 rounded-full border-2 border-[#0d261e] bg-gradient-to-r from-rose-600 to-red-600 shadow-[0_3px_0_#0d261e] px-3 py-1 text-white animate-pulse"
+            >
+              <span aria-hidden className="text-sm leading-none">
+                {hud.boss ? '🛡️' : '⚠️'}
+              </span>
+              <span className="font-display text-[11px] sm:text-xs uppercase tracking-wide">
+                {hud.boss
+                  ? hud.meter.icon === 'votes'
+                    ? lang === 'pt'
+                      ? `Votos (${Math.round(solarPct)}%) pausados durante o chefe`
+                      : `Votes (${Math.round(solarPct)}%) paused during boss`
+                    : lang === 'pt'
+                      ? `Floresta (${Math.round(solarPct)}%) pausada durante o chefe`
+                      : `Forest (${Math.round(solarPct)}%) paused during boss`
+                  : hud.meter.icon === 'votes'
+                    ? lang === 'pt'
+                      ? `VOTOS EM PERIGO (${Math.round(solarPct)}%) — Retome as bancadas!`
+                      : `VOTES CRITICAL (${Math.round(solarPct)}%) — Retake caucuses!`
+                    : lang === 'pt'
+                      ? `FLORESTA EM PERIGO (${Math.round(solarPct)}%) — Apague os focos!`
+                      : `FOREST CRITICAL (${Math.round(solarPct)}%) — Put out fires!`}
+              </span>
             </div>
           )}
 
@@ -981,6 +1016,23 @@ function GameHudView({
             </div>
           )}
         </div>
+
+        {/* Dramatic 1.2s slow-mo defeat callout before GameOverModal opens */}
+        {hud.defeatOverlay && (
+          <div
+            role="alert"
+            className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-rose-950/35 px-4"
+          >
+            <div className="animate-modal-pop max-w-md w-full rounded-3xl border-[3.5px] border-[#0d261e] bg-gradient-to-b from-[#fffaf0] to-[#fde68a] shadow-[0_6px_0_#0d261e] px-5 py-4 text-center space-y-1.5">
+              <div className="inline-block rounded-xl border-2 border-[#0d261e] bg-gradient-to-b from-rose-500 to-red-600 px-4 py-1 font-display text-xl sm:text-2xl text-white uppercase tracking-wide shadow-[0_3px_0_#0d261e]">
+                {lang === 'pt' ? hud.defeatOverlay.titlePt : hud.defeatOverlay.titleEn}
+              </div>
+              <p className="text-sm sm:text-base font-black text-[#0d261e]">
+                {lang === 'pt' ? hud.defeatOverlay.reasonPt : hud.defeatOverlay.reasonEn}
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* DESKTOP / MOUSE ACTION STACK (pinned bottom-right so top notifications never push Dash off-screen) */}
         {!touchHud.touch && (

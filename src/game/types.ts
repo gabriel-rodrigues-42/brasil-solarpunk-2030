@@ -102,6 +102,13 @@ export interface RadarState {
   points: RadarPoint[];
 }
 
+export interface DefeatOverlay {
+  titlePt: string;
+  titleEn: string;
+  reasonPt: string;
+  reasonEn: string;
+}
+
 export interface HudSnapshot {
   /** The map's main meter: its name and icon ("Solarpunk" sun, or Map 3's "Floresta em pé"). */
   meter: { label: LocalizedText; icon: 'sun' | 'forest' | 'votes' };
@@ -172,6 +179,8 @@ export interface HudSnapshot {
     twists: DailyTwistId[];
     isPractice: boolean;
   } | null;
+  /** Dramatic 1.2s slow-mo defeat callout shown before GameOverModal opens. */
+  defeatOverlay?: DefeatOverlay | null;
 }
 
 export interface WeaponChoiceOption {

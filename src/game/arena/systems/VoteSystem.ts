@@ -336,6 +336,24 @@ export class VoteSystem {
     }
   }
 
+  /** Neutralizes up to `count` lobby-held zones nearest the player (used on Civic Revive rescue). */
+  reclaimLobbyZones(count: number) {
+    const lobbyZones = this.zones
+      .filter((z) => z.state === 'lobby')
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - this.s.player.x, a.y - this.s.player.y) -
+          Math.hypot(b.x - this.s.player.x, b.y - this.s.player.y),
+      );
+    for (const z of lobbyZones.slice(0, count)) {
+      z.state = 'neutral';
+      z.flip = 0;
+      z.capture = 0;
+      z.img?.setTexture(ZONE_KEYS.neutral);
+    }
+    if (lobbyZones.length > 0) this.gfxDirty = true;
+  }
+
   private updateMeter(dtSec: number) {
     this.secAcc += dtSec;
     if (this.secAcc < 1) return;
@@ -355,7 +373,7 @@ export class VoteSystem {
     const net = (gain - loss) * sec;
     if (net > 0 && gainZone) {
       this.s.mandate.addSolarpunkProgress(net, gainZone.x, gainZone.y, 0, false, true);
-    } else if (net < 0 && !this.s.reachedSolarpunk100) {
+    } else if (net < 0 && !this.s.reachedSolarpunk100 && !this.s.isBossActive()) {
       const low = this.s.solarpunkPct < LOW_VOTES_PCT;
       this.s.solarpunkPct = Math.max(0, this.s.solarpunkPct + net * (low ? 0.6 : 1));
       this.s.world.updateAtmosphere(this.s.solarpunkPct);
@@ -370,10 +388,24 @@ export class VoteSystem {
         soundEngine.playBossWarning();
       }
       if (this.s.solarpunkPct <= 0) {
+        if (this.s.reviveToken === 'ready' && !this.s.noRevivePact) {
+          this.warnedLow = false;
+          this.s.playerSys.revivedForMeter('votes');
+          return;
+        }
         this.s.lastDamageSourcePt = 'A reforma foi engavetada (Votos 0%)';
         this.s.lastDamageSourceEn = 'The reform was shelved (Votes 0%)';
         track('reform_shelved', { t: Math.round(this.s.timeSurvivedSec) });
-        this.s.finalizeRun(this.s.isDaily ? false : this.s.endlessMode, false);
+        this.s.beginDefeatSequence(
+          {
+            titlePt: 'REFORMA ENGAVETADA!',
+            titleEn: 'REFORM SHELVED!',
+            reasonPt: 'Os votos no plenário chegaram a 0%',
+            reasonEn: 'Floor votes dropped to 0%',
+          },
+          this.s.isDaily ? false : this.s.endlessMode,
+          false,
+        );
       }
     }
   }

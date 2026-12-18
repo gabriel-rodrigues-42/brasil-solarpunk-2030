@@ -175,9 +175,51 @@ export class PlayerSystem {
       } else {
         if (this.s.endlessMode) track('overtime_end', { survived: false, bank: this.s.overtimeBank });
         // Dying in overtime still ends a cleared mandate: it's a victory run (except Daily, where death before 5:00 is not a timer finish).
-        this.s.finalizeRun(this.s.isDaily ? false : this.s.endlessMode, false);
+        this.s.beginDefeatSequence(
+          {
+            titlePt: 'DERROTADO!',
+            titleEn: 'DEFEATED!',
+            reasonPt: `Derrubado por: ${this.s.lastDamageSourcePt}`,
+            reasonEn: `Defeated by: ${this.s.lastDamageSourceEn}`,
+          },
+          this.s.isDaily ? false : this.s.endlessMode,
+          false,
+        );
       }
     }
+  }
+
+  /** Uses the Revive token to save a run when Map 3 Forest or Map 4 Votes reaches 0%. */
+  revivedForMeter(kind: 'votes' | 'forest') {
+    this.s.reviveToken = 'used';
+    this.s.reviveUsed = true;
+    track('revive', { t: Math.round(this.s.timeSurvivedSec), cause: kind === 'votes' ? 'votes_0' : 'forest_0' });
+    this.s.solarpunkPct = 25;
+    this.s.world.updateAtmosphere(25);
+    this.s.shieldSec = 3.0;
+    this.s.invulnMs = 1500;
+    this.s.fx.triggerHitStop(120);
+    this.s.fx.safeShake(320, 0.012);
+    this.s.fx.spawnRing(this.s.player.x, this.s.player.y, 340, 0xfde047, 700);
+    this.triggerPose('victory', 1100);
+    soundEngine.playLawPassed();
+    haptics.trigger('law');
+    this.s.fx.triggerShockwave(this.s.player.x, this.s.player.y, 280, 80, 360, 0x34d399, false);
+
+    if (kind === 'votes') {
+      this.s.vote.reclaimLobbyZones(3);
+      this.s.fx.showBanner(
+        this.s.lang === 'pt' ? 'O POVO REAGE! Votos recuperados (25%)!' : 'THE PEOPLE RALLY! Votes restored (25%)!',
+        '🗳️',
+      );
+    } else {
+      this.s.fire.extinguishAround(this.s.player.x, this.s.player.y, 700);
+      this.s.fx.showBanner(
+        this.s.lang === 'pt' ? 'O POVO REAGE! Floresta salva (25%)!' : 'THE PEOPLE RALLY! Forest saved (25%)!',
+        '🌲',
+      );
+    }
+    this.s.hud.emitHud();
   }
 
   /** Auto-revive paid for by deeds: the liberated districts carry Gabriel back up. */
