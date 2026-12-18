@@ -28,7 +28,7 @@
     "desktop:build": "VITE_API_ORIGIN=https://brasil-solarpunk-2030.gabrielr47.workers.dev npm run build && npm --prefix desktop run dist"
   },
   "dependencies": {
-    "lucide-react": "^0.475.0",
+    "lucide-react": "^1.92.0",
     "phaser": "^3.88.2",
     "posthog-js": "^1.457.14",
     "react": "^19.0.0",
