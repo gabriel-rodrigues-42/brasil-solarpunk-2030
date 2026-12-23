@@ -24,6 +24,7 @@ import {
   type EquippedGearMap,
   type GearSlot,
 } from './data/gear';
+import { canAllocateTalent, type ExpeditionTalentId } from './data/expeditionTalents';
 import type { ExpeditionSkillId } from './game/expedition/types';
 import { HeroPortraitBadge } from './components/GameIcons';
 import { LAWS_BY_ID, type LawId } from './data/laws';
@@ -359,6 +360,28 @@ export function App() {
   const handleExpDash = useCallback(() => gameBus.emit('exp:cmd_dash'), []);
   const handleExpHeal = useCallback(() => gameBus.emit('exp:cmd_heal'), []);
   const handleExpSkill = useCallback((skillId: ExpeditionSkillId) => gameBus.emit('exp:cmd_skill', skillId), []);
+  const handleExpUltimate = useCallback(() => gameBus.emit('exp:cmd_ultimate'), []);
+
+  const handleAllocateTalent = (talentId: ExpeditionTalentId) => {
+    haptics.trigger('law');
+    updateProfile((prev) => {
+      if (!canAllocateTalent(prev.expeditionLevel, prev.expeditionTalents, talentId)) return prev;
+      const nextTalents = {
+        ...prev.expeditionTalents,
+        [talentId]: (prev.expeditionTalents[talentId] ?? 0) + 1,
+      };
+      gameBus.emit('exp:cmd_talents_updated', { allocatedTalents: nextTalents });
+      return { ...prev, expeditionTalents: nextTalents };
+    });
+  };
+
+  const handleResetTalents = () => {
+    haptics.trigger('tap');
+    updateProfile((prev) => {
+      gameBus.emit('exp:cmd_talents_updated', { allocatedTalents: {} });
+      return { ...prev, expeditionTalents: {} };
+    });
+  };
 
   const handleEquipGear = (slot: GearSlot, gearId: string) => {
     haptics.trigger('tap');
@@ -631,6 +654,7 @@ export function App() {
             onDash={handleExpDash}
             onHeal={handleExpHeal}
             onSkill={handleExpSkill}
+            onUltimate={handleExpUltimate}
           />
         )}
 
@@ -656,6 +680,14 @@ export function App() {
               updateProfile((prev) => ({ ...prev, selectedMap: mId }));
               setSelectedAct('arena');
               startArenaWithPrologue(mId);
+            }}
+            onLaunchNextChapter={() => {
+              const nextMap = getMap(expeditionSummary.mapId).nextMap;
+              if (!nextMap) return;
+              setExpeditionSummary(null);
+              updateProfile((prev) => ({ ...prev, selectedMap: nextMap }));
+              setSelectedAct('expedition');
+              startExpedition(nextMap);
             }}
             onOpenGear={() => {
               haptics.trigger('tap');
@@ -1022,8 +1054,11 @@ export function App() {
             solarShards={profile.solarShards}
             ownedGear={profile.ownedGear}
             equippedGear={profile.equippedGear}
+            allocatedTalents={profile.expeditionTalents}
             onEquip={handleEquipGear}
             onUpgrade={handleUpgradeGear}
+            onAllocateTalent={handleAllocateTalent}
+            onResetTalents={handleResetTalents}
             onClose={() => {
               setGearModalOpen(false);
               if (screen === 'playing' && activeGameMode === 'expedition' && !paused && !expeditionSummary) {

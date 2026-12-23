@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { getExpedition, type ExpeditionDef } from '../../data/expeditions';
+import { getExpedition, type ExpeditionDef, type OptionalShrineDef, type SolarRelayDef } from '../../data/expeditions';
 import { ENEMIES } from '../../data/enemies';
 import { getMap, type MapArtFile, type MapDef } from '../../data/maps';
 import {
@@ -17,6 +17,13 @@ import {
   pickRandomBlessings,
   type ExpeditionBlessingId,
 } from '../../data/expeditionBlessings';
+import {
+  computeTalentBonuses,
+  getUnspentTalentPoints,
+  sanitizeAllocatedTalents,
+  type AllocatedTalentsMap,
+  type ComputedTalentBonuses,
+} from '../../data/expeditionTalents';
 import { COSMETICS_BY_ID, type CosmeticId } from '../../data/cosmetics';
 import type { Lang } from '../../i18n/translations';
 import { soundEngine } from '../../services/audio';
@@ -112,6 +119,8 @@ export class ExpeditionScene extends Phaser.Scene {
   private mapDef: MapDef = getMap('goiania');
   private equippedGear: EquippedGearMap = {};
   private ownedGear: OwnedGearItem[] = [];
+  private allocatedTalents: AllocatedTalentsMap = {};
+  private talentBonuses: ComputedTalentBonuses = computeTalentBonuses({});
   private stats: ComputedExpeditionStats = computeExpeditionStats({}, [], 1);
 
   private playerKey = '';
@@ -183,11 +192,30 @@ export class ExpeditionScene extends Phaser.Scene {
   private campHealAccSec = 0;
   private campFlaskRefillArmed = true;
   private lastMusicTier = 0;
-  private tierTotalMobs: Record<ExpeditionTierIndex, number> = { 1: 7, 2: 8, 3: 8, 4: 4 };
+  private tierTotalMobs: Record<ExpeditionTierIndex, number> = { 1: 7, 2: 8, 3: 8, 4: 8, 5: 8, 6: 4 };
   private communityState = { restorationPct: 52, activeBuilders: 18, source: 'offline' as 'live' | 'offline' };
   private victoryDelayTimer: Phaser.Time.TimerEvent | null = null;
   private victoryLootStage: 'none' | 'wait_vacuum' | 'vacuuming' | 'celebrate' = 'none';
   private victoryStageMs = 0;
+  private exitSanctuaryOpen = false;
+  private exitPortalEntered = false;
+  private ultimateCharge = 0;
+  private overdriveMs = 0;
+  private dashSurgeHitIds = new Set<number>();
+  private relays: {
+    tierIndex: ExpeditionTierIndex;
+    def: SolarRelayDef;
+    state: 'idle' | 'active' | 'cleared';
+    gfx: Phaser.GameObjects.Graphics;
+    label: Phaser.GameObjects.Text;
+  }[] = [];
+  private shrines: {
+    tierIndex: ExpeditionTierIndex;
+    def: OptionalShrineDef;
+    state: 'idle' | 'active' | 'cleared';
+    gfx: Phaser.GameObjects.Graphics;
+    label: Phaser.GameObjects.Text;
+  }[] = [];
 
   constructor() {
     super({ key: 'ExpeditionScene' });
@@ -246,6 +274,7 @@ export class ExpeditionScene extends Phaser.Scene {
           else if (action === 'skill1') this.bufferSkill('solar_arc', usePtr);
           else if (action === 'skill2') this.bufferSkill('transparency_lance', usePtr);
           else if (action === 'skill3') this.bufferSkill('civic_slam', usePtr);
+          else if (action === 'ultimate') this.bufferAction('ultimate');
           else if (action === 'heal') this.bufferAction('heal');
         },
       },
@@ -326,6 +355,8 @@ export class ExpeditionScene extends Phaser.Scene {
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.TWO).on('down', () => this.bufferSkill('transparency_lance', true));
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.THREE).on('down', () => this.bufferSkill('civic_slam', true));
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.E).on('down', () => this.bufferSkill('civic_slam', true));
+    kb.addKey(Phaser.Input.Keyboard.KeyCodes.R).on('down', () => this.bufferAction('ultimate'));
+    kb.addKey(Phaser.Input.Keyboard.KeyCodes.F).on('down', () => this.bufferAction('ultimate'));
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR).on('down', () => this.bufferAction('heal'));
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.Q).on('down', () => this.bufferAction('heal'));
   }
@@ -359,6 +390,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.actionBuffer.consume('skill3', now, () =>
       this.trySkill('civic_slam', Boolean(this.bufferedPointerAim.civic_slam)),
     );
+    this.actionBuffer.consume('ultimate', now, () => this.tryUltimate());
     this.actionBuffer.consume('heal', now, () => this.tryHeal());
   }
 
@@ -378,10 +410,23 @@ export class ExpeditionScene extends Phaser.Scene {
       gameBus.on('exp:cmd_dash', () => this.bufferAction('dash')),
       gameBus.on('exp:cmd_heal', () => this.bufferAction('heal')),
       gameBus.on('exp:cmd_skill', (skillId) => this.bufferSkill(skillId, false)),
+      gameBus.on('exp:cmd_ultimate', () => this.bufferAction('ultimate')),
       gameBus.on('exp:cmd_retry_checkpoint', () => this.respawnAtCheckpoint()),
       gameBus.on('exp:cmd_abort', () => {
         if (!this.running) return;
         this.finishExpedition(false);
+      }),
+      gameBus.on('exp:cmd_talents_updated', ({ allocatedTalents }) => {
+        this.allocatedTalents = sanitizeAllocatedTalents(allocatedTalents, this.heroLevel);
+        const prevMax = this.maxHp;
+        this.recomputeStats();
+        this.maxHp = this.stats.maxHp;
+        this.hp = Math.min(this.maxHp, this.hp + Math.max(0, this.maxHp - prevMax));
+        if (this.running) {
+          this.fx.spawnRing(this.px, this.py, 88, 0xfacc15, 360);
+          soundEngine.playGratitudeBurst();
+          this.emitHud();
+        }
       }),
       gameBus.on('exp:cmd_gear_updated', ({ equippedGear, ownedGear }) => {
         this.equippedGear = { ...equippedGear };
@@ -484,6 +529,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.ownedGear = [...cfg.ownedGear];
     this.heroLevel = Math.max(1, cfg.heroLevel);
     this.heroXp = Math.max(0, cfg.heroXp);
+    this.allocatedTalents = sanitizeAllocatedTalents(cfg.allocatedTalents, this.heroLevel);
     this.playerKey = cfg.playerKey;
     this.nicknameSeed = cfg.nicknameSeed;
     this.heroic = Boolean(cfg.heroic);
@@ -547,7 +593,10 @@ export class ExpeditionScene extends Phaser.Scene {
       2: this.encounters.countAliveInTier(2),
       3: this.encounters.countAliveInTier(3),
       4: this.encounters.countAliveInTier(4),
+      5: this.encounters.countAliveInTier(5),
+      6: this.encounters.countAliveInTier(6),
     };
+    this.buildRelaysAndShrines();
 
     const startCamp = this.expDef.tiers[0].campPos;
     this.px = startCamp.x;
@@ -565,9 +614,14 @@ export class ExpeditionScene extends Phaser.Scene {
     this.checkpointTier = 1;
     this.maxHp = this.stats.maxHp;
     this.hp = this.maxHp;
-    this.flaskCharges = EXP_FLASK_MAX_CHARGES;
+    this.flaskCharges = this.maxFlaskCharges;
     this.flaskCdMs = 0;
     this.campFlaskRefillArmed = true;
+    this.ultimateCharge = 0;
+    this.overdriveMs = 0;
+    this.exitSanctuaryOpen = false;
+    this.exitPortalEntered = false;
+    this.dashSurgeHitIds.clear();
     this.xpEarned = 0;
     this.timeSec = 0;
     this.mobsDefeated = 0;
@@ -642,7 +696,157 @@ export class ExpeditionScene extends Phaser.Scene {
     });
   }
 
+  private get maxFlaskCharges(): number {
+    return EXP_FLASK_MAX_CHARGES + this.talentBonuses.extraFlaskCharges;
+  }
+
+  private addUltimateCharge(amount: number): void {
+    if (amount <= 0) return;
+    const prev = this.ultimateCharge;
+    this.ultimateCharge = Math.min(100, this.ultimateCharge + amount);
+    if (prev < 100 && this.ultimateCharge >= 100) {
+      this.fx.spawnRing(this.px, this.py, 96, 0xfacc15, 360);
+      this.fx.spawnText(
+        this.px,
+        this.py - 74,
+        this.lang === 'pt' ? '☀ ALVORADA PRONTA! (R)' : '☀ ALVORADA READY! (R)',
+        '#fde047',
+        18,
+        -40,
+        1100,
+      );
+      soundEngine.playGratitudeBurst();
+      haptics.trigger('law');
+    }
+  }
+
+  private smashBarricadesNear(cx: number, cy: number, radius: number): void {
+    for (const b of this.terrain.barricades) {
+      if (b.broken || b.tierIndex !== this.currentTier) continue;
+      if (Math.hypot(cx - b.x, cy - b.y) <= radius + b.r) {
+        if (this.terrain.damageBarricade(b, 999)) {
+          this.fx.spawnSparks(b.x, b.y, 0xfacc15, 12, 190);
+          this.fx.spawnRing(b.x, b.y, 68, 0xfde047, 240);
+          this.loot.spawnShardPillar(b.x, b.y, 5 * (this.heroic ? 2 : 1), 5, this.lang);
+          soundEngine.playExplosion();
+        }
+      }
+    }
+  }
+
+  private destroyRelaysAndShrines(): void {
+    for (const r of this.relays) {
+      r.gfx.destroy();
+      r.label.destroy();
+    }
+    this.relays = [];
+    for (const s of this.shrines) {
+      s.gfx.destroy();
+      s.label.destroy();
+    }
+    this.shrines = [];
+  }
+
+  private buildRelaysAndShrines(): void {
+    this.destroyRelaysAndShrines();
+    for (const tier of this.expDef.tiers) {
+      if (tier.relay) {
+        const gfx = this.add.graphics().setDepth(6);
+        const label = this.add
+          .text(tier.relay.x, tier.relay.y - 54, tier.relay.name[this.lang], {
+            fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
+            fontSize: '12px',
+            fontStyle: '900',
+            color: '#7dd3fc',
+            stroke: '#051410',
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5)
+          .setDepth(75);
+        this.relays.push({ tierIndex: tier.index, def: tier.relay, state: 'idle', gfx, label });
+      }
+      if (tier.shrine) {
+        const gfx = this.add.graphics().setDepth(6);
+        const label = this.add
+          .text(tier.shrine.x, tier.shrine.y - 54, tier.shrine.name[this.lang], {
+            fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
+            fontSize: '12px',
+            fontStyle: '900',
+            color: '#d8b4fe',
+            stroke: '#051410',
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5)
+          .setDepth(75);
+        this.shrines.push({ tierIndex: tier.index, def: tier.shrine, state: 'idle', gfx, label });
+      }
+    }
+  }
+
+  private updateRelaysAndShrines(): void {
+    const pulse = 0.5 + 0.5 * Math.sin(this.timeSec * 4.2);
+    for (const r of this.relays) {
+      r.gfx.clear();
+      const visible = r.tierIndex === this.currentTier;
+      r.label.setVisible(visible && r.state !== 'cleared');
+      if (!visible) continue;
+      const col = r.state === 'cleared' ? 0x34d399 : r.state === 'active' ? 0xf97316 : 0x38bdf8;
+      r.gfx.fillStyle(col, r.state === 'cleared' ? 0.14 : 0.22 + pulse * 0.14);
+      r.gfx.fillCircle(r.def.x, r.def.y, r.state === 'active' ? 58 + pulse * 8 : 44 + pulse * 5);
+      r.gfx.lineStyle(3, col, r.state === 'cleared' ? 0.45 : 0.9);
+      r.gfx.strokeCircle(r.def.x, r.def.y, r.state === 'active' ? 54 : 40);
+      r.gfx.fillStyle(0xfef9c3, 0.9);
+      r.gfx.fillCircle(r.def.x, r.def.y, 10 + pulse * 2);
+
+      if (r.state === 'idle' && Math.hypot(this.px - r.def.x, this.py - r.def.y) <= 185) {
+        r.state = 'active';
+        const tag = `relay:${r.def.id}`;
+        for (const m of r.def.waveMobs) {
+          this.encounters.spawnDynamicMob(r.tierIndex, m, this.mapDef, this.lang, tag);
+          this.fx.spawnRing(m.x, m.y, 64, 0x38bdf8, 300);
+        }
+        this.fx.spawnRing(r.def.x, r.def.y, 175, 0x38bdf8, 420);
+        soundEngine.playBossWarning();
+        this.showBanner(
+          this.lang === 'pt'
+            ? `${r.def.name.pt} ATIVADO! Vença a emboscada!`
+            : `${r.def.name.en} ACTIVATED! Clear the ambush!`,
+        );
+        r.label.setText(this.lang === 'pt' ? 'EMBOLSADA EM CURSO!' : 'AMBUSH ACTIVE!').setColor('#fb923c');
+      }
+    }
+
+    for (const s of this.shrines) {
+      s.gfx.clear();
+      const visible = s.tierIndex === this.currentTier;
+      s.label.setVisible(visible && s.state !== 'cleared');
+      if (!visible) continue;
+      const col = s.state === 'cleared' ? 0x34d399 : s.state === 'active' ? 0xf43f5e : 0xc084fc;
+      s.gfx.fillStyle(col, s.state === 'cleared' ? 0.12 : 0.2 + pulse * 0.14);
+      s.gfx.fillCircle(s.def.x, s.def.y, 46 + pulse * 6);
+      s.gfx.lineStyle(3, col, s.state === 'cleared' ? 0.45 : 0.9);
+      s.gfx.strokeCircle(s.def.x, s.def.y, 42);
+      s.gfx.fillStyle(0xfacc15, 0.92);
+      s.gfx.fillCircle(s.def.x, s.def.y, 9 + pulse * 2);
+
+      if (s.state === 'idle' && Math.hypot(this.px - s.def.x, this.py - s.def.y) <= 165) {
+        s.state = 'active';
+        const tag = `shrine:${s.def.id}`;
+        const g = this.encounters.spawnDynamicMob(s.tierIndex, s.def.guardian, this.mapDef, this.lang, tag);
+        this.fx.spawnRing(g.x, g.y, 95, 0xc084fc, 380);
+        soundEngine.playBossWarning();
+        this.showBanner(
+          this.lang === 'pt'
+            ? `${s.def.name.pt}! Derrote o Guardião pelo Relicário!`
+            : `${s.def.name.en}! Defeat the Guardian for the Reliquary!`,
+        );
+        s.label.setText(this.lang === 'pt' ? 'GUARDIÃO DESPERTO!' : 'GUARDIAN AWAKENED!').setColor('#fda4af');
+      }
+    }
+  }
+
   private recomputeStats(): void {
+    this.talentBonuses = computeTalentBonuses(this.allocatedTalents);
     const base = computeExpeditionStats(this.equippedGear, this.ownedGear, this.heroLevel);
     this.equippedVisualRig = resolveEquippedVisualRig({
       visor: this.equippedGear.visor ? GEAR_BY_ID[this.equippedGear.visor] : undefined,
@@ -650,13 +854,13 @@ export class ExpeditionScene extends Phaser.Scene {
       tool: this.equippedGear.tool ? GEAR_BY_ID[this.equippedGear.tool] : undefined,
       emblem: this.equippedGear.emblem ? GEAR_BY_ID[this.equippedGear.emblem] : undefined,
     });
-    let atkPct = 0;
-    let hpBonus = 0;
-    let armorBonus = this.activeBlessings.has('solar_vanguard') ? 4 : 0;
-    let critBonus = 0;
-    let hasteBonus = 0;
-    let speedBonus = this.activeBlessings.has('ember_haste') ? 14 : 0;
-    let gatherBonus = 0;
+    let atkPct = this.overdriveMs > 0 ? 30 : 0;
+    let hpBonus = this.talentBonuses.maxHpBonus;
+    let armorBonus = (this.activeBlessings.has('solar_vanguard') ? 4 : 0) + this.talentBonuses.armorBonus;
+    let critBonus = this.talentBonuses.critPctBonus;
+    let hasteBonus = this.talentBonuses.hastePctBonus + (this.overdriveMs > 0 ? 30 : 0);
+    let speedBonus = (this.activeBlessings.has('ember_haste') ? 14 : 0) + this.talentBonuses.speedPctBonus;
+    let gatherBonus = this.talentBonuses.gatherPctBonus;
     let finisherMult = 1;
     let staggerMult = 1;
     for (const bId of this.activeBlessings) {
@@ -678,7 +882,7 @@ export class ExpeditionScene extends Phaser.Scene {
       maxHp: base.maxHp + hpBonus,
       armor: base.armor + armorBonus,
       critPct: Math.min(85, base.critPct + critBonus),
-      hastePct: Math.min(70, base.hastePct + hasteBonus),
+      hastePct: Math.min(75, base.hastePct + hasteBonus),
       speedPct: Math.min(60, base.speedPct + speedBonus),
       gatherPct: base.gatherPct + gatherBonus,
       finisherMult,
@@ -699,7 +903,7 @@ export class ExpeditionScene extends Phaser.Scene {
     } else if (blessingId === 'civic_flask') {
       const healAmt = Math.round(this.maxHp * 0.35);
       this.hp = Math.min(this.maxHp, this.hp + healAmt);
-      this.flaskCharges = Math.min(EXP_FLASK_MAX_CHARGES, this.flaskCharges + 1);
+      this.flaskCharges = Math.min(this.maxFlaskCharges, this.flaskCharges + 1);
     } else if (blessingId === 'slam_sanctuary') {
       const healAmt = Math.round(this.maxHp * 0.3) + maxDelta;
       this.hp = Math.min(this.maxHp, this.hp + healAmt);
@@ -759,8 +963,9 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   private awardXp(amount: number): void {
-    this.xpEarned += amount;
-    this.heroXp += amount;
+    const boosted = Math.max(1, Math.round(amount * (1 + this.talentBonuses.xpBonusPct / 100)));
+    this.xpEarned += boosted;
+    this.heroXp += boosted;
     let needed = this.xpForNextLevel(this.heroLevel);
     while (this.heroXp >= needed && this.heroLevel < 50) {
       this.heroXp -= needed;
@@ -771,7 +976,17 @@ export class ExpeditionScene extends Phaser.Scene {
       this.playerLabel.setText(`Gabriel • Lv.${this.heroLevel}`);
       this.fx.spawnRing(this.px, this.py, 125, 0xfacc15, 520);
       this.fx.spawnSparks(this.px, this.py, 0xfde047, 16, 200);
-      this.fx.spawnText(this.px, this.py - 68, `LEVEL UP! Lv.${this.heroLevel}`, '#fde047', 24, -42, 1250);
+      this.fx.spawnText(
+        this.px,
+        this.py - 68,
+        this.lang === 'pt'
+          ? `LEVEL UP! Lv.${this.heroLevel} (+1 Talento!)`
+          : `LEVEL UP! Lv.${this.heroLevel} (+1 Talent!)`,
+        '#fde047',
+        23,
+        -42,
+        1350,
+      );
       soundEngine.playLevelUp();
       haptics.trigger('law');
       needed = this.xpForNextLevel(this.heroLevel);
@@ -814,6 +1029,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.dashDirY = this.lastAimY;
     }
     this.dashOleAwarded = false;
+    this.dashSurgeHitIds.clear();
 
     soundEngine.playDash();
     haptics.trigger('dash');
@@ -836,19 +1052,23 @@ export class ExpeditionScene extends Phaser.Scene {
     if (this.dashOleAwarded) return;
     this.dashOleAwarded = true;
     const hasOleMaster = this.activeBlessings.has('ole_master');
+    const oleRank = this.talentBonuses.oleCounterRank;
+    const ultBonus = 14 + (oleRank === 1 ? 10 : oleRank === 2 ? 16 : oleRank >= 3 ? 22 : 0);
+    this.addUltimateCharge(ultBonus);
     this.slowMoMs = 140;
     this.combat.refundCooldowns(hasOleMaster ? 0.45 : 0.25);
     this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * (hasOleMaster ? 0.12 : 0.06)));
-    this.fx.spawnRing(this.px, this.py, hasOleMaster ? 128 : 72, 0xfde047, 290);
+    this.fx.spawnRing(this.px, this.py, hasOleMaster || oleRank > 0 ? 132 : 72, 0xfde047, 290);
     this.fx.spawnSparks(this.px, this.py, 0xfde047, hasOleMaster ? 16 : 10, 175);
     this.fx.spawnText(this.px, this.py - 56, hasOleMaster ? 'OLÉ! -45% CD' : 'OLÉ! -25% CD', '#fde047', 22, -52, 950);
-    if (hasOleMaster) {
+    if (hasOleMaster || oleRank > 0) {
+      const dmgMult = hasOleMaster ? 1.25 + oleRank * 0.25 : 0.8 + oleRank * 0.25;
       for (const e of [...this.encounters.enemies]) {
         if (e.tierIndex !== this.currentTier || e.hp <= 0) continue;
-        if (Math.hypot(e.x - this.px, e.y - this.py) <= 190 + e.radius) {
+        if (Math.hypot(e.x - this.px, e.y - this.py) <= 195 + e.radius) {
           const dealt = this.encounters.damageEnemy(
             e,
-            Math.round(this.stats.atk * 1.25),
+            Math.round(this.stats.atk * dmgMult),
             { knockX: (e.x - this.px) * 1.4, knockY: (e.y - this.py) * 1.4 },
             this.encounterCallbacks,
           );
@@ -863,12 +1083,53 @@ export class ExpeditionScene extends Phaser.Scene {
     haptics.trigger('crit');
   }
 
+  private tryUltimate(): boolean {
+    if (!this.running || this.paused || this.completed || this.defeated || this.ladders.climb.active) return false;
+    if (this.ultimateCharge < 100) return false;
+
+    this.ultimateCharge = 0;
+    this.castPoseMs = 340;
+    this.invulnMs = Math.max(this.invulnMs, 1500);
+    const healAmt = Math.round(this.maxHp * 0.25);
+    this.hp = Math.min(this.maxHp, this.hp + healAmt);
+    this.fx.spawnText(
+      this.px,
+      this.py - 84,
+      this.lang === 'pt' ? '☀ ALVORADA SOLAR!' : '☀ SOLAR DAWN!',
+      '#fde047',
+      25,
+      -42,
+      1250,
+    );
+    this.fx.spawnText(this.px, this.py - 52, `+${healAmt} HP`, '#4ade80', 18);
+
+    const res = this.combat.triggerUltimate(
+      this.currentTier,
+      this.px,
+      this.py,
+      this.stats,
+      this.encounters,
+      this.fx,
+      this.encounterCallbacks,
+      this.talentBonuses,
+    );
+    this.smashBarricadesNear(this.px, this.py, res.smashRadius);
+    if (res.overdriveMs > 0) {
+      this.overdriveMs = Math.max(this.overdriveMs, res.overdriveMs);
+      this.recomputeStats();
+    }
+    if (!this.reduceShake) this.hitStopMs = Math.max(this.hitStopMs, 65);
+    safeCameraShake(this, 220, 0.011, this.reduceShake);
+    this.emitHud();
+    return true;
+  }
+
   private tryHeal(): boolean {
     if (!this.running || this.paused || this.completed || this.defeated || this.ladders.climb.active) return false;
     if (this.flaskCharges <= 0 || this.flaskCdMs > 0) return false;
     if (this.hp >= this.maxHp) return false;
 
-    const healAmt = Math.max(50, Math.round(this.maxHp * 0.4));
+    const healAmt = Math.max(50, Math.round(this.maxHp * 0.4 * this.talentBonuses.flaskHealMult));
     this.hp = Math.min(this.maxHp, this.hp + healAmt);
     this.flaskCharges -= 1;
     this.flaskCdMs = EXP_FLASK_CD_MS;
@@ -916,17 +1177,19 @@ export class ExpeditionScene extends Phaser.Scene {
       this.encounters,
       this.fx,
       this.encounterCallbacks,
-      ({ healPct, hitStopMs, shake, flipLeft, grantFlaskCharge }) => {
+      ({ healPct, hitStopMs, shake, flipLeft, grantFlaskCharge, smashRadius, ultCharge }) => {
         this.castPoseMs = 240;
         this.skillRecoveryMs = 170;
         this.player.setFlipX(flipLeft);
+        if (smashRadius) this.smashBarricadesNear(this.px, this.py, smashRadius);
+        if (ultCharge) this.addUltimateCharge(ultCharge);
         if (healPct) {
           const healed = Math.max(8, Math.round(this.maxHp * healPct));
           this.hp = Math.min(this.maxHp, this.hp + healed);
           this.fx.spawnText(this.px, this.py - 46, `+${healed} HP`, '#4ade80', 17);
         }
-        if (grantFlaskCharge && this.flaskCharges < EXP_FLASK_MAX_CHARGES) {
-          this.flaskCharges = Math.min(EXP_FLASK_MAX_CHARGES, this.flaskCharges + 1);
+        if (grantFlaskCharge && this.flaskCharges < this.maxFlaskCharges) {
+          this.flaskCharges = Math.min(this.maxFlaskCharges, this.flaskCharges + 1);
           this.fx.spawnText(this.px, this.py - 68, this.lang === 'pt' ? '+1 FRASCO!' : '+1 FLASK!', '#4ade80', 16);
         }
         if (hitStopMs && !this.reduceShake) this.hitStopMs = Math.max(this.hitStopMs, hitStopMs);
@@ -934,6 +1197,7 @@ export class ExpeditionScene extends Phaser.Scene {
       },
       this.activeBlessings,
       explicitAim,
+      this.talentBonuses,
     );
     if (fired) this.emitHud();
     return fired;
@@ -994,6 +1258,24 @@ export class ExpeditionScene extends Phaser.Scene {
         haptics.trigger('hurt');
         this.fx.spawnText(this.px, this.py - 42, `-${dmg}`, '#f87171', 19);
 
+        // Reflexo Solar (sun_parry) blessing: taking damage reflects a solar counter blast + +15 Alvorada!
+        if (this.activeBlessings.has('sun_parry') && this.hp > 0) {
+          this.addUltimateCharge(15);
+          this.fx.spawnRing(this.px, this.py, 175, 0xfacc15, 300);
+          for (const e of [...this.encounters.enemies]) {
+            if (e.tierIndex !== this.currentTier || e.hp <= 0) continue;
+            if (Math.hypot(e.x - this.px, e.y - this.py) <= 185 + e.radius) {
+              const dealt = this.encounters.damageEnemy(
+                e,
+                Math.round(this.stats.atk * 1.6),
+                { knockX: (e.x - this.px) * 1.2, knockY: (e.y - this.py) * 1.2 },
+                this.encounterCallbacks,
+              );
+              if (dealt > 0) this.fx.spawnText(e.x, e.y - 36, `${dealt}!`, '#fde047', 19);
+            }
+          }
+        }
+
         if (this.hp <= 0) {
           this.defeated = true;
           this.inputCtrl.reset();
@@ -1023,6 +1305,16 @@ export class ExpeditionScene extends Phaser.Scene {
         safeCameraShake(this, 180, 0.01, this.reduceShake);
         soundEngine.playCivicSlam();
         haptics.trigger('crit');
+        this.addUltimateCharge(18);
+        if (this.talentBonuses.staggerCdRefund > 0) {
+          this.combat.refundCooldowns(this.talentBonuses.staggerCdRefund);
+        }
+        if (this.activeBlessings.has('stagger_breaker')) {
+          const heal = Math.round(this.maxHp * 0.12);
+          this.hp = Math.min(this.maxHp, this.hp + heal);
+          this.fx.spawnText(this.px, this.py - 50, `+${heal} HP`, '#4ade80', 16);
+          this.fx.spawnRing(enemy.x, enemy.y, 175, 0x38bdf8, 320);
+        }
         this.fx.spawnDecal(enemy.x, enemy.y + 8, 95, 0x38bdf8, 1800, 0.24);
         this.fx.spawnText(
           enemy.x,
@@ -1052,7 +1344,47 @@ export class ExpeditionScene extends Phaser.Scene {
         );
         soundEngine.playExplosion();
 
-        this.awardXp(enemy.isLieutenant ? 180 : enemy.isElite ? 68 : 26);
+        this.awardXp(enemy.isLieutenant ? (enemy.lieutenantDef?.isMidBoss ? 220 : 320) : enemy.isElite ? 85 : 32);
+        this.addUltimateCharge(enemy.isLieutenant ? 30 : enemy.isElite ? 20 : 8);
+
+        // Check Solar Relay ambush & Optional Shrine guardian completion!
+        if (enemy.tag?.startsWith('relay:')) {
+          const relayId = enemy.tag.slice(6);
+          const relay = this.relays.find((r) => r.def.id === relayId && r.state === 'active');
+          if (relay && this.encounters.countAliveByTag(enemy.tag) === 0) {
+            relay.state = 'cleared';
+            const rShards = relay.def.shards * (this.heroic ? 2 : 1);
+            this.shardsEarned += rShards;
+            this.awardXp(relay.def.xp);
+            this.addUltimateCharge(25);
+            this.fx.spawnRing(relay.def.x, relay.def.y, 185, 0x34d399, 460);
+            this.fx.spawnSparks(relay.def.x, relay.def.y, 0xfde047, 20, 220);
+            this.fx.spawnText(
+              relay.def.x,
+              relay.def.y - 54,
+              this.lang === 'pt' ? `RELÉ LIMPO! +${rShards} Frag.` : `RELAY CLEARED! +${rShards} Shards`,
+              '#4ade80',
+              19,
+              -42,
+              1200,
+            );
+            soundEngine.playLawPassed();
+          }
+        } else if (enemy.tag?.startsWith('shrine:')) {
+          const shrineId = enemy.tag.slice(7);
+          const shrine = this.shrines.find((s) => s.def.id === shrineId && s.state === 'active');
+          if (shrine && this.encounters.countAliveByTag(enemy.tag) === 0) {
+            shrine.state = 'cleared';
+            this.gathering.spawnDynamicNode(shrine.tierIndex, shrine.def.rewardChest, this.lang);
+            this.fx.spawnRing(shrine.def.rewardChest.x, shrine.def.rewardChest.y, 130, 0xfacc15, 420);
+            this.showBanner(
+              this.lang === 'pt'
+                ? 'GUARDIÃO DERROTADO! Relicário do Santuário liberado!'
+                : 'GUARDIAN DEFEATED! Shrine Reliquary unlocked!',
+            );
+            soundEngine.playLawPassed();
+          }
+        }
 
         // Mutirão Impact blessing: felling Elites emits a radial shockwave + heals +15% HP
         if (enemy.isElite && this.activeBlessings.has('civic_flask')) {
@@ -1101,9 +1433,10 @@ export class ExpeditionScene extends Phaser.Scene {
         }
 
         // Check if current tier is now cleared!
+        const finalTier = this.expDef.tiers.length as ExpeditionTierIndex;
         const left = this.encounters.countAliveInTier(enemy.tierIndex);
         if (left === 0) {
-          if (enemy.tierIndex < 4) {
+          if (enemy.tierIndex < finalTier) {
             const unlocked = this.ladders.unlockLadderFrom(enemy.tierIndex, this.lang);
             if (unlocked) {
               this.showBanner(
@@ -1113,18 +1446,34 @@ export class ExpeditionScene extends Phaser.Scene {
               );
               soundEngine.playLawPassed();
             }
-          } else {
-            // Tier 4 Summit & Lieutenant cleared -> Dramatic Boss Loot Vacuum before Victory modal!
-            this.completed = true;
+            // Defeating Tier 3 Mid-Boss grants an immediate celebratory Solar Blessing choice!
+            if (enemy.tierIndex === 3 && !this.offeredBlessingTiers.has(3)) {
+              this.offeredBlessingTiers.add(3);
+              const options = pickRandomBlessings(this.activeBlessings, 3);
+              if (options.length > 0) {
+                this.paused = true;
+                this.inputCtrl.reset();
+                this.actionBuffer.clear();
+                gameBus.emit('exp:modal_blessing', { tierIndex: 3, options });
+              }
+            }
+          } else if (!this.exitSanctuaryOpen) {
+            // Tier 6 Summit Boss cleared -> Unseal the Northern Solar Exit Sanctuary so the player can collect ALL chests & loot!
+            this.exitSanctuaryOpen = true;
+            this.terrain.openExitSanctuary();
             soundEngine.setBossActive(false, true);
             soundEngine.setSolarpunkPct(100);
-            this.slowMoMs = 260;
-            this.victoryLootStage = 'wait_vacuum';
-            this.victoryStageMs = 450;
+            this.slowMoMs = 240;
+            const es = this.expDef.exitSanctuary;
+            if (es) {
+              this.gathering.spawnDynamicNode(finalTier, es.vaultChest, this.lang);
+              this.fx.spawnRing(es.gateX, es.gateY, 210, 0xfacc15, 520);
+              this.fx.spawnSparks(es.gateX, es.gateY, 0xfde047, 24, 240);
+            }
             this.showBanner(
               this.lang === 'pt'
-                ? 'EXPEDIÇÃO CONCLUÍDA! Recolhendo espólios...'
-                : 'EXPEDITION COMPLETE! Collecting spoils...',
+                ? 'PORTÃO NORTE ABERTO! Colete todos os baús e entre na saída!'
+                : 'NORTH EXIT OPEN! Collect all chests and step into the exit!',
             );
             this.fx.spawnRing(enemy.x, enemy.y, 165, 0xfacc15, 480);
             this.fx.spawnSparks(enemy.x, enemy.y - 12, 0xfde047, 24, 240);
@@ -1152,7 +1501,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.hp = this.maxHp;
     // Fair failure rule: reset living bosses/elites to full HP & spawn, keep loot/XP, refill 2 of 3 flasks.
     this.encounters.resetLivingBossesAndElitesForRetry(this.checkpointTier);
-    this.flaskCharges = Math.min(EXP_FLASK_MAX_CHARGES, 2);
+    this.flaskCharges = Math.min(this.maxFlaskCharges, 2 + this.talentBonuses.extraFlaskCharges);
     this.campFlaskRefillArmed = false;
     this.flaskCdMs = 0;
     this.dazzleMs = 0;
@@ -1176,15 +1525,18 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   private syncMusicEscalation(): void {
+    const finalTier = this.expDef.tiers.length;
     if (this.currentTier !== this.lastMusicTier) {
       this.lastMusicTier = this.currentTier;
-      const phase = this.currentTier >= 4 ? 3 : this.currentTier >= 2 ? 2 : 1;
-      const pct = this.currentTier === 1 ? 25 : this.currentTier === 2 ? 50 : this.currentTier === 3 ? 75 : 95;
+      const phase = this.currentTier >= 5 ? 3 : this.currentTier >= 3 ? 2 : 1;
+      const pct = Math.min(95, Math.round((this.currentTier / Math.max(1, finalTier)) * 95));
       soundEngine.setMusicPhase(phase);
       soundEngine.setSolarpunkPct(pct);
     }
     const lt = this.encounters.getActiveLieutenant(this.currentTier);
-    const bossEngaged = Boolean(!this.completed && lt && lt.hp > 0 && Math.hypot(this.px - lt.x, this.py - lt.y) < 580);
+    const bossEngaged = Boolean(
+      !this.completed && !this.exitSanctuaryOpen && lt && lt.hp > 0 && Math.hypot(this.px - lt.x, this.py - lt.y) < 580,
+    );
     soundEngine.setBossActive(bossEngaged);
   }
 
@@ -1222,7 +1574,7 @@ export class ExpeditionScene extends Phaser.Scene {
         mapId: this.expDef.mapId,
         playerKey: this.playerKey,
         nicknameSeed: this.nicknameSeed,
-        tier: 4,
+        tier: this.expDef.tiers.length as ExpeditionTierIndex,
         gearRarity: this.stats.highestRarity,
         cosmetic: this.cosmetic,
         emoteId: 5,
@@ -1248,6 +1600,9 @@ export class ExpeditionScene extends Phaser.Scene {
     this.shardsEarned += shardGain;
     this.gratitudeEarned += ev.node.gratitude;
     this.awardXp(ev.node.xp);
+    if (this.activeBlessings.has('cerrado_bloom')) {
+      this.addUltimateCharge(20);
+    }
     const isChest = Boolean(ev.node.isChest);
     this.fx.spawnRing(ev.x, ev.y, isChest ? 96 : 74, isChest ? 0xfacc15 : 0x4ade80, 360);
     this.fx.spawnSparks(ev.x, ev.y, 0xfde047, isChest ? 18 : 12, isChest ? 210 : 175);
@@ -1367,6 +1722,10 @@ export class ExpeditionScene extends Phaser.Scene {
     if (this.flaskCdMs > 0) this.flaskCdMs = Math.max(0, this.flaskCdMs - dtMs);
     if (this.castPoseMs > 0) this.castPoseMs = Math.max(0, this.castPoseMs - dtMs);
     if (this.skillRecoveryMs > 0) this.skillRecoveryMs = Math.max(0, this.skillRecoveryMs - dtMs);
+    if (this.overdriveMs > 0) {
+      this.overdriveMs = Math.max(0, this.overdriveMs - dtMs);
+      if (this.overdriveMs <= 0) this.recomputeStats();
+    }
     this.combat.tickCooldowns(dtMs);
     if (this.bannerMs > 0) {
       this.bannerMs = Math.max(0, this.bannerMs - rawDtMs);
@@ -1407,13 +1766,15 @@ export class ExpeditionScene extends Phaser.Scene {
             this.terrain.activateCamp(this.checkpointTier);
             const healAmt = Math.round(this.maxHp * 0.45);
             this.hp = Math.min(this.maxHp, this.hp + healAmt);
-            this.flaskCharges = EXP_FLASK_MAX_CHARGES;
+            this.flaskCharges = this.maxFlaskCharges;
             this.flaskCdMs = 0;
             this.fx.spawnRing(this.px, this.py, 96, 0x34d399, 380);
             this.fx.spawnText(
               this.px,
               this.py - 84,
-              this.lang === 'pt' ? `ACAMPAMENTO • FRASCO 3/3` : `CAMP • FLASK 3/3`,
+              this.lang === 'pt'
+                ? `ACAMPAMENTO • FRASCO ${this.maxFlaskCharges}/${this.maxFlaskCharges}`
+                : `CAMP • FLASK ${this.maxFlaskCharges}/${this.maxFlaskCharges}`,
               '#4ade80',
               17,
             );
@@ -1435,7 +1796,7 @@ export class ExpeditionScene extends Phaser.Scene {
               this.civicShieldReady = true;
             }
             if (
-              (this.currentTier === 2 || this.currentTier === 3) &&
+              (this.currentTier === 2 || this.currentTier === 4 || this.currentTier === 5) &&
               !this.offeredBlessingTiers.has(this.currentTier)
             ) {
               this.offeredBlessingTiers.add(this.currentTier);
@@ -1496,16 +1857,24 @@ export class ExpeditionScene extends Phaser.Scene {
           }
         }
 
-        // Smash destructible Act I barricades on Dash for +4 Solar Shards!
+        // Smash destructible Act I barricades on Dash + river_flow tidal dash surge damage!
         if (isDashing) {
-          for (const b of this.terrain.barricades) {
-            if (b.broken || b.tierIndex !== this.currentTier) continue;
-            if (Math.hypot(this.motorBody.x - b.x, this.motorBody.y - b.y) <= this.motorBody.r + b.r + 16) {
-              if (this.terrain.damageBarricade(b, 999)) {
-                this.fx.spawnSparks(b.x, b.y, 0xfacc15, 12, 190);
-                this.fx.spawnRing(b.x, b.y, 68, 0xfde047, 240);
-                this.loot.spawnShardPillar(b.x, b.y, 4, 4, this.lang);
-                soundEngine.playExplosion();
+          this.smashBarricadesNear(this.motorBody.x, this.motorBody.y, this.motorBody.r + 20);
+          if (this.activeBlessings.has('river_flow')) {
+            for (const e of [...this.encounters.enemies]) {
+              if (e.tierIndex !== this.currentTier || e.hp <= 0 || this.dashSurgeHitIds.has(e.id)) continue;
+              if (Math.hypot(this.motorBody.x - e.x, this.motorBody.y - e.y) <= this.motorBody.r + e.radius + 42) {
+                this.dashSurgeHitIds.add(e.id);
+                const dealt = this.encounters.damageEnemy(
+                  e,
+                  Math.round(this.stats.atk * 1.15),
+                  { knockX: this.dashDirX * 180, knockY: this.dashDirY * 180, stagger: 16 },
+                  this.encounterCallbacks,
+                );
+                if (dealt > 0) {
+                  this.fx.spawnText(e.x, e.y - 36, `${dealt}`, '#38bdf8', 17);
+                  this.fx.spawnSparks(e.x, e.y, 0x38bdf8, 6, 150);
+                }
               }
             }
           }
@@ -1540,7 +1909,26 @@ export class ExpeditionScene extends Phaser.Scene {
         }
 
         const tierDef = this.expDef.tiers[this.currentTier - 1];
-        clampBodyToBounds(this.motorBody, 108, this.expDef.worldWidth - 108, tierDef.yMin + 14, tierDef.yMax - 14);
+        const es = this.expDef.exitSanctuary;
+        const onFinalTier = this.currentTier === this.expDef.tiers.length;
+        if (
+          this.exitSanctuaryOpen &&
+          onFinalTier &&
+          es &&
+          this.motorBody.y < tierDef.yMin + 28 &&
+          (Math.abs(this.motorBody.x - es.gateX) <= es.gateHalfW - 14 || this.motorBody.y < tierDef.yMin + 10)
+        ) {
+          // Inside the newly opened Northern Exit Sanctuary alcove!
+          clampBodyToBounds(
+            this.motorBody,
+            es.gateX - es.gateHalfW - 44,
+            es.gateX + es.gateHalfW + 44,
+            es.alcoveTopY + 24,
+            tierDef.yMax - 14,
+          );
+        } else {
+          clampBodyToBounds(this.motorBody, 108, this.expDef.worldWidth - 108, tierDef.yMin + 14, tierDef.yMax - 14);
+        }
         this.px = this.motorBody.x;
         this.py = this.motorBody.y;
         this.vx = this.motorBody.vx;
@@ -1638,10 +2026,18 @@ export class ExpeditionScene extends Phaser.Scene {
 
     // Gentle HP regen + Solar Flask refill when standing by an activated Camp Checkpoint
     if (this.terrain.isNearActiveCamp(this.px, this.py)) {
-      if (this.campFlaskRefillArmed && this.flaskCharges < EXP_FLASK_MAX_CHARGES) {
-        this.flaskCharges = EXP_FLASK_MAX_CHARGES;
+      if (this.campFlaskRefillArmed && this.flaskCharges < this.maxFlaskCharges) {
+        this.flaskCharges = this.maxFlaskCharges;
         this.fx.spawnRing(this.px, this.py, 72, 0x4ade80, 320);
-        this.fx.spawnText(this.px, this.py - 68, this.lang === 'pt' ? 'FRASCO 3/3!' : 'FLASK 3/3!', '#4ade80', 16);
+        this.fx.spawnText(
+          this.px,
+          this.py - 68,
+          this.lang === 'pt'
+            ? `FRASCO ${this.maxFlaskCharges}/${this.maxFlaskCharges}!`
+            : `FLASK ${this.maxFlaskCharges}/${this.maxFlaskCharges}!`,
+          '#4ade80',
+          16,
+        );
         soundEngine.playGratitudeBurst();
       }
       if (this.hp < this.maxHp) {
@@ -1658,8 +2054,32 @@ export class ExpeditionScene extends Phaser.Scene {
     }
 
     // 2. Update Expedition Systems
-    this.terrain.update(dtSec);
+    const remainingChests = Math.max(0, this.gathering.chestCounts.total - this.gathering.chestCounts.opened);
+    this.terrain.update(dtSec, remainingChests);
+    this.updateRelaysAndShrines();
     this.syncMusicEscalation();
+
+    // Check if Gabriel walked into the opened Northern Exit Portal after collecting treasures!
+    if (this.exitSanctuaryOpen && !this.exitPortalEntered && !this.completed && this.expDef.exitSanctuary) {
+      const es = this.expDef.exitSanctuary;
+      if (
+        this.currentTier === this.expDef.tiers.length &&
+        Math.hypot(this.px - es.portalX, this.py - es.portalY) <= 68
+      ) {
+        this.exitPortalEntered = true;
+        this.completed = true;
+        this.victoryLootStage = 'wait_vacuum';
+        this.victoryStageMs = 260;
+        this.showBanner(
+          this.lang === 'pt'
+            ? 'EXPEDIÇÃO CONCLUÍDA! Recolhendo espólios finais...'
+            : 'EXPEDITION COMPLETE! Collecting final spoils...',
+        );
+        this.fx.spawnRing(es.portalX, es.portalY, 175, 0xfacc15, 480);
+        soundEngine.playLawPassed();
+        haptics.trigger('law');
+      }
+    }
 
     if (!this.ladders.climb.active && !this.completed) {
       const callbacks = this.encounterCallbacks;
@@ -1673,17 +2093,22 @@ export class ExpeditionScene extends Phaser.Scene {
         this.fx,
         callbacks,
         this.onAutoBasicCast,
+        this.talentBonuses,
+        this.activeBlessings,
+        (amt) => this.addUltimateCharge(amt),
       );
-      this.hazards.update(
-        dtSec,
-        dtMs,
-        this.currentTier,
-        this.px,
-        this.py,
-        this.dashTimerMs > 0,
-        this.encounters.enemies,
-        this.hazardCallbacks,
-      );
+      if (!this.exitSanctuaryOpen) {
+        this.hazards.update(
+          dtSec,
+          dtMs,
+          this.currentTier,
+          this.px,
+          this.py,
+          this.dashTimerMs > 0,
+          this.encounters.enemies,
+          this.hazardCallbacks,
+        );
+      }
       this.encounters.update(
         dtSec,
         dtMs,
@@ -1902,21 +2327,41 @@ export class ExpeditionScene extends Phaser.Scene {
       ny: tierDef.campPos.y / h,
       kind: 'camp',
     });
-    // Current terrace ladder
-    const curLad = this.ladders.getLadderForTier(this.currentTier);
-    if (curLad) {
+    // Current terrace ladders (supports multiple branching ladders!)
+    for (const curLad of this.ladders.getLaddersForTier(this.currentTier)) {
       radarPoints.push({
         nx: curLad.x / w,
         ny: curLad.y / h,
         kind: 'ladder',
       });
     }
-    // Current terrace remaining nodes & Solar Chests
-    for (const rn of this.gathering.getRemainingForRadar(this.currentTier)) {
+    // Active Relay & Shrine markers on current tier
+    for (const r of this.relays) {
+      if (r.tierIndex === this.currentTier && r.state !== 'cleared') {
+        radarPoints.push({ nx: r.def.x / w, ny: r.def.y / h, kind: 'relay' });
+      }
+    }
+    for (const s of this.shrines) {
+      if (s.tierIndex === this.currentTier && s.state !== 'cleared') {
+        radarPoints.push({ nx: s.def.x / w, ny: s.def.y / h, kind: 'shrine' });
+      }
+    }
+    // When Exit Sanctuary is open, show ALL uncollected chests/nodes across EVERY tier so backtracking is effortless!
+    const remainingNodes = this.exitSanctuaryOpen
+      ? this.gathering.getAllRemainingForRadar()
+      : this.gathering.getRemainingForRadar(this.currentTier);
+    for (const rn of remainingNodes) {
       radarPoints.push({
         nx: rn.x / w,
         ny: rn.y / h,
         kind: rn.isChest ? 'chest' : 'node',
+      });
+    }
+    if (this.exitSanctuaryOpen && this.expDef.exitSanctuary) {
+      radarPoints.push({
+        nx: this.expDef.exitSanctuary.portalX / w,
+        ny: this.expDef.exitSanctuary.portalY / h,
+        kind: 'exit',
       });
     }
     // Current terrace living enemies, Elites & Summit Boss
@@ -1957,11 +2402,18 @@ export class ExpeditionScene extends Phaser.Scene {
       dashCooldownRatio: Math.max(0, Math.min(1, this.dashCdMs / Math.max(1, dashMax))),
       flask: {
         charges: this.flaskCharges,
-        maxCharges: EXP_FLASK_MAX_CHARGES,
+        maxCharges: this.maxFlaskCharges,
         cooldownRatio: Math.max(0, Math.min(1, this.flaskCdMs / EXP_FLASK_CD_MS)),
         healUseful: this.hp < this.maxHp,
       },
       skills: this.combat.getSkillHud(this.stats.hastePct, this.activeBlessings),
+      ultimate: {
+        charge: Math.round(this.ultimateCharge),
+        ready: this.ultimateCharge >= 100,
+        overdriveSecLeft: Math.ceil(this.overdriveMs / 1000),
+      },
+      exitSanctuaryOpen: this.exitSanctuaryOpen,
+      unspentTalentPoints: getUnspentTalentPoints(this.heroLevel, this.allocatedTalents),
       lieutenant:
         lt && lt.lieutenantDef
           ? {
@@ -2015,6 +2467,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.hazards?.destroy();
     if (this.resizeHandler) this.scale.off('resize', this.resizeHandler);
     this.inputCtrl?.destroy();
+    this.destroyRelaysAndShrines();
     this.terrain?.destroy();
     this.ladders?.destroy();
     this.encounters?.destroy();

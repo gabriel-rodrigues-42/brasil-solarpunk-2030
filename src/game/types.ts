@@ -93,7 +93,7 @@ export interface AutoUpgradeToast {
 export interface RadarPoint {
   nx: number;
   ny: number;
-  kind: 'hotspot' | 'boss' | 'camp' | 'zone' | 'zone_ours' | 'zone_lobby' | 'event';
+  kind: 'hotspot' | 'boss' | 'camp' | 'zone' | 'zone_ours' | 'zone_lobby' | 'event' | 'chest' | 'exit';
 }
 
 export interface RadarState {
@@ -173,6 +173,10 @@ export interface HudSnapshot {
   bossEdge: { angle: number } | null;
   /** Direction (radians from viewport center) to an active off-screen pop-up event (Feira / Escolta). */
   eventEdge: { angle: number; kind: 'feira' | 'escolta' } | null;
+  /** Direction (radians from viewport center) to the opened Northern Exit Sanctuary after defeating the final boss. */
+  exitEdge?: { angle: number } | null;
+  /** True once the final boss is defeated and the Northern Exit Sanctuary is open for free treasure collection. */
+  exitSanctuaryOpen?: boolean;
   /** Active mid-run pop-up event state (countdown, cart HP/progress, Fake News bonus chip). */
   activeEvent: ActiveEventHudState | null;
   /** Relics purchased at Feira Livre stalls during this run (shown in Pause). */

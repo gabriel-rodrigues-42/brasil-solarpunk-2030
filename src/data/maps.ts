@@ -676,10 +676,16 @@ export const MAP_TEASERS: {
   card?: string;
 }[] = [];
 
-/** Map 1 is always open; every other map opens when the previous one on the ladder is cleared. */
-export function isMapUnlocked(id: MapId, cleared: readonly string[]): boolean {
+/** Map 1 is always open; every other map opens when the previous map's Act I (ARPG) OR Act II (Mandate) is cleared. */
+export function isMapUnlocked(
+  id: MapId,
+  cleared: readonly string[],
+  clearedExpeditions: readonly string[] = [],
+): boolean {
   const idx = MAP_LADDER.indexOf(id);
-  return idx <= 0 || cleared.includes(MAP_LADDER[idx - 1]);
+  if (idx <= 0) return true;
+  const prev = MAP_LADDER[idx - 1];
+  return cleared.includes(prev) || clearedExpeditions.includes(prev);
 }
 
 export const getMap = (id: string | null | undefined): MapDef => MAPS[isValidMapId(id) ? id : 'goiania'];

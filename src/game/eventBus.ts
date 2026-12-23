@@ -15,6 +15,7 @@ import type {
   StartExpeditionConfig,
 } from './expedition/types';
 import type { ExpeditionBlessingId } from '../data/expeditionBlessings';
+import type { AllocatedTalentsMap } from '../data/expeditionTalents';
 import type { ArenaGearPerks, EquippedGearMap, OwnedGearItem } from '../data/gear';
 import type { MapId } from '../data/maps';
 
@@ -72,9 +73,11 @@ type EventMap = {
   'exp:cmd_dash': void;
   'exp:cmd_heal': void;
   'exp:cmd_skill': ExpeditionSkillId;
+  'exp:cmd_ultimate': void;
   'exp:cmd_retry_checkpoint': void;
   'exp:cmd_abort': void;
   'exp:cmd_gear_updated': { equippedGear: EquippedGearMap; ownedGear: OwnedGearItem[] };
+  'exp:cmd_talents_updated': { allocatedTalents: AllocatedTalentsMap };
   'exp:cmd_pick_blessing': ExpeditionBlessingId;
 };
 

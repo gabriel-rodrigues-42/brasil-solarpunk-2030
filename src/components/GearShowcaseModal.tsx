@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpCircle, Check, Lock, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { ArrowUpCircle, Check, Lock, RotateCcw, Shield, Sparkles, Swords, X } from 'lucide-react';
 import {
   GEAR_BY_ID,
   GEAR_CATALOG,
@@ -16,6 +16,17 @@ import {
   type GearSlot,
   type OwnedGearItem,
 } from '../data/gear';
+import {
+  EXPEDITION_TALENTS,
+  TALENT_BRANCHES,
+  canAllocateTalent,
+  countBranchPoints,
+  countSpentTalentPoints,
+  getUnspentTalentPoints,
+  totalTalentPointsForLevel,
+  type AllocatedTalentsMap,
+  type ExpeditionTalentId,
+} from '../data/expeditionTalents';
 import { RARITY_FRAME_STYLE } from '../data/gearVisuals';
 import { getMap } from '../data/maps';
 import type { Lang } from '../i18n/translations';
@@ -31,8 +42,11 @@ interface GearShowcaseModalProps {
   solarShards: number;
   ownedGear: OwnedGearItem[];
   equippedGear: EquippedGearMap;
+  allocatedTalents?: AllocatedTalentsMap;
   onEquip: (slot: GearSlot, gearId: string) => void;
   onUpgrade: (gearId: string) => void;
+  onAllocateTalent?: (talentId: ExpeditionTalentId) => void;
+  onResetTalents?: () => void;
   onClose: () => void;
 }
 
@@ -88,14 +102,24 @@ export function GearShowcaseModal({
   solarShards,
   ownedGear,
   equippedGear,
+  allocatedTalents = {},
   onEquip,
   onUpgrade,
+  onAllocateTalent,
+  onResetTalents,
   onClose,
 }: GearShowcaseModalProps) {
   const landscapePhone = useShortLandscape();
+  const [section, setSection] = useState<'gear' | 'talents'>('gear');
   const [slotFilter, setSlotFilter] = useState<GearSlot | 'all'>('all');
   const [flashSlot, setFlashSlot] = useState<GearSlot | null>(null);
   const [selectedId, setSelectedId] = useState<string>(equippedGear.tool ?? ownedGear[0]?.id ?? 'tool_manopla_base');
+  const unspentTalentPts = useMemo(
+    () => getUnspentTalentPoints(heroLevel, allocatedTalents),
+    [heroLevel, allocatedTalents],
+  );
+  const spentTalentPts = useMemo(() => countSpentTalentPoints(allocatedTalents), [allocatedTalents]);
+  const totalTalentPts = useMemo(() => totalTalentPointsForLevel(heroLevel), [heroLevel]);
 
   const ownedById = useMemo(() => {
     const map = new Map<string, OwnedGearItem>();
@@ -545,6 +569,35 @@ export function GearShowcaseModal({
             <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
             <span>PWR {stats.powerScore}</span>
           </span>
+
+          {onAllocateTalent && (
+            <div className="inline-flex rounded-xl bg-[#061511] border border-emerald-500/35 p-0.5 gap-0.5">
+              <button
+                type="button"
+                onClick={() => setSection('gear')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
+                  section === 'gear' ? 'bg-[#facc15] text-[#061511]' : 'text-emerald-200 hover:text-white'
+                }`}
+              >
+                {lang === 'pt' ? 'Equipar' : 'Gear'}
+              </button>
+              <button
+                type="button"
+                data-armory-talents-tab
+                onClick={() => setSection('talents')}
+                className={`relative px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition inline-flex items-center gap-1 ${
+                  section === 'talents' ? 'bg-[#facc15] text-[#061511]' : 'text-emerald-200 hover:text-white'
+                }`}
+              >
+                <span>{lang === 'pt' ? 'Talentos' : 'Talents'}</span>
+                {unspentTalentPts > 0 && (
+                  <span className="rounded-full bg-rose-500 text-white px-1.5 py-px text-[10px] font-black leading-none tabular-nums animate-pulse">
+                    +{unspentTalentPts}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
         </div>
 
         <button
@@ -558,7 +611,115 @@ export function GearShowcaseModal({
         </button>
       </div>
 
-      {landscapePhone ? (
+      {section === 'talents' && onAllocateTalent ? (
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#071813] p-3 sm:p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#0b231c] border border-emerald-500/30 px-3.5 py-2.5">
+            <div className="space-y-0.5">
+              <div className="font-display text-sm sm:text-base text-[#fde047]">
+                {lang === 'pt' ? `Árvore de Talentos ARPG • Lv.${heroLevel}` : `ARPG Talent Tree • Lv.${heroLevel}`}
+              </div>
+              <div className="text-xs font-semibold text-emerald-200/85">
+                {lang === 'pt'
+                  ? `Pontos disponíveis: ${unspentTalentPts} (${spentTalentPts}/${totalTalentPts} gastos — +1 ponto por nível!)`
+                  : `Available points: ${unspentTalentPts} (${spentTalentPts}/${totalTalentPts} spent — +1 point per level!)`}
+              </div>
+            </div>
+            {onResetTalents && spentTalentPts > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  onResetTalents();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#113328] hover:bg-[#194738] border border-emerald-400/45 px-3 py-1.5 text-xs font-bold text-emerald-100 cursor-pointer transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{lang === 'pt' ? 'Redistribuir (Grátis)' : 'Free Respec'}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {TALENT_BRANCHES.map((branch) => {
+              const branchPts = countBranchPoints(allocatedTalents, branch.id);
+              const branchTalents = EXPEDITION_TALENTS.filter((t) => t.branch === branch.id).sort(
+                (a, b) => a.row - b.row,
+              );
+              return (
+                <div
+                  key={branch.id}
+                  className="rounded-2xl bg-[#0b231c] border border-emerald-500/25 p-3 flex flex-col gap-2"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-emerald-500/20 pb-2">
+                    <div>
+                      <div className="font-display text-sm text-white">{branch.name[lang]}</div>
+                      <div className="text-[11px] font-semibold text-emerald-300/75">{branch.subtitle[lang]}</div>
+                    </div>
+                    <span className={`rounded-lg px-2 py-0.5 text-[11px] font-black tabular-nums ${branch.badgeClass}`}>
+                      {branchPts} pts
+                    </span>
+                  </div>
+
+                  {branchTalents.map((t) => {
+                    const rank = Math.max(0, Math.min(t.maxRank, Math.floor(allocatedTalents[t.id] ?? 0)));
+                    const maxed = rank >= t.maxRank;
+                    const lockedByBranch = branchPts < t.branchPointsReq;
+                    const canSpend = canAllocateTalent(heroLevel, allocatedTalents, t.id);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        disabled={!canSpend}
+                        onClick={() => {
+                          if (!canSpend) return;
+                          soundEngine.playLawPassed();
+                          onAllocateTalent(t.id);
+                        }}
+                        className={`rounded-xl border-2 p-2.5 text-left transition flex flex-col gap-1 ${
+                          maxed
+                            ? 'border-[#facc15] bg-[#163628]'
+                            : canSpend
+                              ? 'border-emerald-400/70 bg-[#0f2e24] hover:border-[#facc15] hover:bg-[#153f31] cursor-pointer'
+                              : lockedByBranch
+                                ? 'border-emerald-500/15 bg-[#071813]/80 opacity-60 cursor-not-allowed'
+                                : 'border-emerald-500/25 bg-[#0a211a] opacity-85 cursor-not-allowed'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-display text-xs sm:text-sm text-white flex items-center gap-1.5">
+                            {lockedByBranch && <Lock className="w-3.5 h-3.5 text-amber-300/80 shrink-0" />}
+                            {t.row === 3 && <Sparkles className="w-3.5 h-3.5 text-[#facc15] shrink-0" />}
+                            <span>{t.name[lang]}</span>
+                          </span>
+                          <span
+                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+                              maxed
+                                ? 'bg-[#facc15] text-[#061511]'
+                                : rank > 0
+                                  ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/40'
+                                  : 'bg-[#061511] text-emerald-300/70'
+                            }`}
+                          >
+                            {rank}/{t.maxRank}
+                          </span>
+                        </div>
+                        <p className="text-[11px] leading-snug text-emerald-100/85 font-medium">{t.desc[lang]}</p>
+                        {lockedByBranch && (
+                          <div className="text-[10px] font-bold text-amber-300/90">
+                            {lang === 'pt'
+                              ? `Requer ${t.branchPointsReq} pts neste ramo`
+                              : `Requires ${t.branchPointsReq} pts in this branch`}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : landscapePhone ? (
         /* LANDSCAPE PHONE: two panes side by side, each its own finger-scroll surface.
            Left = equipped slots + inspector (always-reachable Equip/Upgrade) + stats; right = tabs + item grid. */
         <div className="flex-1 min-h-0 flex flex-row bg-[#071813]" data-armory-layout="landscape">

@@ -122,8 +122,8 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
     id: 'finisher_fury',
     name: { pt: 'Golpe do Terceiro Tempo', en: 'Third-Beat Finisher' },
     desc: {
-      pt: '+45% dano no 3º golpe do combo básico e +8% ATK geral.',
-      en: '+45% damage on the 3rd basic combo finisher & +8% ATK.',
+      pt: 'O 3º golpe do combo dispara onda solar 360° (+45% dano) e +8% ATK!',
+      en: '3rd combo finisher unleashes a 360° solar wave (+45% dmg) & +8% ATK!',
     },
     tag: { pt: 'Combo', en: 'Combo' },
     accentClass: 'bg-yellow-200 text-yellow-950',
@@ -134,8 +134,8 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
     id: 'stagger_breaker',
     name: { pt: 'Quebra-Blindagem', en: 'Guard Breaker' },
     desc: {
-      pt: '+55% Pressão de Atordoamento contra Elites e Tenentes.',
-      en: '+55% Pressure/Stagger buildup against Elites & Lieutenants.',
+      pt: '+55% Pressão de Postura; quebrar postura cura 12% HP e dispara raio solar!',
+      en: '+55% Stagger Pressure; stagger breaks heal 12% HP & blast solar lightning!',
     },
     tag: { pt: 'Pressão', en: 'Stagger' },
     accentClass: 'bg-rose-200 text-rose-950',
@@ -178,7 +178,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'sun_parry',
     name: { pt: 'Reflexo Solar', en: 'Solar Reflex' },
-    desc: { pt: '+14% crítico, +12% aceleração e +4 Armadura.', en: '+14% crit, +12% haste and +4 Armor.' },
+    desc: {
+      pt: '+14% crítico, +4 Armadura; sofrer dano reflete explosão solar e +15 Alvorada!',
+      en: '+14% crit, +4 Armor; taking damage reflects a solar blast & +15 Alvorada!',
+    },
     tag: { pt: 'Precisão', en: 'Precision' },
     accentClass: 'bg-yellow-200 text-yellow-950',
     iconSrc: assetUrl('/assets/icons/weapon_dumont_blades.webp'),
@@ -187,7 +190,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'lance_overload',
     name: { pt: 'Sobrecarga Fotônica', en: 'Photonic Overload' },
-    desc: { pt: '+20% ATK e +30% Pressão nas habilidades ativas.', en: '+20% ATK and +30% Stagger on active skills.' },
+    desc: {
+      pt: 'Lança Clara dispara 3 feixes em leque (+20% ATK e +30% Pressão)!',
+      en: 'Clear Lance fires 3 fan beams (+20% ATK and +30% Stagger)!',
+    },
     tag: { pt: 'Poder', en: 'Power' },
     accentClass: 'bg-sky-200 text-sky-950',
     iconSrc: assetUrl('/assets/icons/weapon_photovoltaic_cannon.webp'),
@@ -197,8 +203,8 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
     id: 'slam_sanctuary',
     name: { pt: 'Santuário da Praça', en: 'Plaza Sanctuary' },
     desc: {
-      pt: '+55 Vida Máxima e cura +30% HP imediatamente ao escolher.',
-      en: '+55 Max HP and immediately heals +30% HP on pickup.',
+      pt: '+55 HP Máximo, cura +30% na escolha e Impacto Cívico cura +8% extra!',
+      en: '+55 Max HP, heals +30% on pickup, and Civic Slam heals +8% extra!',
     },
     tag: { pt: 'Cura', en: 'Heal' },
     accentClass: 'bg-lime-200 text-lime-950',
@@ -209,8 +215,8 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
     id: 'cerrado_bloom',
     name: { pt: 'Florada do Cerrado', en: 'Cerrado Bloom' },
     desc: {
-      pt: '+14% ATK, +10% velocidade e +25% Fragmentos coletados.',
-      en: '+14% ATK, +10% speed and +25% Shards gathered.',
+      pt: '+14% ATK e +25% Fragmentos; coletar baús/nós gera +20 carga de Alvorada!',
+      en: '+14% ATK & +25% Shards; gathering nodes/chests grants +20 Alvorada charge!',
     },
     tag: { pt: 'Cerrado', en: 'Cerrado' },
     accentClass: 'bg-amber-200 text-amber-950',
@@ -220,7 +226,10 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
   {
     id: 'river_flow',
     name: { pt: 'Fluxo do Igarapé', en: 'Creek Current' },
-    desc: { pt: '+18% aceleração de habilidades e +14% velocidade.', en: '+18% skill haste and +14% move speed.' },
+    desc: {
+      pt: '+18% aceleração; o DASH libera onda aquática que causa dano ao atravessar!',
+      en: '+18% haste; DASH leaves a tidal surge damaging enemies you pass through!',
+    },
     tag: { pt: 'Corrente', en: 'Flow' },
     accentClass: 'bg-teal-200 text-teal-950',
     iconSrc: assetUrl('/assets/icons/law_drenagem_urbana.webp'),
@@ -260,8 +269,8 @@ export const EXPEDITION_BLESSINGS: readonly ExpeditionBlessingDef[] = [
     id: 'summit_resonance',
     name: { pt: 'Ressonância 2030', en: '2030 Resonance' },
     desc: {
-      pt: '+15% ATK, +12% crítico, +12% aceleração e +25 HP.',
-      en: '+15% ATK, +12% crit, +12% haste and +25 HP.',
+      pt: 'Habilidades carregam Alvorada 50% mais rápido + +15% ATK, +12% Crítico e +25 HP!',
+      en: 'Skills charge Alvorada 50% faster + +15% ATK, +12% Crit, and +25 HP!',
     },
     tag: { pt: 'Cúpula', en: 'Summit' },
     accentClass: 'bg-violet-200 text-violet-950',

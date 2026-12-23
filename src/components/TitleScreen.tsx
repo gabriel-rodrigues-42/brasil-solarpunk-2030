@@ -39,6 +39,7 @@ import { formatCountdown, getSecondsUntilNextDaily, type DailyChallengeDef } fro
 import type { LocalDailyAttempt } from '../services/dailyService';
 import { MAPS, type MapId } from '../data/maps';
 import { computeExpeditionStats } from '../data/gear';
+import { getUnspentTalentPoints } from '../data/expeditionTalents';
 import type { GameMode } from '../game/expedition/types';
 import type { StarterWeaponId } from '../data/rewards';
 import type { PactId } from '../data/pacts';
@@ -693,6 +694,10 @@ function TitleMenuSheet({
     () => computeExpeditionStats(profile.equippedGear, profile.ownedGear, profile.expeditionLevel),
     [profile.equippedGear, profile.ownedGear, profile.expeditionLevel],
   );
+  const unspentTalentPts = useMemo(
+    () => getUnspentTalentPoints(profile.expeditionLevel, profile.expeditionTalents),
+    [profile.expeditionLevel, profile.expeditionTalents],
+  );
   const totalMetaLevels = useMemo(
     () => Object.values(profile.metaLevels).reduce((a, b) => a + b, 0),
     [profile.metaLevels],
@@ -734,12 +739,23 @@ function TitleMenuSheet({
       <CrashNotice lang={lang} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 md:gap-4 items-start">
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" data-gear-btn onClick={onOpenGear} className={tile}>
+          <button type="button" data-gear-btn onClick={onOpenGear} className={`${tile} !overflow-visible`}>
             <Backpack className="w-6 h-6 shrink-0 text-emerald-700" aria-hidden />
             <span className="min-w-0">
               <span className={tileTitle}>{lang === 'pt' ? 'Arsenal' : 'Armory'}</span>
-              <span className={tileSub}>PWR {expStats.powerScore}</span>
+              <span className={tileSub}>
+                {unspentTalentPts > 0
+                  ? lang === 'pt'
+                    ? `+${unspentTalentPts} Talento${unspentTalentPts > 1 ? 's' : ''}`
+                    : `+${unspentTalentPts} Talent${unspentTalentPts > 1 ? 's' : ''}`
+                  : `PWR ${expStats.powerScore}`}
+              </span>
             </span>
+            {unspentTalentPts > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 rounded-full border-2 border-[#0d261e] bg-rose-500 px-1.5 py-px text-[10px] font-black text-white tabular-nums animate-pulse">
+                +{unspentTalentPts}
+              </span>
+            )}
           </button>
           <button type="button" data-loadout-pill onClick={onOpenChapters} className={tile}>
             <MapIcon className="w-6 h-6 shrink-0 text-emerald-700" aria-hidden />

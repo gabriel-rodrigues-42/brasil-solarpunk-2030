@@ -59,76 +59,89 @@ export class GatheringSystem {
     this.cachedColliders = next;
   }
 
+  private nodeSeq = 0;
+
+  private addNodeVisual(tierIndex: ExpeditionTierIndex, n: ResourceNodeDef, lang: Lang): void {
+    const isChest = Boolean(n.isChest);
+    const shadow = this.scene.add
+      .image(n.x, n.y + 20, TEXTURE_KEYS.shadowOval)
+      .setScale(isChest ? 1.3 : 1.15, isChest ? 1.0 : 0.9)
+      .setDepth(4);
+    const spriteKey =
+      isChest && this.scene.textures.exists(TEXTURE_KEYS.chestMandato)
+        ? TEXTURE_KEYS.chestMandato
+        : isChest && this.scene.textures.exists(EXP_TEX.iconGearBag)
+          ? EXP_TEX.iconGearBag
+          : EXP_TEX.node;
+    const spriteScale = isChest ? (spriteKey === TEXTURE_KEYS.chestMandato ? 0.48 : 0.42) : 0.54;
+    const sprite = this.scene.add
+      .image(n.x, n.y, spriteKey)
+      .setScale(spriteScale)
+      .setOrigin(0.5, 0.72)
+      .setDepth(10 + n.y / 400);
+    if (isChest && spriteKey !== TEXTURE_KEYS.chestMandato) sprite.setTint(0xfef08a);
+
+    const initialText = n.name[lang];
+    const initialColor = isChest ? '#facc15' : '#fef08a';
+    const initialLabelY = n.y - 68;
+    const label = this.scene.add
+      .text(n.x, initialLabelY, initialText, {
+        fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
+        fontSize: '12px',
+        fontStyle: '800',
+        color: initialColor,
+        stroke: '#051410',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(79)
+      .setAlpha(0.96);
+
+    const pctText = this.scene.add
+      .text(n.x, n.y - 84, '0%', {
+        fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
+        fontSize: '13px',
+        fontStyle: '900',
+        color: '#ecfdf5',
+        stroke: '#051410',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(79)
+      .setVisible(false);
+
+    this.nodes.push({
+      tierIndex,
+      def: n,
+      sprite,
+      shadow,
+      label,
+      pctText,
+      progress: 0,
+      gathered: false,
+      bobSeed: this.nodeSeq++ * 1.4,
+      lastLabelText: initialText,
+      lastLabelColor: initialColor,
+      lastLabelY: initialLabelY,
+      lastPct: 0,
+      lastPctVisible: false,
+    });
+  }
+
+  /** Dynamically spawns a Boss Vault Chest or Shrine Reliquary Chest mid-run! */
+  spawnDynamicNode(tierIndex: ExpeditionTierIndex, n: ResourceNodeDef, lang: Lang): void {
+    if (this.nodes.some((existing) => existing.def.id === n.id)) return;
+    this.addNodeVisual(tierIndex, n, lang);
+    this.rebuildColliders();
+  }
+
   build(exp: ExpeditionDef, lang: Lang): void {
     this.destroy();
+    this.nodeSeq = 0;
     this.ringGfx = this.scene.add.graphics().setDepth(77);
-    let idx = 0;
     for (const tier of exp.tiers) {
       for (const n of tier.nodes) {
-        const isChest = Boolean(n.isChest);
-        const shadow = this.scene.add
-          .image(n.x, n.y + 20, TEXTURE_KEYS.shadowOval)
-          .setScale(isChest ? 1.3 : 1.15, isChest ? 1.0 : 0.9)
-          .setDepth(4);
-        const spriteKey =
-          isChest && this.scene.textures.exists(TEXTURE_KEYS.chestMandato)
-            ? TEXTURE_KEYS.chestMandato
-            : isChest && this.scene.textures.exists(EXP_TEX.iconGearBag)
-              ? EXP_TEX.iconGearBag
-              : EXP_TEX.node;
-        const spriteScale = isChest ? (spriteKey === TEXTURE_KEYS.chestMandato ? 0.48 : 0.42) : 0.54;
-        const sprite = this.scene.add
-          .image(n.x, n.y, spriteKey)
-          .setScale(spriteScale)
-          .setOrigin(0.5, 0.72)
-          .setDepth(10 + n.y / 400);
-        if (isChest && spriteKey !== TEXTURE_KEYS.chestMandato) sprite.setTint(0xfef08a);
-
-        const initialText = n.name[lang];
-        const initialColor = isChest ? '#facc15' : '#fef08a';
-        const initialLabelY = n.y - 68;
-        const label = this.scene.add
-          .text(n.x, initialLabelY, initialText, {
-            fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
-            fontSize: '12px',
-            fontStyle: '800',
-            color: initialColor,
-            stroke: '#051410',
-            strokeThickness: 3,
-          })
-          .setOrigin(0.5)
-          .setDepth(79)
-          .setAlpha(0.96);
-
-        const pctText = this.scene.add
-          .text(n.x, n.y - 84, '0%', {
-            fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
-            fontSize: '13px',
-            fontStyle: '900',
-            color: '#ecfdf5',
-            stroke: '#051410',
-            strokeThickness: 3,
-          })
-          .setOrigin(0.5)
-          .setDepth(79)
-          .setVisible(false);
-
-        this.nodes.push({
-          tierIndex: tier.index,
-          def: n,
-          sprite,
-          shadow,
-          label,
-          pctText,
-          progress: 0,
-          gathered: false,
-          bobSeed: idx++ * 1.4,
-          lastLabelText: initialText,
-          lastLabelColor: initialColor,
-          lastLabelY: initialLabelY,
-          lastPct: 0,
-          lastPctVisible: false,
-        });
+        this.addNodeVisual(tier.index, n, lang);
       }
     }
     this.rebuildColliders();
@@ -166,6 +179,18 @@ export class GatheringSystem {
       const n = this.nodes[i];
       if (!n.gathered && n.tierIndex === tierIndex) {
         out.push({ x: n.def.x, y: n.def.y, isChest: Boolean(n.def.isChest) });
+      }
+    }
+    return out;
+  }
+
+  /** Returns ALL uncollected chests/nodes across every tier so players can backtrack after boss defeat! */
+  getAllRemainingForRadar(): { x: number; y: number; isChest: boolean; tierIndex: ExpeditionTierIndex }[] {
+    const out: { x: number; y: number; isChest: boolean; tierIndex: ExpeditionTierIndex }[] = [];
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (!n.gathered) {
+        out.push({ x: n.def.x, y: n.def.y, isChest: Boolean(n.def.isChest), tierIndex: n.tierIndex });
       }
     }
     return out;

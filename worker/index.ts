@@ -526,7 +526,7 @@ async function handleWorldState(req: Request, url: URL, db: D1Database): Promise
     activeBuilders,
     ghosts: ghostsRes.results.map((r) => ({
       nickname: r.nickname,
-      tier: Math.max(1, Math.min(4, Math.round(r.tier))),
+      tier: Math.max(1, Math.min(6, Math.round(r.tier))),
       gearRarity: VALID_RARITIES.has(r.gear_rarity) ? r.gear_rarity : 'common',
       cosmetic: VALID_COSMETICS.has(r.cosmetic) ? r.cosmetic : 'default',
       emoteId: Math.max(0, Math.min(12, Math.round(r.emote_id))),
@@ -570,7 +570,7 @@ async function handleWorldPresence(req: Request, db: D1Database): Promise<Respon
 
   const nicknameSeed = sanitizeNicknameSeed(body.nicknameSeed ?? 0);
   const nickname = generateDailyNickname(key, nicknameSeed);
-  const tier = isFiniteIntInRange(body.tier, 1, 4) ? Math.round(body.tier) : 1;
+  const tier = isFiniteIntInRange(body.tier, 1, 6) ? Math.round(body.tier) : 1;
   const gearRarity = VALID_RARITIES.has(str(body.gearRarity, 16)) ? str(body.gearRarity, 16) : 'common';
   const cosmetic = VALID_COSMETICS.has(str(body.cosmetic, 24)) ? str(body.cosmetic, 24) : 'default';
   const emoteId = isFiniteIntInRange(body.emoteId, 0, 12) ? Math.round(body.emoteId) : 0;

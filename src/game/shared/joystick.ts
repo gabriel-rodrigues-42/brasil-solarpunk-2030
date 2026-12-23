@@ -344,10 +344,10 @@ export class SharedInputController {
     const active = left.mag > 0 || right.mag > 0;
     if (active) this.lastDevice = 'gamepad';
 
-    // Standard Gamepad button map: 0=A(dash), 5=RB(dash), 2=X(skill1), 7=RT(skill1), 3=Y(skill2), 1=B(skill3), 4=LB(heal), 8=Select/View(map), 9=Start(pause)
+    // Standard Gamepad button map: 0=A(dash), 5=RB(ultimate), 2=X(skill1), 7=RT(skill1), 3=Y(skill2), 1=B(skill3), 4=LB(heal), 8=Select/View(map), 9=Start(pause)
     const buttonMap: readonly [number, ActionId][] = [
       [0, 'dash'],
-      [5, 'dash'],
+      [5, 'ultimate'],
       [2, 'skill1'],
       [7, 'skill1'],
       [3, 'skill2'],

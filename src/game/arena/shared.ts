@@ -13,6 +13,11 @@ import type { Lang } from '../../i18n/translations';
 export const WORLD_SIZE = 3600;
 export const BLOCK_SIZE = 360;
 export const HALF_WORLD = WORLD_SIZE / 2;
+/** Northern Solar Exit Sanctuary opened after defeating the final boss in Campaign Arena. */
+export const EXIT_GATE_X = HALF_WORLD;
+export const EXIT_GATE_HALF_W = 190;
+export const EXIT_SANCTUARY_TOP_Y = -300;
+export const EXIT_PORTAL_Y = -210;
 export const MAX_ALLIES = 6;
 export const BASE_DASH_COOLDOWN_MS = 2600;
 export const DASH_DURATION_MS = 240;

@@ -3,7 +3,8 @@
  * Shared across both Act I (ExpeditionScene) and Act II (ArenaScene).
  */
 
-export type ActionId = 'dash' | 'skill1' | 'skill2' | 'skill3' | 'heal' | 'ally' | 'law' | 'mutirao' | 'map' | 'pause';
+export type ActionId =
+  'dash' | 'skill1' | 'skill2' | 'skill3' | 'ultimate' | 'heal' | 'ally' | 'law' | 'mutirao' | 'map' | 'pause';
 
 export type InputDevice = 'touch' | 'keyboard' | 'gamepad';
 
