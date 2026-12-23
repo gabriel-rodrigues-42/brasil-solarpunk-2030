@@ -25,6 +25,8 @@ export interface ClusterLayout {
   dash: Pt;
   arc: Pt[];
   outer: Pt;
+  /** Optional 5th slot on the outer diagonal (used by Act I Alvorada Solar Ultimate). */
+  extraOuter: Pt;
   /** Effective scale after fitting to the screen. */
   scale: number;
 }
@@ -35,7 +37,13 @@ export interface ClusterLayout {
  * left in landscape, above in portrait. Sized from the SHORT screen side so it feels the same in both
  * orientations, then multiplied by the player's --hud-scale and shrunk if it would eat the screen.
  */
-export function computeClusterLayout(vw: number, vh: number, hudScale: number, hand: 'right' | 'left'): ClusterLayout {
+export function computeClusterLayout(
+  vw: number,
+  vh: number,
+  hudScale: number,
+  hand: 'right' | 'left',
+  hasExtraOuter = false,
+): ClusterLayout {
   const landscape = vw > vh;
   const short = Math.max(280, Math.min(vw, vh));
   const baseDash = Math.max(64, Math.min(84, short * 0.19));
@@ -56,7 +64,8 @@ export function computeClusterLayout(vw: number, vh: number, hudScale: number, h
       { x: 0, y: -r },
     ];
     const outerRel: Pt = landscape ? { x: -outerR, y: 0 } : { x: 0, y: -outerR };
-    const all = [...rel, outerRel];
+    const extraOuterRel: Pt = { x: -outerR * Math.SQRT1_2, y: -outerR * Math.SQRT1_2 };
+    const all = hasExtraOuter ? [...rel, outerRel, extraOuterRel] : [...rel, outerRel];
     const minX = Math.min(-dashHit / 2, ...all.map((p) => p.x - skillHit / 2));
     const minY = Math.min(-dashHit / 2, ...all.map((p) => p.y - skillHit / 2));
     const width = Math.ceil(dashHit / 2 - minX);
@@ -75,6 +84,7 @@ export function computeClusterLayout(vw: number, vh: number, hudScale: number, h
       dash: toBox({ x: 0, y: 0 }),
       arc: rel.map(toBox),
       outer: toBox(outerRel),
+      extraOuter: toBox(extraOuterRel),
       scale: s,
     };
   };

@@ -21,6 +21,7 @@ import {
   EXIT_SANCTUARY_TOP_Y,
   HALF_WORLD,
 } from '../src/game/arena/shared';
+import { computeClusterLayout } from '../src/components/hud/touchLayout';
 
 describe('6-Tier ARPG Campaign Expansion', () => {
   test('every chapter expands to 6 distinct vertical tiers with full parity across all 8 biomes', () => {
@@ -151,5 +152,35 @@ describe('Dual-Track Campaign Unlocks', () => {
     expect(isMapUnlocked('river', profile.clearedMaps, profile.clearedExpeditions)).toBe(true);
     expect(isMapUnlocked('fire', profile.clearedMaps, profile.clearedExpeditions)).toBe(false);
     expect(profile.selectedMap).toBe('river');
+  });
+});
+
+describe('Mobile Touch Action Cluster (with Alvorada Ultimate extraOuter)', () => {
+  test('never overlaps any buttons in portrait or landscape on mobile viewports', () => {
+    for (const [vw, vh] of [
+      [390, 844],
+      [844, 390],
+      [375, 667],
+    ] as const) {
+      for (const hand of ['right', 'left'] as const) {
+        const L = computeClusterLayout(vw, vh, 1, hand, true);
+        const nodes = [
+          { name: 'dash', pt: L.dash, r: L.dashHit / 2 },
+          { name: 'arc0', pt: L.arc[0], r: L.skillHit / 2 },
+          { name: 'arc1', pt: L.arc[1], r: L.skillHit / 2 },
+          { name: 'arc2', pt: L.arc[2], r: L.skillHit / 2 },
+          { name: 'outer', pt: L.outer, r: L.skillHit / 2 },
+          { name: 'extraOuter', pt: L.extraOuter, r: L.skillHit / 2 },
+        ];
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            const d = Math.hypot(nodes[i].pt.x - nodes[j].pt.x, nodes[i].pt.y - nodes[j].pt.y);
+            expect(d, `${vw}x${vh} ${hand}: ${nodes[i].name} vs ${nodes[j].name}`).toBeGreaterThanOrEqual(
+              nodes[i].r + nodes[j].r,
+            );
+          }
+        }
+      }
+    }
   });
 });

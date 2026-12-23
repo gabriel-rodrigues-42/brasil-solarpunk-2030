@@ -52,6 +52,7 @@ export function TouchActionCluster({
   dash,
   arc,
   outer,
+  extraOuter,
   gamepadActive = false,
 }: {
   vw: number;
@@ -61,9 +62,10 @@ export function TouchActionCluster({
   dash: ClusterDash;
   arc: [ClusterSlot, ClusterSlot, ClusterSlot];
   outer: ClusterSlot;
+  extraOuter?: ClusterSlot;
   gamepadActive?: boolean;
 }) {
-  const L = computeClusterLayout(vw, vh, scale, hand);
+  const L = computeClusterLayout(vw, vh, scale, hand, Boolean(extraOuter));
   const side = hand === 'left' ? 'left' : 'right';
   const box: CSSProperties = {
     position: 'fixed',
@@ -95,6 +97,16 @@ export function TouchActionCluster({
         hand={hand}
         gamepadActive={gamepadActive}
       />
+      {extraOuter && (
+        <SlotButton
+          slot={extraOuter}
+          at={L.extraOuter}
+          hit={L.skillHit}
+          size={L.skillSize}
+          hand={hand}
+          gamepadActive={gamepadActive}
+        />
+      )}
       <DashButton dash={dash} at={L.dash} hit={L.dashHit} size={L.dashSize} gamepadActive={gamepadActive} />
     </div>
   );
