@@ -81,7 +81,7 @@ export function ExpeditionResultModal({
       }
     >
       {/* Scrollable Sunlit Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
         {/* Header Row: Portrait + Chapter Pill + Ribbon + Narrative Speech Bubble */}
         <div className="flex items-start gap-3 short-landscape:items-center">
           <HeroPortraitBadge

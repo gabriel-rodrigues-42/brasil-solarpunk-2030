@@ -45,7 +45,7 @@ export function ControlsModal({ lang, onClose }: { lang: Lang; onClose: () => vo
           <X className="w-4 h-4" />
         </button>
       </div>
-      <div className="overflow-y-auto px-4 pb-4 space-y-2">
+      <div className="overflow-y-auto overflow-x-hidden px-4 pb-4 space-y-2">
         <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900 flex items-center gap-1 pt-0.5">
           <Gamepad2 className="w-3.5 h-3.5 text-emerald-700" />
           <span>{lang === 'pt' ? 'Steam Deck / Legion Go / Controle' : 'Steam Deck / Legion Go / Controller'}</span>

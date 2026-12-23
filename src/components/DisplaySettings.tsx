@@ -212,7 +212,7 @@ export function DisplaySettings({ lang, prefs, onChange, onPeekChange, compact =
         onHoldStart={onHoldStart}
       />
 
-      <div className="flex items-center justify-between gap-2 pt-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0d261e]">
           <Hand className={`${iconCls} text-emerald-700`} aria-hidden />
           {tText(UI_STRINGS.displayHand, lang)}
