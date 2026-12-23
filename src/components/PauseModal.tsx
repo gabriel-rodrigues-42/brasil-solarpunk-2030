@@ -46,14 +46,14 @@ function ToggleRow({
       role="switch"
       aria-checked={on}
       onClick={onClick}
-      className="comic-btn-cream w-full rounded-xl px-3 py-2 flex items-center justify-between text-xs font-extrabold cursor-pointer"
+      className="comic-btn-cream w-full rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-extrabold cursor-pointer"
     >
-      <span className="inline-flex items-center gap-1.5">
-        {icon}
-        <span>{label}</span>
+      <span className="inline-flex items-center gap-1.5 min-w-0">
+        <span className="shrink-0">{icon}</span>
+        <span className="truncate">{label}</span>
       </span>
       <span
-        className={`rounded-md px-2 py-0.5 text-[10px] font-black border-2 border-[#0d261e] ${
+        className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-black border-2 border-[#0d261e] ${
           on ? onClass : 'bg-[#e7d8b5] text-[#3f594f]'
         }`}
       >
@@ -193,14 +193,17 @@ function ExpeditionPauseModalView({
     >
       <div
         data-pause-modal="true"
-        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5"
       >
         {/* Header with Gabriel Coach Portrait + Utility Buttons */}
-        <div className="flex items-center gap-3">
-          <HeroPortraitBadge mood="coach" className="w-16 h-16 short-landscape:w-11 short-landscape:h-11" />
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <HeroPortraitBadge
+            mood="coach"
+            className="w-13 h-13 sm:w-16 sm:h-16 short-landscape:w-11 short-landscape:h-11 shrink-0"
+          />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-lg font-display leading-tight">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+              <div className="comic-ribbon-gold rounded-xl px-2.5 sm:px-3 py-0.5 text-base sm:text-lg font-display leading-tight shrink-0">
                 {tText(UI_STRINGS.paused, lang)}
               </div>
               <SettingsQuickButtons
@@ -421,14 +424,17 @@ function PauseModalView({
     >
       <div
         data-pause-modal="true"
-        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5"
       >
         {/* Comic Header with Gabriel Coach Portrait + Utility Buttons */}
-        <div className="flex items-center gap-3">
-          <HeroPortraitBadge mood="coach" className="w-16 h-16 short-landscape:w-11 short-landscape:h-11" />
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <HeroPortraitBadge
+            mood="coach"
+            className="w-13 h-13 sm:w-16 sm:h-16 short-landscape:w-11 short-landscape:h-11 shrink-0"
+          />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="comic-ribbon-gold rounded-xl px-3 py-0.5 text-lg font-display leading-tight">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+              <div className="comic-ribbon-gold rounded-xl px-2.5 sm:px-3 py-0.5 text-base sm:text-lg font-display leading-tight shrink-0">
                 {tText(UI_STRINGS.paused, lang)}
               </div>
               <SettingsQuickButtons

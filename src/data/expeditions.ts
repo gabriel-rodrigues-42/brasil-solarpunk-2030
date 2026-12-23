@@ -25,6 +25,45 @@ export interface ExpeditionLieutenantDef {
   damage: number;
   speed: number;
   guaranteedDropId: string;
+  /** True for Tier 3 Mid-Chapter Bosses (smaller than Summit Boss, drops Blessing + gear). */
+  isMidBoss?: boolean;
+  /** Drives unique biome-specific attack scripts in EncounterSystem. */
+  bossSignature?: MapId;
+}
+
+export interface ExpeditionBarricadeDef {
+  x: number;
+  y: number;
+  r?: number;
+}
+
+export interface SolarRelayDef {
+  id: string;
+  name: LocalizedText;
+  x: number;
+  y: number;
+  shards: number;
+  xp: number;
+  waveMobs: ExpeditionMobSpawn[];
+}
+
+export interface OptionalShrineDef {
+  id: string;
+  name: LocalizedText;
+  x: number;
+  y: number;
+  guardian: ExpeditionMobSpawn;
+  rewardChest: ResourceNodeDef;
+}
+
+export interface ExitSanctuaryDef {
+  gateX: number;
+  gateY: number;
+  gateHalfW: number;
+  alcoveTopY: number;
+  portalX: number;
+  portalY: number;
+  vaultChest: ResourceNodeDef;
 }
 
 export interface ResourceNodeDef {
@@ -78,10 +117,18 @@ export interface ExpeditionTierDef {
   yMax: number;
   /** Checkpoint / campfire rest position on this terrace (refills Solar Flask to 3/3!). */
   campPos: { x: number; y: number };
-  /** Ladder climbing up to the next terrace (omitted on Tier 4 summit). */
+  /** Ladder climbing up to the next terrace (omitted on Tier 6 summit). */
   ladderUp?: LadderDef;
+  /** Optional additional branching ladders (e.g. side-route shortcut behind destructible barricades). */
+  extraLadders?: LadderDef[];
   /** Interior cover islands forming left/center/right tactical lanes. */
   landmarks: TerraceLandmarkDef[];
+  /** Destructible barricades smashable by Dash, Corte Solar, Civic Slam, or Alvorada Solar. */
+  barricades?: ExpeditionBarricadeDef[];
+  /** Interactive Solar Relay ambush skirmish on this terrace. */
+  relay?: SolarRelayDef;
+  /** Optional risk/reward Shrine guardian & reliquary chest on this terrace. */
+  shrine?: OptionalShrineDef;
   /** Biome-specific environmental hazards on this terrace. */
   hazards: BiomeHazardDef[];
   nodes: ResourceNodeDef[];
@@ -107,7 +154,9 @@ export interface ExpeditionDef {
     pathColor: number;
     accentColor: number;
   };
-  tiers: [ExpeditionTierDef, ExpeditionTierDef, ExpeditionTierDef, ExpeditionTierDef];
+  tiers: ExpeditionTierDef[];
+  /** Northern Exit Sanctuary that unseals when the final Summit Boss falls. */
+  exitSanctuary?: ExitSanctuaryDef;
   clearReward: {
     metaGratitude: number;
     solarShards: number;
@@ -115,10 +164,9 @@ export interface ExpeditionDef {
   };
 }
 
-export const EXPEDITION_WORLD_W = 2280;
-export const EXPEDITION_WORLD_H = 6000;
+export const EXPEDITION_WORLD_W = 2960;
+export const EXPEDITION_WORLD_H = 9200;
 const BASE_EXP_W = 1480;
-const BASE_EXP_H = 4400;
 
 // Shared 4-terrace vertical layout geometry (~4–5 min tactical ARPG adventure):
 // Tier 1 (bottom):    y 3340 .. 4300  (cliff wall 3190 .. 3340)
@@ -2170,124 +2218,619 @@ export const EXPEDITIONS: Record<MapId, ExpeditionDef> = {
 };
 
 /**
- * Phase 4 Hybrid 2× Expansion: scales baseline 1480×4400 chapters into 2280×6000 (2.10× area)
- * branching multi-lane terraces with side-clearing Shrine Elites, bonus chests, extra tactical flankers,
- * and 2.3× Summit Lieutenant HP tuned for the 3-hit combo + Stagger system.
+ * Per-biome Mid-Chapter Bosses (Tier 3 Stronghold) & Tier 3/5 narrative flavor
+ * so every single chapter feels like an expansive 6-tier Brazilian ARPG campaign (~7–10 min).
+ */
+const BIOME_MID_BOSS_META: Record<
+  MapId,
+  {
+    tier3Name: LocalizedText;
+    tier3Beat: LocalizedText;
+    tier5Name: LocalizedText;
+    tier5Beat: LocalizedText;
+    midBossName: LocalizedText;
+    midBossSub: LocalizedText;
+    midBossTint: number;
+    midDropId: string;
+  }
+> = {
+  goiania: {
+    tier3Name: { pt: 'Terraço 3 • Bastilha do Cartório', en: 'Terrace 3 • Red-Tape Bastion' },
+    tier3Beat: {
+      pt: 'O Auditor das Filas comanda a barricada central! Vença o subchefe para ganhar uma Bênção Solar!',
+      en: 'The Queue Auditor holds the central bastion! Defeat the Mid-Boss for a Solar Blessing!',
+    },
+    tier5Name: { pt: 'Terraço 5 • Avenida dos Ipês', en: 'Terrace 5 • Ipê Boulevard' },
+    tier5Beat: {
+      pt: 'Ative o Relé Solar e quebre as barricadas laterais para achar o baú secreto antes do Mirante!',
+      en: 'Trigger the Solar Relay and smash side barricades for the hidden vault before the Summit!',
+    },
+    midBossName: { pt: 'Auditor das Filas', en: 'Queue Auditor' },
+    midBossSub: { pt: 'Subchefe do Cerrado • Terraço 3', en: 'Cerrado Mid-Boss • Terrace 3' },
+    midBossTint: 0xfde68a,
+    midDropId: 'tool_caneta_audit',
+  },
+  river: {
+    tier3Name: { pt: 'Terraço 3 • Estaleiro Clandestino', en: 'Terrace 3 • Rogue Shipyard' },
+    tier3Beat: {
+      pt: 'O Piloto da Balsa bloqueia o canal do meio! Use as pontes secas e quebre a postura dele!',
+      en: 'The Barge Captain holds the mid-channel! Use dry footbridges and break his stance!',
+    },
+    tier5Name: { pt: 'Terraço 5 • Doca das Marés', en: 'Terrace 5 • Tidal Docks' },
+    tier5Beat: {
+      pt: 'O Relé Hidrossolar chama reforços ribeirinhos. Quebre barricadas para um atalho secreto!',
+      en: 'The Hydro Relay triggers an ambush. Smash barricades to uncover a secret shortcut!',
+    },
+    midBossName: { pt: 'Piloto da Balsa', en: 'Barge Captain' },
+    midBossSub: { pt: 'Subchefe das Marés • Terraço 3', en: 'Tidal Mid-Boss • Terrace 3' },
+    midBossTint: 0x7dd3fc,
+    midDropId: 'tool_remo_solar',
+  },
+  fire: {
+    tier3Name: { pt: 'Terraço 3 • Depósito da Draga', en: 'Terrace 3 • Dredge Depot' },
+    tier3Beat: {
+      pt: 'O Pirotécnico do Garimpo alimenta as fissuras vulcânicas! Atraia-o para longe das erupções!',
+      en: 'The Mining Pyromancer fuels the ember vents! Bait his slams and punish his recovery!',
+    },
+    tier5Name: { pt: 'Terraço 5 • Crista das Brasas', en: 'Terrace 5 • Ember Crest' },
+    tier5Beat: {
+      pt: 'Relé da Brigada à frente! Vença a emboscada e saqueie o Santuário antes da Torre da Serra.',
+      en: 'Ranger Relay ahead! Clear the ambush and loot the side vault before Summit Watchtower.',
+    },
+    midBossName: { pt: 'Pirotécnico do Garimpo', en: 'Mining Pyromancer' },
+    midBossSub: { pt: 'Subchefe da Serra • Terraço 3', en: 'Ridge Mid-Boss • Terrace 3' },
+    midBossTint: 0xfb923c,
+    midDropId: 'visor_termal_fogo',
+  },
+  congress: {
+    tier3Name: { pt: 'Terraço 3 • Salão dos Jabutis', en: 'Terrace 3 • Loophole Hall' },
+    tier3Beat: {
+      pt: 'O Relator das Sombras protege as emendas secretas com torres de laser! Use OLÉ nos feixes!',
+      en: 'The Shadow Rapporteur guards secret riders with laser pylons! Dash through beams for OLÉ!',
+    },
+    tier5Name: { pt: 'Terraço 5 • Galeria Transparência', en: 'Terrace 5 • Transparency Gallery' },
+    tier5Beat: {
+      pt: 'Ative o Relé de Dados Abertos e estilhace as barreiras de mármore rumo ao Plenário!',
+      en: 'Activate the Open-Data Relay and smash marble barricades on the push to the Plenary!',
+    },
+    midBossName: { pt: 'Relator das Sombras', en: 'Shadow Rapporteur' },
+    midBossSub: { pt: 'Subchefe do Plenário • Terraço 3', en: 'Plenary Mid-Boss • Terrace 3' },
+    midBossTint: 0xe2e8f0,
+    midDropId: 'tool_caneta_ouro',
+  },
+  caatinga: {
+    tier3Name: { pt: 'Terraço 3 • Barragem do Sombra', en: 'Terrace 3 • Shadow Dam' },
+    tier3Beat: {
+      pt: 'O Coronel dos Caminhões-Pipa fecha o cânion! Quebre o cerco e liberte a cisterna!',
+      en: 'The Water-Truck Baron seals the canyon! Break his blockade and free the cistern!',
+    },
+    tier5Name: { pt: 'Terraço 5 • Platô dos Ventos', en: 'Terrace 5 • Wind Plateau' },
+    tier5Beat: {
+      pt: 'Use os jatos de vento solar para cruzar o Relé da Chapada e abrir o cofre atrás das barricadas!',
+      en: 'Ride solar wind pads across the Chapada Relay and smash barricades for the vault!',
+    },
+    midBossName: { pt: 'Coronel dos Pipas', en: 'Water-Truck Baron' },
+    midBossSub: { pt: 'Subchefe do Sertão • Terraço 3', en: 'Sertão Mid-Boss • Terrace 3' },
+    midBossTint: 0xfbbf24,
+    midDropId: 'tool_turbina_mao',
+  },
+  pantanal: {
+    tier3Name: { pt: 'Terraço 3 • Comporta do Assoreamento', en: 'Terrace 3 • Silt Sluice' },
+    tier3Beat: {
+      pt: 'O Dragueiro do Baixo Rio domina os canais! Mantenha-se nas passarelas e perfure o escudo!',
+      en: 'The Wetland Dredger holds the channels! Fight from dry boardwalks and pierce his guard!',
+    },
+    tier5Name: { pt: 'Terraço 5 • Baía dos Tuiuiús', en: 'Terrace 5 • Jabiru Bay' },
+    tier5Beat: {
+      pt: 'Relé Pantaneiro sob ataque! Resista à emboscada e saqueie o baú escondido antes do topo.',
+      en: 'Wetland Relay under attack! Clear the ambush and loot the hidden vault before the summit.',
+    },
+    midBossName: { pt: 'Dragueiro do Baixo Rio', en: 'Wetland Dredger' },
+    midBossSub: { pt: 'Subchefe do Pantanal • Terraço 3', en: 'Pantanal Mid-Boss • Terrace 3' },
+    midBossTint: 0x2dd4bf,
+    midDropId: 'mantle_vitoria_regia',
+  },
+  atlantica: {
+    tier3Name: { pt: 'Terraço 3 • Viaduto da Catraca', en: 'Terrace 3 • Turnstile Viaduct' },
+    tier3Beat: {
+      pt: 'O Fiscal do Pedágio tranca o corredor do VLT! Atravesse os feixes e estilhace a blindagem!',
+      en: 'The Toll Warden locks the VLT corridor! Dash through lasers and shatter his guard!',
+    },
+    tier5Name: { pt: 'Terraço 5 • Cais da Serra do Mar', en: 'Terrace 5 • Serra do Mar Quay' },
+    tier5Beat: {
+      pt: 'Relé Tarifa Zero à vista! Vença a tropa de choque e quebre as barricadas do porto!',
+      en: 'Zero-Fare Relay ahead! Clear the shock squad and smash the harbor barricades!',
+    },
+    midBossName: { pt: 'Fiscal do Pedágio', en: 'Toll Warden' },
+    midBossSub: { pt: 'Subchefe do Cais • Terraço 3', en: 'Harbor Mid-Boss • Terrace 3' },
+    midBossTint: 0x34d399,
+    midDropId: 'emblem_porto_limpo',
+  },
+  araucaria: {
+    tier3Name: { pt: 'Terraço 3 • Usina do Apagão', en: 'Terrace 3 • Blackout Substation' },
+    tier3Beat: {
+      pt: 'O Engenheiro do Carvão guarda a subestação da serra! Derrube-o para reenergizar os arcos!',
+      en: 'The Coal Engineer holds the highland substation! Bring him down to restore the arches!',
+    },
+    tier5Name: { pt: 'Terraço 5 • Passarela da Cúpula', en: 'Terrace 5 • Summit Causeway' },
+    tier5Beat: {
+      pt: 'Última linha antes da Cúpula 2030! Vença o Relé Continental e abra todos os cofres!',
+      en: 'Final line before Summit 2030! Clear the Continental Relay and crack every vault!',
+    },
+    midBossName: { pt: 'Engenheiro do Carvão', en: 'Coal Engineer' },
+    midBossSub: { pt: 'Subchefe da Serra Geral • Terraço 3', en: 'Highland Mid-Boss • Terrace 3' },
+    midBossTint: 0x93c5fd,
+    midDropId: 'mantle_poncho_serra',
+  },
+};
+
+/** Exact 6-tier vertical bounds inside 2960×9200 (leaving y 40..390 for the unsealable North Exit Sanctuary). */
+const SIX_TIER_BOUNDS: Record<ExpeditionTierIndex, { yMin: number; yMax: number }> = {
+  1: { yMin: 7760, yMax: 9040 },
+  2: { yMin: 6280, yMax: 7560 },
+  3: { yMin: 4820, yMax: 6080 },
+  4: { yMin: 3340, yMax: 4620 },
+  5: { yMin: 1860, yMax: 3140 },
+  6: { yMin: 420, yMax: 1660 },
+};
+
+/**
+ * 6-Tier ARPG Campaign Expansion:
+ * Transforms every chapter into an expansive 2960×9200 6-terrace expedition (~7–10 min):
+ * - Tier 1 (Entry) → Tier 2 (Split Lanes + Relay Ambush + West Barricade Vault)
+ * - Tier 3 (Mid-Chapter Stronghold + Named Biome Mid-Boss + Optional Shrine)
+ * - Tier 4 (Tactical Crossing + East Barricade Vault + Optional Shrine + Dual Ladders)
+ * - Tier 5 (Vanguard Gauntlet + Relay Ambush + Hidden Barricade Shortcut)
+ * - Tier 6 (Summit Boss Arena + Sealed North Gate → Unseals into Northern Solar Exit Sanctuary!)
+ * - Full encounter density parity across all 8 Brazilian biomes (fixing Maps 5–8 thin spawns).
  */
 function expandAndEnrichExpedition(base: ExpeditionDef): ExpeditionDef {
   const sx = EXPEDITION_WORLD_W / BASE_EXP_W;
-  const sy = EXPEDITION_WORLD_H / BASE_EXP_H;
   const rx = (x: number) => Math.round(x * sx);
-  const ry = (y: number) => Math.round(y * sy);
+  const meta = BIOME_MID_BOSS_META[base.mapId];
+  const hpBase = Number((1.08 + (base.chapterNum - 1) * 0.16).toFixed(2));
+  const w = EXPEDITION_WORLD_W;
 
-  const scaledTiers = base.tiers.map((t) => {
-    const yMin = ry(t.yMin);
-    const yMax = ry(t.yMax);
-    const midY = Math.round((yMin + yMax) * 0.5);
+  const mapBaseTierToBounds = (
+    src: ExpeditionTierDef,
+    targetIndex: ExpeditionTierIndex,
+    ladderId: string | null,
+    nextBounds?: { yMin: number; yMax: number },
+  ): ExpeditionTierDef => {
+    const dst = SIX_TIER_BOUNDS[targetIndex];
+    const srcSpan = Math.max(1, src.yMax - src.yMin);
+    const dstSpan = dst.yMax - dst.yMin;
+    const mapY = (y: number) => {
+      const frac = Math.max(0.03, Math.min(0.97, (y - src.yMin) / srcSpan));
+      return Math.round(dst.yMin + frac * dstSpan);
+    };
 
-    const hazards: BiomeHazardDef[] = t.hazards.map((h) => {
+    const hazards: BiomeHazardDef[] = src.hazards.map((h) => {
       if (h.kind === 'tidal_water') {
         return {
           ...h,
           x: rx(h.x),
-          y: ry(h.y),
+          y: mapY(h.y),
           w: Math.round(h.w * sx),
-          h: Math.round(h.h * sy),
+          h: Math.round(h.h * 1.25),
           bridgeX: h.bridgeX !== undefined ? rx(h.bridgeX) : undefined,
-          bridgeW: h.bridgeW !== undefined ? Math.round(h.bridgeW * 1.15) : undefined,
+          bridgeW: h.bridgeW !== undefined ? Math.round(h.bridgeW * 1.22) : undefined,
         };
       }
       if (h.kind === 'laser_pillar') {
-        return { ...h, x: rx(h.x), y: ry(h.y), length: Math.round(h.length * 1.18) };
+        return { ...h, x: rx(h.x), y: mapY(h.y), length: Math.round(h.length * 1.32) };
       }
-      return { ...h, x: rx(h.x), y: ry(h.y), r: Math.round(h.r * 1.15) };
+      return { ...h, x: rx(h.x), y: mapY(h.y), r: Math.round(h.r * 1.22) };
     });
 
-    const nodes: ResourceNodeDef[] = t.nodes.map((n) => ({ ...n, x: rx(n.x), y: ry(n.y) }));
-    const mobs: ExpeditionMobSpawn[] = t.mobs.map((m) => ({
-      ...m,
-      x: rx(m.x),
-      y: ry(m.y),
-      hpMult: m.hpMult ? Number((m.hpMult * 1.15).toFixed(2)) : 1.15,
+    const nodes: ResourceNodeDef[] = src.nodes.map((n) => ({
+      ...n,
+      x: rx(n.x),
+      y: mapY(n.y),
+      xp: Math.round(n.xp * 1.35),
+      shards: Math.round(n.shards * 1.2),
     }));
 
-    // Side-clearing alcoves & optional Shrine Mini-Bosses on Terraces 2 (West) & 3 (East)
-    if (t.index === 2) {
-      nodes.push({
-        id: `${base.mapId}_shrine_t2`,
-        name: { pt: 'Baú do Santuário Oeste', en: 'West Shrine Chest' },
-        x: 260,
-        y: midY - 60,
-        shards: 22 + base.chapterNum * 6,
-        xp: 75 + base.chapterNum * 18,
-        gratitude: 24 + base.chapterNum * 5,
-        isChest: true,
+    const mobs: ExpeditionMobSpawn[] = src.mobs.map((m) => ({
+      ...m,
+      x: rx(m.x),
+      y: mapY(m.y),
+      hpMult: m.hpMult ? Number((m.hpMult * 1.22).toFixed(2)) : hpBase,
+    }));
+
+    // Bring Maps 5–8 up to full tactical density parity (old Maps 5–8 only had 4 mobs per tier!)
+    const reqCount = mobs.filter((m) => !m.optional).length;
+    const targetReq = targetIndex === 6 ? 5 : 9;
+    const extraKinds: Exclude<EnemyKind, 'boss_baron' | 'camp'>[] =
+      targetIndex <= 2
+        ? ['lobbyist', 'disinfo_bot', 'mercenary', 'influencer']
+        : ['enforcer', 'mercenary', 'influencer', 'disinfo_bot'];
+    for (let k = reqCount; k < targetReq; k++) {
+      const side = k % 2 === 0 ? 0.24 + (k % 3) * 0.08 : 0.76 - (k % 3) * 0.08;
+      const yf = 0.22 + ((k * 0.17) % 0.56);
+      mobs.push({
+        kind: extraKinds[k % extraKinds.length],
+        x: Math.round(w * side),
+        y: Math.round(dst.yMin + dstSpan * yf),
+        hpMult: hpBase,
       });
-      mobs.push(
-        {
-          kind: 'enforcer',
-          x: 340,
-          y: midY + 40,
-          isElite: true,
-          optional: true,
-          hpMult: 1.55 + base.chapterNum * 0.15,
-        },
-        { kind: 'mercenary', x: 1960, y: midY - 40, optional: true, hpMult: 1.2 + base.chapterNum * 0.1 },
-      );
-    } else if (t.index === 3) {
-      nodes.push({
-        id: `${base.mapId}_shrine_t3`,
-        name: { pt: 'Relicário do Santuário Leste', en: 'East Shrine Reliquary' },
-        x: EXPEDITION_WORLD_W - 260,
-        y: midY - 40,
-        shards: 26 + base.chapterNum * 7,
-        xp: 90 + base.chapterNum * 20,
-        gratitude: 28 + base.chapterNum * 6,
-        isChest: true,
-      });
-      mobs.push(
-        {
-          kind: 'influencer',
-          x: EXPEDITION_WORLD_W - 340,
-          y: midY + 50,
-          isElite: true,
-          optional: true,
-          hpMult: 1.65 + base.chapterNum * 0.15,
-        },
-        { kind: 'disinfo_bot', x: 320, y: midY - 80, optional: true, hpMult: 1.25 + base.chapterNum * 0.1 },
-      );
-    } else if (t.index === 1) {
-      mobs.push({ kind: 'lobbyist', x: 1940, y: midY + 80, optional: true, hpMult: 1.15 + base.chapterNum * 0.1 });
     }
 
+    const ladderX = src.ladderUp ? rx(src.ladderUp.x) : Math.round(w * 0.5);
+    const ladderUp: LadderDef | undefined =
+      ladderId && nextBounds
+        ? {
+            id: ladderId,
+            x: ladderX,
+            bottomY: dst.yMin + 12,
+            topY: nextBounds.yMax - 12,
+          }
+        : undefined;
+
     return {
-      ...t,
-      yMin,
-      yMax,
-      campPos: { x: rx(t.campPos.x), y: ry(t.campPos.y) },
-      ladderUp: t.ladderUp
-        ? { ...t.ladderUp, x: rx(t.ladderUp.x), bottomY: ry(t.ladderUp.bottomY), topY: ry(t.ladderUp.topY) }
-        : undefined,
-      landmarks: t.landmarks.map((l) => ({ ...l, x: rx(l.x), y: ry(l.y) })),
+      ...src,
+      index: targetIndex,
+      name: {
+        pt: src.name.pt.replace(/Terraço \d+/, `Terraço ${targetIndex}`),
+        en: src.name.en.replace(/Terrace \d+/, `Terrace ${targetIndex}`),
+      },
+      yMin: dst.yMin,
+      yMax: dst.yMax,
+      campPos: { x: rx(src.campPos.x), y: dst.yMax - 115 },
+      ladderUp,
+      landmarks: src.landmarks.map((l) => ({ ...l, x: rx(l.x), y: mapY(l.y) })),
       hazards,
       nodes,
       mobs,
-      lieutenant: t.lieutenant
+      lieutenant: src.lieutenant
         ? {
-            ...t.lieutenant,
-            x: rx(t.lieutenant.x),
-            y: ry(t.lieutenant.y),
-            maxHp: Math.round(t.lieutenant.maxHp * 2.3),
+            ...src.lieutenant,
+            x: Math.round(w * 0.5),
+            y: dst.yMin + 300,
+            maxHp: Math.round(src.lieutenant.maxHp * 2.55),
+            bossSignature: base.mapId,
           }
         : undefined,
     };
-  }) as ExpeditionDef['tiers'];
+  };
+
+  // Remap the 4 baseline tiers to Tiers 1, 2, 4, 6
+  const t1 = mapBaseTierToBounds(base.tiers[0], 1, `${base.mapId}_lad_1`, SIX_TIER_BOUNDS[2]);
+  const t2 = mapBaseTierToBounds(base.tiers[1], 2, `${base.mapId}_lad_2`, SIX_TIER_BOUNDS[3]);
+  const t4 = mapBaseTierToBounds(base.tiers[2], 4, `${base.mapId}_lad_4`, SIX_TIER_BOUNDS[5]);
+  const t6 = mapBaseTierToBounds(base.tiers[3], 6, null);
+
+  // Enrich Tier 1 with destructible barricades guarding a hidden east treasure chest!
+  const t1MidY = Math.round((t1.yMin + t1.yMax) * 0.5);
+  t1.barricades = [
+    { x: w - 470, y: t1MidY + 80, r: 28 },
+    { x: w - 410, y: t1MidY + 135, r: 28 },
+    { x: 520, y: t1MidY - 120, r: 28 },
+  ];
+  t1.nodes.push({
+    id: `${base.mapId}_t1_vault`,
+    name: { pt: 'Baú Atrás da Barricada', en: 'Barricade Vault Chest' },
+    x: w - 250,
+    y: t1MidY + 110,
+    shards: 22 + base.chapterNum * 5,
+    xp: 90 + base.chapterNum * 18,
+    gratitude: 26 + base.chapterNum * 4,
+    isChest: true,
+  });
+
+  // Enrich Tier 2 with a Solar Relay Ambush + West Barricade Vault + Secondary Branching Ladder!
+  const t2MidY = Math.round((t2.yMin + t2.yMax) * 0.5);
+  t2.barricades = [
+    { x: 460, y: t2MidY - 50, r: 28 },
+    { x: 460, y: t2MidY + 30, r: 28 },
+    { x: w - 520, y: t2.yMin + 170, r: 28 },
+  ];
+  t2.extraLadders = [
+    {
+      id: `${base.mapId}_lad_2_alt`,
+      x: w - 440,
+      bottomY: t2.yMin + 12,
+      topY: SIX_TIER_BOUNDS[3].yMax - 12,
+    },
+  ];
+  t2.nodes.push({
+    id: `${base.mapId}_t2_vault`,
+    name: { pt: 'Cofre Solar Oeste', en: 'West Solar Vault' },
+    x: 240,
+    y: t2MidY - 10,
+    shards: 28 + base.chapterNum * 6,
+    xp: 110 + base.chapterNum * 20,
+    gratitude: 30 + base.chapterNum * 5,
+    isChest: true,
+  });
+  t2.mobs.push(
+    {
+      kind: 'enforcer',
+      x: 340,
+      y: t2MidY + 60,
+      isElite: true,
+      optional: true,
+      hpMult: Number((hpBase * 1.3).toFixed(2)),
+    },
+    { kind: 'mercenary', x: w - 310, y: t2MidY - 50, optional: true, hpMult: hpBase },
+  );
+  t2.relay = {
+    id: `${base.mapId}_relay_t2`,
+    name: { pt: 'Relé Solar do Bairro', en: 'District Solar Relay' },
+    x: Math.round(w * 0.5),
+    y: t2MidY,
+    shards: 26 + base.chapterNum * 5,
+    xp: 165 + base.chapterNum * 24,
+    waveMobs: [
+      { kind: 'lobbyist', x: Math.round(w * 0.5) - 260, y: t2MidY - 120, hpMult: hpBase, optional: true },
+      { kind: 'disinfo_bot', x: Math.round(w * 0.5) + 260, y: t2MidY - 120, hpMult: hpBase, optional: true },
+      { kind: 'mercenary', x: Math.round(w * 0.5) - 240, y: t2MidY + 130, hpMult: hpBase, optional: true },
+      { kind: 'influencer', x: Math.round(w * 0.5) + 240, y: t2MidY + 130, hpMult: hpBase, optional: true },
+    ],
+  };
+
+  // Synthesize NEW Tier 3 — Mid-Chapter Stronghold with Named Biome Mid-Boss + Optional Risk/Reward Shrine!
+  const b3 = SIX_TIER_BOUNDS[3];
+  const t3MidY = Math.round((b3.yMin + b3.yMax) * 0.5);
+  const summitLt = base.tiers[3].lieutenant;
+  const t3: ExpeditionTierDef = {
+    index: 3,
+    name: meta.tier3Name,
+    storyBeat: meta.tier3Beat,
+    yMin: b3.yMin,
+    yMax: b3.yMax,
+    campPos: { x: Math.round(w * 0.5), y: b3.yMax - 115 },
+    ladderUp: {
+      id: `${base.mapId}_lad_3`,
+      x: Math.round(w * 0.5),
+      bottomY: b3.yMin + 12,
+      topY: SIX_TIER_BOUNDS[4].yMax - 12,
+    },
+    landmarks: [
+      { x: 640, y: t3MidY + 140, kind: 'treeA', colR: 44 },
+      { x: w - 640, y: t3MidY + 140, kind: 'treeB', colR: 44 },
+      { x: 780, y: t3MidY - 210, kind: 'treeB', colR: 44 },
+      { x: w - 780, y: t3MidY - 210, kind: 'treeA', colR: 44 },
+    ],
+    barricades: [
+      { x: 500, y: t3MidY - 40, r: 28 },
+      { x: w - 500, y: t3MidY - 40, r: 28 },
+    ],
+    hazards: t2.hazards.slice(0, 2).map((h, i) => ({
+      ...h,
+      y: b3.yMin + 420 + i * 380,
+    })),
+    nodes: [
+      {
+        id: `${base.mapId}_t3_n1`,
+        name: { pt: 'Cristal do Bastilha', en: 'Bastion Solar Node' },
+        x: 310,
+        y: b3.yMax - 240,
+        shards: 16 + base.chapterNum * 4,
+        xp: 95 + base.chapterNum * 16,
+        gratitude: 22 + base.chapterNum * 4,
+      },
+      {
+        id: `${base.mapId}_t3_n2`,
+        name: { pt: 'Núcleo de Energia Limpa', en: 'Clean Grid Core' },
+        x: w - 310,
+        y: b3.yMin + 240,
+        shards: 18 + base.chapterNum * 4,
+        xp: 105 + base.chapterNum * 16,
+        gratitude: 24 + base.chapterNum * 4,
+      },
+    ],
+    shrine: {
+      id: `${base.mapId}_shrine_t3`,
+      name: { pt: 'Santuário Oeste (Desafio)', en: 'West Shrine (Challenge)' },
+      x: 290,
+      y: t3MidY - 40,
+      guardian: {
+        kind: 'enforcer',
+        x: 370,
+        y: t3MidY + 30,
+        isElite: true,
+        optional: true,
+        hpMult: Number((hpBase * 1.45).toFixed(2)),
+      },
+      rewardChest: {
+        id: `${base.mapId}_shrine_chest_t3`,
+        name: { pt: 'Relicário do Santuário Oeste', en: 'West Shrine Reliquary' },
+        x: 260,
+        y: t3MidY - 120,
+        shards: 34 + base.chapterNum * 7,
+        xp: 145 + base.chapterNum * 22,
+        gratitude: 38 + base.chapterNum * 6,
+        isChest: true,
+      },
+    },
+    mobs: [
+      { kind: 'mercenary', x: Math.round(w * 0.36), y: b3.yMax - 270, hpMult: hpBase },
+      { kind: 'enforcer', x: Math.round(w * 0.5), y: b3.yMax - 320, hpMult: hpBase },
+      { kind: 'influencer', x: Math.round(w * 0.64), y: b3.yMax - 270, hpMult: hpBase },
+      { kind: 'disinfo_bot', x: Math.round(w * 0.32), y: t3MidY + 40, hpMult: hpBase },
+      { kind: 'mercenary', x: Math.round(w * 0.68), y: t3MidY + 40, hpMult: hpBase },
+      { kind: 'enforcer', x: Math.round(w * 0.42), y: b3.yMin + 420, hpMult: hpBase },
+      { kind: 'influencer', x: Math.round(w * 0.58), y: b3.yMin + 420, hpMult: hpBase },
+      { kind: 'disinfo_bot', x: w - 310, y: t3MidY - 60, optional: true, hpMult: hpBase },
+    ],
+    lieutenant: {
+      name: meta.midBossName,
+      subtitle: meta.midBossSub,
+      textureKey: summitLt?.textureKey ?? 'enemy_boss',
+      tint: meta.midBossTint,
+      x: Math.round(w * 0.5),
+      y: b3.yMin + 260,
+      maxHp: Math.round((summitLt?.maxHp ?? 1500) * 1.45),
+      damage: Math.round((summitLt?.damage ?? 24) * 0.9),
+      speed: Math.round((summitLt?.speed ?? 88) * 1.04),
+      guaranteedDropId: meta.midDropId,
+      isMidBoss: true,
+      bossSignature: base.mapId,
+    },
+  };
+
+  // Enrich Tier 4 with East Shrine Challenge, Barricades & Secondary Ladder
+  const t4MidY = Math.round((t4.yMin + t4.yMax) * 0.5);
+  t4.barricades = [
+    { x: w - 490, y: t4MidY - 30, r: 28 },
+    { x: w - 490, y: t4MidY + 50, r: 28 },
+    { x: 480, y: t4.yMin + 185, r: 28 },
+  ];
+  t4.extraLadders = [
+    {
+      id: `${base.mapId}_lad_4_alt`,
+      x: 440,
+      bottomY: t4.yMin + 12,
+      topY: SIX_TIER_BOUNDS[5].yMax - 12,
+    },
+  ];
+  t4.shrine = {
+    id: `${base.mapId}_shrine_t4`,
+    name: { pt: 'Santuário Leste (Desafio)', en: 'East Shrine (Challenge)' },
+    x: w - 290,
+    y: t4MidY + 10,
+    guardian: {
+      kind: 'influencer',
+      x: w - 370,
+      y: t4MidY + 70,
+      isElite: true,
+      optional: true,
+      hpMult: Number((hpBase * 1.55).toFixed(2)),
+    },
+    rewardChest: {
+      id: `${base.mapId}_shrine_chest_t4`,
+      name: { pt: 'Relicário do Santuário Leste', en: 'East Shrine Reliquary' },
+      x: w - 250,
+      y: t4MidY - 95,
+      shards: 38 + base.chapterNum * 8,
+      xp: 165 + base.chapterNum * 24,
+      gratitude: 42 + base.chapterNum * 6,
+      isChest: true,
+    },
+  };
+
+  // Synthesize NEW Tier 5 — Vanguard Plaza with Solar Relay Ambush & Dual Barricade Vaults!
+  const b5 = SIX_TIER_BOUNDS[5];
+  const t5MidY = Math.round((b5.yMin + b5.yMax) * 0.5);
+  const t5: ExpeditionTierDef = {
+    index: 5,
+    name: meta.tier5Name,
+    storyBeat: meta.tier5Beat,
+    yMin: b5.yMin,
+    yMax: b5.yMax,
+    campPos: { x: Math.round(w * 0.38), y: b5.yMax - 115 },
+    ladderUp: {
+      id: `${base.mapId}_lad_5`,
+      x: Math.round(w * 0.5),
+      bottomY: b5.yMin + 12,
+      topY: SIX_TIER_BOUNDS[6].yMax - 12,
+    },
+    landmarks: [
+      { x: 680, y: b5.yMax - 330, kind: 'treeA', colR: 46 },
+      { x: w - 680, y: b5.yMax - 330, kind: 'treeB', colR: 46 },
+      { x: 860, y: b5.yMin + 340, kind: 'treeB', colR: 46 },
+      { x: w - 860, y: b5.yMin + 340, kind: 'treeA', colR: 46 },
+    ],
+    barricades: [
+      { x: 460, y: t5MidY - 120, r: 28 },
+      { x: 460, y: t5MidY - 40, r: 28 },
+      { x: w - 460, y: t5MidY + 90, r: 28 },
+    ],
+    hazards: t4.hazards.map((h, i) => ({
+      ...h,
+      y: b5.yMin + 280 + ((i * 340) % 720),
+    })),
+    nodes: [
+      {
+        id: `${base.mapId}_t5_n1`,
+        name: { pt: 'Coletor da Vanguarda', en: 'Vanguard Solar Array' },
+        x: w - 260,
+        y: t5MidY + 120,
+        shards: 22 + base.chapterNum * 5,
+        xp: 120 + base.chapterNum * 18,
+        gratitude: 28 + base.chapterNum * 5,
+      },
+      {
+        id: `${base.mapId}_t5_vault`,
+        name: { pt: 'Cofre Secreto da Vanguarda', en: 'Vanguard Secret Vault' },
+        x: 240,
+        y: t5MidY - 80,
+        shards: 40 + base.chapterNum * 8,
+        xp: 170 + base.chapterNum * 26,
+        gratitude: 46 + base.chapterNum * 7,
+        isChest: true,
+      },
+    ],
+    relay: {
+      id: `${base.mapId}_relay_t5`,
+      name: { pt: 'Relé Solar da Vanguarda', en: 'Vanguard Solar Relay' },
+      x: Math.round(w * 0.5),
+      y: t5MidY + 20,
+      shards: 36 + base.chapterNum * 7,
+      xp: 220 + base.chapterNum * 28,
+      waveMobs: [
+        { kind: 'enforcer', x: Math.round(w * 0.5) - 290, y: t5MidY - 130, hpMult: hpBase * 1.15, optional: true },
+        { kind: 'mercenary', x: Math.round(w * 0.5) + 290, y: t5MidY - 130, hpMult: hpBase * 1.15, optional: true },
+        { kind: 'influencer', x: Math.round(w * 0.5) - 260, y: t5MidY + 150, hpMult: hpBase * 1.15, optional: true },
+        {
+          kind: 'disinfo_bot',
+          x: Math.round(w * 0.5) + 260,
+          y: t5MidY + 150,
+          hpMult: hpBase * 1.2,
+          isElite: true,
+          optional: true,
+        },
+      ],
+    },
+    mobs: [
+      { kind: 'enforcer', x: Math.round(w * 0.34), y: b5.yMax - 290, hpMult: Number((hpBase * 1.12).toFixed(2)) },
+      { kind: 'mercenary', x: Math.round(w * 0.66), y: b5.yMax - 290, hpMult: Number((hpBase * 1.12).toFixed(2)) },
+      { kind: 'disinfo_bot', x: Math.round(w * 0.25), y: t5MidY + 120, hpMult: Number((hpBase * 1.12).toFixed(2)) },
+      { kind: 'influencer', x: Math.round(w * 0.75), y: t5MidY - 80, hpMult: Number((hpBase * 1.12).toFixed(2)) },
+      { kind: 'mercenary', x: Math.round(w * 0.42), y: b5.yMin + 330, hpMult: Number((hpBase * 1.15).toFixed(2)) },
+      { kind: 'enforcer', x: Math.round(w * 0.58), y: b5.yMin + 330, hpMult: Number((hpBase * 1.15).toFixed(2)) },
+      { kind: 'influencer', x: Math.round(w * 0.46), y: b5.yMin + 175, hpMult: Number((hpBase * 1.18).toFixed(2)) },
+      {
+        kind: 'enforcer',
+        x: Math.round(w * 0.54),
+        y: b5.yMin + 155,
+        isElite: true,
+        hpMult: Number((hpBase * 1.25).toFixed(2)),
+      },
+    ],
+  };
+
+  // Sealed Northern Solar Exit Sanctuary (unseals above Tier 6 when the Summit Boss falls!)
+  const exitSanctuary: ExitSanctuaryDef = {
+    gateX: Math.round(w * 0.5),
+    gateY: SIX_TIER_BOUNDS[6].yMin,
+    gateHalfW: 210,
+    alcoveTopY: 60,
+    portalX: Math.round(w * 0.5),
+    portalY: 155,
+    vaultChest: {
+      id: `${base.mapId}_boss_vault_chest`,
+      name: { pt: 'Cofre Real do Chefe', en: 'Boss Vault Chest' },
+      x: Math.round(w * 0.5),
+      y: 295,
+      shards: 45 + base.chapterNum * 10,
+      xp: 220 + base.chapterNum * 35,
+      gratitude: 55 + base.chapterNum * 10,
+      isChest: true,
+    },
+  };
 
   return {
     ...base,
+    subtitle: {
+      pt: base.subtitle.pt.replace(/4 Terraços/i, '6 Terraços'),
+      en: base.subtitle.en.replace(/4 Terraces/i, '6 Terraces'),
+    },
     worldWidth: EXPEDITION_WORLD_W,
     worldHeight: EXPEDITION_WORLD_H,
-    tiers: scaledTiers,
+    tiers: [t1, t2, t3, t4, t5, t6],
+    exitSanctuary,
   };
 }
 

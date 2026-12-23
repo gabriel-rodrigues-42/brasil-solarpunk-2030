@@ -52,6 +52,7 @@ export function TouchActionCluster({
   dash,
   arc,
   outer,
+  extraOuter,
   gamepadActive = false,
 }: {
   vw: number;
@@ -61,9 +62,10 @@ export function TouchActionCluster({
   dash: ClusterDash;
   arc: [ClusterSlot, ClusterSlot, ClusterSlot];
   outer: ClusterSlot;
+  extraOuter?: ClusterSlot;
   gamepadActive?: boolean;
 }) {
-  const L = computeClusterLayout(vw, vh, scale, hand);
+  const L = computeClusterLayout(vw, vh, scale, hand, Boolean(extraOuter));
   const side = hand === 'left' ? 'left' : 'right';
   const box: CSSProperties = {
     position: 'fixed',
@@ -95,6 +97,16 @@ export function TouchActionCluster({
         hand={hand}
         gamepadActive={gamepadActive}
       />
+      {extraOuter && (
+        <SlotButton
+          slot={extraOuter}
+          at={L.extraOuter}
+          hit={L.skillHit}
+          size={L.skillSize}
+          hand={hand}
+          gamepadActive={gamepadActive}
+        />
+      )}
       <DashButton dash={dash} at={L.dash} hit={L.dashHit} size={L.dashSize} gamepadActive={gamepadActive} />
     </div>
   );
@@ -140,8 +152,8 @@ function SlotButton({
   const fill = Math.max(0, Math.min(1, slot.progress ?? 0));
   const locked = !slot.ready;
   const press = locked && slot.lockedTip ? () => setTip(true) : slot.onPress;
-  const iconPx = Math.round(size * 0.5);
-  const labelPx = Math.max(7, Math.round(size * 0.15));
+  const iconPx = Math.round(size * 0.54);
+  const labelPx = Math.max(8.5, Math.round(size * 0.175));
   return (
     <button
       type="button"
@@ -167,17 +179,9 @@ function SlotButton({
         )}
         <span
           className="relative flex items-center justify-center"
-          style={{ width: iconPx, height: iconPx, marginTop: -size * 0.1 }}
+          style={{ width: iconPx, height: iconPx, marginTop: -Math.round(size * 0.05) }}
         >
           {slot.icon}
-        </span>
-        <span
-          className={`relative mt-0.5 inline-flex items-center gap-0.5 rounded-full px-[3px] py-[1px] font-black tabular-nums leading-none tracking-tight whitespace-nowrap max-w-full ${
-            slot.ready ? 'bg-[#0d261e] text-[#fef08a]' : 'bg-[#0d261e]/85 text-amber-200'
-          }`}
-          style={{ fontSize: labelPx }}
-        >
-          {slot.label}
         </span>
         {cd > 0 && (
           <>
@@ -196,6 +200,16 @@ function SlotButton({
             )}
           </>
         )}
+      </span>
+      <span
+        className={`absolute -bottom-1 left-1/2 -translate-x-1/2 z-10 pointer-events-none inline-flex items-center gap-0.5 rounded-full border px-1.5 py-[1.5px] font-black tabular-nums leading-none tracking-tight whitespace-nowrap shadow-[0_1.5px_0_#0d261e] ${
+          slot.ready
+            ? 'bg-[#0d261e] border-[#fde047]/60 text-[#fef08a]'
+            : 'bg-[#0d261e]/92 border-[#0d261e] text-amber-200'
+        }`}
+        style={{ fontSize: labelPx }}
+      >
+        {slot.label}
       </span>
       {slot.corner && (
         <span className="absolute top-0 right-0 z-10 pointer-events-none rounded-full border border-[#fde047]/70 bg-[#0d261e] px-1 py-[1px] text-[9px] font-black text-[#fde047] leading-none tabular-nums">

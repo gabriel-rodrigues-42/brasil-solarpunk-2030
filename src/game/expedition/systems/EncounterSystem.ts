@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ENEMIES, type EnemyKind } from '../../../data/enemies';
-import type { ExpeditionDef, ExpeditionLieutenantDef } from '../../../data/expeditions';
+import type { ExpeditionDef, ExpeditionLieutenantDef, ExpeditionMobSpawn } from '../../../data/expeditions';
 import type { MapDef } from '../../../data/maps';
 import type { Lang } from '../../../i18n/translations';
 import { TEXTURE_KEYS } from '../../assetManifest';
@@ -38,6 +38,8 @@ export interface ExpeditionEnemy {
   isElite: boolean;
   isLieutenant: boolean;
   optional: boolean;
+  /** Optional tag linking an enemy to a Solar Relay ambush or Optional Shrine guardian. */
+  tag?: string;
   phase2: boolean;
   lieutenantDef?: ExpeditionLieutenantDef;
   namePt: string;
@@ -223,12 +225,60 @@ export class EncounterSystem {
     }
   }
 
+  /** Spawns a dynamic ambush wave enemy (Solar Relay) or optional Shrine Guardian mid-run! */
+  spawnDynamicMob(
+    tierIndex: ExpeditionTierIndex,
+    m: ExpeditionMobSpawn,
+    mapDef: MapDef,
+    lang: Lang,
+    tag?: string,
+  ): ExpeditionEnemy {
+    const def = ENEMIES[m.kind];
+    const tex = this.resolveEnemyTexture(mapDef, def.textureKey);
+    const nameObj = mapDef.enemyNames?.[m.kind] ?? def.name;
+    const isElite = Boolean(m.isElite);
+    const hpScale = this.heroic ? 1.35 : 1;
+    const dmgScale = this.heroic ? 1.15 : 1;
+    const hp = Math.round(def.baseHp * 2.2 * (m.hpMult ?? 1) * (isElite ? 1.85 : 1) * hpScale);
+    const baseScale = m.kind === 'enforcer' ? 0.44 : 0.38;
+    this.spawnEnemy({
+      tierIndex,
+      kind: m.kind,
+      isElite,
+      isLieutenant: false,
+      optional: Boolean(m.optional),
+      tag,
+      namePt: isElite ? `★ ${nameObj.pt}` : nameObj.pt,
+      nameEn: isElite ? `★ ${nameObj.en}` : nameObj.en,
+      texKey: tex,
+      x: m.x,
+      y: m.y,
+      scale: baseScale * (isElite ? 1.2 : 1),
+      radius: def.radius + (isElite ? 11 : 7),
+      hp,
+      speed: def.baseSpeed * (isElite ? 1.12 : 1.05) * (this.heroic ? 1.06 : 1),
+      damage: Math.round(def.contactDamage * 1.15 * (isElite ? 1.22 : 1) * dmgScale),
+      baseTint: tex === def.textureKey ? mapDef.fallbackTint : null,
+      lang,
+    });
+    return this.enemies[this.enemies.length - 1];
+  }
+
+  countAliveByTag(tag: string): number {
+    let count = 0;
+    for (let i = 0; i < this.enemies.length; i++) {
+      if (this.enemies[i].tag === tag && this.enemies[i].hp > 0) count++;
+    }
+    return count;
+  }
+
   private spawnEnemy(opts: {
     tierIndex: ExpeditionTierIndex;
     kind: Exclude<EnemyKind, 'camp'>;
     isElite: boolean;
     isLieutenant: boolean;
     optional: boolean;
+    tag?: string;
     lieutenantDef?: ExpeditionLieutenantDef;
     namePt: string;
     nameEn: string;
@@ -318,6 +368,7 @@ export class EncounterSystem {
       isElite: opts.isElite,
       isLieutenant: opts.isLieutenant,
       optional: opts.optional,
+      tag: opts.tag,
       phase2: false,
       lieutenantDef: opts.lieutenantDef,
       namePt: opts.namePt,
@@ -1002,14 +1053,130 @@ export class EncounterSystem {
     if (e.isLieutenant) {
       soundEngine.playTelegraphWarn();
       const cdMult = (e.phase2 ? 0.76 : 1) * hMult;
-      // Data-driven multi-phase rotation: Phase 2 unlocks 4th signature cross-nova move & never repeats lastMoveIdx
-      const poolSize = e.phase2 ? 4 : 3;
+      const sig = e.lieutenantDef?.bossSignature ?? 'goiania';
+      // Data-driven multi-phase rotation: 4 moves (5 in Phase 2) with unique biome-signature attacks!
+      const poolSize = e.phase2 ? 5 : 4;
       let moveIdx = (e.patternIdx + 1) % poolSize;
       if (moveIdx === e.lastMoveIdx) moveIdx = (moveIdx + 1) % poolSize;
       e.patternIdx = moveIdx;
       e.lastMoveIdx = moveIdx;
-      if (moveIdx === 3) {
-        // Phase 2 Signature Move: Expanding Radial Nova + 5-way Volley!
+
+      // Move 3 (and Move 4 in Phase 2): Biome-Signature Boss Attack!
+      if (moveIdx === 3 || moveIdx === 4) {
+        if (sig === 'river' || sig === 'pantanal') {
+          // Tidal Wave Corridor + flanking hydro volley
+          const t: ActiveTelegraph = {
+            shape: 'line',
+            x: e.x,
+            y: e.y + 6,
+            angle,
+            radius: e.phase2 ? 390 : 330,
+            spread: 0,
+            width: e.phase2 ? 96 : 74,
+            elapsedMs: 0,
+            durationMs: Math.round(900 * cdMult),
+            damage: Math.round(e.damage * 1.25),
+            sourcePt: e.namePt,
+            sourceEn: e.nameEn,
+            attackerId: e.id,
+            detonated: false,
+            color: 0x06b6d4,
+          };
+          e.activeTelegraph = t;
+          this.telegraphs.push(t);
+          for (const off of [-0.55, 0.55]) {
+            this.spawnProjectile(e.x, e.y - 6, angle + off, 325, Math.round(e.damage * 0.75), e.namePt, e.nameEn);
+          }
+          e.attackCdMs = Math.round(2150 * cdMult);
+          return;
+        }
+        if (sig === 'fire') {
+          // Volcanic Magma Cascade: twin offset ember rings + flame burst!
+          const distOff = e.phase2 ? 125 : 105;
+          for (const dir of [-1, 1]) {
+            const rx = e.x + Math.cos(angle + dir * 0.55) * distOff;
+            const ry = e.y + Math.sin(angle + dir * 0.55) * distOff;
+            const t: ActiveTelegraph = {
+              shape: 'ring',
+              x: rx,
+              y: ry,
+              angle: 0,
+              radius: e.phase2 ? 132 : 112,
+              spread: 0,
+              width: 0,
+              elapsedMs: 0,
+              durationMs: Math.round(920 * cdMult),
+              damage: Math.round(e.damage * 1.2),
+              sourcePt: e.namePt,
+              sourceEn: e.nameEn,
+              attackerId: e.id,
+              detonated: false,
+              color: 0xf97316,
+            };
+            if (dir === -1) e.activeTelegraph = t;
+            this.telegraphs.push(t);
+          }
+          e.attackCdMs = Math.round(2200 * cdMult);
+          return;
+        }
+        if (sig === 'congress' || sig === 'araucaria') {
+          // Plenary / Summit Cross-Laser Barrage: perpendicular sweeping beams!
+          const baseAng = moveIdx === 4 ? angle + Math.PI / 4 : angle;
+          const beamCount = e.phase2 ? 4 : 2;
+          for (let k = 0; k < beamCount; k++) {
+            const t: ActiveTelegraph = {
+              shape: 'line',
+              x: e.x,
+              y: e.y + 4,
+              angle: baseAng + (k * Math.PI) / (beamCount / 2),
+              radius: 360,
+              spread: 0,
+              width: 42,
+              elapsedMs: 0,
+              durationMs: Math.round(960 * cdMult),
+              damage: Math.round(e.damage * 1.22),
+              sourcePt: e.namePt,
+              sourceEn: e.nameEn,
+              attackerId: e.id,
+              detonated: false,
+              color: sig === 'araucaria' ? 0x38bdf8 : 0xf43f5e,
+            };
+            if (k === 0) e.activeTelegraph = t;
+            this.telegraphs.push(t);
+          }
+          e.attackCdMs = Math.round(2300 * cdMult);
+          return;
+        }
+        if (sig === 'caatinga' || sig === 'atlantica') {
+          // Dust-Devil / Electric Spiral Volley + Ring Slam!
+          const count = e.phase2 ? 8 : 6;
+          for (let k = 0; k < count; k++) {
+            const a = angle + (k * Math.PI * 2) / count;
+            this.spawnProjectile(e.x, e.y - 8, a, 320, Math.round(e.damage * 0.72), e.namePt, e.nameEn);
+          }
+          const t: ActiveTelegraph = {
+            shape: 'ring',
+            x: e.x,
+            y: e.y + 8,
+            angle: 0,
+            radius: e.phase2 ? 215 : 175,
+            spread: 0,
+            width: 0,
+            elapsedMs: 0,
+            durationMs: Math.round(940 * cdMult),
+            damage: Math.round(e.damage * 1.2),
+            sourcePt: e.namePt,
+            sourceEn: e.nameEn,
+            attackerId: e.id,
+            detonated: false,
+            color: sig === 'caatinga' ? 0xf59e0b : 0x10b981,
+          };
+          e.activeTelegraph = t;
+          this.telegraphs.push(t);
+          e.attackCdMs = Math.round(2250 * cdMult);
+          return;
+        }
+        // Goiânia Signature: Red-Tape Stamp (Wide Cone + 5-way Volley!)
         const t: ActiveTelegraph = {
           shape: 'ring',
           x: e.x,
@@ -1055,7 +1222,7 @@ export class EncounterSystem {
         e.activeTelegraph = t;
         this.telegraphs.push(t);
         e.attackCdMs = Math.round(2050 * cdMult);
-      } else if (e.patternIdx === 1) {
+      } else if (moveIdx === 1) {
         const t: ActiveTelegraph = {
           shape: 'ring',
           x: e.x,

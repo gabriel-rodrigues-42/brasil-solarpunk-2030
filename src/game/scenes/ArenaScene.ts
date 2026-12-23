@@ -57,6 +57,8 @@ import {
   WORLD_SIZE,
   BLOCK_SIZE,
   HALF_WORLD,
+  EXIT_GATE_X,
+  EXIT_PORTAL_Y,
   BASE_DASH_COOLDOWN_MS,
   COMBO_STEPS,
   HintId,
@@ -148,6 +150,9 @@ export class ArenaScene extends Phaser.Scene {
   groundSolar!: Phaser.GameObjects.TileSprite;
   plazaGfx!: Phaser.GameObjects.Graphics;
   plazaMedallion!: Phaser.GameObjects.Image;
+  exitGateGfx?: Phaser.GameObjects.Graphics;
+  exitGateLabel?: Phaser.GameObjects.Text;
+  exitPortalLabel?: Phaser.GameObjects.Text;
   lightOverlay!: Phaser.GameObjects.Rectangle;
   buildings: CityBuilding[] = [];
   trees: { sprite: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image }[] = [];
@@ -185,6 +190,8 @@ export class ArenaScene extends Phaser.Scene {
   gratitudeEarned = 0;
   solarpunkPct = 0;
   reachedSolarpunk100 = false;
+  exitSanctuaryOpen = false;
+  exitPortalTriggered = false;
   victoryOffered = false;
   /** True during the 1.7 s celebration between 100% and opening the victory modal. */
   victoryPending = false;
@@ -517,6 +524,31 @@ export class ArenaScene extends Phaser.Scene {
     this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.groundFollowHandler);
 
     this.plazaGfx = this.add.graphics().setDepth(2);
+    this.exitGateGfx = this.add.graphics().setDepth(4.2);
+    this.exitGateLabel = this.add
+      .text(EXIT_GATE_X, 46, '', {
+        fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
+        fontSize: '13px',
+        fontStyle: '900',
+        color: '#fef08a',
+        stroke: '#051410',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(74)
+      .setVisible(false);
+    this.exitPortalLabel = this.add
+      .text(EXIT_GATE_X, EXIT_PORTAL_Y - 82, '', {
+        fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
+        fontSize: '14px',
+        fontStyle: '900',
+        color: '#a7f3d0',
+        stroke: '#051410',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(74)
+      .setVisible(false);
     const initialPlaza = this.textures.exists(TEXTURE_KEYS.plazaMedallion)
       ? TEXTURE_KEYS.plazaMedallion
       : TEXTURE_KEYS.shadowOval;
@@ -581,7 +613,7 @@ export class ArenaScene extends Phaser.Scene {
     // World-space lighting tint (immune to camera zoom distortion!). MULTIPLY keeps colours
     // saturated: the old normal-blend navy wash greyed every sprite by up to 31%.
     this.lightOverlay = this.add
-      .rectangle(HALF_WORLD, HALF_WORLD, WORLD_SIZE + 400, WORLD_SIZE + 400, 0xb9cde6, 0.3)
+      .rectangle(HALF_WORLD, HALF_WORLD - 150, WORLD_SIZE + 400, WORLD_SIZE + 800, 0xb9cde6, 0.3)
       .setBlendMode(Phaser.BlendModes.MULTIPLY)
       .setDepth(86);
 
@@ -601,6 +633,7 @@ export class ArenaScene extends Phaser.Scene {
           return;
         }
         if (action === 'dash') this.bufferDash();
+        else if (action === 'ultimate') this.bufferDash();
         else if (action === 'heal') this.progression.tryBuyHeal();
         else if (action === 'skill1') this.progression.tryBuyAlly();
         else if (action === 'skill2') this.progression.tryOpenLawShop();
@@ -851,6 +884,16 @@ export class ArenaScene extends Phaser.Scene {
       gameBus.on('cmd:close_relic_modal', () => this.eventSys.closeRelicModal()),
       gameBus.on('cmd:continue_endless', () => {
         this.endlessMode = true;
+        this.exitSanctuaryOpen = false;
+        this.exitPortalTriggered = false;
+        this.shieldSec = 3;
+        this.cameras.main.setBounds(0, 0, WORLD_SIZE, WORLD_SIZE);
+        if (this.player.y < 110) {
+          this.player.y = 110;
+          this.playerBody.y = 110;
+        }
+        this.world.drawCentralPlaza(1);
+        this.world.updateExitGate(this.timeSurvivedSec);
         this.overtimeStartSec = this.timeSurvivedSec;
         this.overtimeSteps = 0;
         this.overtimeBank = 0;
@@ -1342,6 +1385,10 @@ export class ArenaScene extends Phaser.Scene {
     this.solarpunkPct = map.startPct;
     this.world.updateAtmosphere(map.startPct);
     this.reachedSolarpunk100 = false;
+    this.exitSanctuaryOpen = false;
+    this.exitPortalTriggered = false;
+    this.cameras.main.setBounds(0, 0, WORLD_SIZE, WORLD_SIZE);
+    this.world.updateExitGate(0);
     this.victoryOffered = false;
     this.victoryPending = false;
     this.victoryHold = false;
@@ -1677,8 +1724,10 @@ export class ArenaScene extends Phaser.Scene {
     }
     if (this.freeMandate && this.timeSurvivedSec >= 300) this.checkMedal('free_mandate_5m');
     if (this.freeMandate && this.timeSurvivedSec >= 600) this.checkMedal('free_mandate_10m');
-    this.mandate.advanceThreat(dtSec * (this.hasPact('rapid_escalation') ? 1.25 : 1));
-    this.score += dtSec * 4 * this.comboMult * this.pactRewardMult;
+    if (!this.exitSanctuaryOpen) {
+      this.mandate.advanceThreat(dtSec * (this.hasPact('rapid_escalation') ? 1.25 : 1));
+      this.score += dtSec * 4 * this.comboMult * this.pactRewardMult;
+    }
 
     if (this.shieldSec > 0) this.shieldSec = Math.max(0, this.shieldSec - dtSec);
     if (this.invulnMs > 0) this.invulnMs = Math.max(0, this.invulnMs - dtMs);
@@ -1717,12 +1766,21 @@ export class ArenaScene extends Phaser.Scene {
     this.world.cullStaticWorld();
     this.world.updateLivingWorld(this.timeSurvivedSec);
     this.world.updateBuildingOcclusion();
+    this.world.updateExitGate(this.timeSurvivedSec);
     this.playerSys.updatePlayerAuraAndPointer();
+    if (this.exitSanctuaryOpen && !this.exitPortalTriggered) {
+      if (Math.hypot(this.player.x - EXIT_GATE_X, this.player.y - EXIT_PORTAL_Y) <= 68) {
+        this.mandate.triggerExitPortalVictory();
+        return;
+      }
+    }
     this.bosses.updateBossTelegraphAndLock(dtMs);
     const bossLayerOn = Boolean(this.bossArenaLock) || this.enemies.some((e) => e.isBoss);
     soundEngine.setBossActive(bossLayerOn);
-    this.enemySys.updateSpawners(dtMs);
-    this.eventSys.update(dtMs, dtSec, bossLayerOn);
+    if (!this.exitSanctuaryOpen) {
+      this.enemySys.updateSpawners(dtMs);
+      this.eventSys.update(dtMs, dtSec, bossLayerOn);
+    }
     if (!this.running || this.paused) return;
     this.weapons.updateWeapons(dtMs, dtSec);
     this.weapons.updateAllies(dtMs, dtSec);

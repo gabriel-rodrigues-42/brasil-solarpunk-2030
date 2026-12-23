@@ -71,7 +71,7 @@ export function LoadoutSheet({
 
   const renderChapterCard = (id: MapId) => {
     const def = MAPS[id];
-    const unlocked = isMapUnlocked(id, clearedMaps);
+    const unlocked = isMapUnlocked(id, clearedMaps, profile.clearedExpeditions);
     const selected = mapDef.id === id;
     const act1Done = profile.clearedExpeditions.includes(id);
     const act2Done = clearedMaps.includes(id);
@@ -192,7 +192,7 @@ export function LoadoutSheet({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">{part2Maps.map(renderChapterCard)}</div>
         </div>
 
-        {lockedMapHint && !isMapUnlocked(lockedMapHint, clearedMaps) && (
+        {lockedMapHint && !isMapUnlocked(lockedMapHint, clearedMaps, profile.clearedExpeditions) && (
           <div className="flex items-center justify-center gap-1 text-[11px] font-extrabold text-[#365246] leading-tight text-center">
             <Lock className="w-3 h-3 shrink-0 text-amber-700" />
             <span>

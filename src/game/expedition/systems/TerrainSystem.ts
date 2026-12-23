@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { ExpeditionDef } from '../../../data/expeditions';
+import type { ExpeditionDef, ExitSanctuaryDef } from '../../../data/expeditions';
 import type { MapDef } from '../../../data/maps';
 import type { Lang } from '../../../i18n/translations';
 import { TEXTURE_KEYS } from '../../assetManifest';
@@ -61,6 +61,12 @@ export class TerrainSystem {
   private camps: CampVisual[] = [];
   barricades: ExpeditionBarricade[] = [];
   private campRingGfx: Phaser.GameObjects.Graphics | null = null;
+  private exitGateGfx: Phaser.GameObjects.Graphics | null = null;
+  private exitGateLabel: Phaser.GameObjects.Text | null = null;
+  private exitPortalLabel: Phaser.GameObjects.Text | null = null;
+  private exitSanctuaryDef: ExitSanctuaryDef | null = null;
+  private exitOpen = false;
+  private lastLang: Lang = 'pt';
   private groundStone: Phaser.GameObjects.TileSprite | null = null;
   private ambientRect: Phaser.GameObjects.Rectangle | null = null;
   private resizeHandler: (() => void) | null = null;
@@ -133,6 +139,9 @@ export class TerrainSystem {
 
   build(exp: ExpeditionDef, mapDef: MapDef, lang: Lang = 'pt'): void {
     this.destroy();
+    this.lastLang = lang;
+    this.exitSanctuaryDef = exp.exitSanctuary ?? null;
+    this.exitOpen = false;
     const w = exp.worldWidth;
     const h = exp.worldHeight;
 
@@ -277,6 +286,40 @@ export class TerrainSystem {
         this.placeSceneryProp(lm.x, lm.y, lm.kind, lm.colR, textures, true);
       }
 
+      // Destructible Barricades (smashable by Dash, Corte Solar, Civic Slam, or Alvorada Solar!)
+      if (tier.barricades && tier.barricades.length > 0) {
+        const [barTex, barFrame] = this.resolveMapTexture(mapDef, TEXTURE_KEYS.propBarricade);
+        const useKey = this.scene.textures.exists(barTex) ? barTex : EXP_TEX.node;
+        const useFrame = useKey === barTex ? barFrame : undefined;
+        for (const bd of tier.barricades) {
+          const bSh = this.scene.add
+            .image(bd.x, bd.y + 18, TEXTURE_KEYS.shadowOval)
+            .setScale(1.15, 0.85)
+            .setDepth(4);
+          const bSp = this.scene.add
+            .image(bd.x, bd.y, useKey, useFrame)
+            .setScale(useKey === EXP_TEX.node ? 0.56 : 0.6)
+            .setOrigin(0.5, 0.72)
+            .setDepth(10 + bd.y / 400);
+          if (useKey === EXP_TEX.node) bSp.setTint(0xd97706);
+          this.objects.push(bSh, bSp);
+          this.cullables.push(
+            { obj: bSh, x: bd.x, y: bd.y + 18, visible: true },
+            { obj: bSp, x: bd.x, y: bd.y, visible: true },
+          );
+          this.barricades.push({
+            x: bd.x,
+            y: bd.y,
+            r: bd.r ?? 28,
+            hp: 40,
+            tierIndex: tier.index,
+            sprite: bSp,
+            shadow: bSh,
+            broken: false,
+          });
+        }
+      }
+
       // 5. Solarpunk Camp Checkpoint Beacon (walkable ground mosaic pad — refills Solar Flask to 3/3!)
       const campSh = this.scene.add
         .image(tier.campPos.x, tier.campPos.y + 18, TEXTURE_KEYS.shadowOval)
@@ -339,9 +382,44 @@ export class TerrainSystem {
       }
     }
 
-    // Shared camp pulse ring graphics across all 4 tiers
+    // Shared camp pulse ring graphics across all tiers
     this.campRingGfx = this.scene.add.graphics().setDepth(5);
     this.objects.push(this.campRingGfx);
+
+    // Northern Sealed Gate & Exit Sanctuary (unseals when Tier 6 Summit Boss falls!)
+    if (this.exitSanctuaryDef) {
+      const es = this.exitSanctuaryDef;
+      this.exitGateGfx = this.scene.add.graphics().setDepth(5.5);
+      this.exitGateLabel = this.scene.add
+        .text(
+          es.gateX,
+          es.gateY + 34,
+          lang === 'pt' ? 'PORTÃO NORTE SELADO • DERROTE O CHEFE' : 'NORTH GATE SEALED • DEFEAT THE BOSS',
+          {
+            fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
+            fontSize: '12px',
+            fontStyle: '900',
+            color: '#fde68a',
+            stroke: '#051410',
+            strokeThickness: 4,
+          },
+        )
+        .setOrigin(0.5)
+        .setDepth(75);
+      this.exitPortalLabel = this.scene.add
+        .text(es.portalX, es.portalY - 76, '', {
+          fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
+          fontSize: '13px',
+          fontStyle: '900',
+          color: '#a7f3d0',
+          stroke: '#051410',
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5)
+        .setDepth(75)
+        .setVisible(false);
+      this.objects.push(this.exitGateGfx, this.exitGateLabel, this.exitPortalLabel);
+    }
 
     // 6. Warm atmospheric tint layer (viewport-sized, fixed to screen)
     this.ambientRect = this.scene.add
@@ -401,7 +479,11 @@ export class TerrainSystem {
     return false;
   }
 
-  update(dtSec: number): void {
+  openExitSanctuary(): void {
+    this.exitOpen = true;
+  }
+
+  update(dtSec: number, remainingChests = 0): void {
     this.pulseTime += dtSec;
     const cam = this.scene.cameras?.main;
     const view = cam?.worldView;
@@ -469,6 +551,104 @@ export class TerrainSystem {
         ringGfx.strokeCircle(c.x, c.y + 8, 50);
       }
     }
+
+    // Draw Sealed North Gate or Open Solar Exit Sanctuary at top of Tier 6
+    if (this.exitGateGfx && this.exitSanctuaryDef) {
+      const es = this.exitSanctuaryDef;
+      const g = this.exitGateGfx;
+      g.clear();
+      const pulse = 0.5 + 0.5 * Math.sin(this.pulseTime * 4.2);
+      const gateL = es.gateX - es.gateHalfW;
+      const gateR = es.gateX + es.gateHalfW;
+      const inView = !view || view.y < es.gateY + 420;
+      if (inView) {
+        if (!this.exitOpen) {
+          g.fillStyle(0x7f1d1d, 0.5);
+          g.fillRoundedRect(gateL, es.gateY - 22, es.gateHalfW * 2, 26, 8);
+          g.lineStyle(4, 0xf43f5e, 0.72 + pulse * 0.25);
+          g.lineBetween(gateL + 8, es.gateY - 9, gateR - 8, es.gateY - 9);
+          g.lineStyle(2, 0xfacc15, 0.65);
+          g.strokeRoundedRect(gateL, es.gateY - 22, es.gateHalfW * 2, 26, 8);
+          for (const px of [gateL, gateR]) {
+            g.fillStyle(0x1e293b, 1);
+            g.fillCircle(px, es.gateY - 8, 22);
+            g.lineStyle(3, 0xfacc15, 0.9);
+            g.strokeCircle(px, es.gateY - 8, 22);
+          }
+          this.exitGateLabel?.setVisible(true);
+          this.exitPortalLabel?.setVisible(false);
+        } else {
+          // Open Sanctuary Terrace north of Tier 6!
+          const alcW = es.gateHalfW * 2 + 120;
+          const alcLeft = es.gateX - alcW / 2;
+          const alcTop = es.alcoveTopY - 12;
+          const alcH = es.gateY - alcTop + 14;
+          g.fillStyle(0x064e3b, 0.9);
+          g.fillRoundedRect(alcLeft - 14, alcTop - 14, alcW + 28, alcH + 18, 24);
+          g.fillStyle(0xecfdf5, 0.9);
+          g.fillRoundedRect(alcLeft, alcTop, alcW, alcH + 8, 18);
+          g.fillStyle(0xfef9c3, 0.44);
+          g.fillRoundedRect(alcLeft + 18, alcTop + 16, alcW - 36, alcH - 22, 14);
+          g.lineStyle(5, 0x34d399, 0.92);
+          g.strokeRoundedRect(alcLeft, alcTop, alcW, alcH + 8, 18);
+
+          // Golden carpet from gate to Exit Portal
+          g.fillStyle(0xfacc15, 0.22 + pulse * 0.1);
+          g.fillRoundedRect(es.gateX - 56, es.portalY, 112, es.gateY - es.portalY, 14);
+
+          // Illuminated twin gateposts
+          for (const px of [gateL, gateR]) {
+            g.fillStyle(0x065f46, 1);
+            g.fillCircle(px, es.gateY - 8, 24);
+            g.lineStyle(3.5, 0xfacc15, 0.96);
+            g.strokeCircle(px, es.gateY - 8, 24);
+            g.fillStyle(0xfde047, 0.88);
+            g.fillCircle(px, es.gateY - 8, 8 + pulse * 2.5);
+          }
+
+          // Swirling Radiant Exit Portal
+          g.fillStyle(0x10b981, 0.28 + pulse * 0.16);
+          g.fillCircle(es.portalX, es.portalY, 70 + pulse * 10);
+          g.fillStyle(0xfacc15, 0.36 + pulse * 0.2);
+          g.fillCircle(es.portalX, es.portalY, 46 + pulse * 6);
+          g.fillStyle(0xfef9c3, 0.9);
+          g.fillCircle(es.portalX, es.portalY, 22 + pulse * 4);
+          g.lineStyle(4, 0x34d399, 0.95);
+          g.strokeCircle(es.portalX, es.portalY, 62 + pulse * 6);
+          g.lineStyle(3, 0xfde047, 0.96);
+          g.strokeCircle(es.portalX, es.portalY, 42);
+
+          // Upward chevrons at gate opening
+          for (let i = 0; i < 2; i++) {
+            const cy = es.gateY - 22 - i * 32 - pulse * 10;
+            g.lineStyle(4, 0xfacc15, 0.85 - i * 0.2);
+            g.beginPath();
+            g.moveTo(es.gateX - 18, cy + 12);
+            g.lineTo(es.gateX, cy);
+            g.lineTo(es.gateX + 18, cy + 12);
+            g.strokePath();
+          }
+
+          this.exitGateLabel
+            ?.setVisible(true)
+            .setColor('#a7f3d0')
+            .setText(
+              this.lastLang === 'pt'
+                ? 'PORTÃO NORTE ABERTO ↑ COLETE OS TESOUROS!'
+                : 'NORTH GATE OPEN ↑ COLLECT ALL TREASURES!',
+            );
+          const portalHint =
+            remainingChests > 0
+              ? this.lastLang === 'pt'
+                ? `✦ SAÍDA (${remainingChests} baú${remainingChests > 1 ? 's' : ''} restante${remainingChests > 1 ? 's' : ''}) ✦`
+                : `✦ EXIT PORTAL (${remainingChests} chest${remainingChests > 1 ? 's' : ''} left) ✦`
+              : this.lastLang === 'pt'
+                ? '✦ ENTRE AQUI PARA CONCLUIR A EXPEDIÇÃO ✦'
+                : '✦ STEP HERE TO COMPLETE EXPEDITION ✦';
+          this.exitPortalLabel?.setVisible(true).setText(portalHint);
+        }
+      }
+    }
   }
 
   /** Clamps free movement inside the active terrace bounds. */
@@ -526,6 +706,11 @@ export class TerrainSystem {
     this.barricades = [];
     this.camps = [];
     this.campRingGfx = null;
+    this.exitGateGfx = null;
+    this.exitGateLabel = null;
+    this.exitPortalLabel = null;
+    this.exitSanctuaryDef = null;
+    this.exitOpen = false;
     this.groundStone = null;
     this.ambientRect = null;
     this.lastCullScrollY = Number.NaN;

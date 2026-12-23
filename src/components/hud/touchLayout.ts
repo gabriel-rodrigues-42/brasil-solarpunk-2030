@@ -25,6 +25,8 @@ export interface ClusterLayout {
   dash: Pt;
   arc: Pt[];
   outer: Pt;
+  /** Optional 5th slot on the outer diagonal (used by Act I Alvorada Solar Ultimate). */
+  extraOuter: Pt;
   /** Effective scale after fitting to the screen. */
   scale: number;
 }
@@ -35,7 +37,13 @@ export interface ClusterLayout {
  * left in landscape, above in portrait. Sized from the SHORT screen side so it feels the same in both
  * orientations, then multiplied by the player's --hud-scale and shrunk if it would eat the screen.
  */
-export function computeClusterLayout(vw: number, vh: number, hudScale: number, hand: 'right' | 'left'): ClusterLayout {
+export function computeClusterLayout(
+  vw: number,
+  vh: number,
+  hudScale: number,
+  hand: 'right' | 'left',
+  hasExtraOuter = false,
+): ClusterLayout {
   const landscape = vw > vh;
   const short = Math.max(280, Math.min(vw, vh));
   const baseDash = Math.max(64, Math.min(84, short * 0.19));
@@ -45,7 +53,7 @@ export function computeClusterLayout(vw: number, vh: number, hudScale: number, h
     const skillSize = Math.round(baseDash * 0.7 * s);
     const dashHit = Math.max(MIN_HIT_PX + 8, dashSize + 8);
     const skillHit = Math.max(MIN_HIT_PX, skillSize + 4);
-    const gap = Math.max(4, Math.round(6 * s));
+    const gap = Math.max(6, Math.round(9 * s));
     // Arc radius: clear of DASH and adjacent arc slots (45° apart) never overlap.
     const r = Math.ceil(Math.max(dashHit / 2 + skillHit / 2 + gap, (skillHit + gap) / (2 * Math.sin(Math.PI / 8))));
     const outerR = r + skillHit + gap;
@@ -56,7 +64,8 @@ export function computeClusterLayout(vw: number, vh: number, hudScale: number, h
       { x: 0, y: -r },
     ];
     const outerRel: Pt = landscape ? { x: -outerR, y: 0 } : { x: 0, y: -outerR };
-    const all = [...rel, outerRel];
+    const extraOuterRel: Pt = { x: -outerR * Math.SQRT1_2, y: -outerR * Math.SQRT1_2 };
+    const all = hasExtraOuter ? [...rel, outerRel, extraOuterRel] : [...rel, outerRel];
     const minX = Math.min(-dashHit / 2, ...all.map((p) => p.x - skillHit / 2));
     const minY = Math.min(-dashHit / 2, ...all.map((p) => p.y - skillHit / 2));
     const width = Math.ceil(dashHit / 2 - minX);
@@ -75,13 +84,14 @@ export function computeClusterLayout(vw: number, vh: number, hudScale: number, h
       dash: toBox({ x: 0, y: 0 }),
       arc: rel.map(toBox),
       outer: toBox(outerRel),
+      extraOuter: toBox(extraOuterRel),
       scale: s,
     };
   };
 
-  // Never let the cluster cover more than ~45% of the width (landscape) / the movement half (portrait).
-  const maxW = landscape ? vw * 0.42 : vw * 0.5 - GESTURE_MARGIN_PX;
-  const maxH = landscape ? vh * 0.66 : vh * 0.38;
+  // Never let the cluster cover more than ~44% of the width (landscape) / the movement half (portrait).
+  const maxW = landscape ? vw * 0.44 : vw * 0.54 - GESTURE_MARGIN_PX;
+  const maxH = landscape ? vh * 0.7 : vh * 0.4;
   let s = Math.max(0.6, Math.min(1.4, hudScale));
   let layout = build(s);
   for (let i = 0; i < 8 && (layout.width > maxW || layout.height > maxH) && s > 0.6; i++) {

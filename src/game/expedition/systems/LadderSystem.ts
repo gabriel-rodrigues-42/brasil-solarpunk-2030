@@ -66,72 +66,84 @@ export class LadderSystem {
 
   build(exp: ExpeditionDef, lang: 'pt' | 'en'): void {
     this.destroy();
+    const maxTier = exp.tiers.length;
     for (const tier of exp.tiers) {
-      if (!tier.ladderUp) continue;
-      const l = tier.ladderUp;
-      const midY = (l.bottomY + l.topY) / 2;
-      const span = Math.abs(l.bottomY - l.topY) + 34;
+      const tierLadders: LadderDef[] = [];
+      if (tier.ladderUp) tierLadders.push(tier.ladderUp);
+      if (tier.extraLadders) tierLadders.push(...tier.extraLadders);
+      for (const l of tierLadders) {
+        const midY = (l.bottomY + l.topY) / 2;
+        const span = Math.abs(l.bottomY - l.topY) + 34;
 
-      const sprite = this.scene.add
-        .image(l.x, midY, EXP_TEX.ladder)
-        .setDisplaySize(74, span)
-        .setDepth(8)
-        .setTint(0x64748b);
+        const sprite = this.scene.add
+          .image(l.x, midY, EXP_TEX.ladder)
+          .setDisplaySize(74, span)
+          .setDepth(8)
+          .setTint(0x64748b);
 
-      const glowGfx = this.scene.add.graphics().setDepth(9);
-      glowGfx.lineStyle(3, 0xf43f5e, 0.55);
-      glowGfx.lineBetween(l.x - 34, l.bottomY - 6, l.x + 34, l.bottomY - 6);
-      const badgeBg = this.scene.add.graphics();
-      const badgeIcon = this.scene.add.image(0, 0, EXP_TEX.iconLock).setDisplaySize(16, 16);
-      const label = this.scene.add
-        .text(0, 0, lang === 'pt' ? 'Derrote o terraço' : 'Clear terrace', {
-          fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
-          fontSize: '11px',
-          fontStyle: '800',
-          color: '#fde68a',
-        })
-        .setOrigin(0, 0.5);
+        const glowGfx = this.scene.add.graphics().setDepth(9);
+        glowGfx.lineStyle(3, 0xf43f5e, 0.55);
+        glowGfx.lineBetween(l.x - 34, l.bottomY - 6, l.x + 34, l.bottomY - 6);
+        const badgeBg = this.scene.add.graphics();
+        const badgeIcon = this.scene.add.image(0, 0, EXP_TEX.iconLock).setDisplaySize(16, 16);
+        const label = this.scene.add
+          .text(0, 0, lang === 'pt' ? 'Derrote o terraço' : 'Clear terrace', {
+            fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif',
+            fontSize: '11px',
+            fontStyle: '800',
+            color: '#fde68a',
+          })
+          .setOrigin(0, 0.5);
 
-      const badgeContainer = this.scene.add.container(l.x, l.bottomY - 18, [badgeBg, badgeIcon, label]).setDepth(75);
+        const badgeContainer = this.scene.add.container(l.x, l.bottomY - 18, [badgeBg, badgeIcon, label]).setDepth(75);
 
-      const vis: LadderVisual = {
-        fromTier: tier.index,
-        toTier: Math.min(4, tier.index + 1) as ExpeditionTierIndex,
-        def: l,
-        sprite,
-        glowGfx,
-        badgeContainer,
-        badgeBg,
-        badgeIcon,
-        label,
-        unlocked: false,
-        tintedLocked: true,
-      };
-      this.redrawBadge(vis);
-      this.ladders.push(vis);
+        const vis: LadderVisual = {
+          fromTier: tier.index,
+          toTier: Math.min(maxTier, tier.index + 1) as ExpeditionTierIndex,
+          def: l,
+          sprite,
+          glowGfx,
+          badgeContainer,
+          badgeBg,
+          badgeIcon,
+          label,
+          unlocked: false,
+          tintedLocked: true,
+        };
+        this.redrawBadge(vis);
+        this.ladders.push(vis);
+      }
     }
   }
 
   unlockLadderFrom(tierIndex: ExpeditionTierIndex, lang: 'pt' | 'en'): boolean {
-    const lad = this.ladders.find((l) => l.fromTier === tierIndex);
-    if (!lad || lad.unlocked) return false;
-    lad.unlocked = true;
-    lad.badgeIcon.setTexture(EXP_TEX.iconLadderUp).setDisplaySize(16, 16);
-    lad.label.setText(lang === 'pt' ? 'SUBIR ESCADA' : 'CLIMB LADDER');
-    lad.label.setColor('#4ade80');
-    this.redrawBadge(lad);
-    return true;
+    let unlockedAny = false;
+    for (const lad of this.ladders) {
+      if (lad.fromTier !== tierIndex || lad.unlocked) continue;
+      lad.unlocked = true;
+      lad.badgeIcon.setTexture(EXP_TEX.iconLadderUp).setDisplaySize(16, 16);
+      lad.label.setText(lang === 'pt' ? 'SUBIR ESCADA' : 'CLIMB LADDER');
+      lad.label.setColor('#4ade80');
+      this.redrawBadge(lad);
+      unlockedAny = true;
+    }
+    return unlockedAny;
   }
 
   isLadderReady(tierIndex: ExpeditionTierIndex): boolean {
-    const lad = this.ladders.find((l) => l.fromTier === tierIndex);
-    return Boolean(lad?.unlocked);
+    return this.ladders.some((l) => l.fromTier === tierIndex && l.unlocked);
   }
 
   getLadderForTier(tierIndex: ExpeditionTierIndex): { x: number; y: number; unlocked: boolean } | null {
     const lad = this.ladders.find((l) => l.fromTier === tierIndex);
     if (!lad) return null;
     return { x: lad.def.x, y: lad.def.bottomY, unlocked: lad.unlocked };
+  }
+
+  getLaddersForTier(tierIndex: ExpeditionTierIndex): { x: number; y: number; unlocked: boolean }[] {
+    return this.ladders
+      .filter((l) => l.fromTier === tierIndex)
+      .map((lad) => ({ x: lad.def.x, y: lad.def.bottomY, unlocked: lad.unlocked }));
   }
 
   tryStartClimb(px: number, py: number, currentTier: ExpeditionTierIndex, moveY: number): boolean {

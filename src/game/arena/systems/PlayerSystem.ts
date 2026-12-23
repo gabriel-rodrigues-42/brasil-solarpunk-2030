@@ -6,6 +6,9 @@ import { haptics } from '../../../services/haptics';
 import { track } from '../../../services/analytics';
 import {
   WORLD_SIZE,
+  EXIT_GATE_X,
+  EXIT_GATE_HALF_W,
+  EXIT_SANCTUARY_TOP_Y,
   DASH_DURATION_MS,
   HOTSPOT_HIT_PAUSE_MS,
   POSE_RUN_OVERRIDE_SPEED,
@@ -358,7 +361,27 @@ export class PlayerSystem {
       aimY: intent?.aim?.y,
     });
 
-    clampBodyToBounds(body, 56, WORLD_SIZE - 56, 56, WORLD_SIZE - 56);
+    if (this.s.exitSanctuaryOpen && body.y < 68 && Math.abs(body.x - EXIT_GATE_X) <= EXIT_GATE_HALF_W - 14) {
+      // Allow Gabriel to walk freely north through the unsealed archway into the Solar Exit Sanctuary!
+      clampBodyToBounds(
+        body,
+        EXIT_GATE_X - EXIT_GATE_HALF_W - 24,
+        EXIT_GATE_X + EXIT_GATE_HALF_W + 24,
+        EXIT_SANCTUARY_TOP_Y + 26,
+        WORLD_SIZE - 56,
+      );
+    } else if (this.s.exitSanctuaryOpen && body.y < 56) {
+      // Already inside the wide sanctuary alcove: clamp to sanctuary walls
+      clampBodyToBounds(
+        body,
+        EXIT_GATE_X - EXIT_GATE_HALF_W - 24,
+        EXIT_GATE_X + EXIT_GATE_HALF_W + 24,
+        EXIT_SANCTUARY_TOP_Y + 26,
+        WORLD_SIZE - 56,
+      );
+    } else {
+      clampBodyToBounds(body, 56, WORLD_SIZE - 56, 56, WORLD_SIZE - 56);
+    }
     this.s.player.x = body.x;
     this.s.player.y = body.y;
     this.s.playerVx = body.vx;

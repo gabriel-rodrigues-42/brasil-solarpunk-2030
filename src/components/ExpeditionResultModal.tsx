@@ -43,6 +43,7 @@ interface ExpeditionResultModalProps {
   lang: Lang;
   summary: ExpeditionSummary;
   onLaunchActTwo: () => void;
+  onLaunchNextChapter?: () => void;
   onOpenGear: () => void;
   onRetryCheckpoint: () => void;
   onReplay: () => void;
@@ -53,6 +54,7 @@ export function ExpeditionResultModal({
   lang,
   summary,
   onLaunchActTwo,
+  onLaunchNextChapter,
   onOpenGear,
   onRetryCheckpoint,
   onReplay,
@@ -60,6 +62,7 @@ export function ExpeditionResultModal({
 }: ExpeditionResultModalProps) {
   const exp = getExpedition(summary.mapId);
   const map = getMap(summary.mapId);
+  const nextMapDef = map.nextMap ? getMap(map.nextMap) : null;
   const mins = Math.floor(summary.timeSec / 60);
   const secs = String(summary.timeSec % 60).padStart(2, '0');
 
@@ -78,7 +81,7 @@ export function ExpeditionResultModal({
       }
     >
       {/* Scrollable Sunlit Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 short-landscape:p-3 space-y-3.5 short-landscape:space-y-2.5">
         {/* Header Row: Portrait + Chapter Pill + Ribbon + Narrative Speech Bubble */}
         <div className="flex items-start gap-3 short-landscape:items-center">
           <HeroPortraitBadge
@@ -209,14 +212,18 @@ export function ExpeditionResultModal({
           </div>
         )}
 
-        {/* Act II Unlock Banner */}
+        {/* Act II & Dual-Track Next Chapter Unlock Banner */}
         {summary.victory && (
           <div className="rounded-2xl bg-emerald-100 border-2 border-[#0d261e] shadow-[0_3px_0_#0d261e] px-3.5 py-2.5 text-xs sm:text-sm font-extrabold text-[#0d261e] flex items-center justify-center gap-2 text-center">
             <Unlock className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>
-              {lang === 'pt'
-                ? `Ato II liberado: Mandato — ${map.mandate.pt} (${map.cityName})!`
-                : `Act II unlocked: Mandate — ${map.mandate.en} (${map.cityName})!`}
+              {nextMapDef
+                ? lang === 'pt'
+                  ? `Liberados: Ato II (${map.cityName}) e Capítulo ${nextMapDef.order} ARPG (${nextMapDef.cityName})!`
+                  : `Unlocked: Act II (${map.cityName}) & Chapter ${nextMapDef.order} ARPG (${nextMapDef.cityName})!`
+                : lang === 'pt'
+                  ? `Ato II liberado: Mandato — ${map.mandate.pt} (${map.cityName})!`
+                  : `Act II unlocked: Mandate — ${map.mandate.en} (${map.cityName})!`}
             </span>
           </div>
         )}
@@ -225,16 +232,32 @@ export function ExpeditionResultModal({
       {/* Pinned Bottom Footer */}
       <div className="shrink-0 border-t-2 border-[#0d261e]/15 bg-[#fffaf0]/95 px-4 sm:px-5 pt-3 pb-3 short-landscape:px-3 short-landscape:py-2 flex flex-col gap-2 short-landscape:flex-row short-landscape:items-stretch">
         {summary.victory ? (
-          <button
-            type="button"
-            onClick={onLaunchActTwo}
-            className="w-full short-landscape:w-auto short-landscape:flex-[1.6] min-h-[52px] short-landscape:min-h-[42px] comic-btn-gold rounded-2xl py-3 short-landscape:py-2 px-4 short-landscape:px-3 font-display text-lg sm:text-xl short-landscape:text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span className="truncate">
-              {lang === 'pt' ? `Jogar Ato II: ${map.mandate.pt}` : `Play Act II: ${map.mandate.en}`}
-            </span>
-            <ArrowRight className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 shrink-0" />
-          </button>
+          <div className="flex flex-col gap-2 w-full short-landscape:contents">
+            <button
+              type="button"
+              onClick={onLaunchActTwo}
+              className="w-full short-landscape:w-auto short-landscape:flex-[1.5] min-h-[50px] short-landscape:min-h-[42px] comic-btn-gold rounded-2xl py-2.5 short-landscape:py-2 px-4 short-landscape:px-3 font-display text-base sm:text-lg short-landscape:text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span className="truncate">
+                {lang === 'pt' ? `Jogar Ato II: ${map.mandate.pt}` : `Play Act II: ${map.mandate.en}`}
+              </span>
+              <ArrowRight className="w-5 h-5 short-landscape:w-4 short-landscape:h-4 shrink-0" />
+            </button>
+            {nextMapDef && onLaunchNextChapter && (
+              <button
+                type="button"
+                onClick={onLaunchNextChapter}
+                className="w-full short-landscape:w-auto short-landscape:flex-[1.3] min-h-[44px] short-landscape:min-h-[42px] comic-btn-emerald rounded-2xl py-2 px-3.5 font-display text-sm sm:text-base short-landscape:text-xs inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span className="truncate">
+                  {lang === 'pt'
+                    ? `Avançar ARPG: Cap. ${nextMapDef.order} • ${nextMapDef.cityName}`
+                    : `Next ARPG: Ch. ${nextMapDef.order} • ${nextMapDef.cityName}`}
+                </span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+            )}
+          </div>
         ) : (
           <button
             type="button"

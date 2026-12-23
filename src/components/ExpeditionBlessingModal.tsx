@@ -69,7 +69,7 @@ export function ExpeditionBlessingModal({ lang, tierIndex, options, onPick }: Ex
       </div>
 
       {/* 3 Chunky Tappable Comic Blessing Cards */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-2.5 short-landscape:p-2.5 short-landscape:space-y-0 short-landscape:grid short-landscape:grid-cols-3 short-landscape:gap-2 short-landscape:content-center">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-2.5 short-landscape:p-2.5 short-landscape:space-y-0 short-landscape:grid short-landscape:grid-cols-3 short-landscape:gap-2 short-landscape:content-center">
         {options.map((blessing, idx) => (
           <button
             key={blessing.id}

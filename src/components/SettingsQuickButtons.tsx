@@ -43,9 +43,9 @@ export function SettingsQuickButtons({
   }, []);
   const showFullscreen = canUseFullscreen();
   const desktopMode = isDesktopApp();
-  const iconBtn = `comic-btn-cream min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl p-1.5${lg('lg:p-2')} cursor-pointer`;
+  const iconBtn = `comic-btn-cream min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] inline-flex items-center justify-center rounded-xl p-1.5${lg('lg:p-2')} cursor-pointer`;
   return (
-    <div className={`flex items-center ${className}`}>
+    <div className={`flex flex-wrap items-center ${className}`}>
       <button
         type="button"
         onClick={onToggleLang}
@@ -53,7 +53,7 @@ export function SettingsQuickButtons({
           lang === 'pt' ? 'Idioma: Português — mudar para Inglês' : 'Language: English — switch to Portuguese'
         }
         title={lang === 'pt' ? 'Mudar idioma' : 'Switch language'}
-        className={`comic-btn-cream min-w-[40px] min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl ${responsive ? 'px-2.5 lg:px-3' : 'px-2'} py-1.5 text-[11px]${lg('lg:text-xs')} font-black cursor-pointer`}
+        className={`comic-btn-cream min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl ${responsive ? 'px-2.5 lg:px-3' : 'px-2'} py-1.5 text-[11px]${lg('lg:text-xs')} font-black cursor-pointer`}
       >
         <Globe className={`w-3.5 h-3.5${lg('lg:w-4 lg:h-4')} text-emerald-700 shrink-0`} />
         {lang === 'pt' ? 'PT' : 'EN'}
@@ -92,7 +92,7 @@ export function SettingsQuickButtons({
           onClick={() => setControlsOpen(true)}
           aria-label={lang === 'pt' ? 'Controles' : 'Controls'}
           title={lang === 'pt' ? 'Controles' : 'Controls'}
-          className={iconBtn}
+          className={iconBtn.replace('inline-flex', 'hidden sm:inline-flex')}
         >
           <Keyboard className="w-4 h-4 text-emerald-700" />
         </button>

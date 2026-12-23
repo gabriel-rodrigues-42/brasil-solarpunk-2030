@@ -3,7 +3,7 @@ import { KeyCap, isTypingTarget } from './KeyCap';
 import { UiScale } from './UiScale';
 import { TouchActionCluster } from './hud/TouchActionCluster';
 import { useTouchHud } from './hud/touchLayout';
-import { Zap, Check, Map as MapIcon, X, Skull, Store, Package } from 'lucide-react';
+import { Zap, Check, Map as MapIcon, X, Skull, Store, Package, DoorOpen } from 'lucide-react';
 import { useHudSnapshot } from '../game/hudStore';
 import { gameBus } from '../game/eventBus';
 import { getMap } from '../data/maps';
@@ -176,7 +176,7 @@ function EdgeArrow({
 }: {
   angle: number;
   lang: Lang;
-  variant: 'boss' | 'event';
+  variant: 'boss' | 'event' | 'exit';
   eventKind?: 'feira' | 'escolta';
 }) {
   const [vp, setVp] = useState(() => ({
@@ -208,17 +208,22 @@ function EdgeArrow({
   const y = Math.max(padTop, Math.min(vp.h - padBottom, cy + uy * t));
   const deg = (angle * 180) / Math.PI;
   const isGold = variant === 'event';
-  const label = isGold
-    ? eventKind === 'escolta'
-      ? lang === 'pt'
-        ? 'Escolta do Baú fora da tela'
-        : 'Chest Escort off-screen'
+  const isExit = variant === 'exit';
+  const label = isExit
+    ? lang === 'pt'
+      ? 'Saída do Mandato aberta ao norte'
+      : 'Mandate Exit open to the north'
+    : isGold
+      ? eventKind === 'escolta'
+        ? lang === 'pt'
+          ? 'Escolta do Baú fora da tela'
+          : 'Chest Escort off-screen'
+        : lang === 'pt'
+          ? 'Feira Livre fora da tela'
+          : 'Street Fair off-screen'
       : lang === 'pt'
-        ? 'Feira Livre fora da tela'
-        : 'Street Fair off-screen'
-    : lang === 'pt'
-      ? 'Chefe fora da tela'
-      : 'Boss off-screen';
+        ? 'Chefe fora da tela'
+        : 'Boss off-screen';
 
   return (
     <div
@@ -239,7 +244,7 @@ function EdgeArrow({
           >
             <polygon
               points="20,11 4,2 7,11 4,20"
-              fill={isGold ? '#facc15' : '#ef4444'}
+              fill={isExit ? '#34d399' : isGold ? '#facc15' : '#ef4444'}
               stroke="#0d261e"
               strokeWidth="2.6"
               strokeLinejoin="round"
@@ -249,12 +254,16 @@ function EdgeArrow({
         {/* Upright medallion */}
         <div
           className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full border-[2.5px] border-[#0d261e] flex items-center justify-center animate-pulse ${
-            isGold
-              ? 'bg-gradient-to-b from-yellow-300 to-amber-500 shadow-[0_3px_0_#0d261e,0_0_12px_rgba(250,204,21,0.85)]'
-              : 'bg-gradient-to-b from-red-500 to-rose-700 shadow-[0_3px_0_#0d261e,0_0_12px_rgba(239,68,68,0.8)]'
+            isExit
+              ? 'bg-gradient-to-b from-emerald-300 to-emerald-500 shadow-[0_3px_0_#0d261e,0_0_14px_rgba(52,211,153,0.9)]'
+              : isGold
+                ? 'bg-gradient-to-b from-yellow-300 to-amber-500 shadow-[0_3px_0_#0d261e,0_0_12px_rgba(250,204,21,0.85)]'
+                : 'bg-gradient-to-b from-red-500 to-rose-700 shadow-[0_3px_0_#0d261e,0_0_12px_rgba(239,68,68,0.8)]'
           }`}
         >
-          {isGold ? (
+          {isExit ? (
+            <DoorOpen className="w-5 h-5 text-[#0d261e] stroke-[2.5]" aria-hidden="true" />
+          ) : isGold ? (
             eventKind === 'escolta' ? (
               <Package className="w-5 h-5 text-[#0d261e] stroke-[2.5]" aria-hidden="true" />
             ) : (
@@ -404,6 +413,7 @@ function GameHudView({
       {hud.eventEdge && (
         <EdgeArrow angle={hud.eventEdge.angle} lang={lang} variant="event" eventKind={hud.eventEdge.kind} />
       )}
+      {hud.exitEdge && <EdgeArrow angle={hud.exitEdge.angle} lang={lang} variant="exit" />}
       <UiScale className="flex flex-col justify-between safe-x sm:[--safe-x-min:1.25rem] lg:[--safe-x-min:1.75rem] short-landscape:[--safe-x-min:0.625rem]">
         {/* TOP BAR: MAPA top-left, Avatar+HP centered (max-w-xl), Pause top-right */}
         <div className="safe-top flex flex-col gap-2 short-landscape:gap-1 w-full">
@@ -443,17 +453,21 @@ function GameHudView({
                       className={`absolute rounded-full -translate-x-1/2 -translate-y-1/2 border border-[#0d261e] ${
                         pt.kind === 'boss'
                           ? 'w-2.5 h-2.5 lg:w-3.5 lg:h-3.5 bg-rose-500 animate-pulse'
-                          : pt.kind === 'event'
-                            ? 'w-2.5 h-2.5 lg:w-3 lg:h-3 bg-yellow-300 ring-1 ring-amber-600 animate-pulse'
-                            : pt.kind === 'zone_ours'
-                              ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-emerald-400 border-2'
-                              : pt.kind === 'zone_lobby'
-                                ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-violet-600 border-2 animate-pulse'
-                                : pt.kind === 'zone'
-                                  ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-white/90 border-2'
-                                  : pt.kind === 'camp'
-                                    ? 'w-2.5 h-2.5 lg:w-3 lg:h-3 rounded-sm bg-orange-600'
-                                    : 'w-2 h-2 lg:w-2.5 lg:h-2.5 bg-amber-400 shadow-[0_0_4px_#f59e0b]'
+                          : pt.kind === 'exit'
+                            ? 'w-3 h-2.5 lg:w-3.5 lg:h-3 rounded-sm bg-emerald-400 ring-1 ring-yellow-300 animate-pulse'
+                            : pt.kind === 'chest'
+                              ? 'w-2 h-2 lg:w-2.5 lg:h-2.5 rounded-[2px] bg-[#facc15] shadow-[0_0_4px_#f59e0b]'
+                              : pt.kind === 'event'
+                                ? 'w-2.5 h-2.5 lg:w-3 lg:h-3 bg-yellow-300 ring-1 ring-amber-600 animate-pulse'
+                                : pt.kind === 'zone_ours'
+                                  ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-emerald-400 border-2'
+                                  : pt.kind === 'zone_lobby'
+                                    ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-violet-600 border-2 animate-pulse'
+                                    : pt.kind === 'zone'
+                                      ? 'w-3 h-3 lg:w-3.5 lg:h-3.5 rounded-full bg-white/90 border-2'
+                                      : pt.kind === 'camp'
+                                        ? 'w-2.5 h-2.5 lg:w-3 lg:h-3 rounded-sm bg-orange-600'
+                                        : 'w-2 h-2 lg:w-2.5 lg:h-2.5 bg-amber-400 shadow-[0_0_4px_#f59e0b]'
                       }`}
                       style={{ left: `${pt.nx * 100}%`, top: `${pt.ny * 100}%` }}
                     />

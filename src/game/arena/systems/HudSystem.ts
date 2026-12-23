@@ -3,7 +3,15 @@ import type { ArsenalEntry, HudSnapshot, RadarPoint, RunSummary } from '../../ty
 import { getDistrictIdForPos } from '../../../data/districts';
 import { ENEMIES } from '../../../data/enemies';
 import { type WeaponId } from '../../../data/weapons';
-import { WORLD_SIZE, HALF_WORLD, MUTIRAO_COST, MUTIRAO_COOLDOWN_MS, OVERTIME_SEC } from '../shared';
+import {
+  WORLD_SIZE,
+  HALF_WORLD,
+  EXIT_GATE_X,
+  EXIT_PORTAL_Y,
+  MUTIRAO_COST,
+  MUTIRAO_COOLDOWN_MS,
+  OVERTIME_SEC,
+} from '../shared';
 import type { ArenaScene } from '../../scenes/ArenaScene';
 
 /** HUD snapshots and the end-of-run summary. */
@@ -97,6 +105,23 @@ export class HudSystem {
         kind: 'event',
       });
     }
+    // Highlight uncollected Mandate Chests on radar so players can grab every treasure before exiting!
+    for (const pk of this.s.pickups) {
+      if (pk.kind === 'chest') {
+        radarPoints.push({
+          nx: Math.max(0.02, Math.min(0.98, pk.sprite.x / WORLD_SIZE)),
+          ny: Math.max(0.02, Math.min(0.98, pk.sprite.y / WORLD_SIZE)),
+          kind: 'chest',
+        });
+      }
+    }
+    if (this.s.exitSanctuaryOpen) {
+      radarPoints.push({
+        nx: EXIT_GATE_X / WORLD_SIZE,
+        ny: 0.03,
+        kind: 'exit',
+      });
+    }
 
     const view = this.s.cameras.main.worldView;
     const margin = 16;
@@ -113,6 +138,10 @@ export class HudSystem {
         angle: Math.atan2(eventTarget.y - view.centerY, eventTarget.x - view.centerX),
         kind: eventTarget.kind,
       };
+    }
+    let exitEdge: { angle: number } | null = null;
+    if (this.s.exitSanctuaryOpen && isOffScreen(EXIT_GATE_X, EXIT_PORTAL_Y)) {
+      exitEdge = { angle: Math.atan2(EXIT_PORTAL_Y - view.centerY, EXIT_GATE_X - view.centerX) };
     }
 
     const availableLaws = this.s.progression.getAvailableLaws();
@@ -173,8 +202,8 @@ export class HudSystem {
       mapId: this.s.mapDef.id,
       cityName: this.s.cityName,
       radar: {
-        playerNx: this.s.player.x / WORLD_SIZE,
-        playerNy: this.s.player.y / WORLD_SIZE,
+        playerNx: Math.max(0.02, Math.min(0.98, this.s.player.x / WORLD_SIZE)),
+        playerNy: Math.max(0.02, Math.min(0.98, this.s.player.y / WORLD_SIZE)),
         points: radarPoints,
       },
       districts: this.s.mapDef.districts.map((d) => ({
@@ -203,6 +232,8 @@ export class HudSystem {
       comboDir: this.s.comboDir,
       bossEdge,
       eventEdge,
+      exitEdge,
+      exitSanctuaryOpen: this.s.exitSanctuaryOpen,
       activeEvent: this.s.eventSys.getHudState(),
       ownedRelics: [...this.s.ownedRelics],
       maxLawsInRun: availableLaws.length,

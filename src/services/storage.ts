@@ -16,6 +16,7 @@ import {
   type EquippedGearMap,
   type OwnedGearItem,
 } from '../data/gear';
+import { sanitizeAllocatedTalents, type AllocatedTalentsMap } from '../data/expeditionTalents';
 
 import type { UiSize } from './uiScale';
 import { getDesktopBridge } from './desktopBridge';
@@ -103,6 +104,8 @@ export interface PlayerProfile {
   /** Persistent Act I Expedition hero level & XP. */
   expeditionLevel: number;
   expeditionXp: number;
+  /** Persistent ARPG Talent Tree ranks allocated via Hero Level-Ups. */
+  expeditionTalents: AllocatedTalentsMap;
 }
 
 const DEFAULT_META_LEVELS: Record<MetaUpgradeId, number> = {
@@ -160,6 +163,7 @@ const DEFAULT_PROFILE: PlayerProfile = {
   equippedGear: { tool: 'tool_manopla_base' },
   expeditionLevel: 1,
   expeditionXp: 0,
+  expeditionTalents: {},
 };
 
 export function getTodayKey(): string {
@@ -296,6 +300,13 @@ export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] =
       backfillBonus += MEDALS_BY_ID[id].gratitudeBonus;
     }
   }
+  const clearedExpeditions = Array.isArray(parsed.clearedExpeditions)
+    ? [...new Set(parsed.clearedExpeditions.filter(isValidMapId))]
+    : [];
+  const expeditionLevel =
+    typeof parsed.expeditionLevel === 'number' && Number.isFinite(parsed.expeditionLevel)
+      ? Math.max(1, Math.min(50, Math.floor(parsed.expeditionLevel)))
+      : 1;
   const ownedGear = sanitizeOwnedGear(parsed.ownedGear);
   return {
     ...DEFAULT_PROFILE,
@@ -331,7 +342,7 @@ export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] =
     readProposalIds: Array.isArray(parsed.readProposalIds) ? parsed.readProposalIds : [],
     clearedMaps,
     selectedMap:
-      isValidMapId(parsed.selectedMap) && isMapUnlocked(parsed.selectedMap, effectiveCleared)
+      isValidMapId(parsed.selectedMap) && isMapUnlocked(parsed.selectedMap, effectiveCleared, clearedExpeditions)
         ? parsed.selectedMap
         : 'goiania',
     selectedStarter: resolveStarterWeapon(parsed.selectedStarter, effectiveCleared),
@@ -343,9 +354,7 @@ export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] =
       typeof parsed.dailyNicknameSeed === 'number' && Number.isFinite(parsed.dailyNicknameSeed)
         ? Math.max(0, Math.min(999_999, Math.floor(parsed.dailyNicknameSeed)))
         : 0,
-    clearedExpeditions: Array.isArray(parsed.clearedExpeditions)
-      ? [...new Set(parsed.clearedExpeditions.filter(isValidMapId))]
-      : [],
+    clearedExpeditions,
     seenPrologues: Array.isArray(parsed.seenPrologues) ? [...new Set(parsed.seenPrologues.filter(isValidMapId))] : [],
     solarShards:
       typeof parsed.solarShards === 'number' && Number.isFinite(parsed.solarShards)
@@ -353,14 +362,12 @@ export function migrateProfile(rawObj: unknown, extraCleared: readonly MapId[] =
         : 15,
     ownedGear,
     equippedGear: sanitizeEquippedGear(parsed.equippedGear, ownedGear),
-    expeditionLevel:
-      typeof parsed.expeditionLevel === 'number' && Number.isFinite(parsed.expeditionLevel)
-        ? Math.max(1, Math.min(50, Math.floor(parsed.expeditionLevel)))
-        : 1,
+    expeditionLevel,
     expeditionXp:
       typeof parsed.expeditionXp === 'number' && Number.isFinite(parsed.expeditionXp)
         ? Math.max(0, Math.floor(parsed.expeditionXp))
         : 0,
+    expeditionTalents: sanitizeAllocatedTalents(parsed.expeditionTalents, expeditionLevel),
   };
 }
 

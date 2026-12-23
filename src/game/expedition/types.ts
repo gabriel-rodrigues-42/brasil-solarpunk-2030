@@ -3,11 +3,12 @@ import type { MapId } from '../../data/maps';
 import type { CosmeticId } from '../../data/cosmetics';
 import type { EquippedGearMap, GearRarity, OwnedGearItem } from '../../data/gear';
 import type { ExpeditionBlessingDef } from '../../data/expeditionBlessings';
+import type { AllocatedTalentsMap } from '../../data/expeditionTalents';
 import type { Lang } from '../../i18n/translations';
 
 export type GameMode = 'arena' | 'expedition';
 
-export type ExpeditionTierIndex = 1 | 2 | 3 | 4;
+export type ExpeditionTierIndex = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type ExpeditionSkillId = 'solar_arc' | 'transparency_lance' | 'civic_slam';
 
@@ -18,6 +19,7 @@ export interface StartExpeditionConfig {
   reduceShake: boolean;
   equippedGear: EquippedGearMap;
   ownedGear: OwnedGearItem[];
+  allocatedTalents?: AllocatedTalentsMap;
   heroLevel: number;
   heroXp: number;
   playerKey: string;
@@ -70,7 +72,7 @@ export interface WorldCommunityState {
 export interface ExpeditionRadarPoint {
   nx: number;
   ny: number;
-  kind: 'enemy' | 'elite' | 'boss' | 'node' | 'chest' | 'ladder' | 'camp';
+  kind: 'enemy' | 'elite' | 'boss' | 'node' | 'chest' | 'ladder' | 'camp' | 'exit' | 'relay' | 'shrine';
 }
 
 export interface ExpeditionTierOverview {
@@ -115,6 +117,16 @@ export interface ExpeditionHudSnapshot {
     healUseful: boolean;
   };
   skills: ExpeditionSkillHud[];
+  /** Charge-based 4th Ultimate Skill ('Alvorada Solar', 0..100). */
+  ultimate: {
+    charge: number; // 0..100
+    ready: boolean;
+    overdriveSecLeft: number;
+  };
+  /** True once Tier 6 Summit Boss is defeated and the Northern Exit Sanctuary is open for free treasure collection. */
+  exitSanctuaryOpen: boolean;
+  /** Unspent ARPG Talent Points available to allocate. */
+  unspentTalentPoints: number;
   lieutenant: {
     name: LocalizedText;
     subtitle: LocalizedText;

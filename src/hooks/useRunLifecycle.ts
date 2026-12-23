@@ -91,6 +91,7 @@ export function useRunLifecycle({
       reduceShake: curProfile.reduceShake,
       equippedGear: curProfile.equippedGear,
       ownedGear: curProfile.ownedGear,
+      allocatedTalents: curProfile.expeditionTalents,
       heroLevel: curProfile.expeditionLevel,
       heroXp: curProfile.expeditionXp,
       playerKey: getPlayerKey(),

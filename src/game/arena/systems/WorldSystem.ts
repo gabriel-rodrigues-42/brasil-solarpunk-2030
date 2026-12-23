@@ -10,6 +10,10 @@ import {
   WORLD_SIZE,
   BLOCK_SIZE,
   HALF_WORLD,
+  EXIT_GATE_X,
+  EXIT_GATE_HALF_W,
+  EXIT_SANCTUARY_TOP_Y,
+  EXIT_PORTAL_Y,
   CityBuilding,
   DestructibleProp,
   GREY_BUILDING_KEYS,
@@ -37,8 +41,161 @@ export class WorldSystem {
     this.s.plazaGfx.lineStyle(5, solarRatio > 0.2 ? 0xfacc15 : 0x64748b, 0.72);
     this.s.plazaGfx.strokeCircle(HALF_WORLD, HALF_WORLD, 138);
 
-    this.s.plazaGfx.lineStyle(8, solarRatio > 0.4 ? 0x34d399 : 0xef4444, 0.72);
-    this.s.plazaGfx.strokeRect(20, 20, WORLD_SIZE - 40, WORLD_SIZE - 40);
+    const borderColor = solarRatio > 0.4 ? 0x34d399 : 0xef4444;
+    this.s.plazaGfx.lineStyle(8, borderColor, 0.72);
+    if (this.s.exitSanctuaryOpen) {
+      // Leave a wide open archway at the north center leading into the Exit Sanctuary!
+      const gateL = EXIT_GATE_X - EXIT_GATE_HALF_W;
+      const gateR = EXIT_GATE_X + EXIT_GATE_HALF_W;
+      this.s.plazaGfx.lineBetween(20, 20, gateL, 20);
+      this.s.plazaGfx.lineBetween(gateR, 20, WORLD_SIZE - 20, 20);
+      this.s.plazaGfx.lineBetween(20, 20, 20, WORLD_SIZE - 20);
+      this.s.plazaGfx.lineBetween(WORLD_SIZE - 20, 20, WORLD_SIZE - 20, WORLD_SIZE - 20);
+      this.s.plazaGfx.lineBetween(20, WORLD_SIZE - 20, WORLD_SIZE - 20, WORLD_SIZE - 20);
+    } else {
+      this.s.plazaGfx.strokeRect(20, 20, WORLD_SIZE - 40, WORLD_SIZE - 40);
+    }
+  }
+
+  /** Opens the northern Solar Exit Sanctuary when the Final Boss falls, spawning a Boss Vault Chest + Exit Portal. */
+  openExitSanctuary() {
+    this.s.exitSanctuaryOpen = true;
+    this.s.exitPortalTriggered = false;
+    this.s.cameras.main.setBounds(0, EXIT_SANCTUARY_TOP_Y - 120, WORLD_SIZE, WORLD_SIZE - (EXIT_SANCTUARY_TOP_Y - 120));
+    this.drawCentralPlaza(1);
+    // Shatter the north gate seal with golden celebration bursts
+    this.s.fx.spawnRing(EXIT_GATE_X, 20, 220, 0xfacc15, 520);
+    this.s.fx.spawnDebrisBurst(EXIT_GATE_X, 20, 0xfde047, 18, 220);
+    // Spawn Boss Vault Mandate Chest + Gratitude star arc inside the newly opened Sanctuary alcove!
+    this.s.pickupSys.spawnPickup(EXIT_GATE_X, -90, 'chest', 3);
+    for (let k = -2; k <= 2; k++) {
+      this.s.pickupSys.spawnPickup(EXIT_GATE_X + k * 56, -45 - Math.abs(k) * 14, 'gratitude', 6);
+    }
+    this.updateExitGate(this.s.timeSurvivedSec);
+  }
+
+  /** Renders the Sealed North Gate (before boss defeat) or the open Solar Sanctuary & Exit Portal (after boss defeat). */
+  updateExitGate(timeSec: number) {
+    const g = this.s.exitGateGfx;
+    if (!g?.scene) return;
+    g.clear();
+
+    const gateL = EXIT_GATE_X - EXIT_GATE_HALF_W;
+    const gateR = EXIT_GATE_X + EXIT_GATE_HALF_W;
+    const pulse = 0.5 + 0.5 * Math.sin(timeSec * 4.2);
+
+    if (!this.s.exitSanctuaryOpen) {
+      if (this.s.exitPortalLabel?.scene) this.s.exitPortalLabel.setVisible(false);
+      // Only draw sealed gate details when camera is near the north edge
+      const view = this.s.cameras?.main?.worldView;
+      const nearNorth = !view || view.y < 360;
+      if (this.s.exitGateLabel?.scene) {
+        this.s.exitGateLabel
+          .setVisible(nearNorth && !this.s.isDaily && !this.s.freeMandate)
+          .setPosition(EXIT_GATE_X, 46)
+          .setText(
+            this.s.lang === 'pt'
+              ? 'PORTAL NORTE SELADO • DERROTE O CHEFE FINAL'
+              : 'NORTH GATE SEALED • DEFEAT THE FINAL BOSS',
+          );
+      }
+      if (!nearNorth || this.s.isDaily || this.s.freeMandate) return;
+
+      // Crimson energy barrier spanning the sealed north archway
+      g.fillStyle(0x7f1d1d, 0.48);
+      g.fillRoundedRect(gateL, 4, EXIT_GATE_HALF_W * 2, 26, 8);
+      g.lineStyle(4, 0xf43f5e, 0.72 + pulse * 0.25);
+      g.lineBetween(gateL + 8, 17, gateR - 8, 17);
+      g.lineStyle(2, 0xfde047, 0.65);
+      g.strokeRoundedRect(gateL, 4, EXIT_GATE_HALF_W * 2, 26, 8);
+      // Twin stone gateposts
+      for (const px of [gateL, gateR]) {
+        g.fillStyle(0x1e293b, 1);
+        g.fillCircle(px, 20, 22);
+        g.lineStyle(3, 0xfacc15, 0.9);
+        g.strokeCircle(px, 20, 22);
+      }
+      return;
+    }
+
+    // Open Solar Sanctuary courtyard extending north of y = 20
+    const alcW = EXIT_GATE_HALF_W * 2 + 80;
+    const alcLeft = EXIT_GATE_X - alcW / 2;
+    const alcTop = EXIT_SANCTUARY_TOP_Y - 16;
+    const alcH = 26 - alcTop;
+
+    // Warm sunlit limestone sanctuary terrace + emerald garden framing
+    g.fillStyle(0x064e3b, 0.92);
+    g.fillRoundedRect(alcLeft - 14, alcTop - 14, alcW + 28, alcH + 20, 26);
+    g.fillStyle(0xecfdf5, 0.92);
+    g.fillRoundedRect(alcLeft, alcTop, alcW, alcH + 14, 18);
+    g.fillStyle(0xfef9c3, 0.45);
+    g.fillRoundedRect(alcLeft + 18, alcTop + 16, alcW - 36, alcH - 18, 14);
+    g.lineStyle(5, 0x34d399, 0.9);
+    g.strokeRoundedRect(alcLeft, alcTop, alcW, alcH + 14, 18);
+
+    // Golden sun carpet guiding from gate up to the Exit Portal
+    g.fillStyle(0xfacc15, 0.22 + pulse * 0.1);
+    g.fillRoundedRect(EXIT_GATE_X - 54, EXIT_PORTAL_Y, 108, 22 - EXIT_PORTAL_Y, 16);
+
+    // Twin illuminated solar gateposts flanking the open archway
+    for (const px of [gateL, gateR]) {
+      g.fillStyle(0x065f46, 1);
+      g.fillCircle(px, 20, 24);
+      g.lineStyle(3.5, 0xfacc15, 0.95);
+      g.strokeCircle(px, 20, 24);
+      g.fillStyle(0xfde047, 0.85);
+      g.fillCircle(px, 20, 8 + pulse * 2.5);
+    }
+
+    // Swirling Radiant Exit Portal at (EXIT_GATE_X, EXIT_PORTAL_Y)
+    g.fillStyle(0x10b981, 0.25 + pulse * 0.16);
+    g.fillCircle(EXIT_GATE_X, EXIT_PORTAL_Y, 72 + pulse * 10);
+    g.fillStyle(0xfacc15, 0.35 + pulse * 0.2);
+    g.fillCircle(EXIT_GATE_X, EXIT_PORTAL_Y, 48 + pulse * 6);
+    g.fillStyle(0xfef9c3, 0.88);
+    g.fillCircle(EXIT_GATE_X, EXIT_PORTAL_Y, 22 + pulse * 4);
+    g.lineStyle(4, 0x34d399, 0.95);
+    g.strokeCircle(EXIT_GATE_X, EXIT_PORTAL_Y, 64 + pulse * 6);
+    g.lineStyle(3, 0xfde047, 0.95);
+    g.strokeCircle(EXIT_GATE_X, EXIT_PORTAL_Y, 44);
+
+    // Upward chevrons beckoning inside the gate
+    for (let i = 0; i < 2; i++) {
+      const cy = 6 - i * 32 - pulse * 10;
+      g.lineStyle(4, 0xfacc15, 0.85 - i * 0.2);
+      g.beginPath();
+      g.moveTo(EXIT_GATE_X - 20, cy + 12);
+      g.lineTo(EXIT_GATE_X, cy);
+      g.lineTo(EXIT_GATE_X + 20, cy + 12);
+      g.strokePath();
+    }
+
+    if (this.s.exitGateLabel?.scene) {
+      this.s.exitGateLabel
+        .setVisible(true)
+        .setPosition(EXIT_GATE_X, 46)
+        .setText(
+          this.s.lang === 'pt'
+            ? 'SANTUÁRIO NORTE ABERTO ↑ COLETE SEUS TESOUROS'
+            : 'NORTH SANCTUARY OPEN ↑ COLLECT YOUR TREASURES',
+        );
+    }
+    if (this.s.exitPortalLabel?.scene) {
+      const chestsLeft = this.s.pickups.filter((p) => p.kind === 'chest').length;
+      const hint =
+        chestsLeft > 0
+          ? this.s.lang === 'pt'
+            ? `✦ SAÍDA DO MANDATO (${chestsLeft} baú${chestsLeft > 1 ? 's' : ''} no mapa) ✦`
+            : `✦ MANDATE EXIT (${chestsLeft} chest${chestsLeft > 1 ? 's' : ''} left) ✦`
+          : this.s.lang === 'pt'
+            ? '✦ ENTRE AQUI PARA CONCLUIR O MANDATO ✦'
+            : '✦ STEP HERE TO FINISH MANDATE ✦';
+      this.s.exitPortalLabel
+        .setVisible(true)
+        .setPosition(EXIT_GATE_X, EXIT_PORTAL_Y - 82)
+        .setText(hint);
+    }
   }
 
   buildCityLayout(seed: number) {

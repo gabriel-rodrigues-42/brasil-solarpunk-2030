@@ -135,35 +135,72 @@ export class MandateSystem {
           this.s.lang === 'pt' ? 'MANDATO LIVRE! Até onde você aguenta?' : 'FREE MANDATE! How long can you last?',
           '♾️',
         );
-      } else if (!this.s.victoryOffered) {
-        this.s.victoryOffered = true;
-        this.s.victoryPending = true;
-        // The world keeps moving for the celebration (Gabriel is shielded), then pauses for the card.
-        this.s.shieldSec = Math.max(this.s.shieldSec, 6);
-        this.s.playerSys.triggerPose('victory', 2800);
-        soundEngine.stopMusic();
+      } else if (!this.s.victoryOffered && !this.s.exitSanctuaryOpen) {
+        // Boss defeated! Instead of popping the win dialog right away, clear threats & open the North Exit Sanctuary
+        // so the player can collect every Boss Chest, Gratitude star, Relic & drop at their own pace!
+        this.s.shieldSec = Math.max(this.s.shieldSec, 9999);
+        this.s.playerSys.triggerPose('victory', 1600);
         this.s.fire.celebrate();
         this.s.vote.celebrate();
+        this.dissolveRemainingThreats();
+        this.s.world.openExitSanctuary();
         this.celebrateVictory();
-        // Let the confetti and the fanfare land before the victory card opens.
-        this.s.time.delayedCall(1700, () => {
-          if (!this.s.running) return;
-          this.s.victoryPending = false;
-          this.s.victoryHold = true;
-          this.s.paused = true;
-          if (this.s.activeChoiceKind) {
-            this.s.activeChoiceKind = null;
-            gameBus.emit('modal:choice', null);
-          }
-          if (this.s.eventSys.relicModalOpen) {
-            this.s.eventSys.relicModalOpen = false;
-            gameBus.emit('modal:relic', null);
-          }
-          const summary = this.s.hud.buildRunSummary(true);
-          gameBus.emit('modal:victory', summary);
-        });
+        this.s.fx.showBanner(
+          this.s.lang === 'pt'
+            ? 'PORTAL NORTE ABERTO! Colete os tesouros e entre na saída!'
+            : 'NORTH EXIT OPEN! Collect all treasures and step into the exit!',
+          '🏆',
+        );
+        this.s.hud.emitHud();
       }
     }
+  }
+
+  /** Dissolves remaining non-boss enemies & enemy shots in a golden Solarpunk bloom once the final boss falls. */
+  private dissolveRemainingThreats() {
+    for (let i = this.s.projectiles.length - 1; i >= 0; i--) {
+      if (this.s.projectiles[i].fromEnemy) {
+        this.s.projectiles[i].sprite.destroy();
+        this.s.projectiles.splice(i, 1);
+      }
+    }
+    if (this.s.pendingBoss) {
+      this.s.pendingBoss.gfx.destroy();
+      this.s.pendingBoss = null;
+    }
+    this.s.bosses.endArenaLock(true);
+    for (let i = this.s.enemies.length - 1; i >= 0; i--) {
+      const e = this.s.enemies[i];
+      this.s.fx.spawnDebrisBurst(e.sprite.x, e.sprite.y, 0x34d399, 6, 130);
+      e.sprite.destroy();
+      e.shadow.destroy();
+      this.s.enemies.splice(i, 1);
+    }
+  }
+
+  /** Triggered when Gabriel steps into the opened Northern Exit Portal after collecting treasures. */
+  triggerExitPortalVictory() {
+    if (this.s.victoryOffered || this.s.exitPortalTriggered) return;
+    this.s.exitPortalTriggered = true;
+    this.s.victoryOffered = true;
+    this.s.victoryPending = false;
+    this.s.victoryHold = true;
+    this.s.paused = true;
+    this.s.playerSys.triggerPose('victory', 2000);
+    soundEngine.stopMusic();
+    soundEngine.playLawPassed();
+    haptics.trigger('law');
+    if (this.s.activeChoiceKind) {
+      this.s.activeChoiceKind = null;
+      gameBus.emit('modal:choice', null);
+    }
+    if (this.s.eventSys.relicModalOpen) {
+      this.s.eventSys.relicModalOpen = false;
+      gameBus.emit('modal:relic', null);
+    }
+    const summary = this.s.hud.buildRunSummary(true);
+    this.s.hud.emitHud();
+    gameBus.emit('modal:victory', summary);
   }
 
   /** Map cleared: confetti bursts around Gabriel, golden rings and a three-note fanfare. */
