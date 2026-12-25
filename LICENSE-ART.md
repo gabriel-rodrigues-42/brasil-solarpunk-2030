@@ -1,6 +1,6 @@
 # Art, Character & Brand Asset License
 
-All original artwork, illustrations, character sprites, portraits, map cards, icons, and promotional posters located in `public/assets/` and `desktop/icon.png` are:
+All original artwork, illustrations, character sprites, portraits, map cards, icons, and promotional posters located in `games/brasil-solarpunk-2030/public/assets/` and `games/brasil-solarpunk-2030/desktop/icon.png` are:
 
 **Copyright (c) 2026 Gabriel Rodrigues**  
 Licensed under the **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)** license.  
@@ -18,4 +18,4 @@ Full legal text: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
 ## Source Code License
 
-All game source code (`src/`, `worker/`, `desktop/`, `scripts/`, `migrations/`) is licensed under the permissive **MIT License** — see [LICENSE](./LICENSE). If you build a commercial project from the MIT source code, simply replace the assets in `public/assets/` and `desktop/icon.png` with your own artwork and branding.
+All game source code (`games/brasil-solarpunk-2030/{src,worker,desktop,scripts,migrations}/` and other repository source code) is licensed under the permissive **MIT License** — see [LICENSE](./LICENSE). If you build a commercial project from the MIT source code, simply replace the assets in `games/brasil-solarpunk-2030/public/assets/` and `games/brasil-solarpunk-2030/desktop/icon.png` with your own artwork and branding.

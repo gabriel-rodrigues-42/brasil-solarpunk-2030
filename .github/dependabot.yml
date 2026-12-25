@@ -19,7 +19,7 @@ updates:
         versions: ['>=6']
 
   - package-ecosystem: npm
-    directory: /desktop
+    directory: /games/brasil-solarpunk-2030/desktop
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

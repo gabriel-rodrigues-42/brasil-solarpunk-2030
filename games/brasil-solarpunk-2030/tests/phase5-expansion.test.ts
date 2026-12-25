@@ -26,7 +26,7 @@ test('Phase 5: 8 canonical Brazilian biome maps registered with WebP cards on di
     assert.ok(MAP_REGISTRY.has(id), `MAP_REGISTRY missing ${id}`);
     assert.ok(isValidMapId(id), `${id} should be valid`);
     assert.ok(MAP_REWARDS[id], `MAP_REWARDS missing ${id}`);
-    const cardPath = path.resolve(process.cwd(), `public/assets/maps/${id}/map_card_${id}.webp`);
+    const cardPath = path.resolve(import.meta.dirname, `../public/assets/maps/${id}/map_card_${id}.webp`);
     assert.ok(fs.existsSync(cardPath), `Missing map card WebP: ${cardPath}`);
     const bytes = fs.statSync(cardPath).size;
     assert.ok(bytes > 5_000 && bytes < 80_000, `Unexpected card size for ${id}: ${bytes} bytes`);

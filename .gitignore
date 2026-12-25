@@ -13,7 +13,9 @@ playtest-out/
 desktop/node_modules/
 desktop/app-dist/
 desktop/release/
+games/*/desktop/node_modules/
+games/*/desktop/app-dist/
+games/*/desktop/release/
 
-# npm is the package manager (see "packageManager" in package.json)
-pnpm-lock.yaml
+# pnpm is the monorepo package manager (see "packageManager" in package.json)
 yarn.lock

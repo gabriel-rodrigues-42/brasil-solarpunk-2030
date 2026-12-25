@@ -10,7 +10,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const port = Number(process.argv[2]);
-const outDir = process.argv[3] || 'docs/audits/v7-self-review/v072-verify';
+const outDir =
+  process.argv[3] || path.resolve(import.meta.dirname, '../../../../docs/audits/v7-self-review/v072-verify');
 if (!port) {
   console.error('Usage: node scripts/playtest/verify-stabilization.mjs <cdpPort> [outDir]');
   process.exit(1);

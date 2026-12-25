@@ -3,12 +3,15 @@ set -euo pipefail
 
 GAME_NAME="Brasil Solarpunk 2030"
 GAME_URL="https://brasil-solarpunk-2030.gabrielr47.workers.dev"
-RELEASE_APPIMAGE_URL="https://github.com/gabriel-rodrigues-42/brasil-solarpunk-2030/releases/latest/download/Brasil-Solarpunk-2030-x86_64.AppImage"
+GITHUB_REPO="gabriel-rodrigues-42/brasil-solarpunk-2030"
+RELEASES_API_URL="https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=30"
+EXPECTED_APPIMAGE_NAME="Brasil-Solarpunk-2030-x86_64.AppImage"
+EXPECTED_CHECKSUMS_NAME="SHA256SUMS.txt"
 APP_DIR="$HOME/Applications"
 BIN_DIR="$HOME/.local/bin"
 DATA_DIR="$HOME/.local/share/brasil-solarpunk-2030"
 DESKTOP_DIR="$HOME/.local/share/applications"
-APPIMAGE_TARGET="$APP_DIR/Brasil-Solarpunk-2030-x86_64.AppImage"
+APPIMAGE_TARGET="$APP_DIR/$EXPECTED_APPIMAGE_NAME"
 WRAPPER_BIN="$BIN_DIR/brasil-solarpunk-2030"
 ICON_PATH="$DATA_DIR/icon-512.png"
 HERO_PATH="$DATA_DIR/steamos-library-hero.jpg"
@@ -25,14 +28,146 @@ curl -fsSL "$GAME_URL/assets/posters/steamos-library-hero.jpg" -o "$HERO_PATH" |
 curl -fsSL "$GAME_URL/assets/posters/steamos-capsule-vertical.jpg" -o "$PORTRAIT_CAPSULE_PATH" || true
 curl -fsSL "$GAME_URL/assets/posters/banner-readme-hero.jpg" -o "$WIDE_CAPSULE_PATH" || true
 
-# 2. Download the latest official standalone offline AppImage from GitHub Releases (always updates existing installs).
+# 2. Resolve and download the latest official Solarpunk-only standalone offline AppImage from GitHub Releases.
+#    In the galera-games monorepo, GitHub's /releases/latest may belong to another game, so we query /releases
+#    and filter strictly to Solarpunk tags (`solarpunk-v*`, `brasil-solarpunk-2030-v*`, or legacy `v*`) that ship
+#    the exact `Brasil-Solarpunk-2030-x86_64.AppImage` asset on an official GitHub release host.
 #    Falls back to a local AppImage only if the download fails (offline) or USE_LOCAL_APPIMAGE=1 is set.
+resolve_solarpunk_release() {
+  if ! command -v python3 >/dev/null 2>&1; then
+    return 1
+  fi
+  local json_payload
+  json_payload="$(curl -fsSL \
+    -H "Accept: application/vnd.github+json" \
+    -H "User-Agent: Brasil-Solarpunk-2030-Installer/1.0" \
+    "$RELEASES_API_URL" 2>/dev/null)" || return 1
+
+  python3 /dev/fd/3 "$EXPECTED_APPIMAGE_NAME" "$EXPECTED_CHECKSUMS_NAME" 3<<'PY' <<< "$json_payload"
+import json, re, sys
+from urllib.parse import urlparse
+
+expected_asset, expected_sums = sys.argv[1], sys.argv[2]
+allowed_repos = (
+    "gabriel-rodrigues-42/brasil-solarpunk-2030",
+    "gabriel-rodrigues-42/galera-games",
+)
+tag_re = re.compile(
+    r"^(?:solarpunk-v|brasil-solarpunk-2030-v|v)(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$",
+    re.IGNORECASE,
+)
+
+def allowed_url(raw: str) -> bool:
+    if not isinstance(raw, str) or not raw:
+        return False
+    p = urlparse(raw)
+    if p.scheme != "https" or p.username or p.password:
+        return False
+    host = (p.hostname or "").lower()
+    if host == "github.com":
+        return any(p.path.startswith(f"/{repo}/releases/download/") for repo in allowed_repos)
+    return host in ("objects.githubusercontent.com", "release-assets.githubusercontent.com")
+
+try:
+    releases = json.loads(sys.stdin.read())
+except Exception:
+    sys.exit(1)
+
+if not isinstance(releases, list):
+    sys.exit(1)
+
+best = None
+for rel in releases:
+    if not isinstance(rel, dict) or rel.get("draft") or rel.get("prerelease"):
+        continue
+    tag = str(rel.get("tag_name") or "").strip()
+    m = tag_re.match(tag)
+    if not m:
+        continue
+    major, minor, patch, pre = int(m.group(1)), int(m.group(2)), int(m.group(3)), m.group(4) or ""
+    assets = rel.get("assets") if isinstance(rel.get("assets"), list) else []
+    app_asset = next((a for a in assets if isinstance(a, dict) and a.get("name") == expected_asset), None)
+    if not app_asset:
+        continue
+    app_url = app_asset.get("browser_download_url") or ""
+    if not allowed_url(app_url):
+        continue
+    sha_asset = next(
+        (a for a in assets if isinstance(a, dict) and str(a.get("name") or "").lower() == expected_sums.lower()),
+        None,
+    )
+    sha_url = sha_asset.get("browser_download_url") or "" if sha_asset else ""
+    if sha_url and not allowed_url(sha_url):
+        sha_url = ""
+    # Stable release outranks prerelease of the same version.
+    ver_key = (major, minor, patch, 1 if not pre else 0, pre)
+    if best is None or ver_key > best[0]:
+        best = (ver_key, tag, app_url, sha_url)
+
+if best is None:
+    sys.exit(1)
+
+print(f"{best[1]}\t{best[2]}\t{best[3]}")
+PY
+}
+
+verify_elf_binary() {
+  local file="$1"
+  local magic
+  magic="$(od -An -tx1 -N4 "$file" 2>/dev/null | tr -d ' \n')"
+  [ "$magic" = "7f454c46" ]
+}
+
+verify_sha256_if_available() {
+  local file="$1"
+  local sha_url="$2"
+  if [ -z "$sha_url" ]; then return 0; fi
+  command -v sha256sum >/dev/null 2>&1 || return 1
+  local sums_text expected actual
+  sums_text="$(curl -fsSL "$sha_url" 2>/dev/null || true)"
+  if [ -z "$sums_text" ]; then
+    return 1
+  fi
+  expected="$(printf '%s\n' "$sums_text" | awk -v target="$EXPECTED_APPIMAGE_NAME" '
+    length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/ {
+      name = $2
+      sub(/^\*/, "", name)
+      sub(/^.*\//, "", name)
+      if (name == target) { print tolower($1); exit }
+    }
+  ')"
+  if [ -z "$expected" ]; then
+    return 1
+  fi
+  actual="$(sha256sum "$file" | awk '{print tolower($1)}')"
+  if [ "$actual" != "$expected" ]; then
+    echo "⚠️  SHA-256 checksum mismatch for $EXPECTED_APPIMAGE_NAME!"
+    return 1
+  fi
+  echo "✓ Verified SHA-256 checksum ($expected)"
+  return 0
+}
+
 FOUND_APPIMAGE=""
 if [ "${USE_LOCAL_APPIMAGE:-0}" != "1" ]; then
-  echo "⬇️  Downloading latest standalone offline AppImage..."
-  if curl -fL --progress-bar "$RELEASE_APPIMAGE_URL" -o "${APPIMAGE_TARGET}.part"; then
-    mv -f "${APPIMAGE_TARGET}.part" "$APPIMAGE_TARGET"
-    FOUND_APPIMAGE="$APPIMAGE_TARGET"
+  RELEASE_TAG=""
+  RELEASE_APPIMAGE_URL=""
+  RELEASE_SHA256_URL=""
+  if RESOLVED="$(resolve_solarpunk_release)"; then
+    IFS=$'\t' read -r RELEASE_TAG RELEASE_APPIMAGE_URL RELEASE_SHA256_URL <<< "$RESOLVED"
+    echo "⬇️  Downloading Brasil Solarpunk 2030 ($RELEASE_TAG) standalone offline AppImage..."
+  else
+    echo "No verified Solarpunk release found. Checking local files."
+  fi
+
+  if [ -n "$RELEASE_APPIMAGE_URL" ] && curl -fL --progress-bar "$RELEASE_APPIMAGE_URL" -o "${APPIMAGE_TARGET}.part"; then
+    if verify_elf_binary "${APPIMAGE_TARGET}.part" && verify_sha256_if_available "${APPIMAGE_TARGET}.part" "$RELEASE_SHA256_URL"; then
+      mv -f "${APPIMAGE_TARGET}.part" "$APPIMAGE_TARGET"
+      FOUND_APPIMAGE="$APPIMAGE_TARGET"
+    else
+      rm -f "${APPIMAGE_TARGET}.part"
+      echo "⚠️  Downloaded AppImage failed verification — checking for a local copy..."
+    fi
   else
     rm -f "${APPIMAGE_TARGET}.part"
     echo "⚠️  AppImage download failed — checking for a local copy..."

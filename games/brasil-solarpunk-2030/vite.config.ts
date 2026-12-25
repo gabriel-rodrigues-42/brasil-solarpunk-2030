@@ -11,7 +11,7 @@ const SITE_URL = (process.env.SITE_URL ?? 'https://jogo.gabriel-rodrigues.com').
 /** Short deterministic content hash of public/assets so ?v=<rev> enables immutable 1-year edge/browser caching. */
 function computeAssetRev(): string {
   const hash = createHash('sha256');
-  const root = path.resolve(process.cwd(), 'public/assets');
+  const root = path.resolve(import.meta.dirname, 'public/assets');
   const walk = (dir: string) => {
     if (!fs.existsSync(dir)) return;
     for (const ent of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -67,7 +67,9 @@ function phaserFlags(): Plugin {
 export default defineConfig({
   define: {
     __ASSET_REV__: JSON.stringify(ASSET_REV),
-    __APP_VERSION__: JSON.stringify(JSON.parse(fs.readFileSync('package.json', 'utf8')).version),
+    __APP_VERSION__: JSON.stringify(
+      JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8')).version,
+    ),
   },
   resolve: {
     // Exact match only: `import Phaser from 'phaser'` gets the custom build; 'phaser/src/...' resolves normally.

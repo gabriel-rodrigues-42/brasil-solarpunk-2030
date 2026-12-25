@@ -1,15 +1,30 @@
-name: CI
+name: CI — Brasil Solarpunk 2030
 
 on:
   pull_request:
+    paths:
+      - 'games/brasil-solarpunk-2030/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/ci.yml'
   push:
     branches: [main]
+    paths:
+      - 'games/brasil-solarpunk-2030/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-solarpunk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,34 +33,36 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Format (Prettier)
-        run: npm run format:check
+        run: pnpm --filter brasil-solarpunk-2030 run format:check
       - name: Lint (ESLint)
-        run: npm run lint
+        run: pnpm --filter brasil-solarpunk-2030 run lint
       - name: Typecheck (game, worker, tests, tool configs)
-        run: npm run typecheck
+        run: pnpm --filter brasil-solarpunk-2030 run typecheck
       - name: Unit tests (Vitest)
-        run: npm test
+        run: pnpm --filter brasil-solarpunk-2030 run test
 
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: pnpm
       - name: Audit runtime dependencies (blocking on high/critical)
-        run: npm audit --omit=dev --audit-level=high
+        run: pnpm audit --prod --audit-level=high
       - name: Audit all dependencies (informational)
         continue-on-error: true
-        run: npm audit
+        run: pnpm audit
 
   build-and-smoke:
     needs: quality
@@ -53,24 +70,25 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Typecheck + production build
-        run: npm run build
+        run: pnpm --filter brasil-solarpunk-2030 run build
       - name: Start dev server (window.__game is dev-only)
         run: |
-          npm run dev -- --port 5173 --strictPort > dev.log 2>&1 &
+          pnpm --filter brasil-solarpunk-2030 run dev --port 5173 --strictPort > games/brasil-solarpunk-2030/dev.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5173/ >/dev/null && exit 0; sleep 1; done
-          cat dev.log; exit 1
+          cat games/brasil-solarpunk-2030/dev.log; exit 1
       - name: Headless playtest smoke (kite run to 0:30, zero console errors)
-        run: scripts/playtest/smoke.sh playtest-out
+        run: games/brasil-solarpunk-2030/scripts/playtest/smoke.sh games/brasil-solarpunk-2030/playtest-out
       - name: Upload playtest artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playtest
-          path: playtest-out/
+          name: solarpunk-playtest
+          path: games/brasil-solarpunk-2030/playtest-out/
           if-no-files-found: ignore

@@ -1,23 +1,26 @@
-# Git hooks (https://lefthook.dev). Installed automatically by `npm install` / `npm ci` through the
-# lefthook package's postinstall (skipped when CI=true). Reinstall manually with `npx lefthook install`.
+# Git hooks (https://lefthook.dev). Installed automatically by `pnpm install` through the
+# root package's prepare script (skipped when CI=true). Reinstall manually with `pnpm exec lefthook install`.
 # Skip once with `git commit --no-verify` / `LEFTHOOK=0 git push`.
 
 pre-commit:
   parallel: true
   jobs:
-    - name: prettier
+    - name: solarpunk-prettier
+      root: 'games/brasil-solarpunk-2030/'
       glob: '*.{ts,tsx,js,mjs,cjs,json,jsonc,css,yml,yaml}'
-      run: npx prettier --check --ignore-unknown {staged_files}
+      run: pnpm exec prettier --check --ignore-unknown {staged_files}
 
-    - name: eslint
+    - name: solarpunk-eslint
+      root: 'games/brasil-solarpunk-2030/'
       glob: '*.{ts,tsx,js,mjs,cjs}'
-      run: npx eslint --no-warn-ignored {staged_files}
+      run: pnpm exec eslint --no-warn-ignored {staged_files}
 
-    - name: typecheck
+    - name: solarpunk-typecheck
+      root: 'games/brasil-solarpunk-2030/'
       glob: '*.{ts,tsx}'
-      run: npm run typecheck
+      run: pnpm run typecheck
 
 pre-push:
   jobs:
-    - name: test
-      run: npm test
+    - name: workspace-tests
+      run: pnpm -r --if-present run test

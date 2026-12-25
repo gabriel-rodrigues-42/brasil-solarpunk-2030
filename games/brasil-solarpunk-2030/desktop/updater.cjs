@@ -3,10 +3,24 @@ const fs = require('fs');
 const path = require('path');
 
 const GITHUB_REPO = 'gabriel-rodrigues-42/brasil-solarpunk-2030';
-const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+const ALLOWED_GITHUB_REPOS = [GITHUB_REPO, 'gabriel-rodrigues-42/galera-games'];
+const RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=30`;
 const EXPECTED_APPIMAGE_NAME = 'Brasil-Solarpunk-2030-x86_64.AppImage';
 const EXPECTED_CHECKSUMS_NAME = 'SHA256SUMS.txt';
+const SOLARPUNK_TAG_RE = /^(?:solarpunk-v|brasil-solarpunk-2030-v|v)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/i;
 const ELF_MAGIC = Buffer.from([0x7f, 0x45, 0x4c, 0x46]);
+
+/**
+ * Extracts a Solarpunk semver string from a release tag.
+ * Accepts monorepo-scoped tags (`solarpunk-v0.9.9`, `brasil-solarpunk-2030-v0.9.9`)
+ * and legacy pre-monorepo tags (`v0.9.8`). Rejects tags belonging to other games.
+ */
+function parseSolarpunkReleaseTag(tag) {
+  const match = String(tag || '')
+    .trim()
+    .match(SOLARPUNK_TAG_RE);
+  return match ? match[1] : null;
+}
 
 /**
  * Compares two semver strings (e.g. "v0.9.2" vs "0.9.1").
@@ -49,7 +63,7 @@ function isAllowedReleaseDownloadUrl(raw) {
   if (url.protocol !== 'https:' || url.username || url.password) return false;
   const host = url.hostname.toLowerCase();
   if (host === 'github.com') {
-    return url.pathname.startsWith(`/${GITHUB_REPO}/releases/download/`);
+    return ALLOWED_GITHUB_REPOS.some((repo) => url.pathname.startsWith(`/${repo}/releases/download/`));
   }
   return host === 'objects.githubusercontent.com' || host === 'release-assets.githubusercontent.com';
 }
@@ -72,12 +86,53 @@ function parseSha256Sums(text, filename) {
 }
 
 /**
- * Queries GitHub Releases for a newer x86_64 AppImage.
+ * Selects the newest non-draft, non-prerelease Solarpunk GitHub Release that ships the exact
+ * `Brasil-Solarpunk-2030-x86_64.AppImage` asset. Ignores releases from other games in the monorepo.
+ */
+function pickLatestSolarpunkRelease(payload) {
+  const releases = Array.isArray(payload) ? payload : payload && typeof payload === 'object' ? [payload] : [];
+  let best = null;
+
+  for (const release of releases) {
+    if (!release || release.draft || release.prerelease) continue;
+    const latestVersion = parseSolarpunkReleaseTag(release.tag_name);
+    if (!latestVersion) continue;
+
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const appImageAsset = assets.find((a) => a && a.name === EXPECTED_APPIMAGE_NAME);
+    if (!appImageAsset || !isAllowedReleaseDownloadUrl(appImageAsset.browser_download_url)) continue;
+
+    const shaAsset = assets.find(
+      (a) => a && typeof a.name === 'string' && a.name.toLowerCase() === EXPECTED_CHECKSUMS_NAME.toLowerCase(),
+    );
+
+    const candidate = {
+      latestVersion,
+      releaseUrl: typeof release.html_url === 'string' ? release.html_url : undefined,
+      assetName: appImageAsset.name,
+      downloadUrl: appImageAsset.browser_download_url,
+      sha256Url:
+        shaAsset && isAllowedReleaseDownloadUrl(shaAsset.browser_download_url)
+          ? shaAsset.browser_download_url
+          : undefined,
+      assetSize: typeof appImageAsset.size === 'number' ? appImageAsset.size : undefined,
+    };
+
+    if (!best || compareVersions(candidate.latestVersion, best.latestVersion) > 0) {
+      best = candidate;
+    }
+  }
+
+  return best;
+}
+
+/**
+ * Queries GitHub Releases for a newer Solarpunk x86_64 AppImage.
  */
 async function checkForUpdates({ currentVersion, appImagePath = null, fetchImpl = globalThis.fetch }) {
   const canAutoUpdate = Boolean(appImagePath);
   try {
-    const res = await fetchImpl(LATEST_RELEASE_API, {
+    const res = await fetchImpl(RELEASES_API, {
       headers: {
         Accept: 'application/vnd.github+json',
         'User-Agent': `Brasil-Solarpunk-2030/${currentVersion}`,
@@ -91,41 +146,28 @@ async function checkForUpdates({ currentVersion, appImagePath = null, fetchImpl 
         error: `GitHub API HTTP ${res.status}`,
       };
     }
-    const release = await res.json();
-    const tag = String(release.tag_name || '').trim();
-    const latestVersion = tag.replace(/^v/i, '');
-    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const payload = await res.json();
+    const best = pickLatestSolarpunkRelease(payload);
 
-    const appImageAsset =
-      assets.find((a) => a && a.name === EXPECTED_APPIMAGE_NAME) ||
-      assets.find((a) => a && typeof a.name === 'string' && /(?:x86_64|amd64)\.AppImage$/i.test(a.name));
-
-    const shaAsset = assets.find(
-      (a) => a && typeof a.name === 'string' && a.name.toLowerCase() === EXPECTED_CHECKSUMS_NAME.toLowerCase(),
-    );
-
-    if (!latestVersion || !appImageAsset || !isAllowedReleaseDownloadUrl(appImageAsset.browser_download_url)) {
+    if (!best) {
       return {
         status: 'up-to-date',
         currentVersion,
-        latestVersion: latestVersion || currentVersion,
+        latestVersion: currentVersion,
         canAutoUpdate,
       };
     }
 
-    const isNewer = compareVersions(latestVersion, currentVersion) > 0;
+    const isNewer = compareVersions(best.latestVersion, currentVersion) > 0;
     return {
       status: isNewer ? 'available' : 'up-to-date',
       currentVersion,
-      latestVersion,
-      releaseUrl: typeof release.html_url === 'string' ? release.html_url : undefined,
-      assetName: appImageAsset.name,
-      downloadUrl: appImageAsset.browser_download_url,
-      sha256Url:
-        shaAsset && isAllowedReleaseDownloadUrl(shaAsset.browser_download_url)
-          ? shaAsset.browser_download_url
-          : undefined,
-      assetSize: typeof appImageAsset.size === 'number' ? appImageAsset.size : undefined,
+      latestVersion: best.latestVersion,
+      releaseUrl: best.releaseUrl,
+      assetName: best.assetName,
+      downloadUrl: best.downloadUrl,
+      sha256Url: best.sha256Url,
+      assetSize: best.assetSize,
       canAutoUpdate,
     };
   } catch (err) {
@@ -251,8 +293,11 @@ async function downloadAndApplyUpdate({
 }
 
 module.exports = {
+  RELEASES_API,
   EXPECTED_APPIMAGE_NAME,
   EXPECTED_CHECKSUMS_NAME,
+  parseSolarpunkReleaseTag,
+  pickLatestSolarpunkRelease,
   compareVersions,
   isAllowedReleaseDownloadUrl,
   parseSha256Sums,

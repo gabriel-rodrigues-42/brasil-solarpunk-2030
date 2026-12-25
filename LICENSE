@@ -25,6 +25,7 @@ SOFTWARE.
 Note on Art, Character & Brand Assets:
 This MIT License applies to all source code, scripts, configuration, and
 documentation in this repository. Original visual art, character portraits,
-posters, and Gabriel Rodrigues's likeness under `public/assets/` and `desktop/icon.png`
+posters, and Gabriel Rodrigues's likeness under `games/brasil-solarpunk-2030/public/assets/`
+and `games/brasil-solarpunk-2030/desktop/icon.png`
 are licensed separately under Creative Commons Attribution-NonCommercial-ShareAlike 4.0
 International (CC BY-NC-SA 4.0) — see `LICENSE-ART.md`.

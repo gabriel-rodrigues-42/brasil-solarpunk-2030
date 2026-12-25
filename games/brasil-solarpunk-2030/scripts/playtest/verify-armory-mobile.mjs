@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const port = Number(process.argv[2]);
-const outDir = process.argv[3] || 'docs/audits/v7-self-review/armory-mobile-verify';
+const outDir =
+  process.argv[3] || path.resolve(import.meta.dirname, '../../../../docs/audits/v7-self-review/armory-mobile-verify');
 fs.mkdirSync(outDir, { recursive: true });
 const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);

@@ -17,7 +17,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const port = Number(process.argv[2]);
-const outDir = process.argv[3] || 'docs/audits/v7-self-review/steamos-verify';
+const outDir =
+  process.argv[3] || path.resolve(import.meta.dirname, '../../../../docs/audits/v7-self-review/steamos-verify');
 if (!port) {
   console.error('Usage: node scripts/playtest/verify-audio-gamepad.mjs <cdpPort> [outDir]');
   process.exit(1);

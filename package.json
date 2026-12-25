@@ -1,58 +1,43 @@
 {
-  "name": "brasil-solarpunk-2030",
+  "name": "galera-games",
   "private": true,
-  "version": "0.9.8",
+  "version": "0.0.0",
   "license": "MIT",
-  "homepage": "https://brasil-solarpunk-2030.gabrielr47.workers.dev",
+  "description": "Galera Games — pnpm monorepo for web, mobile, and SteamOS games.",
   "repository": {
     "type": "git",
     "url": "https://github.com/gabriel-rodrigues-42/brasil-solarpunk-2030.git"
   },
-  "type": "module",
-  "packageManager": "npm@11.13.0",
+  "packageManager": "pnpm@11.3.0",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.13",
+    "pnpm": ">=10"
   },
-  "description": "Top-down Solarpunk Brazil action-survival roguelite powered by Gratitude and open public proposals.",
   "scripts": {
-    "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host",
-    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p worker && tsc --noEmit -p tests && tsc --noEmit -p tsconfig.node.json",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "desktop:build": "VITE_API_ORIGIN=https://brasil-solarpunk-2030.gabrielr47.workers.dev npm run build && npm --prefix desktop run dist"
-  },
-  "dependencies": {
-    "lucide-react": "^0.475.0",
-    "phaser": "^3.88.2",
-    "posthog-js": "^1.457.14",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "build": "pnpm -r --if-present run build",
+    "test": "pnpm -r --if-present run test",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "lint": "pnpm -r --if-present run lint",
+    "format:check": "pnpm -r --if-present run format:check",
+    "solarpunk:dev": "pnpm --filter brasil-solarpunk-2030 run dev",
+    "solarpunk:build": "pnpm --filter brasil-solarpunk-2030 run build",
+    "solarpunk:preview": "pnpm --filter brasil-solarpunk-2030 run preview",
+    "solarpunk:typecheck": "pnpm --filter brasil-solarpunk-2030 run typecheck",
+    "solarpunk:lint": "pnpm --filter brasil-solarpunk-2030 run lint",
+    "solarpunk:lint:fix": "pnpm --filter brasil-solarpunk-2030 run lint:fix",
+    "solarpunk:format": "pnpm --filter brasil-solarpunk-2030 run format",
+    "solarpunk:format:check": "pnpm --filter brasil-solarpunk-2030 run format:check",
+    "solarpunk:test": "pnpm --filter brasil-solarpunk-2030 run test",
+    "solarpunk:desktop:build": "pnpm --filter brasil-solarpunk-2030 run desktop:build",
+    "solarpunk:smoke": "pnpm --filter brasil-solarpunk-2030 run smoke",
+    "prepare": "[ -n \"$CI\" ] || lefthook install",
+    "alex:dev": "pnpm --filter @galera/alex run dev",
+    "alex:test": "pnpm --filter @galera/alex run test",
+    "alex:build": "pnpm --filter @galera/alex run build",
+    "alex:offline": "pnpm --filter @galera/alex run offline",
+    "alex:preview": "pnpm --filter @galera/alex run preview"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261216.1",
-    "@eslint/js": "^10.0.1",
-    "@tailwindcss/vite": "^4.0.9",
-    "@types/node": "^22.20.8",
-    "@types/react": "^19.0.10",
-    "@types/react-dom": "^19.0.4",
-    "@vitejs/plugin-react": "^4.3.4",
-    "eslint": "^10.17.0",
-    "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.8",
-    "globals": "^17.15.0",
-    "lefthook": "^2.3.3",
-    "prettier": "^3.10.3",
-    "tailwindcss": "^4.0.9",
-    "typescript": "^5.7.3",
-    "typescript-eslint": "^8.76.0",
-    "vite": "^6.2.0",
-    "vitest": "^5.1.2"
+    "lefthook": "^2.3.3"
   }
 }
