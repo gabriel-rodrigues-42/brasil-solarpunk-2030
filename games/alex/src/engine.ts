@@ -1,0 +1,902 @@
+import {formation,volley,phaseLines,sidestep} from './encounters'
+import { zones, inside, warnings, type Zone } from './hazards';
+import { createChapterProps, type ArenaProp } from './props';
+import { ALEX_BARKS, BOSS_TAUNTS, pickBark, type Bark, type BarkSpeaker } from './barks';
+import { cases } from './cases';
+import R from '@dimforge/rapier3d-compat';
+import { load, store } from './save';
+import { sound, quiet, voice, vibrate } from './audio';
+export type Point = { x: number; z: number };
+export type Role = 0 | 1 | 2;
+export type Panel =
+  | 'title'
+  | 'play'
+  | 'resume'
+  | 'pause'
+  | 'cases'
+  | 'wardrobe'
+  | 'intro'
+  | 'clue'
+  | 'deduce'
+  | 'repair'
+  | 'lost'
+  | 'verdict'
+  | 'credits'
+  | 'help'
+  | 'album'
+  | 'arcade'
+  | 'score';
+export const roles = ['Cool', 'Wise', 'Engenheiro'];
+export const powers = ['Lacrada Federal', 'Cadê a Fonte?', 'Gambiarra Suprema'];
+export const colors = ['#ff815e', '#64dcf5', '#ffcf4d'];
+export const hubs = [
+  { x: 0, z: -4.7, name: 'Máquina de aventuras', panel: 'cases' },
+  { x: -6, z: 0, name: 'Guarda-roupa', panel: 'wardrobe' },
+  { x: 6, z: -1, name: 'Mural de pistas', panel: 'album' },
+  { x: 5, z: 4, name: 'Fliperama', panel: 'arcade' },
+  { x: -4, z: 4, name: 'Manual', panel: 'help' },
+] as const;
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+const vec = (x: number, z: number) => ({ x, y: 0, z });
+const limit = (v: number, n: number) => Math.max(-n, Math.min(v, n));
+const toward = (a: Point, b: Point, speed: number) => {
+  const k = speed / Math.max(0.001, distance(a, b));
+  return vec((b.x - a.x) * k, (b.z - a.z) * k);
+};
+type Enemy = Point & {
+  body: R.RigidBody;
+  kind: 'paper' | 'stamp' | 'bot' | 'boss';
+  hp: number;
+  max: number;
+  shield: number;
+  cool: number;
+  hurt: number;
+  angle: number;
+  turn: number;
+  sidestep:number;
+};
+type ShotSource = 'wise' | 'reflect' | 'turret' | 'enemy';
+type DamageSource = 'cool' | 'wise' | 'reflect' | 'turret' | 'ult';
+type Shot = Point & { dx: number; dz: number; ally: boolean; life: number; dmg: number; charge: number; source: ShotSource };
+type Marker = Point & { role: Role; label: string };
+export type Popup = { id: number; x: number; z: number; text: string; color: string; age: number; life: number };
+export class Game {
+  save = load();
+  saved = true;
+  panel: Panel = 'title';
+  back: Panel = 'play';
+  chapter = 0;
+  world!: R.World;
+  player!: R.RigidBody;
+  pos = { x: 0, z: 0 };
+  role: Role = this.save.persona;
+  hp = 6;
+  time = 0;
+  yaw = 0.52;
+  speed = 0;
+  inv = 0;
+  attack = 0;
+  missed=0;
+  dash = 0;
+  lunge = 0;
+  lungeAngle = 0;
+  moveDir = { x: 0, z: 0 };
+  pendingSwing = false;
+  cool = 0;
+  cooldown = 0;
+  charge = 0;
+  barrier = 0;
+  reflect = 0;
+  reflectCool = 0;
+  reflectCharges = 0;
+  turret = 0;
+  overdrive = 0;
+  device = { x: 0, z: 0 };
+  enemies: Enemy[] = [];
+  shots: Shot[] = [];
+  fx: (Point & { life: number; color: string })[] = [];
+  coins: Point[] = [];
+  hearts: Point[] = [];
+  props: ArenaProp[] = [];
+  popups: Popup[] = [];
+  private popupSeq = 1;
+  hitStop = 0;
+  swapBonus = 0;
+  bark: Bark | null = null;
+  private barkCool = 0;
+  private bossMidTaunted = false;
+  markers: Marker[] = [];
+  found: boolean[] = [];
+  clue = 0;
+  stage = 0;
+  wrong = -1;
+  bolts = 0;
+  earned = 0;
+  stars = 0;
+  arcade = false;
+  remaining = 0;
+  danger: Zone[] = [];
+  delay = 0;
+  turn = 0;
+  message = '';
+  ttl = 0;
+  constructor() {
+    this.enter(0);
+    this.panel = 'title';
+  }
+  get max() {
+    return 6 + this.save.upgrades[1];
+  }
+  get boss() {
+    return this.enemies.find((e) => e.kind === 'boss');
+  }
+  get near() {
+    return hubs.find((h) => distance(h, this.pos) < 1.9);
+  }
+  get target() {
+    return this.markers.find((m, i) => !this.found[i] && distance(m, this.pos) < 1.85);
+  }
+  get playing() {
+    return this.panel === 'play';
+  }
+  get next() {
+    const i = this.save.stars.indexOf(0);
+    return i === -1 ? 6 : i + 1;
+  }
+  persist() {
+    this.saved = store(this.save);
+  }
+  sfx(k: Parameters<typeof sound>[0]) {
+    if (!this.save.muted) sound(k);
+  }
+  say(msg: string) {
+    this.message = msg;
+    this.ttl = 2.3;
+  }
+  popup(p: Point, text: string, color = '#fff7d6', life = 0.85) {
+    this.popups.push({ id: this.popupSeq++, x: p.x, z: p.z, text, color, age: 0, life });
+    if (this.popups.length > 14) this.popups.shift();
+  }
+  speak(speaker: BarkSpeaker, text: string, force = false) {
+    if (!force && this.barkCool > 0) return;
+    const name = speaker === 'alex' ? 'Alex ' + roles[this.role] : (cases[this.chapter - 1]?.boss ?? 'Chefe');
+    this.bark = { speaker, name, text, ttl: 2.7 };
+    this.barkCool = force ? 1.8 : 4.2;
+  }
+  toggleMusic() {
+    this.save.musicOff = !this.save.musicOff;
+    this.persist();
+  }
+  open(p: Panel) {
+    quiet();
+    this.back = this.panel;
+    this.panel = p;
+    if (!this.save.muted && p === 'intro') voice(this.chapter, p);
+  }
+  speakVerdict() {
+    if (!this.save.muted && this.panel === 'verdict' && this.chapter > 0) {
+      voice(this.chapter, 'verdict');
+    }
+  }
+  close() {
+    if (this.panel === 'play') {
+      this.open('pause');
+      return;
+    }
+    if (this.panel === 'title') return;
+    if (this.panel === 'clue') {
+      this.follow();
+      return;
+    }
+    if (this.panel === 'lost' || this.panel === 'score' || this.panel === 'credits' || this.panel === 'verdict') {
+      this.enter(0);
+      return;
+    }
+    this.open(['help', 'wardrobe', 'cases', 'album', 'arcade'].includes(this.panel) ? this.back : 'play');
+  }
+  body(p: Point, r: number) {
+    const b = this.world.createRigidBody(
+      R.RigidBodyDesc.dynamic().setTranslation(p.x, 0, p.z).enabledTranslations(true, false, true).lockRotations(),
+    );
+    this.world.createCollider(R.ColliderDesc.ball(r).setRestitution(0.45).setFriction(0), b);
+    return b;
+  }
+  get checkpoint(){return this.save.checkpoints[this.chapter-1]}
+  private record(clues:number, boss=false){
+    this.save.checkpoints[this.chapter-1]={clues,boss,wrong:this.wrong,charge:this.charge,yarn:this.earned}
+    this.persist()
+  }
+  restart(){
+    this.save.checkpoints[this.chapter-1]=null
+    this.enter(this.chapter)
+  }
+  toggleAssist(){
+    this.save.assist=!this.save.assist
+    this.persist()
+  }
+  enter(ch: number, arcade = false) {
+    quiet();
+    this.world?.free();
+    this.world = new R.World(vec(0, 0));
+    for (const [x, z, w, d] of [
+      [-9, 0, 0.5, 8],
+      [9, 0, 0.5, 8],
+      [0, -7, 10, 0.5],
+      [0, 7, 10, 0.5],
+    ])
+      this.world.createCollider(R.ColliderDesc.cuboid(w, 2, d).setTranslation(x, 0, z));
+    this.chapter = ch;
+    this.arcade = arcade;
+    this.remaining = 30;
+    this.pos = { x: 0, z: ch ? 4 : 1 };
+    this.player = this.body(this.pos, 0.46);
+    this.enemies = [];
+    this.shots = [];
+    this.markers = [];
+    this.fx = [];
+    this.found = [];
+    this.coins = [];
+    this.hearts = [];
+    this.props = [];
+    this.popups = [];
+    this.hitStop = 0;
+    this.swapBonus = 0;
+    this.bark = null;
+    this.barkCool = 0;
+    this.bossMidTaunted = false;
+    this.hp = this.max;
+    this.time =
+      this.speed =
+      this.attack =
+      this.cool =
+      this.dash =
+      this.lunge =
+      this.charge =
+      this.cooldown =
+      this.ttl =
+      this.barrier =
+      this.reflect =
+      this.reflectCool =
+      this.reflectCharges =
+      this.turret =
+      this.overdrive =
+        0;
+    this.pendingSwing = false;
+    this.danger = [];
+    this.turn = 0;
+    this.stage = this.bolts = this.earned = this.stars = 0;
+    this.inv = 0.8;
+    this.yaw = 0.55;
+    this.wrong = -1;
+    this.panel = 'play';
+    if (arcade) this.scatter(6);
+    if (ch) {
+      this.save.chapter = ch;
+      this.persist();
+      const cp=this.checkpoint
+      if(!cp){
+        this.nextRoom()
+        this.open('intro')
+      }else{
+        this.charge=cp.charge;this.earned=cp.yarn;this.wrong=cp.wrong;this.stage=cp.clues
+        if(cp.clues===3&&!cp.boss){
+          this.found=[true]
+          this.open('deduce')
+        }else{
+          this.nextRoom()
+          this.open('resume')
+        }
+      }
+    }
+  }
+  scatter(n: number) {
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + this.chapter + this.stage;
+      let cx = Math.cos(a) * 7;
+      let cz = Math.sin(a) * 5;
+      for (const pr of this.props) {
+        if (Math.hypot(cx - pr.x, cz - pr.z) < pr.radius + 0.7) {
+          cx = limit(cx + (cx >= pr.x ? 1.2 : -1.2), 7.4);
+          cz = limit(cz + (cz >= pr.z ? 1.0 : -1.0), 5.2);
+        }
+      }
+      this.coins.push({ x: cx, z: cz });
+    }
+  }
+  spawn(x: number, z: number, kind: Enemy['kind'], shield = 0) {
+    const hp = kind === 'boss' ? 26 + this.chapter * 4 : kind === 'stamp' ? 5 : kind === 'paper' ? 4 : 3;
+    this.enemies.push({
+      x,
+      z,
+      body: this.body({ x, z }, kind === 'boss' ? 1 : 0.48),
+      kind,
+      hp,
+      max: hp,
+      shield,
+      cool: kind === 'boss' ? 0.9 : 1.55 + this.enemies.length * 0.36,
+      hurt: 0,
+      angle: 0,
+      turn: 0,sidestep:0,
+    });
+  }
+  nextRoom() {
+    for (const e of this.enemies) this.world.removeRigidBody(e.body);
+    this.enemies = [];
+    this.shots = [];
+    this.coins = [];
+    this.hearts = [];
+    this.props = [];
+    this.popups = [];
+    this.hitStop = 0;
+    this.swapBonus = 0;
+    this.bark = null;
+    this.bossMidTaunted = false;
+    this.markers = [];
+    this.turret = 0;
+    this.overdrive = 0;
+    this.found = [];
+    this.ttl = 0;
+    this.danger = [];
+    this.delay = 2.2;
+    this.turn=0
+    this.attack=this.dash=this.lunge=this.cool=this.cooldown=this.barrier=this.reflect=this.reflectCool=this.reflectCharges=0
+    this.pendingSwing = false;
+    this.missed=0;this.fx=[]
+    this.stage++;
+    if (this.stage === 4) this.delay = 1.1;
+    this.hp = Math.min(this.max, this.hp + 2);
+    this.inv = 0.8;
+    this.pos = { x: 0, z: 4 };
+    this.player.setTranslation(vec(0, 4), true);
+    this.player.setLinvel(vec(0, 0), true);
+    this.props = createChapterProps(this.chapter, this.stage);
+    this.scatter(3);
+    const sign = this.chapter % 2 ? -1 : 1;
+    if (this.stage <= 3) {
+      const offset = this.stage - 1;
+      const stations: Marker[] = [
+        { x: sign * 5, z: -3, role: 1, label: 'Examinar' },
+        { x: -sign * 5, z: -2, role: 2, label: 'Consertar' },
+        { x: sign * 5, z: 2, role: 1, label: 'Investigar' },
+      ];
+      this.markers = [stations[offset]];
+      this.found = [false];
+      const guards = formation(this.chapter, this.stage);
+      let shielded = false;
+      for (const guard of guards) {
+        const giveShield = this.stage >= 2 && !shielded && (guard.kind === 'bot' || guard.kind === 'stamp');
+        if (giveShield) shielded = true;
+        this.spawn(guard.x, guard.z, guard.kind, giveShield ? 2 : 0);
+      }
+    } else {
+      this.spawn(0, -3, 'boss');
+      this.say('Escudo rompido! Derrote o chefe.');
+      const taunt = BOSS_TAUNTS[this.chapter];
+      if (taunt) this.speak('boss', taunt.start, true);
+    }
+  }
+  equip(role: Role) {
+    const changed = role !== this.role;
+    this.role = this.save.persona = role;
+    this.persist();
+    this.sfx('switch');
+    if (changed && this.playing && this.enemies.length > 0) {
+      this.swapBonus = 2.5;
+    }
+    if (this.playing)
+      this.say(roles[role] + [' · Golpe elástico', ' · Disparo e reflexão', ' · Torre automática'][role]);
+  }
+  buy(i: number) {
+    const cost = 4 + this.save.upgrades[i] * 4;
+    if (this.save.yarn < cost || this.save.upgrades[i] >= 2) return;
+    this.save.yarn -= cost;
+    this.save.upgrades[i]++;
+    this.hp = this.max;
+    this.persist();
+    this.sfx('pick');
+  }
+  collect() {
+    if(this.found[0]||!this.chapter||this.stage>3)return
+    this.record(this.stage)
+    this.found[0] = true;
+    this.clue = this.stage - 1;
+    this.sfx('pick');
+    this.open('clue');
+  }
+  follow() {
+    if (this.stage < 3) {
+      this.nextRoom();
+      this.open('play');
+    } else this.open('deduce');
+  }
+  answer(i: number, correct: number) {
+    if (i !== correct) {
+      this.wrong = i;
+      this.record(3);
+      this.sfx('ouch');
+      return;
+    }
+    this.record(3,true)
+    this.nextRoom();
+    this.open('play');
+  }
+  use() {
+    if (!this.playing || this.arcade || this.boss) return;
+    if (!this.chapter) {
+      this.open(this.near?.panel ?? 'cases');
+      return;
+    }
+    if (this.stage === 3 && this.found[0]) {
+      this.open('deduce');
+      return;
+    }
+    const m = this.target;
+    if (!m) {
+      this.say('Aproxime-se do sinal luminoso');
+      return;
+    }
+    if (this.enemies.length) {
+      this.say('Derrote os guardas da pista');
+      return;
+    }
+    if (m.role !== this.role) {
+      this.equip(m.role);
+      this.say(roles[m.role]+' a postos! '+m.label+' agora.');
+      return;
+    }
+    if (m.role === 2) this.open('repair');
+    else this.collect();
+  }
+  burst(p: Point, color: string) {
+    this.fx.push({ x: p.x, z: p.z, life: 0.36, color });
+  }
+  damage(e: Enemy, n: number, gain = 10, source: DamageSource = 'cool') {
+    if (e.hp <= 0) return;
+    let dmg = n;
+    let extraGain = 0;
+
+    // Persona swap synergy bonus ("Troca Esperta!")
+    if (this.swapBonus > 0 && source !== 'turret') {
+      this.swapBonus = 0;
+      dmg += 1;
+      extraGain += 10;
+      this.hitStop = Math.max(this.hitStop, 0.038);
+      this.sfx('combo');
+      this.popup(e, 'TROCA ESPERTA!', '#ffe45e', 0.95);
+      this.speak('alex', pickBark(ALEX_BARKS.swapCombo));
+    }
+
+    // Fake-News Shield interaction: Wise reflect, Engineer turret, or Ult shatter it instantly!
+    if (e.shield > 0) {
+      if (source === 'reflect' || source === 'turret' || source === 'ult') {
+        e.shield = 0;
+        extraGain += 14;
+        this.hitStop = Math.max(this.hitStop, 0.055);
+        this.sfx('shatter');
+        vibrate(22);
+        this.burst(e, '#64dcf5');
+        this.popup(e, 'FONTE CHECADA!', '#6ef7ff', 1.05);
+        this.speak('alex', pickBark(ALEX_BARKS.shieldBreak));
+        dmg = Math.max(1, Math.ceil(dmg * 0.65));
+      } else {
+        e.shield--;
+        if (e.shield <= 0) {
+          this.sfx('shatter');
+          this.popup(e, 'ESCUDO QUEBROU!', '#ff85d8', 0.9);
+        } else {
+          this.popup(e, 'FAKE NEWS!', '#ff85d8', 0.7);
+        }
+        dmg = 1;
+      }
+    }
+
+    const prevHp = e.hp;
+    e.hp -= dmg;
+    this.popup(e, '-' + dmg, source === 'reflect' ? '#6ef7ff' : colors[this.role], 0.68);
+    if (e.kind === 'boss' && !this.bossMidTaunted && e.hp > e.max / 2 && e.hp <= e.max * 0.78) {
+      this.bossMidTaunted = true;
+      const taunt = BOSS_TAUNTS[this.chapter];
+      if (taunt) this.speak('boss', taunt.mid);
+    }
+    if (e.kind === 'boss' && e.hp > 0 && e.hp <= e.max / 2 && prevHp > e.max / 2) {
+      this.say(phaseLines[this.chapter]);
+      this.burst(e, '#ffd44e');
+      this.sfx('phase');
+      vibrate([20, 35, 25]);
+      this.hitStop = Math.max(this.hitStop, 0.07);
+      e.shield = 2;
+      e.cool = 0.75;
+      this.popup(e, 'FASE 2!', '#ffdf4d', 1.15);
+      const taunt = BOSS_TAUNTS[this.chapter];
+      if (taunt) this.speak('boss', taunt.phase2, true);
+      if (distance(e, this.pos) < 4.2) {
+        this.player.setLinvel(toward(e, this.pos, 14), true);
+      }
+    }
+    e.hurt = 0.2;
+    if (gain + extraGain > 0) this.charge = Math.min(100, this.charge + gain + extraGain);
+    this.burst(e, colors[this.role]);
+    this.sfx('hit');
+    vibrate(source === 'reflect' ? 20 : 10);
+    const v = toward(this.pos, e, e.kind === 'boss' ? 2 : 9);
+    e.body.setLinvel(v, true);
+    if (e.hp <= 0) {
+      this.world.removeRigidBody(e.body);
+      this.enemies = this.enemies.filter((f) => f !== e);
+      if (!this.enemies.length && e.kind !== 'boss')
+        this.say('Caminho livre! ' + this.markers[0].label + ' com ' + roles[this.markers[0].role]);
+      if (e.kind === 'boss') {
+        this.stars = 1 + Number(this.earned >= 9) + Number(this.wrong === -1);
+        this.save.stars[this.chapter - 1] = Math.max(this.stars, this.save.stars[this.chapter - 1]);
+        this.danger = [];
+        this.save.checkpoints[this.chapter - 1] = null;
+        this.save.chapter = 0;
+        this.save.yarn = Math.min(99999, this.save.yarn + this.earned + 2);
+        this.persist();
+        this.sfx('win');
+        vibrate([25, 45, 40]);
+        this.open('verdict');
+      }
+    }
+  }
+  hit(amount = 1, fromHazard = false) {
+    if ((!fromHazard && (this.inv > 0 || this.barrier > 0)) || this.dash > 0.56 || !this.playing) return;
+    const dmg = this.save.assist ? 1 : amount;
+    this.hp -= dmg;
+    this.sfx('ouch');
+    vibrate(32);
+    this.inv = this.save.assist ? 2 : 0.95;
+    this.burst(this.pos, '#ff5533');
+    this.popup(this.pos, '-' + dmg + ' ♥', '#ff5b5b', 0.8);
+    if (this.hp <= 0) this.open('lost');
+  }
+  shoot(p: Point, a: number, s: number, ally = false, dmg = 2, charge = 7, source: ShotSource = ally ? 'wise' : 'enemy') {
+    this.shots.push({ x: p.x, z: p.z, dx: Math.sin(a) * s, dz: Math.cos(a) * s, life: 2.9, ally, dmg, charge, source });
+  }
+  auto(p: Point) {
+    const e = this.enemies.slice().sort((a, b) => distance(a, p) - distance(b, p))[0];
+    return e ? Math.atan2(e.x - p.x, e.z - p.z) : this.yaw;
+  }
+  private hitProp(prop: ArenaProp, dmg: number) {
+    if (!prop.breakable || prop.hp <= 0) return false;
+    prop.hp -= dmg;
+    prop.hurt = 0.2;
+    this.burst(prop, '#ffcf4d');
+    if (prop.hp <= 0) {
+      this.props = this.props.filter((p) => p !== prop);
+      this.sfx('shatter');
+      vibrate(18);
+      this.hitStop = Math.max(this.hitStop, 0.04);
+      this.popup(prop, 'QUEBROU!', '#ffe45e', 0.9);
+      this.speak('alex', pickBark(ALEX_BARKS.propBreak));
+      if (prop.drop === 'heart') this.hearts.push({ x: prop.x, z: prop.z });
+      else this.coins.push({ x: prop.x, z: prop.z });
+    } else {
+      this.sfx('hit');
+    }
+    return true;
+  }
+  private swingCool() {
+    let hitAny = false;
+    for (const e of [...this.enemies]) {
+      if (distance(e, this.pos) < 3.25) {
+        this.damage(e, 3 + this.save.upgrades[0], 14, 'cool');
+        hitAny = true;
+      }
+    }
+    for (const pr of [...this.props]) {
+      if (pr.breakable && distance(pr, this.pos) < pr.radius + 2.45) {
+        if (this.hitProp(pr, 2)) hitAny = true;
+      }
+    }
+    if (hitAny) {
+      this.missed = 0;
+    } else if (this.enemies.length) {
+      if (++this.missed === 3) {
+        this.say('Chegue perto ou troque para Wise e atire.');
+        this.missed = 0;
+      }
+    }
+    return hitAny;
+  }
+  fire() {
+    if (!this.playing || this.cool > 0) return;
+    const a = this.auto(this.pos);
+    if (this.dash <= 0) this.yaw = a;
+    this.attack = 1;
+    this.sfx('dash');
+    this.cool = [0.42, 0.68, 1.85][this.role];
+    if (this.role === 0) {
+      this.burst(this.pos, colors[0]);
+      const nearest = this.enemies.slice().sort((u, v) => distance(u, this.pos) - distance(v, this.pos))[0];
+      const nd = nearest ? distance(nearest, this.pos) : Infinity;
+      const toX = nearest ? (nearest.x - this.pos.x) / Math.max(0.001, nd) : 0;
+      const toZ = nearest ? (nearest.z - this.pos.z) / Math.max(0.001, nd) : 0;
+      const movingAway = this.speed > 0.1 && this.moveDir.x * toX + this.moveDir.z * toZ < -0.25;
+      if (this.dash <= 0 && this.speed > 0.1 && !movingAway && nearest && nd > 1.9 && nd < 5.4) {
+        this.lunge = 0.15;
+        this.lungeAngle = a;
+        if (nd < 3.25) {
+          this.pendingSwing = false;
+          this.swingCool();
+        } else {
+          this.pendingSwing = true;
+        }
+      } else {
+        this.pendingSwing = false;
+        this.swingCool();
+      }
+    } else if (this.role === 1) {
+      if (this.reflectCool <= 0) {
+        this.reflect = Math.max(this.reflect, 0.22);
+        this.reflectCharges = 2;
+        this.reflectCool = 1.5;
+      }
+      this.shoot(this.pos, a, 13, true, 2, 6);
+    } else {
+      const hadTurret = this.turret > 0;
+      this.device = { ...this.pos };
+      this.turret = Math.max(this.turret, 4.5);
+      this.bolts = hadTurret ? Math.max(this.bolts, 0.35) : 0.25;
+    }
+  }
+  ultimate() {
+    if (!this.playing || !this.chapter) return;
+    if(!this.enemies.length){this.say('Guarde o poder para a próxima luta!');return}
+    if (this.charge < 100) {
+      this.say('Acertar inimigos carrega o poder');
+      return;
+    }
+    this.charge = 0;
+    this.say(powers[this.role] + '!');
+    this.sfx('win');
+    if (this.role === 0) {
+      for (const e of [...this.enemies]) this.damage(e, 8 + this.save.upgrades[0] * 2, 0, 'ult');
+      for (const pr of [...this.props]) if (pr.breakable) this.hitProp(pr, 2);
+    }
+    if (this.role === 1) {
+      this.barrier = 2.2;
+      this.hp = Math.min(this.max, this.hp + 1);
+      this.popup(this.pos, '+1 ♥', '#7afcff', 0.9);
+    }
+    if (this.role === 2) {
+      this.device = { ...this.pos };
+      this.bolts = 0.18;
+      this.turret = 6.5;
+      this.overdrive = 6.5;
+      for (const e of [...this.enemies]) if (distance(e, this.pos) < 3.6) this.damage(e, 4, 0, 'ult');
+    }
+  }
+  jump() {
+    if (this.cooldown > 0 || !this.playing) return;
+    this.dash = 1;
+    this.cooldown = 0.95 - this.save.upgrades[2] * 0.16;
+    this.sfx('dash');
+  }
+  updateEnemy(e: Enemy, dt: number) {
+    e.hurt -= dt;
+    if (e.hurt > 0 && e.kind !== 'boss') return;
+    const boss = e.kind === 'boss',
+      shoot = e.kind === 'bot' || boss;
+    const d = distance(e, this.pos);
+    e.cool -= dt;
+    if (e.cool > 0.55) e.angle = Math.atan2(this.pos.x - e.x, this.pos.z - e.z);
+    const speed = (boss ? 1.5 : e.kind === 'stamp' ? 1.9 : 2.25)*(this.save.assist?.72:1);
+    const moveTo=e.sidestep>0?sidestep(this.chapter,e.turn,e):null
+    e.sidestep-=dt
+    const v = moveTo && distance(e,moveTo)>.4 ? toward(e,moveTo,3.5*speed) : toward(e, this.pos, (shoot && d < 4 ? -0.5 : 1) * speed);
+    if (e.cool > 0) e.body.setLinvel(e.cool < 0.55 ? vec(0, 0) : v, true);
+    else if (shoot) {
+      const pattern = boss ? this.chapter : 0;
+      const enraged=boss&&e.hp<=e.max/2
+      for(const shot of volley(pattern,e.turn,enraged,e.angle))this.shoot(e,shot.angle,shot.speed)
+      e.turn++;
+      e.cool=boss ? Math.max(1.25, (enraged?1.55:1.9)-this.chapter*.06):2.2;
+      if(boss)e.sidestep=.64
+    } else {
+      const k = (e.kind === 'stamp' ? 12 : 8)*(this.save.assist?.72:1);
+      e.body.setLinvel(vec(Math.sin(e.angle) * k, Math.cos(e.angle) * k), true);
+      if (e.cool < -0.25) e.cool = 1.6;
+    }
+    if (d < (boss ? 1.72 : 1.2) && e.cool < 0.24) this.hit();
+    if (boss && d < 1.65) {
+      this.hit();
+      this.player.setLinvel(toward(e, this.pos, 9), true);
+    }
+  }
+  tick(dt: number, x: number, z: number) {
+    if (!this.playing) return;
+    this.barkCool = Math.max(0, this.barkCool - dt);
+    if (this.bark && (this.bark.ttl -= dt) <= 0) this.bark = null;
+    this.popups = this.popups.filter((pop) => (pop.age += dt) < pop.life);
+    for (const pr of this.props) if (pr.hurt > 0) pr.hurt = Math.max(0, pr.hurt - dt);
+    if (this.hitStop > 0) {
+      this.hitStop = Math.max(0, this.hitStop - dt);
+      this.fx = this.fx.filter((f) => (f.life -= dt) > 0);
+      return;
+    }
+    // Slow the threats, never the player or the arcade clock.
+    const threatDt=this.save.assist ? dt*.72 : dt
+    this.time += dt;
+    if (this.chapter && this.enemies.length && (this.delay -= threatDt) <= 0) {
+      if (this.danger.length) {
+        const insideDanger = this.danger.some((zone) => inside(this.pos, zone));
+        if (insideDanger && this.dash === 0) this.hit(2, true);
+        else if (insideDanger && this.dash > 0) {
+          this.popup(this.pos, 'ESQUIVA!', '#87f7c4', 0.85);
+          this.speak('alex', pickBark(ALEX_BARKS.dodge));
+        }
+        if (this.turret > 0 && this.danger.some((zone) => inside(this.device, zone))) {
+          this.turret = 0;
+          this.overdrive = 0;
+          this.burst(this.device, '#ffcf4d');
+          this.say('A torre foi atingida!');
+        }
+        this.danger = [];
+        this.delay = this.stage === 4 ? 1.55 : 2.45;
+      } else {
+        this.danger = zones(this.chapter, this.pos, this.turn++);
+        this.delay = 1.35;
+        this.sfx('hazard');
+        this.say(warnings[this.chapter] + '! Saia do vermelho.');
+        this.ttl = this.delay;
+      }
+    }
+    if (!this.enemies.length) this.danger = [];
+    if (!this.playing) return;
+    this.cool -= dt;
+    this.inv -= dt;
+    this.ttl -= dt;
+    this.barrier = Math.max(0, this.barrier - dt);
+    this.reflect = Math.max(0, this.reflect - dt);
+    this.reflectCool = Math.max(0, this.reflectCool - dt);
+    this.swapBonus = Math.max(0, this.swapBonus - dt);
+    this.cooldown -= dt;
+    this.turret = Math.max(0, this.turret - dt);
+    this.overdrive = Math.max(0, this.overdrive - dt);
+    this.bolts -= dt;
+    this.attack = Math.max(0, this.attack - dt * 3.5);
+    this.dash = Math.max(0, this.dash - dt * 3.9);
+    const wasLunging = this.lunge > 0;
+    this.lunge = Math.max(0, this.lunge - dt);
+    const len = Math.hypot(x, z);
+    this.speed = Math.min(1, len);
+    this.moveDir = len > 0.05 ? { x: x / len, z: z / len } : { x: 0, z: 0 };
+    if (len > 0.1 && this.dash <= 0 && this.lunge <= 0 && this.attack < 0.65) this.yaw = Math.atan2(x, z);
+    if(this.dash>.92 && len>.1)this.yaw=Math.atan2(x,z)
+    const moveVx = (x * 5.7) / Math.max(1, len);
+    const moveVz = (z * 5.7) / Math.max(1, len);
+    this.player.setLinvel(
+      this.dash > 0
+        ? vec(15 * Math.sin(this.yaw), 15 * Math.cos(this.yaw))
+        : this.lunge > 0
+          ? vec(moveVx * 0.45 + 10.5 * Math.sin(this.lungeAngle), moveVz * 0.45 + 10.5 * Math.cos(this.lungeAngle))
+          : vec(moveVx, moveVz),
+      true,
+    );
+    for (const e of this.enemies) this.updateEnemy(e, threatDt);
+    this.world.timestep = dt;
+    this.world.step();
+    const p = this.player.translation();
+    let px = limit(p.x, 8);
+    let pz = limit(p.z, 6);
+    if (this.dash <= 0) {
+      for (const pr of this.props) {
+        const dx = px - pr.x;
+        const dz = pz - pr.z;
+        const d = Math.hypot(dx, dz);
+        const minDist = pr.radius + 0.42;
+        if (d < minDist) {
+          const nx = d > 0.001 ? dx / d : 1;
+          const nz = d > 0.001 ? dz / d : 0;
+          const into = moveVx * nx + moveVz * nz;
+          const slide = into < -0.5 ? 0.1 : 0;
+          px = limit(pr.x + nx * minDist - nz * slide, 8);
+          pz = limit(pr.z + nz * minDist + nx * slide, 6);
+          this.player.setTranslation(vec(px, pz), true);
+        }
+      }
+    }
+    this.pos = { x: px, z: pz };
+    for (const e of this.enemies) {
+      const ep = e.body.translation();
+      e.x = ep.x;
+      e.z = ep.z;
+    }
+    if (this.pendingSwing && (this.enemies.some((e) => distance(e, this.pos) < 3.25) || (wasLunging && this.lunge <= 0))) {
+      this.pendingSwing = false;
+      this.swingCool();
+    }
+    if (!this.playing) return;
+    if (this.turret > 0) {
+      const boss = this.boss;
+      if (boss && distance(boss, this.device) < 1.35) {
+        this.turret = 0;
+        this.overdrive = 0;
+        this.burst(this.device, '#ffcf4d');
+        this.say('O chefe derrubou a torre!');
+      } else if (this.bolts <= 0) {
+        const superMode = this.overdrive > 0;
+        this.bolts = superMode ? 0.28 : 0.62;
+        this.shoot(this.device, this.auto(this.device), 12, true, superMode ? 2 : 1, superMode ? 0 : 4, 'turret');
+      }
+    }
+    this.shots = this.shots.filter((s) => {
+      if (!this.playing) return false;
+      s.x += s.dx * (s.ally?dt:threatDt);
+      s.z += s.dz * (s.ally?dt:threatDt);
+      s.life -= s.ally?dt:threatDt;
+      const canReflect = this.barrier > 0 || (this.reflect > 0 && this.reflectCharges > 0);
+      if (s.ally) {
+        const e = this.enemies.find((f) => distance(f, s) < (f.kind === 'boss' ? 1.45 : 0.95));
+        if (e) {
+          this.damage(e, s.dmg, s.charge, s.source === 'reflect' ? 'reflect' : s.source === 'turret' ? 'turret' : 'wise');
+          return false;
+        }
+      } else {
+        const cover = this.props.find((pr) => distance(pr, s) < pr.radius + 0.2);
+        if (cover) {
+          this.burst(s, '#ffe9a8');
+          cover.hurt = 0.12;
+          return false;
+        }
+        if (distance(this.pos, s) < (canReflect ? 1.65 : 0.8)) {
+          if (canReflect) {
+            if (this.barrier <= 0) {
+              this.reflectCharges = Math.max(0, this.reflectCharges - 1);
+              if (this.reflectCharges === 0) this.reflect = 0;
+            }
+            const a = this.auto(s);
+            s.dx = Math.sin(a) * 14;
+            s.dz = Math.cos(a) * 14;
+            s.ally = true;
+            s.source = 'reflect';
+            s.dmg = this.barrier > 0 ? 2 : 4 + this.save.upgrades[0];
+            s.charge = this.barrier > 0 ? 0 : 8;
+            this.hitStop = Math.max(this.hitStop, 0.042);
+            this.sfx('reflect');
+            vibrate(22);
+            this.burst(s, '#64dcf5');
+            this.popup(this.pos, 'REFLETIU!', '#6ef7ff', 0.9);
+            this.speak('alex', pickBark(ALEX_BARKS.reflect));
+          } else {
+            this.hit();
+            return false;
+          }
+        }
+      }
+      return Math.abs(s.x) < 9 && Math.abs(s.z) < 7 && s.life > 0;
+    });
+    if(!this.playing)return
+    this.fx = this.fx.filter((f) => (f.life -= dt) > 0);
+    for (const c of [...this.coins])
+      if (distance(c, this.pos) < 1.15) {
+        this.coins = this.coins.filter((o) => o !== c);
+        this.earned++;
+        this.sfx('pick');
+        vibrate(8);
+        this.burst(c, '#ffcf4d');
+        if (this.arcade) this.coins.push({ x: Math.random() * 14 - 7, z: Math.random() * 10 - 5 });
+      }
+    for (const h of [...this.hearts])
+      if (distance(h, this.pos) < 1.2) {
+        this.hearts = this.hearts.filter((o) => o !== h);
+        if (this.hp < this.max) {
+          this.hp = Math.min(this.max, this.hp + 1);
+          this.popup(h, '+1 ♥', '#ff7997', 0.95);
+          this.speak('alex', pickBark(ALEX_BARKS.heal));
+        } else {
+          this.earned++;
+          this.popup(h, '+1 NOVELO', '#ffcf4d', 0.85);
+        }
+        this.sfx('pick');
+        vibrate(12);
+        this.burst(h, '#ff7997');
+      }
+    if (this.arcade && (this.remaining -= dt) <= 0) {
+      this.save.best = Math.max(this.save.best, this.earned);
+      this.persist();
+      this.open('score');
+    }
+  }
+}

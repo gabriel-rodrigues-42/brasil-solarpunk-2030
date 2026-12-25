@@ -1,0 +1,32 @@
+name: Alex
+on:
+  push:
+    branches: [main]
+    paths: ['games/alex/**', 'packages/**', 'pnpm-*.yaml', 'package.json', '.github/workflows/alex.yml']
+  pull_request:
+    paths: ['games/alex/**', 'packages/**', 'pnpm-*.yaml', 'package.json', '.github/workflows/alex.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  season:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm alex:test
+      - run: pnpm alex:build
+      - run: pnpm alex:offline
+      - run: pnpm --filter @galera/alex exec playwright install --with-deps chromium --only-shell
+      - run: pnpm --filter @galera/alex run smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alex-offline
+          path: games/alex/dist/Alex-e-as-Meias-Verdades.html
+          if-no-files-found: error
