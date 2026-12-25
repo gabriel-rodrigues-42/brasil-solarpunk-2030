@@ -1,167 +1,73 @@
-<p align="center">
-  <img src="public/assets/posters/banner-readme-hero.jpg" alt="Brasil Solarpunk 2030 — Gratidão & Reforma" width="100%" />
-</p>
+# Galera Games (`galera-games`)
 
-<h1 align="center">Brasil Solarpunk 2030 — Gratidão & Reforma</h1>
+A **pnpm** monorepo hosting independent web, mobile, and SteamOS games plus shared packages and apps.
 
-<p align="center">
-  <strong>A 2-Act Brazilian Solarpunk action-RPG &amp; roguelite built with Phaser 3, React 19, TypeScript, Vite 6, Tailwind v4, and Cloudflare Workers.</strong><br/>
-  Inspired by the open public-policy proposals at <a href="https://gabriel-rodrigues.com/">gabriel-rodrigues.com</a>.
-</p>
+## Workspace Layout
 
-<p align="center">
-  <a href="https://brasil-solarpunk-2030.gabrielr47.workers.dev"><strong>▶ Play Live (Web &amp; Mobile)</strong></a>
-  &nbsp;•&nbsp;
-  <a href="https://github.com/gabriel-rodrigues-42/brasil-solarpunk-2030/releases/latest"><strong>🎮 Download SteamOS / Linux AppImage</strong></a>
-  &nbsp;•&nbsp;
-  <a href="LICENSE"><strong>MIT License (Code)</strong></a>
-  &nbsp;•&nbsp;
-  <a href="LICENSE-ART.md"><strong>CC BY-NC-SA 4.0 (Art)</strong></a>
-</p>
-
----
-
-## What is Brasil Solarpunk 2030?
-
-Transform Brazil across **8 iconic regional biomes** in a cohesive 2-Act loop:
-
-- **Act I — 2.5D ARPG Expedition (4 Terraces):** Climb elevated civic terraces, clear lobbyist & disinfo ambushes, gather **Solar Shards**, craft & upgrade 4-slot **Hero Gear** (48 biome set pieces), pick Shrine Blessings, and defeat the Summit Lieutenant to unlock Act II.
-- **Act II — Arena Roguelite Mandate:** Defend the city while solving real civic hotspots (notary queues, solar microgrids, rigged contracts, school labs, polluted rivers) to earn **Gratitude (✦)**. Spend Gratitude on allies (14), real public-policy laws (32), relics (16), and **Mutirão** — pushing the city to **100% Solarpunk** through 3 telegraphed Mandate Bosses.
-
-### 8 Brazilian Biome Chapters
-
-| # | Biome & Setting | Act I / Act II Signature | Procedural Groove |
-|---|---|---|---|
-| **1** | **Goiânia** — *Prefeitura & Cerrado Solar* | Ipê terraces, civic hotspots & solar microgrids | *Baião* |
-| **2** | **Belém (Maré Alta)** — *Governo do Estado* | Tidal bridges, river floods & sponge drainage | *Carimbó* |
-| **3** | **Amazônia (Serra do Fogo)** — *Força-Tarefa Federal* | Wildfire vents, fire-spread suppression & brigades | *Boi-Bumbá* |
-| **4** | **Brasília** — *Congresso & Presidência* | Laser grids, caucus vote zones & reform showdown | *Marcha* |
-| **5** | **Caatinga (Chapada do Sol)** — *Consórcio do Semiárido* | Sun-glare squalls, agrivoltaic pergolas & cisterns | *Xote* |
-| **6** | **Pantanal (Corumbá das Águas)** — *Pacto das Águas* | Vitória-régia crossings, agro-plumes & biofilters | *Guarânia* |
-| **7** | **Mata Atlântica (Porto Verde)** — *Autoridade Portuária* | Cargo-rail viaducts & zero-fare solar VLT trams | *Samba-Funk* |
-| **8** | **Serra Geral (Cúpula 2030)** — *Grand Finale* | Highland frost gales, blackout jammers & clean grid | *Milonga Épica* |
-
----
-
-## Play on SteamOS (Steam Deck / Lenovo Legion Go S)
-
-Full controller navigation across every menu/modal, right-stick skill aiming, dual-rumble haptics, and Gamescope fullscreen support — **100% free, no Steam store purchase required**:
-
-### 1-Command Auto-Installer (Desktop Mode → Konsole)
-
-```bash
-curl -fsSL https://brasil-solarpunk-2030.gabrielr47.workers.dev/install-steamos.sh | bash
+```text
+.
+├── games/
+│   ├── alex/                    # Alex e as Meias-Verdades (Three.js + React Three Fiber + Rapier)
+│   └── brasil-solarpunk-2030/   # Brasil Solarpunk 2030 — Gratidão & Reforma (Phaser 3 + React 19 + Worker + SteamOS AppImage)
+├── packages/                    # Shared libraries across games (optional / as added)
+├── apps/                        # Companion apps or portals (optional / as added)
+├── docs/                        # Shared documentation, audits, roadmap & migration notes
+├── .claude/                     # Shared agent skills (e.g. Phaser 3)
+├── .github/workflows/           # Independent per-game CI & scoped release workflows
+├── pnpm-workspace.yaml          # Workspace globs: games/*, packages/*, apps/*
+├── lefthook.yml                 # Scoped git hooks
+├── LICENSE                      # MIT License (code)
+└── LICENSE-ART.md               # CC BY-NC-SA 4.0 (Brasil Solarpunk 2030 art & likeness)
 ```
 
-This automatically downloads the standalone offline `Brasil-Solarpunk-2030-x86_64.AppImage`, installs the official Steam Library cover art & hero banner, and adds **Brasil Solarpunk 2030** to your Steam Library. Switch back to **Gaming Mode** and press Play!
+## Quick Start
 
-### Controller Layout
-
-| Input | Menus / Modals | Gameplay (Act I &amp; Act II) |
-|---|---|---|
-| **Left Stick / D-Pad** | Spatial menu navigation | Move Gabriel |
-| **Right Stick** | Scroll modal content | Aim skills (Act I) |
-| **A / RB** | Confirm (`A`) | Dash / Olé! Dodge |
-| **X / RT** | Chapters / Reroll (`X`) | Skill 1 / Hire Ally |
-| **Y** | — | Skill 2 / Pass Law |
-| **B** | Back / Close | Skill 3 / Mutirão |
-| **LB** | Previous Tab (`LB/RB`) | Solar Flask / Heal |
-| **Start** | Play on Title Screen | Pause / Resume |
-
----
-
-## Poster & Artwork Gallery
-
-<table>
-  <tr>
-    <td width="45%" align="center">
-      <img src="public/assets/posters/steamos-capsule-vertical.jpg" alt="SteamOS Vertical Box Art" width="260" /><br/>
-      <sub><strong>SteamOS Vertical Cover</strong> (<code>600×900</code>)</sub>
-    </td>
-    <td width="55%" align="center">
-      <img src="public/assets/posters/poster-social-vertical.jpg" alt="Brasil Solarpunk 2030 Theatrical Poster" width="320" /><br/>
-      <sub><strong>Theatrical Promo Poster</strong> (<code>1080×1350</code>)</sub>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">
-      <img src="public/assets/posters/steamos-library-hero.jpg" alt="SteamOS Library Hero Banner" width="100%" /><br/>
-      <sub><strong>SteamOS Library Hero Banner</strong> (<code>1920×620</code>)</sub>
-    </td>
-  </tr>
-</table>
-
----
-
-## Running & Building Locally
-
-Requires **Node.js 22.13+** and **npm** (the only supported package manager; `package-lock.json` is the lockfile):
+Requires **Node.js 22.13+** and **pnpm 11.3.0**:
 
 ```bash
-npm ci
-npm run dev            # http://localhost:5173 (LAN enabled via --host)
-npm run build          # TypeScript check + production Vite bundle into dist/
-npm run preview        # Preview dist/ locally
+pnpm install
 ```
 
-### Build the Standalone SteamOS / Linux `.AppImage`
+### Alex e as Meias-Verdades
+
+Run `pnpm alex:dev` for the six-case campaign. Run `pnpm alex:offline` to build the web edition and an offline HTML copy with embedded fonts and voices. See [the controls and test guide](games/alex/README.md).
+
+### Independent Game Commands (Brasil Solarpunk 2030)
 
 ```bash
-npm --prefix desktop install
-npm run desktop:build  # Outputs desktop/release/Brasil-Solarpunk-2030-x86_64.AppImage
+# Development & production web build
+pnpm --filter brasil-solarpunk-2030 run dev
+pnpm --filter brasil-solarpunk-2030 run build
+pnpm --filter brasil-solarpunk-2030 run preview
+
+# Quality checks & tests
+pnpm --filter brasil-solarpunk-2030 run format:check
+pnpm --filter brasil-solarpunk-2030 run lint
+pnpm --filter brasil-solarpunk-2030 run typecheck
+pnpm --filter brasil-solarpunk-2030 run test
+
+# Headless Chrome playtest smoke (requires dev server on :5173)
+pnpm --filter brasil-solarpunk-2030 run smoke
+
+# Standalone SteamOS / Linux AppImage (isolated Electron package)
+npm --prefix games/brasil-solarpunk-2030/desktop ci
+pnpm --filter brasil-solarpunk-2030 run desktop:build
 ```
 
-### Development
+Root convenience shortcuts are also available (`pnpm run solarpunk:dev`, `pnpm run solarpunk:build`, `pnpm run solarpunk:test`, etc.) alongside workspace-wide fan-out scripts (`pnpm build`, `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`).
 
-```bash
-npm run lint           # ESLint (typescript-eslint type-aware rules, React Hooks, React Refresh)
-npm run lint:fix       # ESLint with autofix
-npm run format         # Prettier: rewrite files
-npm run format:check   # Prettier: check only (CI)
-npm run typecheck      # tsc for the game, worker/, tests/ and the tool configs
-npm test               # Vitest unit tests (tests/**/*.test.ts, Node environment)
-npm run test:watch     # Vitest in watch mode
-```
+For full gameplay, SteamOS installer, and architecture details for Brasil Solarpunk 2030, see [games/brasil-solarpunk-2030/README.md](games/brasil-solarpunk-2030/README.md).
 
-Git hooks are managed by [lefthook](https://lefthook.dev) (`lefthook.yml`) and are installed automatically by `npm ci` / `npm install` (skipped when `CI=true`):
+## Releases
 
-- **pre-commit**: Prettier check + ESLint on the staged files, and `npm run typecheck` when TypeScript is staged.
-- **pre-push**: `npm test`.
+GitHub Releases are **scoped per game** so one game's release never triggers or overwrites another:
 
-Skip them once with `git commit --no-verify` or `LEFTHOOK=0 git push`. To hide the one-time Prettier reformat from `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+- **Brasil Solarpunk 2030 SteamOS AppImage:** tag with `solarpunk-v<semver>` (e.g. `solarpunk-v0.9.9`) or `brasil-solarpunk-2030-v<semver>`.
+- Both `games/brasil-solarpunk-2030/public/install-steamos.sh` and `games/brasil-solarpunk-2030/desktop/updater.cjs` filter GitHub Releases strictly by Solarpunk tags (`solarpunk-v*`, `brasil-solarpunk-2030-v*`, or legacy `v*`) and exact asset filename (`Brasil-Solarpunk-2030-x86_64.AppImage`).
 
-CI (`.github/workflows/ci.yml`) runs a `quality` job (format, lint, typecheck, tests) and an `audit` job in parallel, then the build + headless playtest smoke after `quality` passes.
-
-### Tests & Verification
-
-```bash
-# Unit tests: storage migration, daily challenge, seeded RNG, music composer, data invariants, worker validation…
-npm test
-
-# Headless Chrome playtest smoke gate
-scripts/playtest/smoke.sh
-```
-
-URL flags for development:
-- `?mute=1` — silent mode + disables analytics.
-- `?seed=1` — deterministic seeded run.
-- `?map=<id>&cleared=goiania,river` — dev-only map & unlock preview (`window.__game` & `window.__soundEngine` exposed in dev).
-
----
-
-## Architecture & Deploy
-
-- **`src/game/`** — Phaser 3 scenes (`BootScene`, `ExpeditionScene`, `ArenaScene`), shared `CharacterMotor` & `SharedInputController`, pluggable `MapRegistry` / `MechanicRegistry` / `EffectEngine`.
-- **`src/components/`** — React 19 Comic-Solarpunk HUD & modals synced via typed `gameBus` and `useSyncExternalStore`.
-- **`src/services/`** — Procedural Web Audio lookahead synthesizer (`audio.ts`, 8 Brazilian regional grooves), dual-rumble `haptics.ts`, spatial `gamepadUi.ts`, and local/desktop profile storage.
-- **`worker/index.ts`** — Cloudflare Worker serving static assets + D1-backed `/api/runs`, `/api/daily`, and `/api/world/*` (anonymous SHA-256 player keys, zero personal data).
-- **`desktop/`** — Isolated Electron x64 AppImage wrapper for SteamOS & Linux desktops.
-
----
+See [docs/MONOREPO_MIGRATION.md](docs/MONOREPO_MIGRATION.md) for migration notes, testing commands, and operational risks.
 
 ## License
 
-This project uses a **dual license** so developers can freely learn from and reuse the code while protecting the original character likeness and art:
-
-- **Source Code (`src/`, `worker/`, `desktop/`, `scripts/`, `migrations/`):** [MIT License](LICENSE)
-- **Original Art, Posters & Character Likeness (`public/assets/`, `desktop/icon.png`):** [CC BY-NC-SA 4.0](LICENSE-ART.md)
+- **Source Code:** [MIT License](LICENSE)
+- **Brasil Solarpunk 2030 Art, Posters & Character Likeness:** [CC BY-NC-SA 4.0](LICENSE-ART.md)

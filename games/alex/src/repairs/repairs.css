@@ -1,0 +1,1094 @@
+/* Scoped textile/felt design for Alex Engenheiro repairs (.ar-* prefix) */
+
+.ar-root {
+  color: #18354a;
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  user-select: none;
+  overflow-wrap: break-word;
+}
+
+.ar-root *,
+.ar-root *::before,
+.ar-root *::after {
+  box-sizing: border-box;
+}
+
+.ar-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 36px; /* breathing room near parent modal X button */
+  min-width: 0;
+}
+
+.ar-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e9d7b0;
+  border: 1.5px dashed #8a6d43;
+  color: #4a3a1e;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ar-title {
+  margin: 0;
+  font-family: 'Fredoka', 'Nunito', sans-serif;
+  font-size: clamp(18px, 4.4vw, 24px);
+  line-height: 1.15;
+  color: #18354a;
+}
+
+.ar-instruction {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: #24465e;
+}
+
+/* Felt canvas / stage panel */
+.ar-felt {
+  position: relative;
+  border-radius: 16px;
+  padding: 12px;
+  min-width: 0;
+  max-width: 100%;
+  background-color: #f3e4c3;
+  background-image:
+    radial-gradient(rgba(24, 53, 74, 0.065) 1px, transparent 1px),
+    radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1px);
+  background-size: 10px 10px;
+  background-position: 0 0, 5px 5px;
+  border: 2px dashed #b99e6b;
+  box-shadow: inset 0 2px 5px rgba(24, 53, 74, 0.08);
+}
+
+.ar-felt-dark {
+  background-color: #1f425b;
+  background-image:
+    radial-gradient(rgba(255, 245, 220, 0.08) 1px, transparent 1px),
+    radial-gradient(rgba(10, 26, 38, 0.25) 1px, transparent 1px);
+  background-size: 10px 10px;
+  background-position: 0 0, 5px 5px;
+  border: 2px dashed rgba(255, 245, 220, 0.42);
+  color: #fff5dc;
+}
+
+/* Status & feedback bar */
+.ar-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.2;
+  max-width: 100%;
+  background: #f5e8ca;
+  border: 1.5px solid #bfa470;
+  color: #18354a;
+}
+
+.ar-pill-ok {
+  background: #d3f2e3;
+  border-color: #2c8a6b;
+  color: #144d39;
+}
+
+.ar-pill-warn {
+  background: #fde0d9;
+  border-color: #c94c3e;
+  color: #7d2219;
+}
+
+.ar-subtip {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.32;
+  color: #425d70;
+  text-align: center;
+}
+
+.ar-felt-dark .ar-subtip {
+  color: #dcebf5;
+}
+
+.ar-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.35;
+  background: #efe0bd;
+  border: 1.5px dashed #a88d59;
+  color: #18354a;
+  min-width: 0;
+}
+
+.ar-feedback svg {
+  margin-top: 1px;
+}
+
+.ar-feedback-ok {
+  background: #d2f3e2;
+  border: 2px dashed #247d60;
+  color: #124d39;
+}
+
+.ar-feedback-warn {
+  background: #fce0da;
+  border: 1.5px dashed #c94c3e;
+  color: #7d231a;
+}
+
+/* Progressive contextual hint box */
+.ar-hint-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.38;
+  background: #fff3c9;
+  border: 2px dashed #c27b14;
+  color: #4a2e05;
+  min-width: 0;
+}
+
+.ar-hint-box.is-exact {
+  background: #ffe8a3;
+  border-style: solid;
+  border-color: #b56c08;
+}
+
+.ar-hint-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ar-hint-title {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #8a4f00;
+  font-weight: 900;
+}
+
+/* Base felt tactile button — prominent focus for gamepad & keyboard */
+.ar-root .ar-btn {
+  appearance: none;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 13.5px;
+  color: #18354a;
+  background: #fff9ea;
+  border: 2px solid #18354a;
+  border-radius: 12px;
+  padding: 8px 12px;
+  min-height: 44px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 3px 0 rgba(24, 53, 74, 0.28);
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+  touch-action: manipulation;
+  min-width: 0;
+}
+
+.ar-root .ar-btn:hover:not(:disabled) {
+  background: #fff1cc;
+  transform: translateY(-1px);
+}
+
+.ar-root .ar-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(24, 53, 74, 0.28);
+}
+
+.ar-root .ar-btn:focus,
+.ar-root .ar-btn:focus-visible {
+  outline: 3px solid #d95338;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 5px rgba(217, 83, 56, 0.24),
+    0 3px 0 rgba(24, 53, 74, 0.28);
+  z-index: 2;
+}
+
+.ar-root .ar-felt-dark .ar-btn:focus,
+.ar-root .ar-felt-dark .ar-btn:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 5px rgba(255, 209, 102, 0.3),
+    0 3px 0 rgba(10, 25, 36, 0.45);
+}
+
+.ar-root .ar-btn:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.ar-root .ar-btn-secondary {
+  background: #eddcb6;
+  border-color: #6c5a3b;
+  color: #2c2416;
+  font-size: 12.5px;
+  padding: 7px 11px;
+  min-height: 40px;
+}
+
+.ar-root .ar-btn-secondary:hover:not(:disabled) {
+  background: #e5cf9d;
+}
+
+.ar-root .ar-btn-hint {
+  background: #fff3c7;
+  border-color: #b56c08;
+  color: #5c3700;
+}
+
+.ar-root .ar-btn-hint:hover:not(:disabled) {
+  background: #ffe699;
+}
+
+.ar-root .ar-btn-hint.is-suggested {
+  background: #ffd97d;
+  border-color: #b55808;
+  box-shadow: 0 0 0 2px rgba(217, 132, 22, 0.35), 0 3px 0 rgba(92, 55, 0, 0.28);
+}
+
+.ar-root .ar-btn-primary {
+  background: #2c8a6b;
+  border-color: #164f3c;
+  color: #fff5dc;
+}
+
+.ar-root .ar-btn-primary:hover:not(:disabled) {
+  background: #24785c;
+}
+
+/* Deterministic Level-2 hint target highlight */
+@keyframes ar-hint-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(232, 168, 56, 0.9), 0 3px 0 rgba(24, 53, 74, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(255, 209, 102, 0.55), 0 3px 0 rgba(24, 53, 74, 0.25);
+  }
+}
+
+.ar-root .ar-btn.is-hint {
+  border-color: #c77700;
+  border-style: solid;
+  animation: ar-hint-pulse 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-root .ar-btn.is-hint {
+    animation: none;
+    box-shadow: 0 0 0 4px #e8a838;
+  }
+}
+
+.ar-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ar-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+/* Solved banner */
+.ar-solved-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #2c8a6b;
+  color: #fff5dc;
+  border: 2px dashed rgba(255, 245, 220, 0.72);
+  box-shadow: 0 4px 0 rgba(24, 53, 74, 0.24);
+}
+
+.ar-solved-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  flex: 1 1 170px;
+}
+
+.ar-root .ar-solved-cta {
+  background: #fff5dc;
+  color: #18354a;
+  border-color: #18354a;
+  padding: 8px 14px;
+  min-height: 44px;
+  font-size: 13.5px;
+}
+
+/* ---- Chapter 1: Bridge ---- */
+.ar-bridge-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.ar-bridge-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ar-root .ar-bay-btn {
+  flex-direction: column;
+  padding: 8px 6px;
+  min-height: 62px;
+  gap: 2px;
+  background: #fff7e2;
+  border: 2px dashed #2e5b7d;
+}
+
+.ar-root .ar-bay-btn.is-selected {
+  background: #ffd97d;
+  border: 2.5px solid #c94c3e;
+  transform: translateY(-2px);
+}
+
+.ar-root .ar-bay-btn.is-swap-target {
+  background: #fff2cb;
+  border-color: #2c8a6b;
+}
+
+.ar-root .ar-bay-btn.is-danger {
+  background: #fde0d9;
+  border-color: #c94c3e;
+}
+
+.ar-bay-tag {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  color: #36566e;
+  white-space: nowrap;
+}
+
+.ar-bay-weight {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 19px;
+  line-height: 1.1;
+  color: #18354a;
+}
+
+.ar-bay-note {
+  font-size: 11px;
+  line-height: 1.1;
+  color: #6b291e;
+}
+
+/* ---- Chapter 2: Notary ---- */
+.ar-notary-doc {
+  background: #fffdf5;
+  border: 2px dashed #9d8458;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ar-doc-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #5b4c32;
+  border-bottom: 1.5px dotted #cbb78e;
+  padding-bottom: 5px;
+}
+
+.ar-stamp-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ar-stamp-slot {
+  min-height: 54px;
+  min-width: 0;
+  border-radius: 9px;
+  border: 2px dashed #c8b68e;
+  background: #f9f1db;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 3px;
+  text-align: center;
+  font-size: 11px;
+  color: #6e5f42;
+}
+
+.ar-stamp-slot.is-filled {
+  border-style: solid;
+  background: #fffaf0;
+  transform: rotate(-1.5deg);
+}
+
+.ar-stamp-slot.is-next {
+  border-color: #c27b14;
+  background: #fff7dc;
+}
+
+.ar-stamp-mark {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+
+.ar-rules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ar-rule-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 250, 236, 0.8);
+  border: 1.5px solid #d9c79f;
+}
+
+.ar-rule-item.is-pass {
+  background: #d5f3e4;
+  border-color: #2c8a6b;
+  color: #14503c;
+}
+
+.ar-rule-item.is-fail {
+  background: #fde0d9;
+  border-color: #c94c3e;
+  color: #7c2219;
+}
+
+.ar-stamp-tray {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ar-root .ar-stamp-btn {
+  flex-direction: column;
+  padding: 8px 4px;
+  min-height: 54px;
+  gap: 3px;
+  font-size: 11.5px;
+  line-height: 1.15;
+  text-align: center;
+  border-style: dashed;
+}
+
+/* ---- Chapter 3: Flood Pipes ---- */
+.ar-pipe-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 390px;
+  margin: 0 auto;
+}
+
+.ar-pipe-tile {
+  aspect-ratio: 1 / 1;
+  min-height: 48px;
+  border-radius: 12px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ar-pipe-fixed {
+  background: #17344a;
+  border: 2px dashed rgba(255, 245, 220, 0.35);
+}
+
+.ar-pipe-fixed.is-block {
+  background: #5c5347;
+  border-color: #8c7d68;
+}
+
+.ar-pipe-fixed.is-drain-ok {
+  background: #1d6954;
+  border-color: #79e5bc;
+}
+
+.ar-root .ar-pipe-btn {
+  width: 100%;
+  height: 100%;
+  min-height: 48px;
+  padding: 0;
+  background: #2b5876;
+  border: 2px solid #9cc6e0;
+  color: #fff5dc;
+  box-shadow: 0 3px 0 rgba(10, 25, 36, 0.45);
+}
+
+.ar-root .ar-pipe-btn:hover:not(:disabled) {
+  background: #35698c;
+}
+
+.ar-root .ar-pipe-btn.is-wet {
+  border-color: #63e2c6;
+  background: #225e73;
+}
+
+.ar-root .ar-pipe-btn.is-leak {
+  border-color: #ff7f66;
+}
+
+.ar-pipe-rot-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(16, 39, 56, 0.65);
+  color: rgba(255, 245, 220, 0.86);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ar-pipe-label {
+  position: absolute;
+  bottom: 3px;
+  left: 2px;
+  right: 2px;
+  text-align: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  padding: 1px 2px;
+  border-radius: 4px;
+  background: rgba(14, 34, 49, 0.78);
+  color: #fff5dc;
+  pointer-events: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Chapter 4: Botnet ---- */
+.ar-bot-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ar-bot-svg {
+  width: 100%;
+  max-height: 210px;
+  display: block;
+}
+
+.ar-bot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ar-root .ar-bot-btn {
+  flex-direction: column;
+  padding: 7px 5px;
+  min-height: 54px;
+  gap: 2px;
+  font-size: 11.5px;
+  line-height: 1.15;
+}
+
+.ar-root .ar-bot-btn.is-online {
+  background: #fce0d8;
+  border-color: #c94c3e;
+  color: #7c2219;
+}
+
+.ar-root .ar-bot-btn.is-clean {
+  background: #d5f3e4;
+  border-color: #2c8a6b;
+  color: #14503c;
+}
+
+.ar-root .ar-bot-btn.is-preview {
+  box-shadow: 0 0 0 2.5px #e8a838, 0 3px 0 rgba(24, 53, 74, 0.25);
+}
+
+.ar-bot-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.ar-bot-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #18354a;
+  color: #fff5dc;
+  font-size: 10.5px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.ar-bot-handle {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+/* ---- Chapter 5: Factory Roster ---- */
+.ar-roster-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ar-roster-row {
+  display: grid;
+  grid-template-columns: minmax(66px, 1.15fr) repeat(4, minmax(0, 1fr)) minmax(52px, 0.85fr);
+  gap: 6px;
+  align-items: center;
+}
+
+.ar-roster-head {
+  text-align: center;
+  font-size: 11.5px;
+  color: #305066;
+  font-weight: 800;
+}
+
+.ar-roster-head-left {
+  text-align: left;
+}
+
+.ar-roster-worker {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.ar-roster-sub {
+  font-size: 10.5px;
+  color: #84261c;
+  font-weight: 800;
+}
+
+.ar-root .ar-shift-btn {
+  min-height: 44px;
+  padding: 5px 3px;
+  font-size: 12px;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ar-root .ar-shift-btn.is-on {
+  background: #ffd97d;
+  border-color: #b5740e;
+  color: #4a2d00;
+}
+
+.ar-root .ar-shift-btn.is-burnout {
+  background: #f9c8be;
+  border-color: #c94c3e;
+  color: #7d1f16;
+}
+
+.ar-root .ar-shift-btn.is-off {
+  background: #e6f4ee;
+  border: 2px dashed #5ba289;
+  color: #1f5f4b;
+  box-shadow: none;
+}
+
+.ar-shift-locked {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 2px dashed #9e8a64;
+  background: #e9d9b6;
+  color: #59492c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  line-height: 1.15;
+  text-align: center;
+  padding: 3px 2px;
+}
+
+.ar-quota-cell {
+  text-align: center;
+  padding: 5px 4px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: #ead9b5;
+  border: 1.5px solid #baa06c;
+  white-space: nowrap;
+}
+
+.ar-quota-cell.is-ok {
+  background: #d3f2e3;
+  border-color: #2c8a6b;
+  color: #14503c;
+}
+
+.ar-quota-cell.is-bad {
+  background: #fde0d9;
+  border-color: #c94c3e;
+  color: #7d1f16;
+}
+
+.ar-worker-total-label {
+  display: none;
+}
+
+/* ---- Chapter 6: Brasilia Loop ---- */
+.ar-clock-svg {
+  width: 100%;
+  max-height: 166px;
+  display: block;
+}
+
+.ar-gear-readout {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ar-gear-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(13, 33, 48, 0.72);
+  border: 1.5px solid rgba(255, 245, 220, 0.25);
+  min-width: 0;
+}
+
+.ar-gear-card.is-aligned {
+  border-color: #5ae4c8;
+  background: rgba(25, 89, 72, 0.65);
+}
+
+.ar-gear-card.is-preview {
+  border-color: #ffd166;
+}
+
+.ar-gear-name {
+  font-size: 11px;
+  color: #fff5dc;
+  font-weight: 800;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ar-gear-stop {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #ffd166;
+  line-height: 1.15;
+}
+
+.ar-gear-card.is-aligned .ar-gear-stop {
+  color: #79f2d2;
+}
+
+.ar-gear-meta {
+  font-size: 10px;
+  color: #d5e6f2;
+  line-height: 1.1;
+}
+
+.ar-lever-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ar-root .ar-lever-btn {
+  flex-direction: column;
+  padding: 9px 7px;
+  min-height: 60px;
+  gap: 5px;
+  text-align: center;
+}
+
+.ar-lever-name {
+  font-size: 12.5px;
+  line-height: 1.15;
+}
+
+.ar-lever-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.ar-delta-chip {
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #fff5dc;
+  white-space: nowrap;
+}
+
+/* ---- Narrow screens & 320px mobile ---- */
+@media (max-width: 440px) {
+  .ar-root {
+    gap: 9px;
+  }
+
+  .ar-instruction {
+    font-size: 13px;
+  }
+
+  .ar-felt {
+    padding: 8px;
+    border-radius: 13px;
+  }
+
+  .ar-pill {
+    font-size: 11.5px;
+    padding: 4px 8px;
+  }
+
+  .ar-feedback,
+  .ar-hint-box {
+    font-size: 12.5px;
+    padding: 8px 10px;
+  }
+
+  .ar-stamp-tray {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ar-bot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ar-lever-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ar-root .ar-lever-btn {
+    flex-direction: row;
+    justify-content: space-between;
+    text-align: left;
+    min-height: 48px;
+    padding: 8px 10px;
+  }
+
+  /* Chapter 5 mobile card layout: guarantees >= 50px x 44px buttons even at 320px */
+  .ar-roster-wrap {
+    gap: 8px;
+  }
+
+  .ar-roster-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .ar-roster-head-hide-mobile {
+    display: none;
+  }
+
+  .ar-roster-worker-row {
+    padding: 6px;
+    border-radius: 10px;
+    background: rgba(255, 250, 236, 0.55);
+    border: 1.5px dashed #cbb384;
+  }
+
+  .ar-roster-worker {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .ar-worker-total {
+    grid-column: 3 / 5;
+    grid-row: 1;
+    justify-self: end;
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+
+  .ar-roster-worker-row > .ar-shift-btn,
+  .ar-roster-worker-row > .ar-shift-locked {
+    grid-row: 2;
+  }
+
+  .ar-worker-total-label {
+    display: inline;
+  }
+
+  .ar-roster-quota-label {
+    grid-column: 1 / -1;
+    text-align: left;
+    margin-bottom: 1px;
+  }
+
+  .ar-root .ar-shift-btn {
+    font-size: 11px;
+    padding: 4px 2px;
+    min-height: 44px;
+  }
+
+  .ar-shift-locked {
+    font-size: 10px;
+    min-height: 44px;
+  }
+
+  .ar-pipe-grid {
+    gap: 5px;
+  }
+
+  .ar-pipe-label {
+    font-size: 9px;
+  }
+
+  .ar-gear-readout {
+    gap: 4px;
+  }
+
+  .ar-gear-card {
+    padding: 5px 2px;
+  }
+
+  .ar-gear-name {
+    font-size: 10px;
+  }
+
+  .ar-gear-stop {
+    font-size: 10.5px;
+  }
+
+  .ar-gear-meta {
+    font-size: 9.5px;
+  }
+}
+
+@media (max-width: 400px) {
+  .ar-bridge-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .ar-stamp-slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .ar-notary-doc {
+    padding: 8px 6px;
+  }
+
+  .ar-footer-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  .ar-root .ar-btn-secondary {
+    flex: 1 1 auto;
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+}

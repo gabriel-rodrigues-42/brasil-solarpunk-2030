@@ -1,0 +1,8 @@
+packages:
+  - 'games/*'
+  - 'packages/*'
+  - 'apps/*'
+allowBuilds:
+  core-js: false
+  esbuild: true
+  lefthook: false
