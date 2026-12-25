@@ -892,9 +892,19 @@ class Safe extends Component<{ children: ReactNode }> {
     );
   }
 }
-game.render(<div className="loading">Costurando a aventura…</div>);
+const setBootState = (pct: number, msg: string) => {
+  const fill = document.getElementById('boot-fill');
+  if (fill) {
+    fill.style.animation = 'bootStripe .9s linear infinite';
+    fill.style.width = `${pct}%`;
+  }
+  const sub = document.getElementById('boot-sub');
+  if (sub) sub.textContent = msg;
+};
+setBootState(92, 'Costurando a física 3D…');
 R.init()
   .then(() => {
+    setBootState(100, 'Tudo pronto!');
     const g = new Game();
     game.render(
       <Safe>

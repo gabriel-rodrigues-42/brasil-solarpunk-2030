@@ -29,6 +29,7 @@
       content="Uma meia. Três personalidades. Um país inteiro pra desenrolar. Jogue grátis no celular ou PC!"
     />
     <meta name="twitter:image" content="https://alex-e-as-meias-verdades.pages.dev/og-card.png" />
+    <link rel="preload" as="image" href="./icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
     <link
@@ -37,30 +38,76 @@
     />
     <title>Alex e as Meias-Verdades • Galera Games</title>
     <style>
-      body{margin:0;background:radial-gradient(ellipse at 60% 34%,#2e9694 0%,#146779 52%,#122f40 106%);min-height:100dvh;color:#fff5dc;font-family:system-ui,-apple-system,sans-serif}
-      .bootSplash{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
-      .bootBadge{width:96px;height:96px;border-radius:50%;background:linear-gradient(#ffdd74,#efa046);box-shadow:0 7px 0 #b96238,0 14px 28px #0a1f3066;display:grid;place-items:center;overflow:hidden}
-      .bootTitle{font-size:1.35rem;font-weight:900;letter-spacing:-.02em;margin:0}
-      .bootSub{font-size:.9rem;opacity:.88;margin:0}
-      .bootBar{width:190px;height:10px;border-radius:999px;background:#0e2538;border:2px solid #fff5dc55;overflow:hidden;position:relative}
-      .bootBar i{position:absolute;inset:0 auto 0 0;width:46%;border-radius:999px;background:linear-gradient(90deg,#ffca44,#fb7355);animation:bootSlide 1.15s ease-in-out infinite alternate}
-      @keyframes bootSlide{from{transform:translateX(-15%)}to{transform:translateX(135%)}}
+      *{box-sizing:border-box}
+      body{margin:0;background:radial-gradient(ellipse at 50% 34%,#2e9694 0%,#146779 51%,#133952 106%);min-height:100dvh;color:#fff5dc;font-family:Nunito,ui-rounded,'SF Pro Rounded','Segoe UI',system-ui,-apple-system,sans-serif;overflow:hidden}
+      .bootSplash{position:relative;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(28px,env(safe-area-inset-top)) 24px max(28px,env(safe-area-inset-bottom));text-align:center;isolation:isolate;overflow:hidden}
+      .bootSplash:before{content:'';position:absolute;inset:0;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 170 170' xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .45' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h170v170H0z'/%3E%3C/svg%3E");opacity:.3;mix-blend-mode:overlay}
+      .bootSplash:after{content:'';position:absolute;inset:13px;border:2px dashed #fff8cc4f;border-radius:24px;pointer-events:none}
+      .bootTop,.bootFoot{position:relative;z-index:1;display:flex;align-items:center;gap:9px;font-weight:900;letter-spacing:2.2px;font-size:.76rem;color:#fff5dc;opacity:.92}
+      .bootFoot i{width:7px;height:7px;border-radius:50%;background:#ffca44;display:inline-block}
+      .bootCenter{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:14px;width:min(340px,100%)}
+      .bootOrbit{position:relative;width:184px;height:184px;display:grid;place-items:center;margin-bottom:4px}
+      .bootGlow{position:absolute;inset:-16px;border-radius:50%;background:radial-gradient(circle,#ffdd7448 0%,#ffca4414 48%,transparent 72%);animation:bootPulse 2.4s ease-in-out infinite}
+      .bootRing{position:absolute;inset:0;border-radius:50%;border:2.5px dashed #fff5dc5c;animation:bootSpin 22s linear infinite}
+      .bootMedallion{position:relative;width:152px;height:152px;border-radius:50%;background:linear-gradient(#ffdd74,#efa046);box-shadow:0 9px 0 #b96238,0 16px 0 #0c394f7a,0 26px 48px #0a1f3066;overflow:hidden;animation:bootFloat 2.8s ease-in-out infinite;border:3px solid #ffe799}
+      .bootMedallion img{width:126%;height:126%;object-fit:cover;display:block;transform:translate(-10.3%,-8.2%)}
+      .bootSpark{position:absolute;color:#fff4bb;text-shadow:0 3px #cd773b;font-style:normal;font-weight:900;pointer-events:none;animation:bootTwinkle 2.1s ease-in-out infinite}
+      .bootSpark.a{top:4px;left:12px;font-size:22px}
+      .bootSpark.b{right:6px;top:46%;font-size:17px;animation-delay:.7s}
+      .bootSpark.c{left:18px;bottom:14px;font-size:14px;animation-delay:1.3s}
+      .bootLogo{position:relative;margin:4px 0 0;transform:rotate(-4deg);line-height:.96;font-family:Fredoka,ui-rounded,'Arial Rounded MT Bold',system-ui,sans-serif;font-weight:900}
+      .bootLogo span{display:block;font-size:clamp(3rem,13vw,4rem);letter-spacing:-.04em;color:#ffca44;paint-order:stroke fill;-webkit-text-stroke:6px #123149;text-shadow:0 4px #e1723d,0 7px #102c40}
+      .bootLogo em{position:absolute;right:-4px;top:47%;transform:rotate(11deg);font-style:normal;font-size:.78rem;letter-spacing:.02em;padding:3px 10px 4px;border-radius:999px;background:#ed674e;color:#fff7d9;box-shadow:0 3px #113248;font-weight:900}
+      .bootLogo b{display:block;margin-top:4px;font-size:clamp(1.32rem,5.4vw,1.65rem);letter-spacing:-.025em;color:#fff5dc;paint-order:stroke fill;-webkit-text-stroke:4.5px #123149;text-shadow:0 3px #d6654b,0 6px #102c40;white-space:nowrap}
+      .bootTag{margin:2px 0 4px;font-size:.86rem;line-height:1.35;color:#fff5dce6;font-weight:700;max-width:280px}
+      .bootPanel{width:100%;padding:13px 16px 14px;border-radius:18px;background:#0c283b8f;border:2px dashed #fff5dc42;box-shadow:0 10px 26px #0719264d;backdrop-filter:blur(6px)}
+      .bootSub{font-size:.84rem;font-weight:800;color:#fff7de;margin:0 0 9px;letter-spacing:.01em;min-height:1.2em}
+      .bootBar{width:100%;height:12px;border-radius:999px;background:#091f2f;border:2px solid #fff5dc5c;overflow:hidden;position:relative;box-shadow:inset 0 2px 4px #00000044}
+      .bootFill{height:100%;width:16%;border-radius:999px;background:repeating-linear-gradient(-55deg,#ffca44 0 10px,#f8a740 10px 20px,#fb7355 20px 30px);background-size:42px 42px;transition:width .35s cubic-bezier(.22,1,.36,1);animation:bootGrow 3.8s cubic-bezier(.18,.82,.26,1) forwards,bootStripe .9s linear infinite}
+      @keyframes bootGrow{0%{width:16%}45%{width:56%}100%{width:80%}}
+      @keyframes bootFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+      @keyframes bootSpin{to{transform:rotate(360deg)}}
+      @keyframes bootPulse{0%,100%{transform:scale(.95);opacity:.78}50%{transform:scale(1.06);opacity:1}}
+      @keyframes bootTwinkle{0%,100%{transform:scale(.85) rotate(8deg);opacity:.7}50%{transform:scale(1.16) rotate(22deg);opacity:1}}
+      @keyframes bootStripe{from{background-position:0 0}to{background-position:42px 0}}
+      @media (prefers-reduced-motion:reduce){.bootRing,.bootMedallion,.bootGlow,.bootSpark,.bootFill{animation:none}}
     </style>
   </head>
   <body>
     <div id="root">
-      <div class="bootSplash">
-        <div class="bootBadge" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="76" height="76">
-            <path d="M13 64V30a19 19 0 0 1 38 0v34" fill="#6f7378" stroke="#16344a" stroke-width="2.5"/>
-            <path d="M9 29h46l-5 12H38l-6-9-6 9H14zM29 14L21 5l10 6 3-9 2 11" fill="#16344a"/>
-            <path d="M16 48q16 6 32 0" fill="none" stroke="#6e1629" stroke-width="3.2" stroke-linecap="round"/>
+      <div class="bootSplash" id="boot-splash">
+        <div class="bootTop">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/>
+            <line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/>
+            <path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>
           </svg>
+          GALERA GAMES
         </div>
-        <p class="bootTitle">Alex e as Meias-Verdades</p>
-        <p class="bootSub">Preparando a lavanderia…</p>
-        <div class="bootBar" aria-hidden="true"><i></i></div>
-        <noscript>Ative JavaScript para jogar.</noscript>
+        <div class="bootCenter">
+          <div class="bootOrbit" aria-hidden="true">
+            <div class="bootGlow"></div>
+            <div class="bootRing"></div>
+            <div class="bootMedallion">
+              <img src="./icon-192.png" alt="Alex" width="192" height="192" />
+            </div>
+            <i class="bootSpark a">✦</i>
+            <i class="bootSpark b">✦</i>
+            <i class="bootSpark c">✦</i>
+          </div>
+          <div class="bootLogo">
+            <span>Alex</span>
+            <em>e as</em>
+            <b>Meias-Verdades</b>
+          </div>
+          <p class="bootTag">Uma meia. Três personalidades. Um país inteiro pra desenrolar.</p>
+          <div class="bootPanel">
+            <p class="bootSub" id="boot-sub">Aquecendo a lavanderia…</p>
+            <div class="bootBar" aria-hidden="true"><div class="bootFill" id="boot-fill"></div></div>
+          </div>
+          <noscript>Ative JavaScript para jogar.</noscript>
+        </div>
+        <div class="bootFoot">TEMPORADA 01 <i aria-hidden="true"></i> 6 CASOS</div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

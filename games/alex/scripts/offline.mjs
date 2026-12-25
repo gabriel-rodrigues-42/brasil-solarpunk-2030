@@ -19,6 +19,9 @@ const css = read('assets/' + sheets[0])
 const js = read('assets/' + script[0])
   .toString()
   .replace(/<\/script/gi, '<\\/script');
+const iconDataUri = 'data:image/png;base64,' + read('icon-192.png').toString('base64');
+html = html.replace(/href="\.\/icon-192\.png"/g, () => 'href="' + iconDataUri + '"');
+html = html.replace(/src="\.\/icon-192\.png"/g, () => 'src="' + iconDataUri + '"');
 html = html.replace(/<link rel="stylesheet"[^>]+>/, () => '<style>' + css + '</style>');
 html = html.replace(/<script type="module"[^>]*><\/script>/, () => '<script type="module">' + js + '</script>');
 const audio = readdirSync(resolve(dir, 'voice')).filter(
