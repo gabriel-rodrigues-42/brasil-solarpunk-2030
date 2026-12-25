@@ -5,7 +5,8 @@ import { ALEX_BARKS, BOSS_TAUNTS, pickBark, type Bark, type BarkSpeaker } from '
 import { cases } from './cases';
 import R from '@dimforge/rapier3d-compat';
 import { load, store } from './save';
-import { sound, quiet, voice, vibrate } from './audio';
+import { sound, quiet, voice, vibrate, barkVoice, type BarkVoiceKey } from './audio';
+import { isSkinUnlocked, type SockSkinId } from './skins';
 export type Point = { x: number; z: number };
 export type Role = 0 | 1 | 2;
 export type Panel =
@@ -25,7 +26,30 @@ export type Panel =
   | 'help'
   | 'album'
   | 'arcade'
-  | 'score';
+  | 'score'
+  | 'rushWin';
+
+export function formatRushTime(secs: number): string {
+  const safe = Math.max(0, secs);
+  const mins = Math.floor(safe / 60);
+  const rem = safe - mins * 60;
+  const whole = Math.floor(rem);
+  const tenths = Math.floor((rem - whole) * 10);
+  return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+}
+
+export function rushMedal(secs: number): { label: string; stars: number } {
+  if (secs <= 115) return { label: 'Ouro', stars: 3 };
+  if (secs <= 155) return { label: 'Prata', stars: 2 };
+  return { label: 'Bronze', stars: 1 };
+}
+
+export function arcadeMedal(score: number): string {
+  if (score >= 30) return 'Ouro';
+  if (score >= 20) return 'Prata';
+  if (score >= 10) return 'Bronze';
+  return '';
+}
 export const roles = ['Cool', 'Wise', 'Engenheiro'];
 export const powers = ['Lacrada Federal', 'Cadê a Fonte?', 'Gambiarra Suprema'];
 export const colors = ['#ff815e', '#64dcf5', '#ffcf4d'];
@@ -114,6 +138,10 @@ export class Game {
   earned = 0;
   stars = 0;
   arcade = false;
+  bossRush = false;
+  rushIndex = 0;
+  rushTime = 0;
+  rushNewRecord = false;
   remaining = 0;
   danger: Zone[] = [];
   delay = 0;
@@ -148,6 +176,16 @@ export class Game {
   }
   sfx(k: Parameters<typeof sound>[0]) {
     if (!this.save.muted) sound(k);
+  }
+  voiceBark(key: BarkVoiceKey, force = false) {
+    if (!this.save.muted) barkVoice(key, force);
+  }
+  equipSkin(skinId: SockSkinId) {
+    if (!isSkinUnlocked(skinId, this.save.stars)) return false;
+    this.save.skin = skinId;
+    this.persist();
+    this.sfx('switch');
+    return true;
   }
   say(msg: string) {
     this.message = msg;
@@ -188,7 +226,13 @@ export class Game {
       this.follow();
       return;
     }
-    if (this.panel === 'lost' || this.panel === 'score' || this.panel === 'credits' || this.panel === 'verdict') {
+    if (
+      this.panel === 'lost' ||
+      this.panel === 'score' ||
+      this.panel === 'rushWin' ||
+      this.panel === 'credits' ||
+      this.panel === 'verdict'
+    ) {
       this.enter(0);
       return;
     }
@@ -227,6 +271,10 @@ export class Game {
       this.world.createCollider(R.ColliderDesc.cuboid(w, 2, d).setTranslation(x, 0, z));
     this.chapter = ch;
     this.arcade = arcade;
+    this.bossRush = false;
+    this.rushIndex = 0;
+    this.rushTime = 0;
+    this.rushNewRecord = false;
     this.remaining = 30;
     this.pos = { x: 0, z: ch ? 4 : 1 };
     this.player = this.body(this.pos, 0.46);
@@ -288,6 +336,18 @@ export class Game {
         }
       }
     }
+  }
+  enterBossRush() {
+    this.enter(0, false);
+    this.bossRush = true;
+    this.rushIndex = 1;
+    this.rushTime = 0;
+    this.rushNewRecord = false;
+    this.chapter = 1;
+    this.stage = 3;
+    this.hp = this.max;
+    this.nextRoom();
+    this.panel = 'play';
   }
   scatter(n: number) {
     for (let i = 0; i < n; i++) {
@@ -477,6 +537,7 @@ export class Game {
         this.burst(e, '#64dcf5');
         this.popup(e, 'FONTE CHECADA!', '#6ef7ff', 1.05);
         this.speak('alex', pickBark(ALEX_BARKS.shieldBreak));
+        this.voiceBark('shield');
         dmg = Math.max(1, Math.ceil(dmg * 0.65));
       } else {
         e.shield--;
@@ -526,6 +587,28 @@ export class Game {
       if (!this.enemies.length && e.kind !== 'boss')
         this.say('Caminho livre! ' + this.markers[0].label + ' com ' + roles[this.markers[0].role]);
       if (e.kind === 'boss') {
+        if (this.bossRush) {
+          this.sfx('win');
+          vibrate([25, 45, 40]);
+          this.voiceBark('win', true);
+          if (this.rushIndex < 6) {
+            this.rushIndex++;
+            this.chapter = this.rushIndex;
+            this.stage = 3;
+            this.nextRoom();
+            this.say(`Chefe ${this.rushIndex}/6: ${cases[this.chapter - 1].boss}!`);
+          } else {
+            const tenths = Math.max(1, Math.round(this.rushTime * 10));
+            if (this.save.rushBest === 0 || tenths < this.save.rushBest) {
+              this.save.rushBest = tenths;
+              this.rushNewRecord = true;
+              this.persist();
+            }
+            this.danger = [];
+            this.open('rushWin');
+          }
+          return;
+        }
         this.stars = 1 + Number(this.earned >= 9) + Number(this.wrong === -1);
         this.save.stars[this.chapter - 1] = Math.max(this.stars, this.save.stars[this.chapter - 1]);
         this.danger = [];
@@ -569,6 +652,7 @@ export class Game {
       this.hitStop = Math.max(this.hitStop, 0.04);
       this.popup(prop, 'QUEBROU!', '#ffe45e', 0.9);
       this.speak('alex', pickBark(ALEX_BARKS.propBreak));
+      this.voiceBark('prop');
       if (prop.drop === 'heart') this.hearts.push({ x: prop.x, z: prop.z });
       else this.coins.push({ x: prop.x, z: prop.z });
     } else {
@@ -650,6 +734,7 @@ export class Game {
     this.charge = 0;
     this.say(powers[this.role] + '!');
     this.sfx('win');
+    this.voiceBark((['ult-cool', 'ult-wise', 'ult-eng'] as const)[this.role], true);
     if (this.role === 0) {
       for (const e of [...this.enemies]) this.damage(e, 8 + this.save.upgrades[0] * 2, 0, 'ult');
       for (const pr of [...this.props]) if (pr.breakable) this.hitProp(pr, 2);
@@ -718,6 +803,7 @@ export class Game {
     // Slow the threats, never the player or the arcade clock.
     const threatDt=this.save.assist ? dt*.72 : dt
     this.time += dt;
+    if (this.bossRush) this.rushTime += dt;
     if (this.chapter && this.enemies.length && (this.delay -= threatDt) <= 0) {
       if (this.danger.length) {
         const insideDanger = this.danger.some((zone) => inside(this.pos, zone));
@@ -725,6 +811,7 @@ export class Game {
         else if (insideDanger && this.dash > 0) {
           this.popup(this.pos, 'ESQUIVA!', '#87f7c4', 0.85);
           this.speak('alex', pickBark(ALEX_BARKS.dodge));
+          this.voiceBark('dodge');
         }
         if (this.turret > 0 && this.danger.some((zone) => inside(this.device, zone))) {
           this.turret = 0;
@@ -859,6 +946,7 @@ export class Game {
             this.burst(s, '#64dcf5');
             this.popup(this.pos, 'REFLETIU!', '#6ef7ff', 0.9);
             this.speak('alex', pickBark(ALEX_BARKS.reflect));
+            this.voiceBark('reflect');
           } else {
             this.hit();
             return false;

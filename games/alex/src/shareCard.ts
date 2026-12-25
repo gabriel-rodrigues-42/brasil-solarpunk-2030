@@ -1,11 +1,16 @@
+import { getSkin, type SockSkinId } from './skins';
+
 export type ShareCardInput = {
-  chapter: number; // 1..6 for case verdict, 0 for season finale
+  chapter: number; // 1..6 for case verdict, 0 for season finale, -1 for boss rush
   title: string;
   boss?: string;
   stars: number;
   maxStars: number;
   quote: string;
   yarnEarned?: number;
+  skin?: SockSkinId;
+  rushMedal?: string;
+  rushTimeText?: string;
   url?: string;
 };
 
@@ -29,11 +34,15 @@ export function wrapLines(text: string, maxCharsPerLine: number): string[] {
 }
 
 export function cardFilename(chapter: number): string {
+  if (chapter < 0) return 'alex-maratona-chefes.png';
   return chapter > 0 ? `alex-caso-0${chapter}.png` : 'alex-temporada-01.png';
 }
 
 export function buildShareText(input: ShareCardInput): string {
   const url = input.url || `https://${DEFAULT_URL}`;
+  if (input.chapter < 0) {
+    return `Venci a Maratona dos Chefes (${input.rushMedal ?? 'Medalha'}) em ${input.rushTimeText ?? ''} no Alex e as Meias-Verdades! Jogue grátis: ${url}`;
+  }
   if (input.chapter > 0) {
     const starsStr = '★'.repeat(input.stars) + '☆'.repeat(Math.max(0, input.maxStars - input.stars));
     return `Desmascarei ${input.boss ?? 'o chefe'} em "${input.title}" (${starsStr}) no Alex e as Meias-Verdades! Jogue grátis: ${url}`;
@@ -76,7 +85,15 @@ function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numb
   ctx.stroke();
 }
 
-function drawAlexMedallion(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number, cool: boolean) {
+function drawAlexMedallion(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  cool: boolean,
+  skinId: SockSkinId = 0,
+) {
+  const skin = getSkin(skinId);
   ctx.save();
   // Drop shadow & terracotta rim
   ctx.beginPath();
@@ -138,8 +155,8 @@ function drawAlexMedallion(ctx: CanvasRenderingContext2D, cx: number, cy: number
     ctx.stroke();
   });
 
-  // Sock body + snout
-  ctx.fillStyle = '#6c7075';
+  // Sock body + snout (uses equipped skin colors!)
+  ctx.fillStyle = skin.id === 0 ? '#6c7075' : skin.baseHex;
   ctx.beginPath();
   ctx.moveTo(sx - 68, sy + radius);
   ctx.lineTo(sx - 64, sy + 18);
@@ -150,6 +167,17 @@ function drawAlexMedallion(ctx: CanvasRenderingContext2D, cx: number, cy: number
   ctx.lineTo(sx + 68, sy + radius);
   ctx.closePath();
   ctx.fill();
+  if (skin.id !== 0) {
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = skin.stripeA;
+    ctx.fillRect(sx - 90, sy + 42, 180, 18);
+    ctx.fillStyle = skin.stripeB;
+    ctx.fillRect(sx - 90, sy + 64, 180, 12);
+    ctx.fillStyle = skin.stripeA;
+    ctx.fillRect(sx - 90, sy + 80, 180, 14);
+    ctx.restore();
+  }
   ctx.lineWidth = 6;
   ctx.strokeStyle = '#2d3136';
   ctx.stroke();
@@ -259,13 +287,17 @@ export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
-    input.chapter > 0 ? `GALERA GAMES  •  CASO 0${input.chapter} ENCERRADO` : 'GALERA GAMES  •  TEMPORADA 01',
+    input.chapter < 0
+      ? 'GALERA GAMES  •  MARATONA DOS CHEFES'
+      : input.chapter > 0
+        ? `GALERA GAMES  •  CASO 0${input.chapter} ENCERRADO`
+        : 'GALERA GAMES  •  TEMPORADA 01',
     W / 2,
     96,
   );
 
   // 3) Alex medallion
-  drawAlexMedallion(ctx, W / 2, 305, 168, input.chapter === 0);
+  drawAlexMedallion(ctx, W / 2, 305, 168, input.chapter <= 0, input.skin ?? 0);
 
   // 4) Main cream parchment card
   const cardX = 76;
@@ -297,7 +329,11 @@ export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
   ctx.fillStyle = '#b4442b';
   ctx.font = '900 30px Nunito, system-ui, sans-serif';
   ctx.fillText(
-    input.boss ? `${input.boss.toUpperCase()} DESMASCARADO!` : 'TODOS OS 6 CASOS DESVENDADOS!',
+    input.chapter < 0
+      ? `TEMPO FINAL: ${input.rushTimeText ?? '--'}  •  ${(input.rushMedal ?? 'BRONZE').toUpperCase()}`
+      : input.boss
+        ? `${input.boss.toUpperCase()} DESMASCARADO!`
+        : 'TODOS OS 6 CASOS DESVENDADOS!',
     W / 2,
     cardY + 144,
   );

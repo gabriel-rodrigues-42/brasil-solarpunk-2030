@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getSkin, type SockSkinId } from '../skins';
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -45,6 +46,7 @@ export interface FeltTextureSuite {
 }
 
 let cachedKnit: KnitTextureSuite | null = null;
+const cachedSkinMaps = new Map<SockSkinId, THREE.Texture>();
 const cachedFelt = new Map<string, FeltTextureSuite>();
 let cachedYarn: FeltTextureSuite | null = null;
 let cachedHardHatTex: THREE.Texture | null = null;
@@ -222,6 +224,66 @@ export function getRibbedKnitTextures(): KnitTextureSuite {
     roughnessMap: configure(roughCanvas, false),
   };
   return cachedKnit;
+}
+
+/**
+ * Generates and caches a striped/tinted ribbed-knit diffuse map for any unlockable skin.
+ * Reuses the exact same normalMap & roughnessMap from getRibbedKnitTextures().
+ */
+export function getSkinKnitMap(skinId: SockSkinId): THREE.Texture {
+  if (skinId === 0) return getRibbedKnitTextures().map;
+  const hit = cachedSkinMaps.get(skinId);
+  if (hit) return hit;
+
+  const skin = getSkin(skinId);
+  const size = 256;
+  const canvas = makeCanvas(size, size);
+  if (!canvas) {
+    const fb = makeFallbackTexture(skin.baseHex, true);
+    cachedSkinMaps.set(skinId, fb);
+    return fb;
+  }
+
+  const ctx = canvas.getContext('2d')!;
+  const base = new THREE.Color(skin.baseHex);
+  const stripeA = new THREE.Color(skin.stripeA);
+  const stripeB = new THREE.Color(skin.stripeB);
+  const rng = mulberry32(7100 + skinId * 131);
+
+  ctx.fillStyle = skin.baseHex;
+  ctx.fillRect(0, 0, size, size);
+
+  const wales = 28;
+  const courses = 64;
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    const band1 = v > 0.14 && v < 0.22;
+    const band2 = v > 0.25 && v < 0.3;
+    const band3 = v > 0.33 && v < 0.38;
+    const rowColor = band1 || band3 ? stripeA : band2 ? stripeB : base;
+    const courseWave = Math.sin(v * courses * Math.PI * 2) * 0.05;
+    for (let x = 0; x < size; x += 2) {
+      const u = x / size;
+      const waleWave = Math.sin(u * wales * Math.PI * 2) * 0.065;
+      const jitter = (rng() - 0.5) * 0.055;
+      const lum = Math.max(0.65, Math.min(1.22, 0.96 + courseWave + waleWave + jitter));
+      const r = Math.min(255, Math.round(rowColor.r * 255 * lum));
+      const g = Math.min(255, Math.round(rowColor.g * 255 * lum));
+      const b = Math.min(255, Math.round(rowColor.b * 255 * lum));
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x, y, 2, 1);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.3, 2.0);
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  cachedSkinMaps.set(skinId, tex);
+  return tex;
 }
 
 /** Cached 256x256 matte felt textures (wine-red mouth interior, black eyebrows). */

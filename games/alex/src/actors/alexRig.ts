@@ -4,13 +4,16 @@ import {
   getFeltTextures,
   getHardHatTexture,
   getRibbedKnitTextures,
+  getSkinKnitMap,
   getYarnTextures,
 } from './textures';
+import { getSkin, type SockSkinId } from '../skins';
 
 export type AlexPersona = 0 | 1 | 2;
 
 export interface AlexControlState {
   persona: AlexPersona;
+  skin?: SockSkinId;
   moving: boolean;
   attack: number;
   hurt: boolean;
@@ -717,6 +720,9 @@ export class AlexGameRig {
   private readonly engineerTie: THREE.Group;
 
   private readonly sockMaterial: THREE.MeshStandardMaterial;
+  private readonly cuffTrimMaterial: THREE.MeshStandardMaterial;
+  private readonly stitchMaterial: THREE.MeshStandardMaterial;
+  private lastSkin: SockSkinId = 0;
   private readonly flashMaterials: THREE.MeshStandardMaterial[] = [];
   private readonly disposables: Array<{ dispose: () => void }> = [];
 
@@ -824,6 +830,7 @@ export class AlexGameRig {
       roughness: 0.96,
       metalness: 0.0,
     });
+    this.cuffTrimMaterial = cuffTrimMat;
     this.disposables.push(cuffTrimGeo, cuffTrimMat);
     const cuffTrim = new THREE.Mesh(cuffTrimGeo, cuffTrimMat);
     cuffTrim.position.set(0, -1.19, -0.05);
@@ -838,6 +845,7 @@ export class AlexGameRig {
       roughness: 0.85,
       metalness: 0.0,
     });
+    this.stitchMaterial = stitchMat;
     this.disposables.push(stitchGeo, stitchMat);
     const stitchCount = 12;
     for (let i = 0; i < stitchCount; i++) {
@@ -900,6 +908,17 @@ export class AlexGameRig {
     this.engineerHardHat.visible = persona === 2;
     this.engineerTie.visible = persona === 2;
     this.hairGroup.visible = persona !== 2;
+  }
+
+  private applySkin(skinId: SockSkinId): void {
+    const skin = getSkin(skinId);
+    this.sockMaterial.map = getSkinKnitMap(skin.id);
+    this.sockMaterial.color.set(skin.id === 0 ? '#c2c5c8' : '#ffffff');
+    this.sockMaterial.roughness = skin.roughness;
+    this.sockMaterial.metalness = skin.metalness;
+    this.sockMaterial.needsUpdate = true;
+    this.cuffTrimMaterial.color.set(skin.cuffHex);
+    this.stitchMaterial.color.set(skin.stitchHex);
   }
 
   private buildSockGeometry(): THREE.BufferGeometry {
@@ -1542,6 +1561,12 @@ export class AlexGameRig {
       this.lastPersona = state.persona;
       this.applyPersonaVisibility(state.persona);
       this.popTimer = 1.0;
+    }
+    const desiredSkin: SockSkinId = state.skin ?? 0;
+    if (desiredSkin !== this.lastSkin) {
+      this.lastSkin = desiredSkin;
+      this.applySkin(desiredSkin);
+      this.popTimer = Math.max(this.popTimer, 0.85);
     }
     if (this.popTimer > 0) {
       this.popTimer = Math.max(0, this.popTimer - safeDt * 3.8);

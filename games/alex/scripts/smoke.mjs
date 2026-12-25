@@ -31,12 +31,16 @@ try{
   await p.goto(url,{waitUntil:'domcontentloaded',timeout:60000})
   await checkFrame()
   await tap('.logo .primary')
+  await tap('[aria-label=Guarda-roupa]')
+  await checkNoDialogScroll('wardrobe')
+  await tap('[aria-label=Fechar]')
   await tap('.interact')
   await checkNoDialogScroll('cases')
   assert.equal(await p.locator('button.case:disabled').count(),5)
   await tap('button.case')
   await checkNoDialogScroll('intro')
   await tap('.dialogue .primary')
+  await p.locator('.stick').waitFor()
 
   // Multi-touch test: hold movement stick (pointer 1) while pressing Wise + Jump + Attack simultaneously
   await p.evaluate(()=>{

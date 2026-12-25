@@ -35,5 +35,19 @@ describe('shareCard', () => {
       quote: 'Fim',
     });
     expect(finaleMsg).toContain('18/18★');
+
+    expect(cardFilename(-1)).toBe('alex-maratona-chefes.png');
+    const rushMsg = buildShareText({
+      chapter: -1,
+      title: 'Maratona dos Chefes',
+      stars: 3,
+      maxStars: 3,
+      quote: 'Seis chefes em sequência!',
+      rushMedal: 'Ouro',
+      rushTimeText: '01:42.5',
+    });
+    expect(rushMsg).toContain('Maratona dos Chefes');
+    expect(rushMsg).toContain('Ouro');
+    expect(rushMsg).toContain('01:42.5');
   });
 });

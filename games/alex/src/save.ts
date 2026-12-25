@@ -1,5 +1,6 @@
 // Only bank yarn on a verdict. A retry restores the previous room boundary,
 // including the first-answer penalty. Never deserialize physics objects.
+import { isSkinUnlocked, type SockSkinId } from './skins';
 export type Checkpoint = { clues:number; boss:boolean; yarn:number; charge:number; wrong:number }
 export type Save = {
   checkpoints:(Checkpoint|null)[];
@@ -10,6 +11,8 @@ export type Save = {
   muted: boolean;
   musicOff: boolean;
   best: number;
+  rushBest: number;
+  skin: SockSkinId;
   chapter: number;
   persona: 0 | 1 | 2;
 };
@@ -33,12 +36,16 @@ export function readSave(raw: string | null): Save {
     if(!clues)return null
     return {clues,boss:clues===3 && cp.boss===true,yarn:integer(cp.yarn,clues*3),charge:integer(cp.charge,100),wrong:[0,1,2].includes(cp.wrong)?cp.wrong:-1}
   })
+  const rawSkin = integer(s.skin, 4);
+  const skin = (isSkinUnlocked(rawSkin, stars) ? rawSkin : 0) as SockSkinId;
   return {
     stars,checkpoints,assist:s.assist===true,
     yarn: integer(s.yarn, 99999),
     muted: s.muted === true,
     musicOff: s.musicOff === true,
     best: integer(s.best, 9999),
+    rushBest: integer(s.rushBest, 36000),
+    skin,
     upgrades: [0, 1, 2].map((i) => integer(s.upgrades?.[i], 2)),
     persona: integer(s.persona, 2) as Save['persona'],
     chapter: integer(s.chapter, next < 0 ? 6 : next + 1),

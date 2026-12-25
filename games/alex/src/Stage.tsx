@@ -3,6 +3,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as T from 'three';
 import { jaw } from './audio';
 import { Alex, type AlexPersona } from './actors';
+import type { SockSkinId } from './skins';
 import { World } from './world';
 import type { Game } from './engine';
 import {
@@ -127,10 +128,12 @@ const Hero = memo(function Hero({
   game: g,
   cover,
   persona,
+  skin,
 }: {
   game: Game;
   cover: boolean;
   persona: AlexPersona;
+  skin: SockSkinId;
 }) {
   const ref = useRef<T.Group>(null!);
   const [rigState, setRigState] = useState({ moving: false, attack: 0, hurt: false });
@@ -197,6 +200,7 @@ const Hero = memo(function Hero({
       <Alex
         jaw={cover ? jaw : undefined}
         persona={persona}
+        skin={skin}
         moving={!cover && rigState.moving}
         attack={cover ? 0 : rigState.attack}
         hurt={!cover && rigState.hurt}
@@ -287,7 +291,7 @@ export function Stage({ game: g, revealVerdict = true }: { game: Game; revealVer
             <GameplayScene game={g} chapter={g.chapter} feedbackRef={feedbackRef} />
           </>
         )}
-        <Hero game={g} cover={title} persona={persona} />
+        <Hero game={g} cover={title} persona={persona} skin={g.save.skin} />
       </Canvas>
     </div>
   );

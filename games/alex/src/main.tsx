@@ -29,12 +29,14 @@ import {
   Map,
   Disc3,
   Share2,
+  Trophy,
 } from 'lucide-react';
 import '@fontsource/fredoka/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import '@fontsource/nunito/latin-900.css';
 import './style.css';
-import { Game, roles, powers, colors, type Role } from './engine';
+import { Game, roles, powers, colors, formatRushTime, rushMedal, arcadeMedal, type Role } from './engine';
+import { SOCK_SKINS, isSkinUnlocked, totalStars } from './skins';
 import { missions } from './briefing';
 import { cases } from './cases';
 import { Input } from './input';
@@ -232,11 +234,13 @@ function Hud({ g, input }: { g: Game; input: Input }) {
       <div className="top">
         <div className="readout">
           <small>
-            {g.arcade
-              ? 'FLIPERAMA'
-              : c
-                ? 'CASO 0' + g.chapter + ' • ' + (boss ? 'CHEFE' : 'PISTA ' + g.stage + '/3')
-                : 'LAVANDERIA DO ALEX'}
+            {g.bossRush
+              ? 'MARATONA • CHEFE ' + g.rushIndex + '/6'
+              : g.arcade
+                ? 'FLIPERAMA'
+                : c
+                  ? 'CASO 0' + g.chapter + ' • ' + (boss ? 'CHEFE' : 'PISTA ' + g.stage + '/3')
+                  : 'LAVANDERIA DO ALEX'}
           </small>
           {c ? (
             <>
@@ -254,9 +258,9 @@ function Hud({ g, input }: { g: Game; input: Input }) {
           )}
         </div>
         <div className="tools">
-          <span className="thread" aria-label="Novelos">
-            <Disc3 />
-            {g.chapter ? g.earned+'/9' :g.arcade ? g.earned : g.save.yarn}
+          <span className="thread" aria-label={g.bossRush ? 'Cronômetro' : 'Novelos'}>
+            {g.bossRush ? <Trophy /> : <Disc3 />}
+            {g.bossRush ? formatRushTime(g.rushTime) : g.chapter ? g.earned + '/9' : g.arcade ? g.earned : g.save.yarn}
           </span>
           {!g.chapter && !g.arcade && (
             <button className="round" aria-label="Guarda-roupa" {...tapProps(() => g.open('wardrobe'))}>
@@ -420,10 +424,18 @@ function Dialog({ g }: { g: Game }) {
                 Como jogar
               </button>
             </div>
-            {g.chapter || g.arcade ? (
+            {g.chapter || g.arcade || g.bossRush ? (
               <>
                 {home}
-                <p className="hintNote">{g.arcade?'Sair encerra a partida.':point&&g.saved?'Você volta ao último ponto salvo. Os novelos desta rodada serão perdidos.':'O caso recomeçará da primeira pista.'}</p>
+                <p className="hintNote">
+                  {g.bossRush
+                    ? 'Sair encerra a Maratona dos Chefes.'
+                    : g.arcade
+                      ? 'Sair encerra a partida.'
+                      : point && g.saved
+                        ? 'Você volta ao último ponto salvo. Os novelos desta rodada serão perdidos.'
+                        : 'O caso recomeçará da primeira pista.'}
+                </p>
               </>
             ) : (
               <div className="dialogActions">
@@ -502,12 +514,12 @@ function Dialog({ g }: { g: Game }) {
             <p>Conclua cada investigação para liberar a seguinte.</p>
           </>
         );
-      case 'wardrobe':
+      case 'wardrobe': {
+        const earnedStars = totalStars(g.save.stars);
         return (
           <>
-            <small>{g.save.yarn} NOVELOS</small>
+            <small>{g.save.yarn} NOVELOS • {earnedStars}/18 ★</small>
             <h2>Guarda-roupa</h2>
-            <p>Escolha seu visual e use os novelos dos casos encerrados para reforçar a costura.</p>
             <div className="looks">
               {roleIcons.map((I, i) => (
                 <button className={i === g.role ? 'primary' : ''} key={i} onClick={() => g.equip(i as Role)}>
@@ -515,6 +527,24 @@ function Dialog({ g }: { g: Game }) {
                   {roles[i]}
                 </button>
               ))}
+            </div>
+            <div className="skinsRow" role="group" aria-label="Skins de meia">
+              {SOCK_SKINS.map((sk) => {
+                const unlocked = isSkinUnlocked(sk.id, g.save.stars);
+                const active = g.save.skin === sk.id;
+                return (
+                  <button
+                    key={sk.id}
+                    className={'skinBtn' + (active ? ' primary' : '')}
+                    disabled={!unlocked}
+                    title={unlocked ? sk.name : `${sk.name} (${sk.starsRequired}★)`}
+                    onClick={() => g.equipSkin(sk.id)}
+                  >
+                    <i className="swatch" style={{ background: sk.swatch }} />
+                    <span>{unlocked ? sk.name.split(' ')[0] : sk.starsRequired + '★'}</span>
+                  </button>
+                );
+              })}
             </div>
             {['Golpe mais forte', 'Um ponto de vida', 'Salto mais frequente'].map((s, i) => {
               const n = g.save.upgrades[i],
@@ -528,6 +558,7 @@ function Dialog({ g }: { g: Game }) {
             })}
           </>
         );
+      }
       case 'album':
         return (
           <>
@@ -552,18 +583,74 @@ function Dialog({ g }: { g: Game }) {
           </>
         );
       case 'arcade':
-      case 'score':
+      case 'score': {
+        const medal = arcadeMedal(g.panel === 'score' ? g.earned : g.save.best);
+        const rushBestText = g.save.rushBest > 0 ? formatRushTime(g.save.rushBest / 10) : '--:--.-';
+        const rushBestMedal = g.save.rushBest > 0 ? rushMedal(g.save.rushBest / 10).label : '';
         return (
           <>
-            <small>FLIPERAMA • RECORDE {g.save.best}</small>
-            <h2>{g.panel === 'arcade' ? 'Corre, Alex!' : g.earned + ' novelos!'}</h2>
-            <p>Pegue o máximo de novelos em 30 segundos. Vale o recorde da lavanderia!</p>
-            <div className="dialogActions">
-              {line('Jogar', () => g.enter(0, true))}
-              {home}
+            <small>FLIPERAMA DA LAVANDERIA</small>
+            <h2>{g.panel === 'arcade' ? 'Escolha o desafio!' : g.earned + ' novelos!'}</h2>
+            <div className="arcadeModes">
+              <div className="modeCard">
+                <strong>Corre, Alex! (30 s)</strong>
+                <p>Pegue novelos antes do tempo acabar · Recorde: {g.save.best}{medal ? ` (${medal})` : ''}</p>
+                {line(g.panel === 'score' ? 'Jogar de novo' : 'Jogar Corre, Alex!', () => g.enter(0, true))}
+              </div>
+              <div className="modeCard">
+                <strong>Maratona dos Chefes (6×)</strong>
+                <p>Enfrente todos os 6 chefes em sequência · Melhor: {rushBestText}{rushBestMedal ? ` (${rushBestMedal})` : ''}</p>
+                <button className="primary" onClick={() => g.enterBossRush()}>
+                  <Trophy />
+                  Iniciar Maratona
+                  <ArrowRight />
+                </button>
+              </div>
             </div>
+            {home}
           </>
         );
+      }
+      case 'rushWin': {
+        const medal = rushMedal(g.rushTime);
+        const timeText = formatRushTime(g.rushTime);
+        return (
+          <>
+            <small>MARATONA DOS CHEFES • {g.rushNewRecord ? 'NOVO RECORDE!' : 'CONCLUÍDA'}</small>
+            <div className="verdictHead">
+              <h2>Medalha de {medal.label}!</h2>
+              <Stars n={medal.stars} />
+            </div>
+            <blockquote>“Os seis chefões caíram em sequência em {timeText}! O Brasil inteiro está passado a ferro.”</blockquote>
+            <p className="rewardLine">
+              <strong>Tempo: {timeText}</strong>
+              <span className="goal"> · Ouro ≤ 01:55 · Prata ≤ 02:35</span>
+            </p>
+            <div className="dialogActions">
+              {line('Jogar de novo', () => g.enterBossRush())}
+              <button
+                onClick={() =>
+                  void triggerShare({
+                    chapter: -1,
+                    title: 'Maratona dos Chefes',
+                    stars: medal.stars,
+                    maxStars: 3,
+                    quote: `Venci todos os 6 chefões em sequência em ${timeText} com medalha de ${medal.label}!`,
+                    skin: g.save.skin,
+                    rushMedal: medal.label,
+                    rushTimeText: timeText,
+                  })
+                }
+              >
+                <Share2 />
+                {shareNote ? 'Salvo!' : 'Card'}
+              </button>
+              {home}
+            </div>
+            {shareNote && <p className="hintNote">{shareNote}</p>}
+          </>
+        );
+      }
       case 'intro':
         return (
           <>
@@ -603,13 +690,13 @@ function Dialog({ g }: { g: Game }) {
       case 'lost':
         return (
           <>
-            <small>ACABARAM OS PONTOS</small>
+            <small>{g.bossRush ? 'MARATONA DOS CHEFES • CHEFE ' + g.rushIndex + '/6' : 'ACABARAM OS PONTOS'}</small>
             <h2>Deu um nó!</h2>
             <p>Experimente a torre do Engenheiro. Troque para Wise e reflita os disparos na hora do impacto.</p>
             <div className="dialogActions">
-              <button className="primary" onClick={() => g.enter(g.chapter)}>
+              <button className="primary" onClick={() => (g.bossRush ? g.enterBossRush() : g.enter(g.chapter))}>
                 <RotateCcw />
-                {point?'Último ponto':'Tentar de novo'}
+                {g.bossRush ? 'Recomeçar Maratona' : point ? 'Último ponto' : 'Tentar de novo'}
               </button>
               {home}
             </div>
@@ -643,6 +730,7 @@ function Dialog({ g }: { g: Game }) {
                     maxStars: 3,
                     quote: c.verdict,
                     yarnEarned: g.earned + 2,
+                    skin: g.save.skin,
                   })
                 }
               >
@@ -674,6 +762,7 @@ function Dialog({ g }: { g: Game }) {
                     stars: g.save.stars.reduce((a, b) => a + b, 0),
                     maxStars: 18,
                     quote: 'Seis casos desmascarados na Temporada 1 de Alex e as Meias-Verdades!',
+                    skin: g.save.skin,
                   })
                 }
               >
