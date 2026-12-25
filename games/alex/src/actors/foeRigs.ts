@@ -74,7 +74,8 @@ function makeRigController(
   let elapsed = Math.random() * 6.28;
   let hurtBlend = 0;
   let windupBlend = 0;
-  const hurtColor = new THREE.Color('#ff5252');
+  // Crisp warm-cream white hit-flash pops clearly even on crimson/orange bosses
+  const hurtColor = new THREE.Color('#fff7dc');
   const windupColor = new THREE.Color('#ffae00');
   const baseEmissives = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; intensity: number }>();
 
@@ -106,8 +107,8 @@ function makeRigController(
       for (const m of ctx.flashMats) {
         const base = baseEmissives.get(m)!;
         if (hurtPulse > 0.01) {
-          m.emissive.copy(base.color).lerp(hurtColor, hurtPulse);
-          m.emissiveIntensity = Math.max(base.intensity, hurtPulse * 0.75);
+          m.emissive.copy(base.color).lerp(hurtColor, Math.min(1, hurtPulse * 1.15));
+          m.emissiveIntensity = Math.max(base.intensity, hurtPulse * 1.18);
         } else if (windPulse > 0.01 && ctx.telegraphMats.includes(m)) {
           m.emissive.copy(base.color).lerp(windupColor, windPulse * 0.8);
           m.emissiveIntensity = base.intensity + windPulse * 1.1;

@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getTextileMaterial } from '../materials';
 import {
@@ -253,10 +254,11 @@ export const AbsurdCartorio: React.FC<ChapterSceneProps> = ({ time }) => {
   const pendulumRef = useRef<THREE.Group>(null);
   const ledPulseRef = useRef<THREE.Mesh>(null);
 
-  useLayoutEffect(() => {
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + time;
     if (stampRef.current) {
       // Rhythmic bureaucratic stamp: hold up, drop firmly, pause, lift
-      const phase = (time * 0.75) % 1;
+      const phase = (t * 0.75) % 1;
       let y = 2.0;
       if (phase < 0.14) {
         y = 2.0 - (phase / 0.14) * 1.15;
@@ -268,13 +270,13 @@ export const AbsurdCartorio: React.FC<ChapterSceneProps> = ({ time }) => {
       stampRef.current.position.y = y;
     }
     if (pendulumRef.current) {
-      pendulumRef.current.rotation.z = Math.sin(time * 2.2) * 0.28;
+      pendulumRef.current.rotation.z = Math.sin(t * 2.2) * 0.28;
     }
     if (ledPulseRef.current) {
-      const blink = Math.sin(time * 5.0) > 0 ? 1 : 0.2;
+      const blink = Math.sin(t * 5.0) > 0 ? 1 : 0.2;
       ledPulseRef.current.scale.setScalar(blink);
     }
-  }, [time]);
+  });
 
   return (
     <group name="chapter-2-absurd-cartorio">

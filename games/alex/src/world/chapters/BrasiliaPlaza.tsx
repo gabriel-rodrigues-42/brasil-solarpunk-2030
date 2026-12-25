@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getTextileMaterial } from '../materials';
 import {
@@ -233,60 +234,51 @@ export const BrasiliaPlaza: React.FC<ChapterSceneProps> = ({ time }) => {
   const flagRef = useRef<THREE.Group>(null);
   const shimmerRef = useRef<THREE.Group>(null);
   const petalsRef = useRef<THREE.Group>(null);
+  const treeARef = useRef<THREE.Group>(null);
+  const treeBRef = useRef<THREE.Group>(null);
+  const treeCRef = useRef<THREE.Group>(null);
 
-  useLayoutEffect(() => {
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + time;
     if (flagRef.current) {
-      flagRef.current.rotation.y = 0.2 + Math.sin(time * 2.4) * 0.18;
-      flagRef.current.rotation.z = Math.cos(time * 3.1) * 0.05;
+      flagRef.current.rotation.y = 0.2 + Math.sin(t * 2.4) * 0.18;
+      flagRef.current.rotation.z = Math.cos(t * 3.1) * 0.05;
     }
     if (shimmerRef.current) {
       shimmerRef.current.children.forEach((bar, idx) => {
-        const pulse = 0.75 + Math.sin(time * 2.2 + idx * 1.1) * 0.28;
+        const pulse = 0.75 + Math.sin(t * 2.2 + idx * 1.1) * 0.28;
         bar.scale.x = pulse;
       });
     }
     if (petalsRef.current) {
       petalsRef.current.children.forEach((petal, idx) => {
-        const fall = (time * 0.28 + idx * 0.17) % 1;
+        const fall = (t * 0.28 + idx * 0.17) % 1;
         petal.position.y = 2.9 - fall * 2.75;
-        petal.position.x = (idx < 3 ? 6.8 : -7.9) + Math.sin(time * 1.4 + idx * 2.1) * 0.55;
-        petal.rotation.z = time * 1.8 + idx;
+        petal.position.x = (idx < 3 ? 6.8 : -7.9) + Math.sin(t * 1.4 + idx * 2.1) * 0.55;
+        petal.rotation.z = t * 1.8 + idx;
       });
     }
-  }, [time]);
-
-  const swayA = Math.sin(time * 1.3) * 0.04;
-  const swayB = Math.cos(time * 1.1 + 1.2) * 0.04;
+    const swayA = Math.sin(t * 1.3) * 0.035;
+    const swayB = Math.cos(t * 1.1 + 1.2) * 0.035;
+    if (treeARef.current) treeARef.current.rotation.z = swayA;
+    if (treeBRef.current) treeBRef.current.rotation.z = swayB;
+    if (treeCRef.current) treeCRef.current.rotation.z = swayA;
+  });
 
   return (
     <group name="chapter-6-brasilia-plaza">
       <BrasiliaPlazaStatic />
 
       {/* Blooming Golden Cerrado Ipê-Amarelo Felt Trees */}
-      <FeltTree
-        position={[7.2, 0.05, -9.2]}
-        trunkHeight={1.55}
-        canopyColor="#facc15"
-        accentColor="#fde047"
-        scale={1.08}
-        sway={swayA}
-      />
-      <FeltTree
-        position={[-8.2, 0.05, -8.9]}
-        trunkHeight={1.45}
-        canopyColor="#eab308"
-        accentColor="#fef08a"
-        scale={0.96}
-        sway={swayB}
-      />
-      <FeltTree
-        position={[-8.8, 0.05, 5.2]}
-        trunkHeight={1.1}
-        canopyColor="#facc15"
-        accentColor="#fde047"
-        scale={0.78}
-        sway={swayA}
-      />
+      <group ref={treeARef} position={[7.2, 0.05, -9.2]}>
+        <FeltTree position={[0, 0, 0]} trunkHeight={1.55} canopyColor="#facc15" accentColor="#fde047" scale={1.08} />
+      </group>
+      <group ref={treeBRef} position={[-8.2, 0.05, -8.9]}>
+        <FeltTree position={[0, 0, 0]} trunkHeight={1.45} canopyColor="#eab308" accentColor="#fef08a" scale={0.96} />
+      </group>
+      <group ref={treeCRef} position={[-8.8, 0.05, 5.2]}>
+        <FeltTree position={[0, 0, 0]} trunkHeight={1.1} canopyColor="#facc15" accentColor="#fde047" scale={0.78} />
+      </group>
 
       {/* Waving Handcrafted Brazilian Textile Flag hinged at NE Ceremonial Mast */}
       <group position={[7.6, 4.95, -7.2]} ref={flagRef}>

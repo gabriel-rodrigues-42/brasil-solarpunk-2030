@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as T from 'three';
 import type { Game } from '../engine';
 import type { ArenaProp, PropVisual } from '../props';
-import { getSharedGeometries } from './shared';
+import { getSharedGeometries, getSoftShadowTexture } from './shared';
 
 const PropVisualMesh = memo(function PropVisualMesh({ kind, breakable }: { kind: PropVisual; breakable: boolean }) {
   const geoms = getSharedGeometries();
@@ -126,6 +126,7 @@ const PropVisualMesh = memo(function PropVisualMesh({ kind, breakable }: { kind:
 
 const PropUnit = memo(function PropUnit({ spec, game: g }: { spec: ArenaProp; game: Game }) {
   const geoms = getSharedGeometries();
+  const shadowTex = useMemo(() => getSoftShadowTexture(), []);
   const rootRef = useRef<T.Group>(null!);
   const bodyRef = useRef<T.Group>(null!);
   const ringRef = useRef<T.Mesh>(null);
@@ -153,15 +154,15 @@ const PropUnit = memo(function PropUnit({ spec, game: g }: { spec: ArenaProp; ga
       <mesh
         position-y={0.036}
         rotation-x={-Math.PI / 2}
-        scale={[spec.radius * 1.05, spec.radius * 1.05, 1]}
-        geometry={geoms.circle}
+        scale={[spec.radius * 2.35, spec.radius * 2.35, 1]}
+        geometry={geoms.plane}
         dispose={null}
       >
-        <meshBasicMaterial color="#1f1120" transparent opacity={0.28} depthWrite={false} />
+        <meshBasicMaterial color="#ffffff" map={shadowTex ?? undefined} transparent opacity={shadowTex ? 0.86 : 0.26} depthWrite={false} />
       </mesh>
       {spec.breakable && (
         <mesh ref={ringRef} position-y={0.08} rotation-x={-Math.PI / 2} geometry={geoms.ringThin} dispose={null}>
-          <meshBasicMaterial color="#ffdf6b" transparent opacity={0.62} depthWrite={false} toneMapped={false} />
+          <meshBasicMaterial color="#ffdf6b" transparent opacity={0.42} depthWrite={false} toneMapped={false} />
         </mesh>
       )}
       <group ref={bodyRef}>

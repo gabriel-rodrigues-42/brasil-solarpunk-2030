@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getTextileMaterial } from '../materials';
 import {
@@ -252,17 +253,18 @@ export const InfluencerStudio: React.FC<ChapterSceneProps> = ({ time }) => {
   const ringRightRef = useRef<THREE.MeshStandardMaterial>(null);
   const recDotRef = useRef<THREE.Mesh>(null);
 
-  useLayoutEffect(() => {
-    const waveA = 0.85 + Math.sin(time * 2.2) * 0.35;
-    const waveB = 0.85 + Math.cos(time * 2.2) * 0.35;
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + time;
+    const waveA = 0.85 + Math.sin(t * 2.2) * 0.35;
+    const waveB = 0.85 + Math.cos(t * 2.2) * 0.35;
     if (neonLeftRef.current) neonLeftRef.current.emissiveIntensity = waveA;
     if (neonRightRef.current) neonRightRef.current.emissiveIntensity = waveB;
-    if (ringLeftRef.current) ringLeftRef.current.emissiveIntensity = 0.9 + Math.sin(time * 1.8) * 0.25;
-    if (ringRightRef.current) ringRightRef.current.emissiveIntensity = 0.9 + Math.cos(time * 1.8) * 0.25;
+    if (ringLeftRef.current) ringLeftRef.current.emissiveIntensity = 0.9 + Math.sin(t * 1.8) * 0.25;
+    if (ringRightRef.current) ringRightRef.current.emissiveIntensity = 0.9 + Math.cos(t * 1.8) * 0.25;
     if (recDotRef.current) {
-      recDotRef.current.visible = Math.sin(time * 4.5) > -0.15;
+      recDotRef.current.visible = Math.sin(t * 4.5) > -0.15;
     }
-  }, [time]);
+  });
 
   return (
     <group name="chapter-4-influencer-studio">

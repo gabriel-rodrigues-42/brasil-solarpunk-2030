@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getTextileMaterial } from '../materials';
 import {
@@ -278,10 +279,11 @@ export const FloodedStreet: React.FC<ChapterSceneProps> = ({ time }) => {
   const boatsRef = useRef<THREE.Group>(null);
   const rainRef = useRef<THREE.Group>(null);
 
-  useLayoutEffect(() => {
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + time;
     if (ripplesRef.current) {
       ripplesRef.current.children.forEach((child, idx) => {
-        const phase = (time * 0.65 + idx * 0.23) % 1;
+        const phase = (t * 0.65 + idx * 0.23) % 1;
         const sc = 0.25 + phase * 1.45;
         child.scale.set(sc, sc, 1);
         const mesh = child as THREE.Mesh;
@@ -291,18 +293,18 @@ export const FloodedStreet: React.FC<ChapterSceneProps> = ({ time }) => {
     }
     if (boatsRef.current) {
       boatsRef.current.children.forEach((boat, idx) => {
-        boat.position.y = 0.08 + Math.sin(time * 2.4 + idx * 2.1) * 0.04;
-        boat.rotation.z = Math.sin(time * 1.9 + idx * 1.5) * 0.14;
-        boat.rotation.y = idx * 1.2 + Math.sin(time * 0.7 + idx) * 0.25;
+        boat.position.y = 0.08 + Math.sin(t * 2.4 + idx * 2.1) * 0.04;
+        boat.rotation.z = Math.sin(t * 1.9 + idx * 1.5) * 0.14;
+        boat.rotation.y = idx * 1.2 + Math.sin(t * 0.7 + idx) * 0.25;
       });
     }
     if (rainRef.current) {
       rainRef.current.children.forEach((drop, idx) => {
-        const fall = (time * 2.6 + idx * 0.19) % 1;
+        const fall = (t * 2.6 + idx * 0.19) % 1;
         drop.position.y = 5.4 - fall * 5.2;
       });
     }
-  }, [time]);
+  });
 
   const rippleCoords = useMemo<[number, number][]>(
     () => [

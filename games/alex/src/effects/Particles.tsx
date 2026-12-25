@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as T from 'three';
 import { colors, type Game } from '../engine';
 import type { Zone } from '../hazards';
-import { addCameraShake, getSharedGeometries, type StageFeedback } from './shared';
+import { addCameraShake, addCameraZoom, getSharedGeometries, type StageFeedback } from './shared';
 
 const MAX_PUFFS = 140;
 const MAX_THREADS = 120;
@@ -69,6 +69,8 @@ interface EnemySnap {
   x: number;
   z: number;
   hp: number;
+  max: number;
+  shield: number;
   kind: string;
 }
 
@@ -476,7 +478,7 @@ export const ParticlesLayer = memo(function ParticlesLayer({
       prev.turret = g.turret;
       prev.role = g.role;
       prev.enemies.clear();
-      for (const e of g.enemies) prev.enemies.set(e.body.handle, { x: e.x, z: e.z, hp: e.hp, kind: e.kind });
+      for (const e of g.enemies) prev.enemies.set(e.body.handle, { x: e.x, z: e.z, hp: e.hp, max: e.max, shield: e.shield, kind: e.kind });
       prev.coins = g.coins.map((c) => ({ x: c.x, z: c.z }));
       prev.danger = g.danger.slice();
     } else if (g.playing) {
@@ -570,11 +572,21 @@ export const ParticlesLayer = memo(function ParticlesLayer({
         addCameraShake(feedbackRef.current, 0.32);
       }
 
-      // 6) Enemy hit & defeat detection
+      // 6) Enemy hit, shield shatter, Phase 2 & defeat detection
       const nextEnemyMap = new Map<number, EnemySnap>();
       for (const e of g.enemies) {
-        nextEnemyMap.set(e.body.handle, { x: e.x, z: e.z, hp: e.hp, kind: e.kind });
+        nextEnemyMap.set(e.body.handle, { x: e.x, z: e.z, hp: e.hp, max: e.max, shield: e.shield, kind: e.kind });
         const old = prev.enemies.get(e.body.handle);
+        if (old && old.shield > 0 && e.shield === 0) {
+          emitHitBurst(e.x, e.z, '#6ef7ff', 14, 1.25);
+          spawnRing(e.x, 0.16, e.z, 0.4, 2.8, 0.34, '#6ef7ff');
+          addCameraShake(feedbackRef.current, 0.22);
+          addCameraZoom(feedbackRef.current, 0.065);
+        }
+        if (old && e.kind === 'boss' && old.hp > old.max / 2 && e.hp <= e.max / 2) {
+          addCameraZoom(feedbackRef.current, 0.085);
+          addCameraShake(feedbackRef.current, 0.26);
+        }
         if (old && e.hp < old.hp) {
           const isBoss = e.kind === 'boss';
           emitHitBurst(e.x, e.z, roleColor, isBoss ? 12 : 8, isBoss ? 1.25 : 0.95);
@@ -617,6 +629,7 @@ export const ParticlesLayer = memo(function ParticlesLayer({
           spawnRing(old.x, 0.14, old.z, 0.4, isBoss ? 4.4 : 2.6, 0.38, '#fff4b8');
           spawnRing(old.x, 0.16, old.z, 0.25, isBoss ? 3.2 : 1.9, 0.3, roleColor);
           addCameraShake(feedbackRef.current, isBoss ? 0.38 : 0.22);
+          if (isBoss) addCameraZoom(feedbackRef.current, 0.105);
         }
       }
       prev.enemies = nextEnemyMap;

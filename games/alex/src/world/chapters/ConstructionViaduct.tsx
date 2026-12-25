@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getTextileMaterial } from '../materials';
 import {
@@ -314,21 +315,22 @@ export const ConstructionViaduct: React.FC<ChapterSceneProps> = ({ time }) => {
   const mixerDrumRef = useRef<THREE.Group>(null);
   const tarpRef = useRef<THREE.Mesh>(null);
 
-  useLayoutEffect(() => {
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + time;
     if (craneJibRef.current) {
-      craneJibRef.current.rotation.y = -0.35 + Math.sin(time * 0.35) * 0.22;
+      craneJibRef.current.rotation.y = -0.35 + Math.sin(t * 0.35) * 0.22;
     }
     if (hookSwingRef.current) {
-      hookSwingRef.current.rotation.z = Math.sin(time * 1.3) * 0.08;
-      hookSwingRef.current.rotation.x = Math.cos(time * 1.05) * 0.05;
+      hookSwingRef.current.rotation.z = Math.sin(t * 1.3) * 0.08;
+      hookSwingRef.current.rotation.x = Math.cos(t * 1.05) * 0.05;
     }
     if (mixerDrumRef.current) {
-      mixerDrumRef.current.rotation.y = time * 2.4;
+      mixerDrumRef.current.rotation.y = t * 2.4;
     }
     if (tarpRef.current) {
-      tarpRef.current.rotation.x = 0.08 + Math.sin(time * 2.4) * 0.06;
+      tarpRef.current.rotation.x = 0.08 + Math.sin(t * 2.4) * 0.06;
     }
-  }, [time]);
+  });
 
   return (
     <group name="chapter-1-construction-viaduct">

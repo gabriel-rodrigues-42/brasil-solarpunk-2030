@@ -19,6 +19,8 @@ import { ParticlesLayer } from './effects/Particles';
 import { ArenaPropsLayer } from './effects/ArenaProps';
 import { FloatingCalloutsLayer } from './effects/FloatingCallouts';
 import { LaundryTrophies } from './effects/LaundryTrophies';
+import { ChapterLighting } from './effects/ChapterLighting';
+import { ChapterAtmosphere } from './effects/ChapterAtmosphere';
 import { HERO_PLAY_SCALE, clamp, createStageFeedback, type StageFeedback } from './effects/shared';
 
 function computeGameplayFraming(width: number, height: number) {
@@ -70,6 +72,7 @@ const CameraRig = memo(function CameraRig({
     if (cover) {
       panXRef.current = 0;
       feedbackRef.current.shake = 0;
+      feedbackRef.current.zoomPunch = 0;
       c.position.set(0.24, 1.5, 10);
       c.lookAt(0, 1.32, 0);
       c.zoom = Math.min(size.width / 2.18, size.height / 2.18);
@@ -97,7 +100,7 @@ const CameraRig = memo(function CameraRig({
     const desiredPan = f.maxPanX > 0.01 ? clamp(g.pos.x * 0.32, -f.maxPanX, f.maxPanX) : 0;
     panXRef.current += (desiredPan - panXRef.current) * Math.min(1, dt * 6.5);
 
-    // Subtle decaying impact camera shake
+    // Subtle decaying impact camera shake & dramatic zoom punch
     const fb = feedbackRef.current;
     let sx = 0;
     let sy = 0;
@@ -109,14 +112,20 @@ const CameraRig = memo(function CameraRig({
     } else {
       fb.shake = 0;
     }
+    if (fb.zoomPunch > 0.0008) {
+      fb.zoomPunch = Math.max(0, fb.zoomPunch - dt * 0.24);
+    } else {
+      fb.zoomPunch = 0;
+    }
 
     const tx = panXRef.current + sx;
     const ty = f.lookY + sy;
     c.position.set(tx + f.offX, ty + f.offY, f.lookZ + f.offZ);
     c.lookAt(tx, ty, f.lookZ);
 
-    if (Math.abs(c.zoom - f.zoom) > 0.01) {
-      c.zoom = f.zoom;
+    const desiredZoom = f.zoom * (1 + fb.zoomPunch);
+    if (Math.abs(c.zoom - desiredZoom) > 0.01) {
+      c.zoom += (desiredZoom - c.zoom) * Math.min(1, dt * 14);
       c.updateProjectionMatrix();
     }
   });
@@ -216,10 +225,12 @@ const Backdrop = memo(function Backdrop({ chapter, time }: { chapter: number; ti
 const GameplayScene = memo(function GameplayScene({
   game: g,
   chapter,
+  compact,
   feedbackRef,
 }: {
   game: Game;
   chapter: number;
+  compact: boolean;
   feedbackRef: React.MutableRefObject<StageFeedback>;
 }) {
   return (
@@ -233,6 +244,7 @@ const GameplayScene = memo(function GameplayScene({
       <ShotsPool game={g} />
       <EnemyLayer game={g} />
       <HazardsLayer game={g} chapter={chapter} />
+      <ChapterAtmosphere chapter={chapter} compact={compact} />
       <ParticlesLayer game={g} feedbackRef={feedbackRef} />
       <FloatingCalloutsLayer game={g} />
     </group>
@@ -271,24 +283,11 @@ export function Stage({ game: g, revealVerdict = true }: { game: Game; revealVer
         camera={{ position: [7.6, 14.2, 16.4], near: 0.05, far: 95 }}
       >
         <CameraRig cover={title} game={g} feedbackRef={feedbackRef} enableShadows={enableShadows} />
-        <hemisphereLight args={['#fff9ee', '#dbb9ae', 1.68]} />
-        <directionalLight
-          castShadow={enableShadows}
-          shadow-mapSize={[1024, 1024]}
-          shadow-camera-left={-16}
-          shadow-camera-right={16}
-          shadow-camera-top={16}
-          shadow-camera-bottom={-16}
-          shadow-normalBias={0.05}
-          position={[5, 14, 7]}
-          color="#fff2d6"
-          intensity={2.15}
-        />
-        <directionalLight position={[-6, 5, -4]} color="#bddeff" intensity={1.15} />
+        <ChapterLighting chapter={g.chapter} cover={title} enableShadows={enableShadows} />
         {!title && (
           <>
-            <Backdrop chapter={g.chapter} time={g.time} />
-            <GameplayScene game={g} chapter={g.chapter} feedbackRef={feedbackRef} />
+            <Backdrop chapter={g.chapter} time={0} />
+            <GameplayScene game={g} chapter={g.chapter} compact={compact} feedbackRef={feedbackRef} />
           </>
         )}
         <Hero game={g} cover={title} persona={persona} skin={g.save.skin} />

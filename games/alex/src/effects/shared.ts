@@ -3,15 +3,20 @@ import * as T from 'three';
 export interface StageFeedback {
   shake: number;
   shakeSeed: number;
+  zoomPunch: number;
 }
 
 export function createStageFeedback(): StageFeedback {
-  return { shake: 0, shakeSeed: 0 };
+  return { shake: 0, shakeSeed: 0, zoomPunch: 0 };
 }
 
 export function addCameraShake(fb: StageFeedback, amount: number) {
   fb.shake = Math.min(0.42, Math.max(fb.shake, amount));
   fb.shakeSeed += 1.73;
+}
+
+export function addCameraZoom(fb: StageFeedback, amount: number) {
+  fb.zoomPunch = Math.min(0.11, Math.max(fb.zoomPunch, amount));
 }
 
 export const HERO_PLAY_SCALE = 1.24;
@@ -33,7 +38,69 @@ let _geoms: {
   cone: T.ConeGeometry;
   cylinder: T.CylinderGeometry;
   arrow: T.BufferGeometry;
+  slashArc: T.BufferGeometry;
 } | null = null;
+
+function buildSlashArcGeometry(): T.BufferGeometry {
+  // Tapered sweeping crescent ribbon centered along +Z (matching Alex yaw)
+  const segs = 18;
+  const startAngle = -Math.PI * 0.56;
+  const endAngle = Math.PI * 0.56;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs;
+    const a = startAngle + (endAngle - startAngle) * u;
+    const taper = Math.sin(u * Math.PI);
+    const outerR = 1.0;
+    const innerR = 1.0 - (0.1 + 0.42 * taper);
+    const sinA = Math.sin(a);
+    const cosA = Math.cos(a);
+
+    positions.push(sinA * innerR, 0, cosA * innerR);
+    uvs.push(u, 0);
+    positions.push(sinA * outerR, 0, cosA * outerR);
+    uvs.push(u, 1);
+
+    if (i < segs) {
+      const base = i * 2;
+      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+let _softShadowTex: T.CanvasTexture | null = null;
+export function getSoftShadowTexture(): T.CanvasTexture | null {
+  if (_softShadowTex) return _softShadowTex;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const g = ctx.createRadialGradient(32, 32, 3, 32, 32, 31);
+  g.addColorStop(0.0, 'rgba(22, 12, 32, 0.46)');
+  g.addColorStop(0.45, 'rgba(22, 12, 32, 0.28)');
+  g.addColorStop(0.78, 'rgba(22, 12, 32, 0.08)');
+  g.addColorStop(1.0, 'rgba(22, 12, 32, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.minFilter = T.LinearFilter;
+  tex.magFilter = T.LinearFilter;
+  tex.generateMipmaps = false;
+  _softShadowTex = tex;
+  return tex;
+}
 
 function buildArrowGeometry(): T.BufferGeometry {
   // Built so after rotateX(-PI/2) the tip points along +Z (matching actor forward)
@@ -67,6 +134,7 @@ export function getSharedGeometries() {
       cone: new T.ConeGeometry(0.5, 1, 6),
       cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 12),
       arrow: buildArrowGeometry(),
+      slashArc: buildSlashArcGeometry(),
     };
   }
   return _geoms;

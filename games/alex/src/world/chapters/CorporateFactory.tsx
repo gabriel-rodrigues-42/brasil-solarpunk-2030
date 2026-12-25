@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getTextileMaterial } from '../materials';
 import {
@@ -243,29 +244,30 @@ export const CorporateFactory: React.FC<ChapterSceneProps> = ({ time }) => {
   const parcelsRef = useRef<THREE.Group>(null);
   const puffsRef = useRef<THREE.Group>(null);
 
-  useLayoutEffect(() => {
-    if (gearARef.current) gearARef.current.rotation.z = time * 0.9;
-    if (gearBRef.current) gearBRef.current.rotation.z = -time * 1.25 + 0.4;
-    if (gearCRef.current) gearCRef.current.rotation.z = time * 1.05;
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + time;
+    if (gearARef.current) gearARef.current.rotation.z = t * 0.9;
+    if (gearBRef.current) gearBRef.current.rotation.z = -t * 1.25 + 0.4;
+    if (gearCRef.current) gearCRef.current.rotation.z = t * 1.05;
     if (shuttleRef.current) {
-      shuttleRef.current.position.x = -0.75 + Math.sin(time * 2.6) * 3.8;
+      shuttleRef.current.position.x = -0.75 + Math.sin(t * 2.6) * 3.8;
     }
     if (parcelsRef.current) {
       parcelsRef.current.children.forEach((parcel, idx) => {
-        const travel = ((time * 1.15 + idx * 2.15) % 9.2) - 4.6;
+        const travel = ((t * 1.15 + idx * 2.15) % 9.2) - 4.6;
         parcel.position.z = travel;
       });
     }
     if (puffsRef.current) {
       puffsRef.current.children.forEach((puff, idx) => {
-        const cyc = (time * 0.4 + idx * 0.33) % 1;
+        const cyc = (t * 0.4 + idx * 0.33) % 1;
         puff.position.y = (idx % 2 === 0 ? 6.25 : 5.05) + cyc * 1.6;
-        puff.position.x = -10.3 + Math.sin(time * 1.2 + idx) * 0.25 + cyc * 0.4;
+        puff.position.x = -10.3 + Math.sin(t * 1.2 + idx) * 0.25 + cyc * 0.4;
         const sc = Math.sin(cyc * Math.PI) * 0.72;
         puff.scale.setScalar(Math.max(0.001, sc));
       });
     }
-  }, [time]);
+  });
 
   const parcelPalette = ['#f97316', '#38bdf8', '#ec4899', '#facc15'];
 
