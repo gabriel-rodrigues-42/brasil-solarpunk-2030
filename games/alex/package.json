@@ -18,7 +18,7 @@
     "@fontsource/fredoka": "^5.2.5",
     "@fontsource/nunito": "^5.2.5",
     "@react-three/fiber": "^9.2.0",
-    "lucide-react": "^0.475.0",
+    "lucide-react": "^1.95.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "three": "0.175.0"
