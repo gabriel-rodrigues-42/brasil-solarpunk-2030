@@ -47,8 +47,15 @@ try{
   await tap('.surfersMapBtn')
   await p.locator('.surfersThrowBtn').waitFor()
   await checkFrame()
-  await tap('[aria-label=Esquerda]')
-  await tap('[aria-label=Pular]')
+  // Test full-screen gesture swipe (left + up) & single-tap throw + stationary Arremessar button
+  await p.evaluate(()=>{
+    const hud=document.querySelector('.surfersHud')
+    hud.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:31,pointerType:'mouse',clientX:200,clientY:360}))
+    hud.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,cancelable:true,pointerId:31,pointerType:'mouse',clientX:160,clientY:360}))
+    hud.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:31,pointerType:'mouse',clientX:160,clientY:360}))
+    hud.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:32,pointerType:'mouse',clientX:200,clientY:360}))
+    hud.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:32,pointerType:'mouse',clientX:200,clientY:360}))
+  })
   await tap('[aria-label=Arremessar]')
   await tap('[aria-label=Pausar]')
   await checkNoDialogScroll('surfers-pause')

@@ -15,6 +15,7 @@ export interface SurfersMapConfig {
   baseSpeed: number;
   maxSpeed: number;
   lightChapter: number;
+  bossName: string;
   musicMood: MusicMood;
   skyTop: string;
   skyBottom: string;
@@ -49,6 +50,7 @@ export interface SurfersObstacle {
   bottomY: number; // Bottom clearance (0 for ground obstacles, >1.15 for overhead)
   hasRamp?: boolean; // Front boarding ramp on trains/buses
   rampLength?: number;
+  movingSpeed?: number; // Extra oncoming speed (>0 for moving trains/buses!)
   smashed?: boolean;
   colorVariant?: number;
 }
