@@ -1,7 +1,7 @@
 import { getSkin, type SockSkinId } from './skins';
 
 export type ShareCardInput = {
-  chapter: number; // 1..6 for case verdict, 0 for season finale, -1 for boss rush
+  chapter: number; // 1..6 for case verdict, 0 for season finale, -1 for boss rush, -2 for daily challenge
   title: string;
   boss?: string;
   stars: number;
@@ -11,6 +11,7 @@ export type ShareCardInput = {
   skin?: SockSkinId;
   rushMedal?: string;
   rushTimeText?: string;
+  dailyCode?: string;
   url?: string;
 };
 
@@ -34,20 +35,27 @@ export function wrapLines(text: string, maxCharsPerLine: number): string[] {
 }
 
 export function cardFilename(chapter: number): string {
+  if (chapter === -2) return 'alex-desafio-diario.png';
   if (chapter < 0) return 'alex-maratona-chefes.png';
   return chapter > 0 ? `alex-caso-0${chapter}.png` : 'alex-temporada-01.png';
 }
 
 export function buildShareText(input: ShareCardInput): string {
-  const url = input.url || `https://${DEFAULT_URL}`;
+  const base = input.url || `https://${DEFAULT_URL}`;
+  if (input.chapter === -2) {
+    const link = input.url || `https://${DEFAULT_URL}/?mode=daily`;
+    return `Bati o Desafio Diário #${input.dailyCode ?? 'HOJE'} (${input.rushMedal ?? 'Medalha'}) em ${input.rushTimeText ?? ''} no Alex e as Meias-Verdades! Bata meu recorde: ${link}`;
+  }
   if (input.chapter < 0) {
-    return `Venci a Maratona dos Chefes (${input.rushMedal ?? 'Medalha'}) em ${input.rushTimeText ?? ''} no Alex e as Meias-Verdades! Jogue grátis: ${url}`;
+    const link = input.url || `https://${DEFAULT_URL}/?mode=rush`;
+    return `Venci a Maratona dos Chefes (${input.rushMedal ?? 'Medalha'}) em ${input.rushTimeText ?? ''} no Alex e as Meias-Verdades! Bata meu recorde: ${link}`;
   }
   if (input.chapter > 0) {
+    const link = input.url || `https://${DEFAULT_URL}/?case=${input.chapter}`;
     const starsStr = '★'.repeat(input.stars) + '☆'.repeat(Math.max(0, input.maxStars - input.stars));
-    return `Desmascarei ${input.boss ?? 'o chefe'} em "${input.title}" (${starsStr}) no Alex e as Meias-Verdades! Jogue grátis: ${url}`;
+    return `Desmascarei ${input.boss ?? 'o chefe'} em "${input.title}" (${starsStr}) no Alex e as Meias-Verdades! Jogue grátis: ${link}`;
   }
-  return `Zerei a Temporada 1 de Alex e as Meias-Verdades com ${input.stars}/${input.maxStars}★! Jogue grátis: ${url}`;
+  return `Zerei a Temporada 1 de Alex e as Meias-Verdades com ${input.stars}/${input.maxStars}★! Jogue grátis: ${base}`;
 }
 
 function roundRectPath(
@@ -287,11 +295,13 @@ export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
-    input.chapter < 0
-      ? 'GALERA GAMES  •  MARATONA DOS CHEFES'
-      : input.chapter > 0
-        ? `GALERA GAMES  •  CASO 0${input.chapter} ENCERRADO`
-        : 'GALERA GAMES  •  TEMPORADA 01',
+    input.chapter === -2
+      ? `GALERA GAMES  •  DESAFIO DIÁRIO #${input.dailyCode ?? 'HOJE'}`
+      : input.chapter < 0
+        ? 'GALERA GAMES  •  MARATONA DOS CHEFES'
+        : input.chapter > 0
+          ? `GALERA GAMES  •  CASO 0${input.chapter} ENCERRADO`
+          : 'GALERA GAMES  •  TEMPORADA 01',
     W / 2,
     96,
   );
@@ -395,8 +405,15 @@ export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
   ctx.stroke();
 
   ctx.fillStyle = '#16344a';
-  ctx.font = '900 30px Nunito, system-ui, sans-serif';
-  ctx.fillText(`Jogue grátis: ${input.url || DEFAULT_URL}`, W / 2, 1263);
+  ctx.font = '900 28px Nunito, system-ui, sans-serif';
+  const footerLink =
+    input.url ||
+    (input.chapter === -2
+      ? `${DEFAULT_URL}/?mode=daily`
+      : input.chapter < 0
+        ? `${DEFAULT_URL}/?mode=rush`
+        : DEFAULT_URL);
+  ctx.fillText(`Bata meu recorde: ${footerLink}`, W / 2, 1263);
 
   return canvas;
 }

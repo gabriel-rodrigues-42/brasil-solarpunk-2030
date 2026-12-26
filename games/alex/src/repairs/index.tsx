@@ -9,6 +9,16 @@ import { FloodRepair } from './FloodRepair';
 import { NotaryRepair } from './NotaryRepair';
 import { scheduleFocusRecovery } from './focus';
 import type { RepairProps } from './types';
+import { sound, unlock, vibrate, type SoundKind } from '../audio';
+
+const REPAIR_SFX: Record<number, SoundKind> = {
+  1: 'gear',
+  2: 'stamp',
+  3: 'splash',
+  4: 'beep',
+  5: 'beep',
+  6: 'gear',
+};
 
 interface ChapterMeta {
   eyebrow: string;
@@ -115,6 +125,8 @@ export function Repair({ chapter, onSolved }: RepairProps) {
 
   const handleComplete = useCallback(() => {
     setSolved(true);
+    sound('win');
+    vibrate([16, 30, 20]);
     if (firedRef.current) return;
     if (timerRef.current === null) {
       timerRef.current = setTimeout(() => {
@@ -123,11 +135,23 @@ export function Repair({ chapter, onSolved }: RepairProps) {
     }
   }, [fireSolvedOnce]);
 
+  const onInteract = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      const btn = (e.target as HTMLElement | null)?.closest('button');
+      if (!btn || btn.hasAttribute('disabled')) return;
+      unlock();
+      sound(REPAIR_SFX[resolved] ?? 'pick');
+      vibrate(8);
+    },
+    [resolved],
+  );
+
   return (
     <section
       ref={rootRef}
       className="ar-root"
       aria-label={`Reparo do capítulo ${resolved}: ${meta.title}`}
+      onClick={onInteract}
     >
       <header className="ar-header">
         <span className="ar-eyebrow">

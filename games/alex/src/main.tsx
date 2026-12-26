@@ -35,12 +35,24 @@ import '@fontsource/fredoka/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import '@fontsource/nunito/latin-900.css';
 import './style.css';
-import { Game, roles, powers, colors, formatRushTime, rushMedal, arcadeMedal, type Role } from './engine';
+import {
+  Game,
+  roles,
+  powers,
+  colors,
+  formatRushTime,
+  rushMedal,
+  arcadeMedal,
+  PERK_COST,
+  PERK_INFO,
+  type Role,
+} from './engine';
+import { dailyMedal, getDailyChallenge } from './daily';
 import { SOCK_SKINS, isSkinUnlocked, totalStars } from './skins';
 import { missions } from './briefing';
 import { cases } from './cases';
 import { Input } from './input';
-import { unlock, quiet, music } from './audio';
+import { unlock, quiet, music, chapterMusicMood } from './audio';
 import { Stage } from './Stage';
 import { Repair } from './repairs';
 import { shareVictoryCard } from './shareCard';
@@ -104,17 +116,21 @@ function Title({ g }: { g: Game }) {
           Um país inteiro pra desenrolar.
         </div>
         <div className="mainButtons">
-          <button className="primary" onClick={() => g.enter(g.save.chapter)}>
+          <button
+            className="primary"
+            onClick={() => {
+              const firstRun = !g.save.chapter && g.save.stars.every((s) => s === 0);
+              g.enter(firstRun ? 1 : g.save.chapter);
+            }}
+          >
             <Play fill="currentColor" />
-            {g.save.chapter ? g.save.checkpoints[g.save.chapter-1]?'Continuar':'Reabrir caso' : 'Jogar'}
+            {g.save.chapter ? (g.save.checkpoints[g.save.chapter - 1] ? 'Continuar' : 'Reabrir caso') : 'Jogar'}
             <ArrowRight />
           </button>
-          {g.save.chapter > 0 && (
-            <button className="outline" onClick={() => g.enter(0)}>
-              <House />
-              Lavanderia
-            </button>
-          )}
+          <button className="outline" onClick={() => g.enter(0)}>
+            <House />
+            Lavanderia
+          </button>
           <button className="outline" onClick={() => g.open('help')}>
             <BookOpen />
             Como jogar
@@ -234,13 +250,15 @@ function Hud({ g, input }: { g: Game; input: Input }) {
       <div className="top">
         <div className="readout">
           <small>
-            {g.bossRush
-              ? 'MARATONA • CHEFE ' + g.rushIndex + '/6'
-              : g.arcade
-                ? 'FLIPERAMA'
-                : c
-                  ? 'CASO 0' + g.chapter + ' • ' + (boss ? 'CHEFE' : 'PISTA ' + g.stage + '/3')
-                  : 'LAVANDERIA DO ALEX'}
+            {g.dailyMode && g.dailySpec
+              ? `DIÁRIO #${g.dailySpec.code} • ${g.rushIndex}/${g.rushQueue.length}`
+              : g.bossRush
+                ? `MARATONA • CHEFE ${g.rushIndex}/${g.rushQueue.length || 6}`
+                : g.arcade
+                  ? 'FLIPERAMA'
+                  : c
+                    ? 'CASO 0' + g.chapter + ' • ' + (boss ? 'CHEFE' : 'PISTA ' + g.stage + '/3')
+                    : 'LAVANDERIA DO ALEX'}
           </small>
           {c ? (
             <>
@@ -373,8 +391,10 @@ function Dialog({ g }: { g: Game }) {
   const c = cases[g.chapter - 1];
   const [album, setAlbum] = useState(0);
   const [shareNote, setShareNote] = useState('');
+  const [bustedIdx, setBustedIdx] = useState<number | null>(null);
   useEffect(() => {
     setShareNote('');
+    setBustedIdx(null);
   }, [g.panel, g.chapter]);
   const triggerShare = async (opts: Parameters<typeof shareVictoryCard>[0]) => {
     const res = await shareVictoryCard(opts);
@@ -546,16 +566,35 @@ function Dialog({ g }: { g: Game }) {
                 );
               })}
             </div>
-            {['Golpe mais forte', 'Um ponto de vida', 'Salto mais frequente'].map((s, i) => {
-              const n = g.save.upgrades[i],
-                cost = n * 4 + 4;
-              return (
-                <button key={s} disabled={n === 2 || g.save.yarn < cost} onClick={() => g.buy(i)}>
-                  {s} · {n}/2 <Disc3 />
-                  {n === 2 ? 'Máx.' : cost}
-                </button>
-              );
-            })}
+            <div className="upgradesGrid">
+              {['Golpe +', 'Vida +', 'Salto +'].map((s, i) => {
+                const n = g.save.upgrades[i],
+                  cost = n * 4 + 4;
+                return (
+                  <button key={s} disabled={n === 2 || g.save.yarn < cost} onClick={() => g.buy(i)}>
+                    <span>{s} {n}/2</span>
+                    <small>{n === 2 ? 'Máx.' : `🧶 ${cost}`}</small>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="perksGrid" role="group" aria-label="Perks de persona">
+              {PERK_INFO.map((pk, i) => {
+                const owned = g.save.perks[i];
+                return (
+                  <button
+                    key={pk.name}
+                    className={owned ? 'primary perkBtn' : 'perkBtn'}
+                    disabled={owned || g.save.yarn < PERK_COST}
+                    title={pk.desc}
+                    onClick={() => g.buyPerk(i as 0 | 1 | 2)}
+                  >
+                    <span>{pk.name}</span>
+                    <small>{owned ? 'Ativo ✓' : `🧶 ${PERK_COST}`}</small>
+                  </button>
+                );
+              })}
+            </div>
           </>
         );
       }
@@ -587,28 +626,41 @@ function Dialog({ g }: { g: Game }) {
         const medal = arcadeMedal(g.panel === 'score' ? g.earned : g.save.best);
         const rushBestText = g.save.rushBest > 0 ? formatRushTime(g.save.rushBest / 10) : '--:--.-';
         const rushBestMedal = g.save.rushBest > 0 ? rushMedal(g.save.rushBest / 10).label : '';
+        const daily = getDailyChallenge();
+        const dailyBest = g.save.dailyDate === daily.dateKey && g.save.dailyBest > 0 ? formatRushTime(g.save.dailyBest / 10) : '--:--.-';
         return (
           <>
             <small>FLIPERAMA DA LAVANDERIA</small>
             <h2>{g.panel === 'arcade' ? 'Escolha o desafio!' : g.earned + ' novelos!'}</h2>
             <div className="arcadeModes">
               <div className="modeCard">
-                <strong>Corre, Alex! (30 s)</strong>
-                <p>Pegue novelos antes do tempo acabar · Recorde: {g.save.best}{medal ? ` (${medal})` : ''}</p>
-                {line(g.panel === 'score' ? 'Jogar de novo' : 'Jogar Corre, Alex!', () => g.enter(0, true))}
-              </div>
-              <div className="modeCard">
-                <strong>Maratona dos Chefes (6×)</strong>
+                <strong>Desafio Diário #{daily.code} (3 chefes)</strong>
                 <p>
-                  6 chefes em sequência · Upgrades iguais · Melhor: {rushBestText}
-                  {rushBestMedal ? ` (${rushBestMedal})` : ''}
-                  {!g.save.stars[0] ? ' · Contém spoilers!' : ''}
+                  {daily.modTitle} · Recorde hoje: {dailyBest}
                 </p>
-                <button className="primary" onClick={() => g.enterBossRush()}>
-                  <Trophy />
-                  Iniciar Maratona
+                <button className="primary" onClick={() => g.enterDailyChallenge()}>
+                  <Sparkles />
+                  Jogar Diário
                   <ArrowRight />
                 </button>
+              </div>
+              <div className="arcadeSplit">
+                <div className="modeCard">
+                  <strong>Corre, Alex! (30 s)</strong>
+                  <p>Recorde: {g.save.best}{medal ? ` (${medal})` : ''}</p>
+                  {line(g.panel === 'score' ? 'De novo' : 'Correr', () => g.enter(0, true))}
+                </div>
+                <div className="modeCard">
+                  <strong>Maratona (6×)</strong>
+                  <p>
+                    Melhor: {rushBestText}
+                    {rushBestMedal ? ` (${rushBestMedal})` : ''}
+                  </p>
+                  <button className="primary" onClick={() => g.enterBossRush()}>
+                    <Trophy />
+                    Maratona
+                  </button>
+                </div>
               </div>
             </div>
             {home}
@@ -616,33 +668,46 @@ function Dialog({ g }: { g: Game }) {
         );
       }
       case 'rushWin': {
-        const medal = rushMedal(g.rushTime);
+        const isDaily = g.dailyMode && g.dailySpec;
+        const medal = isDaily ? dailyMedal(g.rushTime) : rushMedal(g.rushTime);
         const timeText = formatRushTime(g.rushTime);
         return (
           <>
-            <small>MARATONA DOS CHEFES • {g.rushNewRecord ? 'NOVO RECORDE!' : 'CONCLUÍDA'}</small>
+            <small>
+              {isDaily ? `DESAFIO DIÁRIO #${g.dailySpec!.code}` : 'MARATONA DOS CHEFES'} •{' '}
+              {g.rushNewRecord ? 'NOVO RECORDE!' : 'CONCLUÍDA'}
+            </small>
             <div className="verdictHead">
               <h2>Medalha de {medal.label}!</h2>
               <Stars n={medal.stars} />
             </div>
-            <blockquote>“Os seis chefões caíram em sequência em {timeText}! O Brasil inteiro está passado a ferro.”</blockquote>
+            <blockquote>
+              {isDaily
+                ? `“Desafio #${g.dailySpec!.code} (${g.dailySpec!.modTitle}) zerado em ${timeText}! Quero ver bater essa!”`
+                : `“Os seis chefões caíram em sequência em ${timeText}! O Brasil inteiro está passado a ferro.”`}
+            </blockquote>
             <p className="rewardLine">
               <strong>Tempo: {timeText}</strong>
-              <span className="goal"> · Ouro ≤ 01:55 · Prata ≤ 02:35</span>
+              <span className="goal">
+                {isDaily ? ' · Ouro ≤ 00:55 · Prata ≤ 01:20' : ' · Ouro ≤ 01:55 · Prata ≤ 02:35'}
+              </span>
             </p>
             <div className="dialogActions">
-              {line('Jogar de novo', () => g.enterBossRush())}
+              {line('Jogar de novo', () => (isDaily ? g.enterDailyChallenge() : g.enterBossRush()))}
               <button
                 onClick={() =>
                   void triggerShare({
-                    chapter: -1,
-                    title: 'Maratona dos Chefes',
+                    chapter: isDaily ? -2 : -1,
+                    title: isDaily ? `Desafio Diário #${g.dailySpec!.code}` : 'Maratona dos Chefes',
                     stars: medal.stars,
                     maxStars: 3,
-                    quote: `Venci todos os 6 chefões em sequência em ${timeText} com medalha de ${medal.label}!`,
+                    quote: isDaily
+                      ? `Venci o Desafio Diário #${g.dailySpec!.code} (${g.dailySpec!.modTitle}) em ${timeText}!`
+                      : `Venci todos os 6 chefões em sequência em ${timeText} com medalha de ${medal.label}!`,
                     skin: g.save.skin,
                     rushMedal: medal.label,
                     rushTimeText: timeText,
+                    dailyCode: isDaily ? g.dailySpec!.code : undefined,
                   })
                 }
               >
@@ -680,31 +745,69 @@ function Dialog({ g }: { g: Game }) {
       case 'deduce':
         return (
           <>
-            <small>DESMONTE O ESCUDO DE {c.boss.toUpperCase()}</small>
+            <small>CADÊ O RECIBO? • {c.boss.toUpperCase()}</small>
             <h2>{c.question}</h2>
+            <p className="excuseLine">
+              <b>{c.boss}:</b> {c.excuse}
+            </p>
             {clues(g.chapter - 1)}
-            {g.wrong !== -1 && <p role="status">Essa hipótese não fecha. Releia as provas.</p>}
-            {c.answers.map((s, i) => (
-              <button key={i} disabled={g.wrong === i} onClick={() => g.answer(i, c.correct)}>
-                {s}
-              </button>
-            ))}
+            {bustedIdx !== null ? (
+              <div className="bustedStamp" role="status">
+                <strong>DESMENTIDO!</strong>
+                <span>{c.roasts[c.correct]}</span>
+              </div>
+            ) : (
+              <>
+                {g.wrong !== -1 && (
+                  <p className="roastNote" role="status">
+                    {c.roasts[g.wrong]}
+                  </p>
+                )}
+                {c.answers.map((s, i) => (
+                  <button
+                    key={i}
+                    disabled={g.wrong === i}
+                    onClick={() => {
+                      if (i === c.correct) {
+                        setBustedIdx(i);
+                        setTimeout(() => g.answer(i, c.correct), 520);
+                      } else {
+                        g.answer(i, c.correct);
+                      }
+                    }}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </>
+            )}
           </>
         );
       case 'lost':
         return (
           <>
-            <small>{g.bossRush ? 'MARATONA DOS CHEFES • CHEFE ' + g.rushIndex + '/6' : 'ACABARAM OS PONTOS'}</small>
+            <small>
+              {g.dailyMode && g.dailySpec
+                ? `DIÁRIO #${g.dailySpec.code} • ${g.rushIndex}/${g.rushQueue.length}`
+                : g.bossRush
+                  ? `MARATONA DOS CHEFES • CHEFE ${g.rushIndex}/${g.rushQueue.length || 6}`
+                  : 'ACABARAM OS PONTOS'}
+            </small>
             <h2>Deu um nó!</h2>
-            <p>Experimente a torre do Engenheiro. Troque para Wise e reflita os disparos na hora do impacto.</p>
+            <p>Use a torre do Engenheiro para marcar o chefe e reflita tiros com Wise para carregar o Chicote.</p>
             <div className="dialogActions">
-              <button className="primary" onClick={() => (g.bossRush ? g.enterBossRush() : g.enter(g.chapter))}>
+              <button
+                className="primary"
+                onClick={() =>
+                  g.dailyMode ? g.enterDailyChallenge() : g.bossRush ? g.enterBossRush() : g.enter(g.chapter)
+                }
+              >
                 <RotateCcw />
-                {g.bossRush ? 'Recomeçar Maratona' : point ? 'Último ponto' : 'Tentar de novo'}
+                {g.dailyMode ? 'Tentar Diário' : g.bossRush ? 'Recomeçar Maratona' : point ? 'Último ponto' : 'Tentar de novo'}
               </button>
               {home}
             </div>
-            <Assistance g={g}/>
+            <Assistance g={g} />
           </>
         );
       case 'verdict':
@@ -755,7 +858,10 @@ function Dialog({ g }: { g: Game }) {
               Seis casos resolvidos, {g.save.stars.reduce((a, b) => a + b, 0)} de 18 estrelas. Alex já pendurou o dossiê
               no varal.
             </p>
-            <p>Personagem e vozes sintéticas de G-Studio. Os casos e personagens desta sátira são fictícios.</p>
+            <p>
+              Personagem e vozes de G-Studio. Curtiu a sátira? Acompanhe os novos episódios do Alex no YouTube e desafie
+              seus amigos no Fliperama!
+            </p>
             <div className="dialogActions">
               <button
                 className="primary"
@@ -824,11 +930,7 @@ function App({ g, input }: { g: Game; input: Input }) {
       music(
         g.save.muted || g.save.musicOff || !g.playing || document.hidden
           ? 'off'
-          : g.boss
-            ? 'boss'
-            : g.chapter > 0 || g.arcade
-              ? 'action'
-              : 'hub',
+          : chapterMusicMood(g.chapter, Boolean(g.boss), g.arcade),
       );
       if (prev !== g.panel || now - display > (g.playing ? 65 : 120)) {
         paint();
@@ -910,6 +1012,10 @@ R.init()
   .then(() => {
     setBootState(100, 'Tudo pronto!');
     const g = new Game();
+    g.applyLaunchQuery(window.location.search);
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      void navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
     game.render(
       <Safe>
         <App g={g} input={new Input(g)} />

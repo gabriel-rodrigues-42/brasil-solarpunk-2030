@@ -5,8 +5,9 @@ import { ALEX_BARKS, BOSS_TAUNTS, pickBark, type Bark, type BarkSpeaker } from '
 import { cases } from './cases';
 import R from '@dimforge/rapier3d-compat';
 import { load, store } from './save';
-import { sound, quiet, voice, vibrate, barkVoice, type BarkVoiceKey } from './audio';
-import { isSkinUnlocked, type SockSkinId } from './skins';
+import { sound, quiet, voice, vibrate, barkVoice, bossVoice, type BarkVoiceKey } from './audio';
+import { getSkin, isSkinUnlocked, type SockSkinId } from './skins';
+import { getDailyChallenge, type DailyChallenge } from './daily';
 export type Point = { x: number; z: number };
 export type Role = 0 | 1 | 2;
 export type Panel =
@@ -50,6 +51,25 @@ export function arcadeMedal(score: number): string {
   if (score >= 10) return 'Bronze';
   return '';
 }
+export const PERK_COST = 10;
+export const PERK_INFO = [
+  { name: 'Chicote Longo', desc: 'Cool: alcance extra e +1 na parede' },
+  { name: 'Reflexo Largo', desc: 'Wise: janela maior e 3 reflexões' },
+  { name: 'Torre Turbo', desc: 'Engenheiro: tiro rápido e marca -40%' },
+] as const;
+
+export function parseLaunchQuery(search: string): { kind: 'case'; chapter: number } | { kind: 'rush' | 'daily' | 'arcade' } | null {
+  if (!search) return null;
+  const params = new URLSearchParams(search);
+  const mode = params.get('mode')?.toLowerCase();
+  if (mode === 'rush') return { kind: 'rush' };
+  if (mode === 'daily') return { kind: 'daily' };
+  if (mode === 'arcade') return { kind: 'arcade' };
+  const rawCase = Number(params.get('case'));
+  if (Number.isInteger(rawCase) && rawCase >= 1 && rawCase <= 6) return { kind: 'case', chapter: rawCase };
+  return null;
+}
+
 export const roles = ['Cool', 'Wise', 'Engenheiro'];
 export const powers = ['Lacrada Federal', 'Cadê a Fonte?', 'Gambiarra Suprema'];
 export const colors = ['#ff815e', '#64dcf5', '#ffcf4d'];
@@ -149,9 +169,13 @@ export class Game {
   stars = 0;
   arcade = false;
   bossRush = false;
+  dailyMode = false;
+  dailySpec: DailyChallenge | null = null;
+  rushQueue: number[] = [];
   rushIndex = 0;
   rushTime = 0;
   rushNewRecord = false;
+  private swapCount = 0;
   remaining = 0;
   danger: Zone[] = [];
   delay = 0;
@@ -172,7 +196,11 @@ export class Game {
     return this.bossRush ? 1 : this.save.upgrades[2];
   }
   get max() {
+    if (this.dailyMode && this.dailySpec?.modId === 'glass') return 4;
     return 6 + this.hpUpgrade;
+  }
+  hasPerk(i: 0 | 1 | 2) {
+    return !this.bossRush && this.save.perks[i];
   }
   get boss() {
     return this.enemies.find((e) => e.kind === 'boss');
@@ -204,6 +232,17 @@ export class Game {
     this.save.skin = skinId;
     this.persist();
     this.sfx('switch');
+    this.voiceBark('skin', true);
+    this.say(getSkin(skinId).quip);
+    return true;
+  }
+  buyPerk(i: 0 | 1 | 2) {
+    if (this.save.perks[i] || this.save.yarn < PERK_COST) return false;
+    this.save.yarn -= PERK_COST;
+    this.save.perks[i] = true;
+    this.persist();
+    this.sfx('win');
+    this.say(PERK_INFO[i].name + ' ativado!');
     return true;
   }
   say(msg: string) {
@@ -219,6 +258,7 @@ export class Game {
     const name = speaker === 'alex' ? 'Alex ' + roles[this.role] : (cases[this.chapter - 1]?.boss ?? 'Chefe');
     this.bark = { speaker, name, text, ttl: 2.7 };
     this.barkCool = force ? 1.8 : 4.2;
+    if (speaker === 'boss' && !this.save.muted) bossVoice(this.chapter, force ? 6 : 4);
   }
   toggleMusic() {
     this.save.musicOff = !this.save.musicOff;
@@ -291,6 +331,9 @@ export class Game {
     this.chapter = ch;
     this.arcade = arcade;
     this.bossRush = false;
+    this.dailyMode = false;
+    this.dailySpec = null;
+    this.rushQueue = [];
     this.rushIndex = 0;
     this.rushTime = 0;
     this.rushNewRecord = false;
@@ -364,14 +407,55 @@ export class Game {
   enterBossRush() {
     this.enter(0, false);
     this.bossRush = true;
+    this.dailyMode = false;
+    this.dailySpec = null;
+    this.rushQueue = [1, 2, 3, 4, 5, 6];
     this.rushIndex = 1;
     this.rushTime = 0;
     this.rushNewRecord = false;
-    this.chapter = 1;
+    this.chapter = this.rushQueue[0];
     this.stage = 3;
     this.hp = this.max;
     this.nextRoom();
     this.panel = 'play';
+  }
+  enterDailyChallenge(date: Date = new Date()) {
+    const spec = getDailyChallenge(date);
+    this.enter(0, false);
+    this.bossRush = true;
+    this.dailyMode = true;
+    this.dailySpec = spec;
+    this.rushQueue = [...spec.bosses];
+    this.rushIndex = 1;
+    this.rushTime = 0;
+    this.rushNewRecord = false;
+    this.chapter = this.rushQueue[0];
+    this.stage = 3;
+    this.hp = this.max;
+    this.nextRoom();
+    this.say(`Diário #${spec.code}: ${spec.modTitle}!`);
+    this.panel = 'play';
+  }
+  applyLaunchQuery(search: string) {
+    const req = parseLaunchQuery(search);
+    if (!req) return false;
+    if (req.kind === 'rush') {
+      this.enterBossRush();
+      return true;
+    }
+    if (req.kind === 'daily') {
+      this.enterDailyChallenge();
+      return true;
+    }
+    if (req.kind === 'arcade') {
+      this.enter(0, true);
+      return true;
+    }
+    if (req.kind === 'case') {
+      this.enter(req.chapter);
+      return true;
+    }
+    return false;
   }
   scatter(n: number) {
     for (let i = 0; i < n; i++) {
@@ -472,6 +556,11 @@ export class Game {
     this.sfx('switch');
     if (changed && this.playing && this.enemies.length > 0) {
       this.swapBonus = 2.5;
+      this.swapCount++;
+      if (this.swapCount % 3 === 0) {
+        this.speak('alex', pickBark(ALEX_BARKS.bicker));
+        this.voiceBark('bicker');
+      }
     }
     if (this.playing)
       this.say(roles[role] + [' · Golpe elástico', ' · Disparo e reflexão', ' · Torre automática'][role]);
@@ -504,9 +593,12 @@ export class Game {
       this.wrong = i;
       this.record(3);
       this.sfx('ouch');
+      if (!this.save.muted) bossVoice(this.chapter, 6);
       return;
     }
-    this.record(3,true)
+    this.sfx('busted');
+    this.voiceBark('busted', true);
+    this.record(3, true);
     this.nextRoom();
     this.open('play');
   }
@@ -621,7 +713,10 @@ export class Game {
       }
     }
     e.hurt = 0.2;
-    if (gain + extraGain > 0) this.charge = Math.min(100, this.charge + gain + extraGain);
+    if (gain + extraGain > 0) {
+      const chargeMul = this.dailyMode && this.dailySpec?.modId === 'glass' ? 1.5 : 1;
+      this.charge = Math.min(100, Math.round(this.charge + (gain + extraGain) * chargeMul));
+    }
     this.burst(e, colors[this.role]);
     this.sfx('hit');
     vibrate(source === 'reflect' ? 20 : 10);
@@ -640,15 +735,24 @@ export class Game {
           this.sfx('win');
           vibrate([25, 45, 40]);
           this.voiceBark('win', true);
-          if (this.rushIndex < 6) {
+          const total = this.rushQueue.length || 6;
+          if (this.rushIndex < total) {
             this.rushIndex++;
-            this.chapter = this.rushIndex;
+            this.chapter = this.rushQueue[this.rushIndex - 1] ?? this.rushIndex;
             this.stage = 3;
             this.nextRoom();
-            this.say(`Chefe ${this.rushIndex}/6: ${cases[this.chapter - 1].boss}!`);
+            this.say(`Chefe ${this.rushIndex}/${total}: ${cases[this.chapter - 1].boss}!`);
           } else {
             const tenths = Math.max(1, Math.round(this.rushTime * 10));
-            if (this.save.rushBest === 0 || tenths < this.save.rushBest) {
+            if (this.dailyMode && this.dailySpec) {
+              const sameDay = this.save.dailyDate === this.dailySpec.dateKey;
+              if (!sameDay || this.save.dailyBest === 0 || tenths < this.save.dailyBest) {
+                this.save.dailyDate = this.dailySpec.dateKey;
+                this.save.dailyBest = tenths;
+                this.rushNewRecord = true;
+                this.persist();
+              }
+            } else if (this.save.rushBest === 0 || tenths < this.save.rushBest) {
               this.save.rushBest = tenths;
               this.rushNewRecord = true;
               this.persist();
@@ -734,10 +838,11 @@ export class Game {
       this.combo = this.comboTimer > 0 && this.combo < 3 ? this.combo + 1 : 1;
     }
     this.comboTimer = 1.15;
-    const isWhip = this.combo === 3;
-    this.cool = isWhip ? 0.48 : 0.38;
+    const dailyWhip = this.dailyMode && this.dailySpec?.modId === 'whip';
+    const isWhip = this.combo === 3 || (dailyWhip && this.combo === 2);
+    this.cool = isWhip ? 0.46 : 0.36;
 
-    const range = isWhip ? 3.65 : 3.25;
+    const range = (isWhip ? 3.65 : 3.25) + (this.hasPerk(0) ? 0.45 : 0);
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);
     const baseDmg = (isWhip ? 4 : 3) + this.atkUpgrade + (empowered ? 1 : 0);
@@ -808,9 +913,10 @@ export class Game {
       }
     } else if (this.role === 1) {
       if (this.reflectCool <= 0) {
-        this.reflect = Math.max(this.reflect, 0.22);
-        this.reflectCharges = 2;
-        this.reflectCool = 1.5;
+        const longReflect = this.hasPerk(1) || (this.dailyMode && this.dailySpec?.modId === 'reflect');
+        this.reflect = Math.max(this.reflect, longReflect ? 0.36 : 0.22);
+        this.reflectCharges = longReflect ? 3 : 2;
+        this.reflectCool = longReflect ? 1.25 : 1.5;
       }
       this.shoot(this.pos, a, 13, true, 2, 6);
     } else {
@@ -906,7 +1012,7 @@ export class Game {
 
     e.cool -= dt;
     if (e.cool > 0.55) e.angle = Math.atan2(this.pos.x - e.x, this.pos.z - e.z);
-    const markSlow = e.marked > 0 ? 0.72 : 1;
+    const markSlow = e.marked > 0 ? (this.hasPerk(2) ? 0.6 : 0.72) : 1;
     const speed = (boss ? 1.5 : e.kind === 'stamp' ? 1.9 : 2.25) * (this.save.assist ? 0.72 : 1) * markSlow;
     const moveTo=e.sidestep>0?sidestep(this.chapter,e.turn,e):null
     e.sidestep-=dt
@@ -950,7 +1056,8 @@ export class Game {
       return;
     }
     // Slow the threats, never the player or the arcade clock.
-    const threatDt=this.save.assist ? dt*.72 : dt
+    const turboMul = this.dailyMode && this.dailySpec?.modId === 'turbo' ? 1.18 : 1;
+    const threatDt = (this.save.assist ? dt * 0.72 : dt) * turboMul;
     this.time += dt;
     if (this.bossRush) this.rushTime += dt;
     if (this.chapter && this.enemies.length && (this.delay -= threatDt) <= 0) {
@@ -959,8 +1066,9 @@ export class Game {
         if (insideDanger && this.dash === 0) this.hit(2, true);
         else if (insideDanger && this.dash > 0) {
           this.popup(this.pos, 'ESQUIVA!', '#87f7c4', 0.85);
-          this.speak('alex', pickBark(ALEX_BARKS.dodge));
-          this.voiceBark('dodge');
+          const metaChance = this.turn % 3 === 0;
+          this.speak('alex', pickBark(metaChance ? ALEX_BARKS.meta : ALEX_BARKS.dodge));
+          this.voiceBark(metaChance ? 'meta' : 'dodge');
         }
         if (this.turret > 0 && this.danger.some((zone) => inside(this.device, zone))) {
           this.turret = 0;
@@ -1059,7 +1167,8 @@ export class Game {
           this.burst(e, '#ffcf4d');
           this.popup(e, 'NA PAREDE!', '#ffe45e', 1.0);
           if (hitProp) this.chipCover(hitProp, 2);
-          this.damage(e, 2, 10, 'ult');
+          const slamDmg = 2 + (this.hasPerk(0) ? 1 : 0) + (this.dailyMode && this.dailySpec?.modId === 'whip' ? 2 : 0);
+          this.damage(e, slamDmg, 10, 'ult');
         }
       }
     }
@@ -1077,7 +1186,8 @@ export class Game {
         this.say('O chefe derrubou a torre!');
       } else if (this.bolts <= 0) {
         const superMode = this.overdrive > 0;
-        this.bolts = superMode ? 0.28 : 0.62;
+        const rateMul = this.hasPerk(2) ? 0.75 : 1;
+        this.bolts = (superMode ? 0.28 : 0.62) * rateMul;
         this.shoot(this.device, this.auto(this.device), 12, true, superMode ? 2 : 1, superMode ? 0 : 4, 'turret');
       }
     }
