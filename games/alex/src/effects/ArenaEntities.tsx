@@ -79,15 +79,18 @@ export const PlayerAura = memo(function PlayerAura({ game: g }: { game: Game }) 
       ultMatRef.current.opacity = 0.52 + 0.32 * Math.sin(t * 8);
     }
 
-    // Cool directional elastic yarn-arc slash (sweeps forward along g.yaw!)
+    // Cool 3-hit directional elastic yarn-arc slash (alternates sweep & bursts bigger/coral on Whip!)
     const showMelee = g.attack > 0.06 && g.role === 0;
     meleeRef.current.visible = showMelee;
     if (showMelee) {
       const prog = 1 - g.attack;
-      const r = 1.1 + prog * 2.35;
-      meleeRef.current.scale.set(r, 1, r);
-      meleeRef.current.rotation.set(0, g.yaw + (prog - 0.5) * 0.9, 0);
-      meleeMatRef.current.opacity = clamp(g.attack * 1.15, 0, 0.92);
+      const isWhip = g.combo === 3;
+      const r = (isWhip ? 1.45 : 1.1) + prog * (isWhip ? 2.65 : 2.25);
+      const dirSign = g.combo === 2 ? -1 : 1;
+      meleeRef.current.scale.set(r * dirSign, 1, r);
+      meleeRef.current.rotation.set(0, g.yaw + dirSign * (prog - 0.5) * (isWhip ? 1.25 : 0.9), 0);
+      meleeMatRef.current.color.set(isWhip ? '#ff9b54' : '#ffec89');
+      meleeMatRef.current.opacity = clamp(g.attack * 1.2, 0, 0.95);
     }
 
     // Wise reflect barrier dome
@@ -617,28 +620,35 @@ const EnemyUnit = memo(function EnemyUnit({ desc, game: g }: { desc: EnemyDescri
     rootRef.current.position.set(e.x, 0, e.z);
 
     // Sync discrete hurt/windup flags to Foe rig without per-frame React rerenders
-    const nextHurt = e.hurt > 0;
-    const nextWindup = e.cool < 0.55 && e.cool > -0.05;
+    const isRushingWindup = e.rushWindup > 0;
+    const nextHurt = e.hurt > 0 || e.stun > 0;
+    const nextWindup = (e.cool < 0.55 && e.cool > -0.05) || isRushingWindup;
     if (flagsRef.current.hurt !== nextHurt || flagsRef.current.windup !== nextWindup) {
       flagsRef.current = { hurt: nextHurt, windup: nextWindup };
       setRigFlags(flagsRef.current);
     }
 
-    // Smooth orientation + impactful hit squash + windup crouch/tension
+    // Smooth orientation + impactful hit squash + windup crouch/tension + stun wobble
     modelWrapRef.current.rotation.y = e.angle;
-    const windProg = nextWindup ? clamp(1 - Math.max(0, e.cool) / 0.55, 0, 1) : 0;
+    const windProg = isRushingWindup
+      ? clamp(1 - e.rushWindup / 0.72, 0, 1)
+      : nextWindup
+        ? clamp(1 - Math.max(0, e.cool) / 0.55, 0, 1)
+        : 0;
     const hurtSquash = e.hurt > 0 ? clamp(e.hurt / 0.2, 0, 1) : 0;
-    const sx = baseScale * (1 + hurtSquash * 0.22 + windProg * 0.12);
-    const sy = baseScale * (1 - hurtSquash * 0.2 - windProg * 0.14);
-    const sz = baseScale * (1 + hurtSquash * 0.22 + windProg * 0.12);
+    const stunWobble = e.stun > 0 ? Math.sin(t * 28) * 0.14 : 0;
+    const sx = baseScale * (1 + hurtSquash * 0.22 + windProg * 0.14);
+    const sy = baseScale * (1 - hurtSquash * 0.2 - windProg * 0.16);
+    const sz = baseScale * (1 + hurtSquash * 0.22 + windProg * 0.14);
     modelWrapRef.current.scale.set(sx, sy, sz);
+    modelWrapRef.current.rotation.z = stunWobble;
     modelWrapRef.current.position.x = hurtSquash > 0 ? Math.sin(t * 70) * 0.09 * hurtSquash : 0;
 
     // Progressive Windup Telegraph!
-    const showTelegraph = e.cool < 0.55 && e.cool > -0.18;
+    const showTelegraph = (e.cool < 0.55 && e.cool > -0.18) || isRushingWindup;
     windGroupRef.current.visible = showTelegraph;
     if (showTelegraph) {
-      const p = clamp(1 - Math.max(0, e.cool) / 0.55, 0, 1);
+      const p = isRushingWindup ? clamp(1 - e.rushWindup / 0.72, 0, 1) : clamp(1 - Math.max(0, e.cool) / 0.55, 0, 1);
       const radius = isBoss ? 2.1 : 1.45;
       windGroupRef.current.scale.set(radius, 1, radius);
       _color.copy(_amber).lerp(_crimson, p);
@@ -652,22 +662,22 @@ const EnemyUnit = memo(function EnemyUnit({ desc, game: g }: { desc: EnemyDescri
       windFillMatRef.current.opacity = 0.18 + p * 0.34;
     }
 
-    // Directional charge lane / aim sightline
-    const showLane = e.cool < 0.55 && e.cool > -0.15;
+    // Directional charge lane / aim sightline (extra long crimson lane for Boss Rush attack!)
+    const showLane = (e.cool < 0.55 && e.cool > -0.15) || isRushingWindup;
     lungeLaneRef.current.visible = showLane;
     if (showLane) {
-      const p = clamp(1 - Math.max(0, e.cool) / 0.55, 0, 1);
+      const p = isRushingWindup ? clamp(1 - e.rushWindup / 0.72, 0, 1) : clamp(1 - Math.max(0, e.cool) / 0.55, 0, 1);
       lungeLaneRef.current.rotation.y = e.angle;
-      const maxLen = isShooter ? (isBoss ? 3.8 : 3.2) : e.kind === 'stamp' ? 3.5 : 2.6;
+      const maxLen = isRushingWindup ? 6.2 : isShooter ? (isBoss ? 3.8 : 3.2) : e.kind === 'stamp' ? 3.5 : 2.6;
       const curLen = maxLen * (0.45 + 0.55 * p);
-      const laneW = isShooter ? 0.52 : 0.96;
+      const laneW = isRushingWindup ? 1.55 : isShooter ? 0.52 : 0.96;
       lungeStripRef.current.position.set(0, 0, curLen * 0.5);
       lungeStripRef.current.scale.set(laneW, curLen, 1);
       lungeTipRef.current.position.set(0, 0.005, curLen + 0.28);
       lungeTipRef.current.scale.set(laneW * 1.2, 1, 0.65);
-      _color.copy(_amber).lerp(_crimson, p);
+      _color.copy(isRushingWindup ? _crimson : _amber).lerp(_crimson, p);
       lungeMatRef.current.color.copy(_color);
-      lungeMatRef.current.opacity = (isShooter ? 0.32 : 0.46) + p * 0.38;
+      lungeMatRef.current.opacity = (isRushingWindup ? 0.56 : isShooter ? 0.32 : 0.46) + p * 0.38;
     }
 
     // Overhead "!" warning spark during windup

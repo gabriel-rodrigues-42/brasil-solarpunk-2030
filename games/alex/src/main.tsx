@@ -599,7 +599,11 @@ function Dialog({ g }: { g: Game }) {
               </div>
               <div className="modeCard">
                 <strong>Maratona dos Chefes (6×)</strong>
-                <p>Enfrente todos os 6 chefes em sequência · Melhor: {rushBestText}{rushBestMedal ? ` (${rushBestMedal})` : ''}</p>
+                <p>
+                  6 chefes em sequência · Upgrades iguais · Melhor: {rushBestText}
+                  {rushBestMedal ? ` (${rushBestMedal})` : ''}
+                  {!g.save.stars[0] ? ' · Contém spoilers!' : ''}
+                </p>
                 <button className="primary" onClick={() => g.enterBossRush()}>
                   <Trophy />
                   Iniciar Maratona
