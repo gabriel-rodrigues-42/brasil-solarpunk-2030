@@ -8,6 +8,9 @@ import { load, store } from './save';
 import { sound, quiet, voice, vibrate, bossVoice } from './audio';
 import { getSkin, isSkinUnlocked, type SockSkinId } from './skins';
 import { getDailyChallenge, type DailyChallenge } from './daily';
+import { SURFERS_UPGRADES } from './surfers/maps';
+import { SurfersRun } from './surfers/surfersEngine';
+import type { SurfersMapId } from './surfers/types';
 export type Point = { x: number; z: number };
 export type Role = 0 | 1 | 2;
 export type Panel =
@@ -28,7 +31,10 @@ export type Panel =
   | 'album'
   | 'arcade'
   | 'score'
-  | 'rushWin';
+  | 'rushWin'
+  | 'surfers'
+  | 'surfersPause'
+  | 'surfersOver';
 
 export function formatRushTime(secs: number): string {
   const safe = Math.max(0, secs);
@@ -58,13 +64,24 @@ export const PERK_INFO = [
   { name: 'Torre Turbo', desc: 'Engenheiro: tiro rápido e marca -40%' },
 ] as const;
 
-export function parseLaunchQuery(search: string): { kind: 'case'; chapter: number } | { kind: 'rush' | 'daily' | 'arcade' } | null {
+export function parseLaunchQuery(
+  search: string,
+):
+  | { kind: 'case'; chapter: number }
+  | { kind: 'rush' | 'daily' | 'arcade' }
+  | { kind: 'surfers'; mapId: SurfersMapId }
+  | null {
   if (!search) return null;
   const params = new URLSearchParams(search);
   const mode = params.get('mode')?.toLowerCase();
   if (mode === 'rush') return { kind: 'rush' };
   if (mode === 'daily') return { kind: 'daily' };
   if (mode === 'arcade') return { kind: 'arcade' };
+  if (mode === 'surfers') {
+    const rawMap = Number(params.get('map'));
+    const mapId = (Number.isInteger(rawMap) && rawMap >= 1 && rawMap <= 3 ? rawMap - 1 : 0) as SurfersMapId;
+    return { kind: 'surfers', mapId };
+  }
   const rawCase = Number(params.get('case'));
   if (Number.isInteger(rawCase) && rawCase >= 1 && rawCase <= 6) return { kind: 'case', chapter: rawCase };
   return null;
@@ -182,6 +199,8 @@ export class Game {
   turn = 0;
   message = '';
   ttl = 0;
+  surfers: SurfersRun | null = null;
+  machineTab: 'cases' | 'surfers' = 'cases';
   constructor() {
     this.enter(0);
     this.panel = 'title';
@@ -241,6 +260,17 @@ export class Game {
     this.say(PERK_INFO[i].name + ' ativado!');
     return true;
   }
+  buySurfersUpgrade(i: 0 | 1 | 2) {
+    const level = this.save.surfersUpgrades[i];
+    const cost = level * 4 + 4;
+    if (level >= 2 || this.save.yarn < cost) return false;
+    this.save.yarn -= cost;
+    this.save.surfersUpgrades[i] = level + 1;
+    this.persist();
+    this.sfx('win');
+    this.say(SURFERS_UPGRADES[i].name + ' melhorado!');
+    return true;
+  }
   say(msg: string) {
     this.message = msg;
     this.ttl = 2.3;
@@ -278,6 +308,20 @@ export class Game {
     }
   }
   close() {
+    if (this.panel === 'surfers') {
+      if (this.surfers) this.surfers.paused = true;
+      this.open('surfersPause');
+      return;
+    }
+    if (this.panel === 'surfersPause') {
+      if (this.surfers) this.surfers.paused = false;
+      this.panel = 'surfers';
+      return;
+    }
+    if (this.panel === 'surfersOver') {
+      this.enter(0);
+      return;
+    }
     if (this.panel === 'play') {
       this.open('pause');
       return;
@@ -321,6 +365,7 @@ export class Game {
   }
   enter(ch: number, arcade = false) {
     quiet();
+    this.surfers = null;
     this.world?.free();
     this.world = new R.World(vec(0, 0));
     for (const [x, z, w, d] of [
@@ -438,9 +483,38 @@ export class Game {
     this.say(`Diário #${spec.code}: ${spec.modTitle}!`);
     this.panel = 'play';
   }
+  enterSurfers(mapId: SurfersMapId = 0) {
+    quiet();
+    this.chapter = 0;
+    this.arcade = false;
+    this.bossRush = false;
+    this.dailyMode = false;
+    this.machineTab = 'surfers';
+    const prevBest = this.save.surfersBest[mapId] ?? 0;
+    this.surfers = new SurfersRun(mapId, this.save.surfersUpgrades, prevBest, {
+      sfx: (k) => this.sfx(k),
+      vibrate: (p) => vibrate(p),
+      onFinish: (summary) => {
+        this.save.yarn = Math.min(99999, this.save.yarn + summary.yarn);
+        if (summary.score > this.save.surfersBest[mapId]) {
+          this.save.surfersBest[mapId] = summary.score;
+        }
+        if (summary.distance > this.save.surfersDist[mapId]) {
+          this.save.surfersDist[mapId] = summary.distance;
+        }
+        this.persist();
+        this.open('surfersOver');
+      },
+    });
+    this.panel = 'surfers';
+  }
   applyLaunchQuery(search: string) {
     const req = parseLaunchQuery(search);
     if (!req) return false;
+    if (req.kind === 'surfers') {
+      this.enterSurfers(req.mapId);
+      return true;
+    }
     if (req.kind === 'rush') {
       this.enterBossRush();
       return true;
@@ -1041,6 +1115,10 @@ export class Game {
     }
   }
   tick(dt: number, x: number, z: number) {
+    if (this.panel === 'surfers' && this.surfers) {
+      this.surfers.tick(dt);
+      return;
+    }
     if (!this.playing) return;
     this.barkCool = Math.max(0, this.barkCool - dt);
     if (this.bark && (this.bark.ttl -= dt) <= 0) this.bark = null;

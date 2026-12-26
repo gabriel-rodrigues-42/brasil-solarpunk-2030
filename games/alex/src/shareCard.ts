@@ -1,7 +1,7 @@
 import { getSkin, type SockSkinId } from './skins';
 
 export type ShareCardInput = {
-  chapter: number; // 1..6 for case verdict, 0 for season finale, -1 for boss rush, -2 for daily challenge
+  chapter: number; // 1..6 for case verdict, 0 for season finale, -1 for boss rush, -2 for daily challenge, -3 for surfers
   title: string;
   boss?: string;
   stars: number;
@@ -12,6 +12,10 @@ export type ShareCardInput = {
   rushMedal?: string;
   rushTimeText?: string;
   dailyCode?: string;
+  surfersDist?: number;
+  surfersScore?: number;
+  surfersSmashed?: number;
+  surfersMapId?: number;
   url?: string;
 };
 
@@ -35,6 +39,7 @@ export function wrapLines(text: string, maxCharsPerLine: number): string[] {
 }
 
 export function cardFilename(chapter: number): string {
+  if (chapter === -3) return 'alex-surfers-recorde.png';
   if (chapter === -2) return 'alex-desafio-diario.png';
   if (chapter < 0) return 'alex-maratona-chefes.png';
   return chapter > 0 ? `alex-caso-0${chapter}.png` : 'alex-temporada-01.png';
@@ -42,6 +47,11 @@ export function cardFilename(chapter: number): string {
 
 export function buildShareText(input: ShareCardInput): string {
   const base = input.url || `https://${DEFAULT_URL}`;
+  if (input.chapter === -3) {
+    const mapParam = typeof input.surfersMapId === 'number' ? `&map=${input.surfersMapId + 1}` : '';
+    const link = input.url || `https://${DEFAULT_URL}/?mode=surfers${mapParam}`;
+    return `Corri ${input.surfersDist ?? 0}m (${input.surfersScore ?? 0} pts) em "${input.title}" no Alex Surfers e quebrei ${input.surfersSmashed ?? 0} barricadas! Bata meu recorde: ${link}`;
+  }
   if (input.chapter === -2) {
     const link = input.url || `https://${DEFAULT_URL}/?mode=daily`;
     return `Bati o Desafio Diário #${input.dailyCode ?? 'HOJE'} (${input.rushMedal ?? 'Medalha'}) em ${input.rushTimeText ?? ''} no Alex e as Meias-Verdades! Bata meu recorde: ${link}`;
@@ -295,13 +305,15 @@ export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
-    input.chapter === -2
-      ? `GALERA GAMES  •  DESAFIO DIÁRIO #${input.dailyCode ?? 'HOJE'}`
-      : input.chapter < 0
-        ? 'GALERA GAMES  •  MARATONA DOS CHEFES'
-        : input.chapter > 0
-          ? `GALERA GAMES  •  CASO 0${input.chapter} ENCERRADO`
-          : 'GALERA GAMES  •  TEMPORADA 01',
+    input.chapter === -3
+      ? 'GALERA GAMES  •  ALEX SURFERS'
+      : input.chapter === -2
+        ? `GALERA GAMES  •  DESAFIO DIÁRIO #${input.dailyCode ?? 'HOJE'}`
+        : input.chapter < 0
+          ? 'GALERA GAMES  •  MARATONA DOS CHEFES'
+          : input.chapter > 0
+            ? `GALERA GAMES  •  CASO 0${input.chapter} ENCERRADO`
+            : 'GALERA GAMES  •  TEMPORADA 01',
     W / 2,
     96,
   );
@@ -339,11 +351,13 @@ export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
   ctx.fillStyle = '#b4442b';
   ctx.font = '900 30px Nunito, system-ui, sans-serif';
   ctx.fillText(
-    input.chapter < 0
-      ? `TEMPO FINAL: ${input.rushTimeText ?? '--'}  •  ${(input.rushMedal ?? 'BRONZE').toUpperCase()}`
-      : input.boss
-        ? `${input.boss.toUpperCase()} DESMASCARADO!`
-        : 'TODOS OS 6 CASOS DESVENDADOS!',
+    input.chapter === -3
+      ? `${input.surfersDist ?? 0}M  •  ${input.surfersScore ?? 0} PTS  •  ${input.surfersSmashed ?? 0} BARRICADAS`
+      : input.chapter < 0
+        ? `TEMPO FINAL: ${input.rushTimeText ?? '--'}  •  ${(input.rushMedal ?? 'BRONZE').toUpperCase()}`
+        : input.boss
+          ? `${input.boss.toUpperCase()} DESMASCARADO!`
+          : 'TODOS OS 6 CASOS DESVENDADOS!',
     W / 2,
     cardY + 144,
   );
@@ -408,11 +422,13 @@ export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
   ctx.font = '900 28px Nunito, system-ui, sans-serif';
   const footerLink =
     input.url ||
-    (input.chapter === -2
-      ? `${DEFAULT_URL}/?mode=daily`
-      : input.chapter < 0
-        ? `${DEFAULT_URL}/?mode=rush`
-        : DEFAULT_URL);
+    (input.chapter === -3
+      ? `${DEFAULT_URL}/?mode=surfers`
+      : input.chapter === -2
+        ? `${DEFAULT_URL}/?mode=daily`
+        : input.chapter < 0
+          ? `${DEFAULT_URL}/?mode=rush`
+          : DEFAULT_URL);
   ctx.fillText(`Bata meu recorde: ${footerLink}`, W / 2, 1263);
 
   return canvas;

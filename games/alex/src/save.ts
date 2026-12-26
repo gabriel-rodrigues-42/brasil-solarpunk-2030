@@ -19,6 +19,9 @@ export type Save = {
   skin: SockSkinId;
   chapter: number;
   persona: 0 | 1 | 2;
+  surfersBest: [number, number, number];
+  surfersDist: [number, number, number];
+  surfersUpgrades: [number, number, number];
 };
 const key = 'galera.alex.season1.v1';
 function integer(v: unknown, limit: number) {
@@ -71,6 +74,21 @@ export function readSave(raw: string | null): Save {
     perks,
     persona: integer(s.persona, 2) as Save['persona'],
     chapter: integer(s.chapter, next < 0 ? 6 : next + 1),
+    surfersBest: [
+      integer(s.surfersBest?.[0], 9999999),
+      integer(s.surfersBest?.[1], 9999999),
+      integer(s.surfersBest?.[2], 9999999),
+    ],
+    surfersDist: [
+      integer(s.surfersDist?.[0], 99999),
+      integer(s.surfersDist?.[1], 99999),
+      integer(s.surfersDist?.[2], 99999),
+    ],
+    surfersUpgrades: [
+      integer(s.surfersUpgrades?.[0], 2),
+      integer(s.surfersUpgrades?.[1], 2),
+      integer(s.surfersUpgrades?.[2], 2),
+    ],
   };
 }
 export function load() {
