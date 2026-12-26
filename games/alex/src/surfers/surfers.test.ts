@@ -110,7 +110,7 @@ describe('Alex Surfers — core runner physics, throwables & accessories', () =>
 
   it('throws a projectile to smash a barricade ahead and awards yarn + combo', () => {
     const run = new SurfersRun(0, [0, 0, 2], 0, {}, 103);
-    expect(run.ammo).toBe(4); // 2 base + 2 upgrade
+    expect(run.ammo).toBe(5); // 3 base + 2 upgrade
     run.obstacles = [
       {
         id: 999,
@@ -124,9 +124,9 @@ describe('Alex Surfers — core runner physics, throwables & accessories', () =>
     ];
     expect(run.hasBarricadeAhead).toBe(true);
     expect(run.throwItem()).toBe(true);
-    expect(run.ammo).toBe(3);
+    expect(run.ammo).toBe(4);
 
-    for (let i = 0; i < 25; i++) run.tick(1 / 60);
+    for (let i = 0; i < 30; i++) run.tick(1 / 60);
 
     expect(run.smashed).toBe(1);
     expect(run.smashCombo).toBe(1);
@@ -214,7 +214,7 @@ describe('Alex Surfers — core runner physics, throwables & accessories', () =>
     expect(onFinish).not.toHaveBeenCalled();
   });
 
-  it('ends run, produces summary, and invokes onFinish on unprotected crash', () => {
+  it('ends run, produces summary, and invokes onFinish on unprotected head-on crash', () => {
     const onFinish = vi.fn();
     const run = new SurfersRun(1, [0, 0, 0], 10, { onFinish }, 108);
     run.obstacles = [
@@ -232,5 +232,58 @@ describe('Alex Surfers — core runner physics, throwables & accessories', () =>
     expect(run.over).toBe(true);
     expect(onFinish).toHaveBeenCalledTimes(1);
     expect(run.summary?.mapId).toBe(1);
+  });
+
+  it('gives 2.5s safe opening runway with no obstacle immediately in front of Alex', () => {
+    const run = new SurfersRun(0, [0, 0, 0], 0, {}, 201);
+    const closestZ = Math.max(...run.obstacles.map((o) => o.z));
+    expect(closestZ).toBeLessThanOrEqual(-45);
+  });
+
+  it('forgives 1st low hurdle stumble (Boss closes in) and catches Alex on 2nd consecutive stumble', () => {
+    const onFinish = vi.fn();
+    const run = new SurfersRun(0, [0, 0, 0], 0, { onFinish }, 202);
+    run.obstacles = [
+      { id: 901, kind: 'low', lane: 0, z: -1.2, length: 1.0, height: 1.05, bottomY: 0 },
+    ];
+    for (let i = 0; i < 12; i++) run.tick(1 / 60);
+    expect(run.over).toBe(false);
+    expect(run.stumbled).toBe(true);
+    expect(run.chaserTimer).toBeGreaterThan(5);
+    expect(onFinish).not.toHaveBeenCalled();
+
+    // Wait out brief stumble invulnerability then hit a 2nd low hurdle while Boss is right behind!
+    run.invulnTimer = 0;
+    run.obstacles = [
+      { id: 902, kind: 'low', lane: 0, z: -1.2, length: 1.0, height: 1.05, bottomY: 0 },
+    ];
+    for (let i = 0; i < 12; i++) run.tick(1 / 60);
+    expect(run.over).toBe(true);
+    expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
+  it('buffers a lane shift when grazing near the end of an adjacent train and shifts once clear', () => {
+    const run = new SurfersRun(0, [0, 0, 0], 0, {}, 203);
+    // Train occupies lane 1, rear edge near z = 3.5 (within 3.4m of clearing!)
+    run.obstacles = [
+      { id: 903, kind: 'train', lane: 1, z: 3.8, length: 12, height: TRAIN_HEIGHT, bottomY: 0 },
+    ];
+    // Immediate call buffers rather than failing forever
+    run.moveRight();
+    for (let i = 0; i < 18; i++) run.tick(1 / 60);
+    expect(run.lane).toBe(1);
+    expect(run.over).toBe(false);
+  });
+
+  it('advances oncoming moving trains faster than stationary track speed', () => {
+    const run = new SurfersRun(2, [0, 0, 0], 0, {}, 204);
+    run.obstacles = [
+      { id: 904, kind: 'train', lane: -1, z: -60, length: 12, height: TRAIN_HEIGHT, bottomY: 0 },
+      { id: 905, kind: 'train', lane: 1, z: -60, length: 12, height: TRAIN_HEIGHT, bottomY: 0, movingSpeed: 12 },
+    ];
+    for (let i = 0; i < 30; i++) run.tick(1 / 60);
+    const stat = run.obstacles.find((o) => o.id === 904)!;
+    const mov = run.obstacles.find((o) => o.id === 905)!;
+    expect(mov.z).toBeGreaterThan(stat.z + 4);
   });
 });

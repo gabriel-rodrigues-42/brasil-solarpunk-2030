@@ -396,44 +396,192 @@ function Hud({ g, input }: { g: Game; input: Input }) {
     </div>
   );
 }
+type GestureCue = { id: number; kind: 'left' | 'right' | 'up' | 'down' | 'throw'; x: number; y: number };
+
 function SurfersHud({ g }: { g: Game }) {
   const run = g.surfers;
-  const swipeRef = useRef<{ id: number; x: number; y: number; fired: boolean } | null>(null);
+  const hudRef = useRef<HTMLDivElement | null>(null);
+  const cueIdRef = useRef(1);
+  const [cue, setCue] = useState<GestureCue | null>(null);
+  const cueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flashCue = (kind: GestureCue['kind'], x: number, y: number) => {
+    setCue({ id: cueIdRef.current++, kind, x, y });
+    if (cueTimerRef.current) clearTimeout(cueTimerRef.current);
+    cueTimerRef.current = setTimeout(() => setCue(null), 240);
+  };
+
+  useEffect(() => {
+    const el = hudRef.current;
+    if (!el || !run) return;
+
+    type GestureTrack = {
+      id: number;
+      x: number;
+      y: number;
+      startX: number;
+      startY: number;
+      startTime: number;
+      swiped: boolean;
+      lastSwipeAt: number;
+    };
+
+    let activeTouch: GestureTrack | null = null;
+    let activePointer: GestureTrack | null = null;
+
+    const triggerSwipe = (track: GestureTrack, cx: number, cy: number) => {
+      const dx = cx - track.x;
+      const dy = cy - track.y;
+      if (Math.hypot(dx, dy) < 16) return;
+      const now = performance.now();
+      if (track.swiped && now - track.lastSwipeAt < 105) return;
+      track.swiped = true;
+      track.lastSwipeAt = now;
+      track.x = cx;
+      track.y = cy;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) {
+          run.moveLeft();
+          flashCue('left', cx, cy);
+        } else {
+          run.moveRight();
+          flashCue('right', cx, cy);
+        }
+      } else {
+        if (dy < 0) {
+          run.jump();
+          flashCue('up', cx, cy);
+        } else {
+          run.roll();
+          flashCue('down', cx, cy);
+        }
+      }
+    };
+
+    const finishGesture = (track: GestureTrack, cx: number, cy: number) => {
+      if (
+        !track.swiped &&
+        Math.hypot(cx - track.startX, cy - track.startY) < 16 &&
+        performance.now() - track.startTime < 280
+      ) {
+        run.throwItem();
+        flashCue('throw', cx, cy);
+      }
+    };
+
+    // Native non-passive touch handlers guarantee iOS Safari NEVER drops/cancels fast swipes!
+    const onTouchStart = (e: TouchEvent) => {
+      if ((e.target as HTMLElement | null)?.closest('button')) return;
+      e.preventDefault();
+      unlock();
+      if (activeTouch) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      activeTouch = {
+        id: t.identifier,
+        x: t.clientX,
+        y: t.clientY,
+        startX: t.clientX,
+        startY: t.clientY,
+        startTime: performance.now(),
+        swiped: false,
+        lastSwipeAt: 0,
+      };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!activeTouch) return;
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === activeTouch.id) {
+          triggerSwipe(activeTouch, t.clientX, t.clientY);
+          break;
+        }
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!activeTouch) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === activeTouch.id) {
+          finishGesture(activeTouch, t.clientX, t.clientY);
+          activeTouch = null;
+          break;
+        }
+      }
+    };
+
+    const onTouchCancel = () => {
+      activeTouch = null;
+    };
+
+    // Non-touch pointer fallback (desktop mouse / stylus drag & tap-to-throw)
+    const onPointerDown = (e: globalThis.PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if ((e.target as HTMLElement | null)?.closest('button')) return;
+      e.preventDefault();
+      unlock();
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        /* synthetic events may skip capture */
+      }
+      activePointer = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        startX: e.clientX,
+        startY: e.clientY,
+        startTime: performance.now(),
+        swiped: false,
+        lastSwipeAt: 0,
+      };
+    };
+
+    const onPointerMove = (e: globalThis.PointerEvent) => {
+      if (!activePointer || e.pointerId !== activePointer.id) return;
+      triggerSwipe(activePointer, e.clientX, e.clientY);
+    };
+
+    const onPointerUp = (e: globalThis.PointerEvent) => {
+      if (!activePointer || e.pointerId !== activePointer.id) return;
+      finishGesture(activePointer, e.clientX, e.clientY);
+      activePointer = null;
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: false });
+    el.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('pointermove', onPointerMove);
+    el.addEventListener('pointerup', onPointerUp);
+    el.addEventListener('pointercancel', onPointerUp);
+
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchCancel);
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointermove', onPointerMove);
+      el.removeEventListener('pointerup', onPointerUp);
+      el.removeEventListener('pointercancel', onPointerUp);
+      if (cueTimerRef.current) clearTimeout(cueTimerRef.current);
+    };
+  }, [run]);
+
   if (!run) return null;
 
   const canThrow = run.ammo > 0;
   const targetLocked = canThrow && run.hasBarricadeAhead;
+  const highSpeed = run.speed >= 22 || run.boardTimer > 0;
+  const dangerChase = run.stumbled && run.chaserTimer > 0;
 
   return (
-    <div
-      className="hud surfersHud"
-      onPointerDown={(e) => {
-        if ((e.target as HTMLElement).closest('button')) return;
-        unlock();
-        swipeRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, fired: false };
-      }}
-      onPointerMove={(e) => {
-        const s = swipeRef.current;
-        if (!s || s.id !== e.pointerId || s.fired) return;
-        const dx = e.clientX - s.x;
-        const dy = e.clientY - s.y;
-        if (Math.hypot(dx, dy) < 26) return;
-        s.fired = true;
-        if (Math.abs(dx) > Math.abs(dy)) {
-          if (dx < 0) run.moveLeft();
-          else run.moveRight();
-        } else {
-          if (dy < 0) run.jump();
-          else run.roll();
-        }
-      }}
-      onPointerUp={(e) => {
-        if (swipeRef.current?.id === e.pointerId) swipeRef.current = null;
-      }}
-      onPointerCancel={(e) => {
-        if (swipeRef.current?.id === e.pointerId) swipeRef.current = null;
-      }}
-    >
+    <div ref={hudRef} className={'hud surfersHud' + (highSpeed ? ' fast' : '') + (dangerChase ? ' chased' : '')}>
       <div className="top">
         <div className="readout surfersReadout">
           <small>
@@ -476,44 +624,46 @@ function SurfersHud({ g }: { g: Game }) {
         </div>
       )}
 
-      {run.callout ? (
+      {run.callout && (
         <div className="objective surfersCallout" style={{ borderColor: run.callout.color }} aria-live="polite">
           {run.callout.text}
         </div>
-      ) : (
-        run.time < 5.5 && (
-          <div className="objective surfersHint" aria-live="polite">
-            Deslize ou use WASD/Setas · Arremesse nas barricadas!
-          </div>
-        )
       )}
 
-      {/* Compact directional pad fallback on bottom-left (works alongside full-screen swipe) */}
-      <div className="surfersPad" aria-label="Controles de pista">
-        <button className="padBtn padUp" aria-label="Pular" {...tapProps(() => run.jump())}>
-          <ChevronUp size={20} />
-        </button>
-        <div className="padMid">
-          <button className="padBtn" aria-label="Esquerda" {...tapProps(() => run.moveLeft())}>
-            <ChevronLeft size={20} />
-          </button>
-          <button className="padBtn" aria-label="Rolar" {...tapProps(() => run.roll())}>
-            <ChevronDown size={20} />
-          </button>
-          <button className="padBtn" aria-label="Direita" {...tapProps(() => run.moveRight())}>
-            <ChevronRight size={20} />
-          </button>
+      {/* Subtle onboarding pill at very bottom — disappears immediately on 1st gesture! */}
+      {!run.hadInput && run.time < 3.6 && (
+        <div className="surfersMiniHint" aria-live="off">
+          Deslize ←→↑↓ · Toque = arremessar
         </div>
-      </div>
+      )}
 
-      {/* Dedicated Throw button to smash barricades */}
+      {/* Instant visual gesture confirmation ripple right under the finger */}
+      {cue && (
+        <div
+          key={cue.id}
+          className={'gestureCue ' + cue.kind}
+          style={{ left: cue.x, top: cue.y }}
+          aria-hidden="true"
+        >
+          {cue.kind === 'left' && <ChevronLeft size={28} />}
+          {cue.kind === 'right' && <ChevronRight size={28} />}
+          {cue.kind === 'up' && <ChevronUp size={28} />}
+          {cue.kind === 'down' && <ChevronDown size={28} />}
+          {cue.kind === 'throw' && <Target size={28} />}
+        </div>
+      )}
+
+      {/* Clean translucent stationary Throw button (never shifts under thumb!) */}
       <div className="surfersThrowWrap">
         <button
           className={'surfersThrowBtn' + (targetLocked ? ' locked' : '') + (!canThrow ? ' empty' : '')}
           aria-label="Arremessar"
-          {...tapProps(() => run.throwItem())}
+          {...tapProps(() => {
+            run.throwItem();
+            flashCue('throw', window.innerWidth - 62, window.innerHeight - 66);
+          })}
         >
-          <Target size={24} />
+          <Target size={22} />
           <span>Arremessar</span>
           <b className="ammoBadge">{run.ammo}</b>
           <kbd>J</kbd>

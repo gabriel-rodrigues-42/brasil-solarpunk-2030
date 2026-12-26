@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as T from 'three';
-import { Alex, type AlexPersona } from '../actors';
+import { Alex, Foe, type AlexPersona } from '../actors';
 import { ChapterLighting } from '../effects/ChapterLighting';
 import type { SockSkinId } from '../skins';
 import { getArchitecturalMaterial, getTextileMaterial, getUnitBoxGeometry } from '../world/materials';
@@ -56,7 +56,7 @@ const SurfersCameraRig = memo(function SurfersCameraRig({
     const sx = shake > 0.01 ? Math.sin(t * 62) * shake * 0.36 : 0;
     const sy = shake > 0.01 ? Math.cos(t * 70) * shake * 0.24 : 0;
 
-    cam.position.set(camXRef.current + sx, camYRef.current + sy, 7.8);
+    cam.position.set(camXRef.current + sx, camYRef.current + sy, 8.2);
     cam.lookAt(camXRef.current * 0.55, 1.45 + run.y * 0.28, -16.5);
 
     const speedNorm = Math.max(0, Math.min(1, (run.speed - run.map.baseSpeed) / 14));
@@ -68,6 +68,38 @@ const SurfersCameraRig = memo(function SurfersCameraRig({
   });
 
   return null;
+});
+
+const SurfersBossChaser = memo(function SurfersBossChaser({ run }: { run: SurfersRun }) {
+  const ref = useRef<T.Group>(null!);
+  const xRef = useRef(0);
+  const zRef = useRef(3.2);
+
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(0.05, rawDt);
+    const g = ref.current;
+    if (!g) return;
+    const t = clock.elapsedTime;
+    const active = !run.paused && !run.over;
+    const chasing = run.chaserTimer > 0;
+    const closeness = chasing ? Math.min(1, run.chaserTimer / 2.2) : 0;
+    const targetZ = run.over ? 1.45 : chasing ? 2.45 + (1 - closeness) * 2.2 : 11.0;
+
+    xRef.current += (run.x - xRef.current) * Math.min(1, dt * 6.5);
+    zRef.current += (targetZ - zRef.current) * Math.min(1, dt * (chasing ? 5.5 : 2.8));
+
+    g.visible = zRef.current < 9.5;
+    if (!g.visible) return;
+    const bob = active ? Math.abs(Math.sin(t * 13.5)) * 0.22 : 0;
+    g.position.set(xRef.current, bob, zRef.current);
+    g.rotation.set(0.18, Math.PI, Math.sin(t * 13.5) * 0.08);
+  });
+
+  return (
+    <group ref={ref} scale={0.72}>
+      <Foe chapter={run.map.lightChapter} kind="boss" hurt={false} windup={true} />
+    </group>
+  );
 });
 
 const SurfersHero = memo(function SurfersHero({
@@ -608,6 +640,7 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
 }) {
   const trainRefs = useRef<(T.Group | null)[]>([]);
   const rampRefs = useRef<(T.Mesh | null)[]>([]);
+  const beaconRefs = useRef<(T.Mesh | null)[]>([]);
   const barricadeRefs = useRef<(T.Group | null)[]>([]);
   const targetRefs = useRef<(T.Mesh | null)[]>([]);
   const overheadRefs = useRef<(T.Group | null)[]>([]);
@@ -619,6 +652,16 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
   const particleMeshRef = useRef<T.InstancedMesh>(null);
 
   const boxGeo = useMemo(() => getUnitBoxGeometry(), []);
+  const barricadeCoreMat = useMemo(
+    () =>
+      getArchitecturalMaterial(`surf-bar-core-${map.id}`, {
+        texture: map.id === 0 ? 'brickFacade' : map.id === 1 ? 'woodPlank' : 'stuccoWall',
+        color: map.barricadeColor,
+        repeatX: 2,
+        repeatY: 1,
+      }),
+    [map.id, map.barricadeColor],
+  );
   const yarnMat = useMemo(
     () =>
       getTextileMaterial('surf-yarn', {
@@ -649,6 +692,15 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
         const ramp = rampRefs.current[ti];
         if (ramp) {
           ramp.visible = Boolean(o.hasRamp);
+        }
+        const beacon = beaconRefs.current[ti];
+        if (beacon) {
+          const moving = Boolean(o.movingSpeed && o.movingSpeed > 0);
+          beacon.visible = moving;
+          if (moving) {
+            const flash = 0.85 + Math.sin(t * 22 + o.id) * 0.35;
+            beacon.scale.setScalar(flash);
+          }
         }
         ti++;
       } else if (o.kind === 'barricade' && bi < MAX_BARRICADES) {
@@ -791,30 +843,67 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
           visible={false}
         >
           {/* Main chassis */}
-          <mesh geometry={boxGeo} position={[0, 1.24, 0]} scale={[2.16, 2.38, 12.1]} castShadow receiveShadow>
-            <meshStandardMaterial color={map.vehicleColor} roughness={0.42} metalness={0.14} />
+          <mesh geometry={boxGeo} position={[0, 1.32, 0]} scale={[2.16, 2.26, 12.1]} castShadow receiveShadow>
+            <meshStandardMaterial color={map.vehicleColor} roughness={0.4} metalness={0.16} />
           </mesh>
-          {/* Roof deck */}
-          <mesh geometry={boxGeo} position={[0, 2.44, 0]} scale={[2.02, 0.14, 11.7]} receiveShadow>
+          {/* Dark undercarriage & wheel bogies */}
+          <mesh position={[0, 0.24, 0]}>
+            <boxGeometry args={[1.95, 0.42, 11.4]} />
+            <meshStandardMaterial color="#1f2d38" roughness={0.8} />
+          </mesh>
+          {/* Roof deck + AC vent pods */}
+          <mesh geometry={boxGeo} position={[0, 2.46, 0]} scale={[2.02, 0.14, 11.7]} receiveShadow>
             <meshStandardMaterial color={map.vehicleTrim} roughness={0.55} />
           </mesh>
-          {/* Side accent stripe */}
-          <mesh position={[0, 1.05, 0]}>
-            <boxGeometry args={[2.22, 0.34, 11.6]} />
+          {[-3.2, 0, 3.2].map((rz) => (
+            <mesh key={rz} geometry={boxGeo} position={[0, 2.55, rz]} scale={[1.2, 0.12, 1.6]}>
+              <meshStandardMaterial color="#dce4ea" roughness={0.5} />
+            </mesh>
+          ))}
+          {/* Side accent stripe + passenger windows along both flanks */}
+          <mesh position={[0, 0.96, 0]}>
+            <boxGeometry args={[2.22, 0.32, 11.6]} />
             <meshStandardMaterial color={map.vehicleTrim} roughness={0.45} />
           </mesh>
-          {/* Front windshield facing Alex (+z) */}
-          <mesh position={[0, 1.62, 6.08]}>
-            <boxGeometry args={[1.65, 0.72, 0.08]} />
-            <meshStandardMaterial color={map.vehicleWindow} emissive={map.vehicleWindow} emissiveIntensity={0.35} roughness={0.15} />
+          {[-1.1, 1.1].map((sx) =>
+            [-3.8, -1.3, 1.3, 3.8].map((wz) => (
+              <mesh key={`${sx}-${wz}`} position={[sx, 1.68, wz]}>
+                <boxGeometry args={[0.06, 0.66, 1.85]} />
+                <meshStandardMaterial
+                  color={map.vehicleWindow}
+                  emissive={map.vehicleWindow}
+                  emissiveIntensity={0.28}
+                  roughness={0.15}
+                />
+              </mesh>
+            )),
+          )}
+          {/* Front windshield & bumper facing Alex (+z) */}
+          <mesh position={[0, 1.66, 6.08]}>
+            <boxGeometry args={[1.68, 0.76, 0.08]} />
+            <meshStandardMaterial color={map.vehicleWindow} emissive={map.vehicleWindow} emissiveIntensity={0.4} roughness={0.15} />
+          </mesh>
+          <mesh geometry={boxGeo} position={[0, 0.42, 6.12]} scale={[2.16, 0.28, 0.22]}>
+            <meshStandardMaterial color="#253646" roughness={0.5} metalness={0.4} />
           </mesh>
           {/* Twin glowing headlights */}
           {[-0.64, 0.64].map((hx) => (
-            <mesh key={hx} position={[hx, 0.72, 6.08]}>
-              <sphereGeometry args={[0.18, 10, 8]} />
+            <mesh key={hx} position={[hx, 0.78, 6.12]}>
+              <sphereGeometry args={[0.2, 10, 8]} />
               <meshBasicMaterial color="#fff3a8" />
             </mesh>
           ))}
+          {/* Flashing red/orange beacon on MOVING oncoming trains! */}
+          <mesh
+            ref={(el) => {
+              beaconRefs.current[i] = el;
+            }}
+            visible={false}
+            position={[0, 2.78, 5.4]}
+          >
+            <sphereGeometry args={[0.34, 12, 10]} />
+            <meshBasicMaterial color="#ff3b2f" />
+          </mesh>
           {/* Optional Front Boarding Ramp (+z end) */}
           <mesh
             ref={(el) => {
@@ -828,12 +917,12 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
             castShadow
             receiveShadow
           >
-            <meshStandardMaterial color="#ffca44" roughness={0.45} emissive="#e07c1f" emissiveIntensity={0.15} />
+            <meshStandardMaterial color="#ffca44" roughness={0.45} emissive="#e07c1f" emissiveIntensity={0.18} />
           </mesh>
         </group>
       ))}
 
-      {/* Pooled Breakable Barricades (Smash with Throwables!) */}
+      {/* Pooled Breakable Barricades (Textured Core + Hazard Stripes + Target Reticle) */}
       {Array.from({ length: MAX_BARRICADES }, (_, i) => (
         <group
           key={`bar-${i}`}
@@ -842,35 +931,43 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
           }}
           visible={false}
         >
-          {/* Stacked base */}
-          <mesh geometry={boxGeo} position={[0, 0.86, 0]} scale={[2.15, 1.68, 1.05]} castShadow receiveShadow>
-            <meshStandardMaterial color={map.barricadeColor} roughness={0.72} />
+          {/* Textured core stack */}
+          <mesh
+            geometry={boxGeo}
+            position={[0, 0.86, 0]}
+            scale={[2.18, 1.66, 1.05]}
+            material={barricadeCoreMat}
+            castShadow
+            receiveShadow
+          />
+          {/* High-contrast hazard bands */}
+          <mesh geometry={boxGeo} position={[0, 1.24, 0.03]} scale={[2.24, 0.28, 1.1]}>
+            <meshStandardMaterial color={map.barricadeAccent} roughness={0.38} emissive={map.barricadeAccent} emissiveIntensity={0.28} />
           </mesh>
-          {/* High-contrast hazard accent stripe */}
-          <mesh geometry={boxGeo} position={[0, 1.15, 0.02]} scale={[2.22, 0.34, 1.1]}>
-            <meshStandardMaterial color={map.barricadeAccent} roughness={0.4} emissive={map.barricadeAccent} emissiveIntensity={0.22} />
+          <mesh geometry={boxGeo} position={[0, 0.56, 0.03]} scale={[2.24, 0.22, 1.1]}>
+            <meshStandardMaterial color="#1b2d3c" roughness={0.55} />
           </mesh>
           {/* Twin warning cones on top */}
-          {[-0.65, 0.65].map((cx) => (
+          {[-0.68, 0.68].map((cx) => (
             <mesh key={cx} position={[cx, 1.88, 0]} castShadow>
               <coneGeometry args={[0.22, 0.48, 8]} />
               <meshStandardMaterial color="#ff5d38" roughness={0.45} />
             </mesh>
           ))}
-          {/* Floating breakable target diamond above barricade */}
+          {/* Floating breakable target diamond + ring above barricade */}
           <mesh
             ref={(el) => {
               targetRefs.current[i] = el;
             }}
             position={[0, 2.35, 0]}
           >
-            <octahedronGeometry args={[0.28, 0]} />
-            <meshStandardMaterial color="#ffdf52" emissive="#ff6b2b" emissiveIntensity={0.75} roughness={0.25} />
+            <octahedronGeometry args={[0.3, 0]} />
+            <meshStandardMaterial color="#ffdf52" emissive="#ff6b2b" emissiveIntensity={0.8} roughness={0.2} />
           </mesh>
         </group>
       ))}
 
-      {/* Pooled Overhead Beams (Roll under!) */}
+      {/* Pooled Overhead Beams (Gantry + Downward Roll Chevrons) */}
       {Array.from({ length: MAX_OVERHEADS }, (_, i) => (
         <group
           key={`ov-${i}`}
@@ -879,21 +976,27 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
           }}
           visible={false}
         >
-          {/* Side posts */}
-          {[-1.08, 1.08].map((px) => (
-            <mesh key={px} geometry={boxGeo} position={[px, 1.5, 0]} scale={[0.22, 3.0, 0.28]} castShadow>
-              <meshStandardMaterial color={map.overheadAccent} roughness={0.6} />
+          {/* Sturdy side gantry posts */}
+          {[-1.12, 1.12].map((px) => (
+            <mesh key={px} geometry={boxGeo} position={[px, 1.55, 0]} scale={[0.24, 3.1, 0.3]} castShadow>
+              <meshStandardMaterial color={map.overheadAccent} roughness={0.5} metalness={0.35} />
             </mesh>
           ))}
           {/* High banner beam with clear space underneath */}
-          <mesh geometry={boxGeo} position={[0, 2.15, 0]} scale={[2.45, 1.25, 0.56]} castShadow>
-            <meshStandardMaterial color={map.overheadColor} roughness={0.48} />
+          <mesh geometry={boxGeo} position={[0, 2.22, 0]} scale={[2.52, 1.22, 0.58]} castShadow>
+            <meshStandardMaterial color={map.overheadColor} roughness={0.45} />
           </mesh>
-          {/* Bottom warning edge showing roll clearance */}
-          <mesh position={[0, 1.48, 0.02]}>
-            <boxGeometry args={[2.32, 0.16, 0.62]} />
-            <meshStandardMaterial color="#ff5d47" emissive="#ff3b24" emissiveIntensity={0.3} />
+          {/* Bottom danger edge + 3 bright downward arrows showing ROLL clearance! */}
+          <mesh position={[0, 1.56, 0.04]}>
+            <boxGeometry args={[2.38, 0.16, 0.62]} />
+            <meshStandardMaterial color="#ff4a36" emissive="#ff2a14" emissiveIntensity={0.4} />
           </mesh>
+          {[-0.68, 0, 0.68].map((ax) => (
+            <mesh key={ax} position={[ax, 1.32, 0.34]} rotation={[0, 0, Math.PI]}>
+              <coneGeometry args={[0.16, 0.28, 4]} />
+              <meshBasicMaterial color="#ffe45e" />
+            </mesh>
+          ))}
         </group>
       ))}
 
@@ -1095,6 +1198,7 @@ export function SurfersStage({
         <SurfersTrackWorld run={run} map={run.map} />
         <SurfersEntitiesLayer run={run} map={run.map} />
         <SurfersHero run={run} persona={persona} skin={skin} />
+        <SurfersBossChaser run={run} />
       </Canvas>
     </div>
   );
