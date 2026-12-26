@@ -1,5 +1,15 @@
 import { Game, Role } from './engine';
 import { unlock } from './audio';
+function getGamepadMapping(panel: Game['panel'], playing: boolean): readonly string[] {
+  if (panel === 'surfers') {
+    return ['Space', 'Space', 'KeyJ', '', '', 'KeyJ', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+  }
+  if (playing) {
+    return ['KeyE', 'Space', '', 'KeyQ', 'KeyQ', 'KeyR', 'Escape'];
+  }
+  return ['Enter', 'Escape', '', '', '', '', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+}
+
 export class Input {
   keys = new Set<string>();
   x = 0;
@@ -91,12 +101,7 @@ export class Input {
       b(14) || ax(0) < -0.55,
       b(15) || ax(0) > 0.55,
     ];
-    const buttons =
-      g.panel === 'surfers'
-        ? ['Space', 'Space', 'KeyJ', '', '', 'KeyJ', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
-        : g.playing
-          ? ['KeyE', 'Space', '', 'KeyQ', 'KeyQ', 'KeyR', 'Escape']
-          : ['Enter', 'Escape', '', '', '', '', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+    const buttons = getGamepadMapping(g.panel, g.playing);
     buttons.forEach((v, i) => {
       if (v && state[i] && !this.prev[i]) {
         this.pad = true;

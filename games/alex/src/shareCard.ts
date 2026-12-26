@@ -274,6 +274,33 @@ function drawAlexMedallion(
   ctx.restore();
 }
 
+function getCardEyebrow(input: ShareCardInput): string {
+  if (input.chapter === -3) return 'GALERA GAMES  •  ALEX SURFERS';
+  if (input.chapter === -2) return `GALERA GAMES  •  DESAFIO DIÁRIO #${input.dailyCode ?? 'HOJE'}`;
+  if (input.chapter < 0) return 'GALERA GAMES  •  MARATONA DOS CHEFES';
+  if (input.chapter > 0) return `GALERA GAMES  •  CASO 0${input.chapter} ENCERRADO`;
+  return 'GALERA GAMES  •  TEMPORADA 01';
+}
+
+function getCardSubtitle(input: ShareCardInput): string {
+  if (input.chapter === -3) {
+    return `${input.surfersDist ?? 0}M  •  ${input.surfersScore ?? 0} PTS  •  ${input.surfersSmashed ?? 0} BARRICADAS`;
+  }
+  if (input.chapter < 0) {
+    return `TEMPO FINAL: ${input.rushTimeText ?? '--'}  •  ${(input.rushMedal ?? 'BRONZE').toUpperCase()}`;
+  }
+  if (input.boss) return `${input.boss.toUpperCase()} DESMASCARADO!`;
+  return 'TODOS OS 6 CASOS DESVENDADOS!';
+}
+
+function getCardFooterLink(input: ShareCardInput): string {
+  if (input.url) return input.url;
+  if (input.chapter === -3) return `${DEFAULT_URL}/?mode=surfers`;
+  if (input.chapter === -2) return `${DEFAULT_URL}/?mode=daily`;
+  if (input.chapter < 0) return `${DEFAULT_URL}/?mode=rush`;
+  return DEFAULT_URL;
+}
+
 export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
   const W = 1080;
   const H = 1350;
@@ -304,19 +331,7 @@ export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
   ctx.font = '900 28px Nunito, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(
-    input.chapter === -3
-      ? 'GALERA GAMES  •  ALEX SURFERS'
-      : input.chapter === -2
-        ? `GALERA GAMES  •  DESAFIO DIÁRIO #${input.dailyCode ?? 'HOJE'}`
-        : input.chapter < 0
-          ? 'GALERA GAMES  •  MARATONA DOS CHEFES'
-          : input.chapter > 0
-            ? `GALERA GAMES  •  CASO 0${input.chapter} ENCERRADO`
-            : 'GALERA GAMES  •  TEMPORADA 01',
-    W / 2,
-    96,
-  );
+  ctx.fillText(getCardEyebrow(input), W / 2, 96);
 
   // 3) Alex medallion
   drawAlexMedallion(ctx, W / 2, 305, 168, input.chapter <= 0, input.skin ?? 0);
@@ -350,17 +365,7 @@ export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
   // Subtitle / Boss unmasked
   ctx.fillStyle = '#b4442b';
   ctx.font = '900 30px Nunito, system-ui, sans-serif';
-  ctx.fillText(
-    input.chapter === -3
-      ? `${input.surfersDist ?? 0}M  •  ${input.surfersScore ?? 0} PTS  •  ${input.surfersSmashed ?? 0} BARRICADAS`
-      : input.chapter < 0
-        ? `TEMPO FINAL: ${input.rushTimeText ?? '--'}  •  ${(input.rushMedal ?? 'BRONZE').toUpperCase()}`
-        : input.boss
-          ? `${input.boss.toUpperCase()} DESMASCARADO!`
-          : 'TODOS OS 6 CASOS DESVENDADOS!',
-    W / 2,
-    cardY + 144,
-  );
+  ctx.fillText(getCardSubtitle(input), W / 2, cardY + 144);
 
   // Stars row
   if (input.maxStars <= 3) {
@@ -420,16 +425,7 @@ export function renderVictoryCard(input: ShareCardInput): HTMLCanvasElement {
 
   ctx.fillStyle = '#16344a';
   ctx.font = '900 28px Nunito, system-ui, sans-serif';
-  const footerLink =
-    input.url ||
-    (input.chapter === -3
-      ? `${DEFAULT_URL}/?mode=surfers`
-      : input.chapter === -2
-        ? `${DEFAULT_URL}/?mode=daily`
-        : input.chapter < 0
-          ? `${DEFAULT_URL}/?mode=rush`
-          : DEFAULT_URL);
-  ctx.fillText(`Bata meu recorde: ${footerLink}`, W / 2, 1263);
+  ctx.fillText(`Bata meu recorde: ${getCardFooterLink(input)}`, W / 2, 1263);
 
   return canvas;
 }
