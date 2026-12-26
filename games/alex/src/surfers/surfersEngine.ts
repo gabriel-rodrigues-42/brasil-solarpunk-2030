@@ -347,210 +347,167 @@ export class SurfersRun {
     return pool[Math.floor(this.rng() * pool.length)];
   }
 
-  private spawnWave(zStart: number) {
+  private pushObstacle(spec: Omit<SurfersObstacle, 'id'>): void {
+    this.obstacles.push({ id: this.nextId++, ...spec });
+  }
+
+  private pickWavePattern(roll: number): number {
+    switch (this.waveCount) {
+      case 1:
+        return 0; // Center barricade showcase
+      case 2:
+        return 1; // Train with boarding ramp + roof yarn trail
+      case 3:
+        return 2; // Overhead arch + low jump hurdle
+      case 4:
+        return 3; // Track accessory showcase
+      case 5:
+        return 6; // Oncoming moving train showcase
+      default:
+        return Math.floor(roll * 7);
+    }
+  }
+
+  private spawnWave(zStart: number): void {
     this.waveCount++;
-    const roll = this.rng();
-
-    let pattern: number;
-    if (this.waveCount === 1) pattern = 0; // Center barricade showcase (easy throw!)
-    else if (this.waveCount === 2) pattern = 1; // Train with boarding ramp + roof yarn trail
-    else if (this.waveCount === 3) pattern = 2; // Overhead arch + low jump hurdle
-    else if (this.waveCount === 4) pattern = 3; // Track accessory showcase (Hoverboard / Magnet / Spring)
-    else if (this.waveCount === 5) pattern = 6; // Oncoming MOVING train showcase!
-    else pattern = Math.floor(roll * 7);
-
+    const pattern = this.pickWavePattern(this.rng());
     let waveLen = 22;
 
-    if (pattern === 0) {
-      // Barricade Blitz: 1-2 breakable barricades + ammo right ahead!
-      const bLane = this.waveCount === 1 ? (0 as Lane) : this.pickLane();
-      const b2Lane = this.pickLane(bLane);
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: 'barricade',
-        lane: bLane,
-        z: zStart - 6,
-        length: 1.4,
-        height: 1.75,
-        bottomY: 0,
-      });
-      if (this.waveCount > 1) {
-        this.obstacles.push({
-          id: this.nextId++,
-          kind: 'barricade',
-          lane: b2Lane,
-          z: zStart - 6,
-          length: 1.4,
-          height: 1.75,
-          bottomY: 0,
-        });
+    switch (pattern) {
+      case 0: {
+        // Barricade Blitz: 1-2 breakable barricades + ammo right ahead
+        const bLane = this.waveCount === 1 ? (0 as Lane) : this.pickLane();
+        const b2Lane = this.pickLane(bLane);
+        this.pushObstacle({ kind: 'barricade', lane: bLane, z: zStart - 6, length: 1.4, height: 1.75, bottomY: 0 });
+        if (this.waveCount > 1) {
+          this.pushObstacle({ kind: 'barricade', lane: b2Lane, z: zStart - 6, length: 1.4, height: 1.75, bottomY: 0 });
+        }
+        this.addItem('ammo', bLane, zStart + 4.5, 0.95);
+        const safeLane = ([-1, 0, 1] as Lane[]).find((l) => l !== bLane && l !== b2Lane) ?? this.pickLane(bLane);
+        this.addYarnCurve(bLane, safeLane, zStart - 1, 4, 2.3);
+        waveLen = 22;
+        break;
       }
-      this.addItem('ammo', bLane, zStart + 4.5, 0.95);
-      const safeLane = ([-1, 0, 1] as Lane[]).find((l) => l !== bLane && l !== b2Lane) ?? this.pickLane(bLane);
-      this.addYarnCurve(bLane, safeLane, zStart - 1, 4, 2.3);
-      waveLen = 22;
-    } else if (pattern === 1) {
-      // Subway Surfers Classic: Train/Bus with boarding ramp + roof yarn trail
-      const rampLane = this.pickLane();
-      const otherLane = this.pickLane(rampLane);
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: 'train',
-        lane: rampLane,
-        z: zStart - 9,
-        length: 12.5,
-        height: TRAIN_HEIGHT,
-        bottomY: 0,
-        hasRamp: true,
-        rampLength: 4.8,
-        colorVariant: this.waveCount % 3,
-      });
-      this.addYarnLine(rampLane, zStart - 3.5, 5, 2.3, TRAIN_HEIGHT + 0.85, false);
-      const isBar = this.rng() > 0.45;
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: isBar ? 'barricade' : 'train',
-        lane: otherLane,
-        z: zStart - 8,
-        length: isBar ? 1.4 : 11,
-        height: isBar ? 1.75 : TRAIN_HEIGHT,
-        bottomY: 0,
-        colorVariant: (this.waveCount + 1) % 3,
-      });
-      waveLen = 26;
-    } else if (pattern === 2) {
-      // Overhead roll sign + low jump hurdle + guided yarn trail
-      const overLane = this.pickLane();
-      const lowLane = this.pickLane(overLane);
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: 'overhead',
-        lane: overLane,
-        z: zStart - 5,
-        length: 1.2,
-        height: 3.1,
-        bottomY: 1.22,
-      });
-      this.addYarnLine(overLane, zStart - 2, 4, 2.2, 0.65, false);
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: 'low',
-        lane: lowLane,
-        z: zStart - 5,
-        length: 1.0,
-        height: 1.05,
-        bottomY: 0,
-      });
-      this.addYarnLine(lowLane, zStart - 1.5, 5, 1.9, 0.9, true);
-      waveLen = 20;
-    } else if (pattern === 3) {
-      // Track Accessory Power-up Lane (Hoverboard, Magnet, or Super Spring)
-      const powerKinds: ItemKind[] = ['board', 'magnet', 'spring'];
-      const chosen = powerKinds[(this.waveCount + Math.floor(this.rng() * 3)) % powerKinds.length];
-      const pLane = this.pickLane();
-      const trainLane = this.pickLane(pLane);
-      this.addItem(chosen, pLane, zStart - 4, 1.05);
-      this.addYarnLine(pLane, zStart - 8, 4, 2.2, 0.85, false);
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: 'train',
-        lane: trainLane,
-        z: zStart - 8,
-        length: 12,
-        height: TRAIN_HEIGHT,
-        bottomY: 0,
-        hasRamp: false,
-        colorVariant: this.waveCount % 3,
-      });
-      waveLen = 24;
-    } else if (pattern === 4) {
-      // Double Trains + Center Barricade Canyon
-      const center: Lane = 0;
-      for (const side of [-1, 1] as Lane[]) {
-        this.obstacles.push({
-          id: this.nextId++,
+      case 1: {
+        // Train/Bus with boarding ramp + roof yarn trail
+        const rampLane = this.pickLane();
+        const otherLane = this.pickLane(rampLane);
+        this.pushObstacle({
           kind: 'train',
-          lane: side,
+          lane: rampLane,
           z: zStart - 9,
+          length: 12.5,
+          height: TRAIN_HEIGHT,
+          bottomY: 0,
+          hasRamp: true,
+          rampLength: 4.8,
+          colorVariant: this.waveCount % 3,
+        });
+        this.addYarnLine(rampLane, zStart - 3.5, 5, 2.3, TRAIN_HEIGHT + 0.85, false);
+        const isBar = this.rng() > 0.45;
+        this.pushObstacle({
+          kind: isBar ? 'barricade' : 'train',
+          lane: otherLane,
+          z: zStart - 8,
+          length: isBar ? 1.4 : 11,
+          height: isBar ? 1.75 : TRAIN_HEIGHT,
+          bottomY: 0,
+          colorVariant: (this.waveCount + 1) % 3,
+        });
+        waveLen = 26;
+        break;
+      }
+      case 2: {
+        // Overhead roll sign + low jump hurdle + guided yarn trail
+        const overLane = this.pickLane();
+        const lowLane = this.pickLane(overLane);
+        this.pushObstacle({ kind: 'overhead', lane: overLane, z: zStart - 5, length: 1.2, height: 3.1, bottomY: 1.22 });
+        this.addYarnLine(overLane, zStart - 2, 4, 2.2, 0.65, false);
+        this.pushObstacle({ kind: 'low', lane: lowLane, z: zStart - 5, length: 1.0, height: 1.05, bottomY: 0 });
+        this.addYarnLine(lowLane, zStart - 1.5, 5, 1.9, 0.9, true);
+        waveLen = 20;
+        break;
+      }
+      case 3: {
+        // Track Accessory Power-up Lane (Hoverboard, Magnet, or Super Spring)
+        const powerKinds: ItemKind[] = ['board', 'magnet', 'spring'];
+        const chosen = powerKinds[(this.waveCount + Math.floor(this.rng() * 3)) % powerKinds.length];
+        const pLane = this.pickLane();
+        const trainLane = this.pickLane(pLane);
+        this.addItem(chosen, pLane, zStart - 4, 1.05);
+        this.addYarnLine(pLane, zStart - 8, 4, 2.2, 0.85, false);
+        this.pushObstacle({
+          kind: 'train',
+          lane: trainLane,
+          z: zStart - 8,
           length: 12,
           height: TRAIN_HEIGHT,
           bottomY: 0,
-          hasRamp: side === -1,
-          rampLength: 4.6,
-          colorVariant: side === -1 ? 0 : 2,
+          hasRamp: false,
+          colorVariant: this.waveCount % 3,
         });
+        waveLen = 24;
+        break;
       }
-      this.addItem('ammo', center, zStart + 3.5, 0.95);
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: 'barricade',
-        lane: center,
-        z: zStart - 8,
-        length: 1.4,
-        height: 1.75,
-        bottomY: 0,
-      });
-      this.addYarnLine(center, zStart - 11.5, 3, 2.2, 0.85, false);
-      waveLen = 26;
-    } else if (pattern === 5) {
-      // Slalom Mix: staggered across 3 lanes with S-curve yarn trail
-      const lanes: Lane[] = [-1, 0, 1];
-      const shift = Math.floor(this.rng() * 3);
-      const l0 = lanes[shift % 3];
-      const l1 = lanes[(shift + 1) % 3];
-      const l2 = lanes[(shift + 2) % 3];
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: 'low',
-        lane: l0,
-        z: zStart - 3,
-        length: 1.0,
-        height: 1.05,
-        bottomY: 0,
-      });
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: 'barricade',
-        lane: l1,
-        z: zStart - 9,
-        length: 1.4,
-        height: 1.75,
-        bottomY: 0,
-      });
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: 'overhead',
-        lane: l2,
-        z: zStart - 14,
-        length: 1.2,
-        height: 3.1,
-        bottomY: 1.22,
-      });
-      this.addYarnCurve(l0, l2, zStart - 2, 5, 2.3);
-      if (this.rng() > 0.4) {
-        this.addItem('ammo', l1, zStart - 2, 0.95);
+      case 4: {
+        // Double Trains + Center Barricade Canyon
+        const center: Lane = 0;
+        for (const side of [-1, 1] as Lane[]) {
+          this.pushObstacle({
+            kind: 'train',
+            lane: side,
+            z: zStart - 9,
+            length: 12,
+            height: TRAIN_HEIGHT,
+            bottomY: 0,
+            hasRamp: side === -1,
+            rampLength: 4.6,
+            colorVariant: side === -1 ? 0 : 2,
+          });
+        }
+        this.addItem('ammo', center, zStart + 3.5, 0.95);
+        this.pushObstacle({ kind: 'barricade', lane: center, z: zStart - 8, length: 1.4, height: 1.75, bottomY: 0 });
+        this.addYarnLine(center, zStart - 11.5, 3, 2.2, 0.85, false);
+        waveLen = 26;
+        break;
       }
-      waveLen = 24;
-    } else {
-      // Pattern 6: ONCOMING MOVING EXPRESS TRAIN / BUS with blinking headlights!
-      const moveLane = this.pickLane();
-      const safeLane = this.pickLane(moveLane);
-      const extraSpd = 9.5 + this.rng() * 4.5;
-      // Spawn slightly further back so its extra speed reaches Alex at a readable distance
-      this.obstacles.push({
-        id: this.nextId++,
-        kind: 'train',
-        lane: moveLane,
-        z: zStart - 22,
-        length: 12.5,
-        height: TRAIN_HEIGHT,
-        bottomY: 0,
-        movingSpeed: extraSpd,
-        colorVariant: 1,
-      });
-      this.addYarnCurve(moveLane, safeLane, zStart - 2, 5, 2.35);
-      this.addItem('ammo', safeLane, zStart - 13, 0.95);
-      waveLen = 25;
+      case 5: {
+        // Slalom Mix: staggered across 3 lanes with S-curve yarn trail
+        const lanes: Lane[] = [-1, 0, 1];
+        const shift = Math.floor(this.rng() * 3);
+        const l0 = lanes[shift % 3];
+        const l1 = lanes[(shift + 1) % 3];
+        const l2 = lanes[(shift + 2) % 3];
+        this.pushObstacle({ kind: 'low', lane: l0, z: zStart - 3, length: 1.0, height: 1.05, bottomY: 0 });
+        this.pushObstacle({ kind: 'barricade', lane: l1, z: zStart - 9, length: 1.4, height: 1.75, bottomY: 0 });
+        this.pushObstacle({ kind: 'overhead', lane: l2, z: zStart - 14, length: 1.2, height: 3.1, bottomY: 1.22 });
+        this.addYarnCurve(l0, l2, zStart - 2, 5, 2.3);
+        if (this.rng() > 0.4) {
+          this.addItem('ammo', l1, zStart - 2, 0.95);
+        }
+        waveLen = 24;
+        break;
+      }
+      default: {
+        // Oncoming moving express train/bus with blinking beacon
+        const moveLane = this.pickLane();
+        const safeLane = this.pickLane(moveLane);
+        const extraSpd = 9.5 + this.rng() * 4.5;
+        this.pushObstacle({
+          kind: 'train',
+          lane: moveLane,
+          z: zStart - 22,
+          length: 12.5,
+          height: TRAIN_HEIGHT,
+          bottomY: 0,
+          movingSpeed: extraSpd,
+          colorVariant: 1,
+        });
+        this.addYarnCurve(moveLane, safeLane, zStart - 2, 5, 2.35);
+        this.addItem('ammo', safeLane, zStart - 13, 0.95);
+        waveLen = 25;
+        break;
+      }
     }
 
     const speedGap = Math.max(0, (this.speed - this.map.baseSpeed) * 0.42);
@@ -663,45 +620,18 @@ export class SurfersRun {
     this.cb.onFinish?.(this.summary);
   }
 
-  tick(rawDt: number) {
-    if (this.paused || this.over) return;
-    const dt = Math.min(0.05, Math.max(0, rawDt));
-    if (dt <= 0) return;
+  private advanceTimers(dt: number): void {
+    this.rollTimer = Math.max(0, this.rollTimer - dt);
+    this.throwAnim = Math.max(0, this.throwAnim - dt);
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+    this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    this.cameraShake = Math.max(0, this.cameraShake - dt * 2.1);
+    this.magnetTimer = Math.max(0, this.magnetTimer - dt);
+    this.boardTimer = Math.max(0, this.boardTimer - dt);
+    this.springTimer = Math.max(0, this.springTimer - dt);
+    this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
+    this.rollBuffer = Math.max(0, this.rollBuffer - dt);
 
-    if (this.hitStop > 0) {
-      this.hitStop = Math.max(0, this.hitStop - dt);
-      return;
-    }
-
-    this.time += dt;
-
-    // Smooth speed ramp based on distance
-    const ramp = Math.min(1, this.distance / 1400);
-    this.speed = this.map.baseSpeed + (this.map.maxSpeed - this.map.baseSpeed) * ramp;
-
-    const dz = this.speed * dt;
-    this.distance += dz * 0.45;
-    this.score += dz * 0.95 * this.multiplier;
-
-    if (!this.goalAnnounced && this.distance >= this.map.goalDist) {
-      this.goalAnnounced = true;
-      this.yarn += 5;
-      this.score += 300;
-      this.cb.sfx?.('win');
-      this.emitCallout(`META ${this.map.goalDist}m BATIDA! +5 🧶`, '#ffe066', 2.0);
-    }
-
-    // Timers
-    if (this.rollTimer > 0) this.rollTimer = Math.max(0, this.rollTimer - dt);
-    if (this.throwAnim > 0) this.throwAnim = Math.max(0, this.throwAnim - dt);
-    if (this.hurtFlash > 0) this.hurtFlash = Math.max(0, this.hurtFlash - dt);
-    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
-    if (this.cameraShake > 0) this.cameraShake = Math.max(0, this.cameraShake - dt * 2.1);
-    if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
-    if (this.boardTimer > 0) this.boardTimer = Math.max(0, this.boardTimer - dt);
-    if (this.springTimer > 0) this.springTimer = Math.max(0, this.springTimer - dt);
-    if (this.jumpBuffer > 0) this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
-    if (this.rollBuffer > 0) this.rollBuffer = Math.max(0, this.rollBuffer - dt);
     if (this.chaserTimer > 0) {
       this.chaserTimer = Math.max(0, this.chaserTimer - dt);
       if (this.chaserTimer === 0) this.stumbled = false;
@@ -714,39 +644,15 @@ export class SurfersRun {
       this.callout.ttl -= dt;
       if (this.callout.ttl <= 0) this.callout = null;
     }
-
-    // Consume buffered lane change as soon as train edge clears!
     if (this.laneBuffer) {
       this.laneBuffer.ttl -= dt;
-      if (this.tryLaneShift(this.laneBuffer.dir, true)) {
-        this.laneBuffer = null;
-      } else if (this.laneBuffer.ttl <= 0) {
+      if (this.tryLaneShift(this.laneBuffer.dir, true) || this.laneBuffer.ttl <= 0) {
         this.laneBuffer = null;
       }
     }
+  }
 
-    // Snappy ~110ms horizontal lane spring-lerp
-    const targetX = this.lane * LANE_WIDTH;
-    this.x += (targetX - this.x) * Math.min(1, dt * 26);
-    this.bankAngle += (0 - this.bankAngle) * Math.min(1, dt * 13);
-
-    // Advance obstacles (moving trains move faster toward Alex!) & items
-    for (const o of this.obstacles) {
-      const extra = o.movingSpeed ? o.movingSpeed * dt : 0;
-      o.z += dz + extra;
-    }
-    for (const it of this.items) it.z += dz;
-    this.nextWaveZ += dz;
-
-    while (this.nextWaveZ > -142) {
-      this.spawnWave(this.nextWaveZ);
-    }
-
-    // Support height (ground or train roof / ramp)
-    const supportY = this.computeSupportHeight(this.x);
-    this.groundY = supportY;
-
-    // Vertical physics
+  private updateVerticalPhysics(dt: number, supportY: number): void {
     const wasAirborne = !this.grounded;
     if (this.y > supportY + 0.01 || this.vy > 0) {
       this.vy -= GRAVITY * dt;
@@ -763,9 +669,7 @@ export class SurfersRun {
           }
         }
       } else {
-        if (this.grounded) {
-          this.coyoteTimer = 0.13;
-        }
+        if (this.grounded) this.coyoteTimer = 0.13;
         this.grounded = false;
       }
     } else {
@@ -774,18 +678,44 @@ export class SurfersRun {
       this.grounded = true;
       this.coyoteTimer = 0.13;
     }
+
     if (!this.grounded && this.coyoteTimer > 0) {
       this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
     }
     if (this.jumpBuffer > 0 && (this.grounded || this.coyoteTimer > 0)) {
       this.executeJump();
     }
+  }
 
-    // Update projectiles & smash barricades / low hurdles with juicy hitstop!
+  private smashObstacle(o: SurfersObstacle, ox: number): void {
+    o.smashed = true;
+    this.smashed++;
+    this.smashCombo++;
+    this.smashComboTimer = 4.4;
+    if (this.smashCombo > this.maxCombo) this.maxCombo = this.smashCombo;
+
+    const yarnDrop = o.kind === 'barricade' ? 2 : 1;
+    const basePts = o.kind === 'barricade' ? 120 : 75;
+    this.yarn += yarnDrop;
+    this.score += basePts * this.multiplier;
+    this.cameraShake = Math.max(this.cameraShake, 0.42);
+    this.hitStop = 0.036;
+    this.cb.sfx?.(this.smashCombo >= 2 ? 'combo' : 'shatter');
+    this.cb.vibrate?.(22);
+    this.spawnBurst(ox, 1.0, o.z, this.map.barricadeColor, 14, 7.2);
+    this.spawnBurst(ox, 1.3, o.z, '#ffcf4d', 6, 4.8);
+
+    const text =
+      this.smashCombo >= 2 ? `COMBO ×${this.smashCombo}! +${yarnDrop} 🧶` : `BARRICADA QUEBRADA! +${yarnDrop} 🧶`;
+    this.emitCallout(text, '#ffdf66', 1.35);
+  }
+
+  private updateProjectiles(dt: number): void {
     for (const p of this.projectiles) {
       p.z -= PROJECTILE_SPEED * dt;
       p.spin += dt * 18;
       p.life -= dt;
+
       for (const o of this.obstacles) {
         if (o.smashed) continue;
         if (o.kind !== 'barricade' && o.kind !== 'low') continue;
@@ -793,34 +723,59 @@ export class SurfersRun {
         const hitZ = Math.abs(p.z - o.z) < o.length * 0.5 + 1.45;
         const hitX = Math.abs(p.x - ox) < 1.65;
         if (hitZ && hitX) {
-          o.smashed = true;
           p.life = 0;
-          this.smashed++;
-          this.smashCombo++;
-          this.smashComboTimer = 4.4;
-          if (this.smashCombo > this.maxCombo) this.maxCombo = this.smashCombo;
-          const yarnDrop = o.kind === 'barricade' ? 2 : 1;
-          this.yarn += yarnDrop;
-          const pts = (o.kind === 'barricade' ? 120 : 75) * this.multiplier;
-          this.score += pts;
-          this.cameraShake = Math.max(this.cameraShake, 0.42);
-          this.hitStop = 0.036;
-          this.cb.sfx?.(this.smashCombo >= 2 ? 'combo' : 'shatter');
-          this.cb.vibrate?.(22);
-          this.spawnBurst(ox, 1.0, o.z, this.map.barricadeColor, 14, 7.2);
-          this.spawnBurst(ox, 1.3, o.z, '#ffcf4d', 6, 4.8);
-          this.emitCallout(
-            this.smashCombo >= 2 ? `COMBO ×${this.smashCombo}! +${yarnDrop} 🧶` : `BARRICADA QUEBRADA! +${yarnDrop} 🧶`,
-            '#ffdf66',
-            1.35,
-          );
+          this.smashObstacle(o, ox);
           break;
         }
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.life > 0 && p.z > -120);
+  }
 
-    // Update collectibles (with Magnet attraction!)
+  private collectItem(it: SurfersItem): void {
+    it.collected = true;
+    switch (it.kind) {
+      case 'yarn':
+        this.yarn++;
+        this.score += 15 * this.multiplier;
+        this.cb.sfx?.('pick');
+        this.spawnBurst(it.x, it.y, 0, '#ffcf4d', 5, 3.2);
+        return;
+      case 'ammo': {
+        const added = Math.min(MAX_AMMO - this.ammo, 2);
+        this.ammo = Math.min(MAX_AMMO, this.ammo + 2);
+        this.score += 40;
+        this.cb.sfx?.('combo');
+        this.cb.vibrate?.(12);
+        this.spawnBurst(it.x, it.y, 0, '#ff734d', 8, 4.2);
+        this.emitCallout(added > 0 ? `+${added} ${this.map.throwableName}!` : 'Munição cheia!', '#ff9666', 1.15);
+        return;
+      }
+      case 'magnet':
+        this.magnetTimer = this.magnetMax;
+        this.score += 60;
+        this.cb.sfx?.('win');
+        this.cb.vibrate?.(18);
+        this.emitCallout('ÍMÃ DE NOVELOS!', '#ffdf5c', 1.45);
+        return;
+      case 'board':
+        this.boardTimer = this.boardMax;
+        this.score += 60;
+        this.cb.sfx?.('reflect');
+        this.cb.vibrate?.(18);
+        this.emitCallout('TÁBUA DE PASSAR! (ESCUDO)', '#66f2ff', 1.55);
+        return;
+      case 'spring':
+        this.springTimer = this.springMax;
+        this.score += 60;
+        this.cb.sfx?.('reflect');
+        this.cb.vibrate?.(18);
+        this.emitCallout('MOLA DE MEIA! SUPER SALTO ×2', '#8dff7a', 1.55);
+        return;
+    }
+  }
+
+  private updateCollectibles(dt: number): void {
     const playerCenterY = this.y + (this.rollTimer > 0 ? 0.45 : 0.85);
     for (const it of this.items) {
       if (it.collected) continue;
@@ -833,89 +788,93 @@ export class SurfersRun {
         it.y += (playerCenterY - it.y) * pull;
         it.z += (0 - it.z) * pull;
       }
-      const dx = Math.abs(it.x - this.x);
-      const dy = Math.abs(it.y - playerCenterY);
-      const dzItem = Math.abs(it.z);
-      if (dx < 1.24 && dy < 1.3 && dzItem < 1.4) {
-        it.collected = true;
-        if (it.kind === 'yarn') {
-          this.yarn++;
-          this.score += 15 * this.multiplier;
-          this.cb.sfx?.('pick');
-          this.spawnBurst(it.x, it.y, 0, '#ffcf4d', 5, 3.2);
-        } else if (it.kind === 'ammo') {
-          const added = Math.min(MAX_AMMO - this.ammo, 2);
-          this.ammo = Math.min(MAX_AMMO, this.ammo + 2);
-          this.score += 40;
-          this.cb.sfx?.('combo');
-          this.cb.vibrate?.(12);
-          this.spawnBurst(it.x, it.y, 0, '#ff734d', 8, 4.2);
-          this.emitCallout(added > 0 ? `+${added} ${this.map.throwableName}!` : 'Munição cheia!', '#ff9666', 1.15);
-        } else if (it.kind === 'magnet') {
-          this.magnetTimer = this.magnetMax;
-          this.score += 60;
-          this.cb.sfx?.('win');
-          this.cb.vibrate?.(18);
-          this.emitCallout('ÍMÃ DE NOVELOS!', '#ffdf5c', 1.45);
-        } else if (it.kind === 'board') {
-          this.boardTimer = this.boardMax;
-          this.score += 60;
-          this.cb.sfx?.('reflect');
-          this.cb.vibrate?.(18);
-          this.emitCallout('TÁBUA DE PASSAR! (ESCUDO)', '#66f2ff', 1.55);
-        } else if (it.kind === 'spring') {
-          this.springTimer = this.springMax;
-          this.score += 60;
-          this.cb.sfx?.('reflect');
-          this.cb.vibrate?.(18);
-          this.emitCallout('MOLA DE MEIA! SUPER SALTO ×2', '#8dff7a', 1.55);
-        }
-      }
+      const inRange = Math.abs(it.x - this.x) < 1.24 && Math.abs(it.y - playerCenterY) < 1.3 && Math.abs(it.z) < 1.4;
+      if (inRange) this.collectItem(it);
     }
+  }
 
-    // Obstacle collision checks with forgiving Stumble vs Direct Slam!
+  private checkObstacleCollisions(): void {
     const playerHeadY = this.y + (this.rollTimer > 0 ? 0.78 : 1.62);
     const playerFeetY = this.y;
+
     for (const o of this.obstacles) {
       if (o.smashed) continue;
-      const ox = o.lane * LANE_WIDTH;
-      const dx = Math.abs(this.x - ox);
+      const dx = Math.abs(this.x - o.lane * LANE_WIDTH);
       if (dx > 0.96) continue;
       const half = o.length * 0.5;
       if (0 > o.z + half + 0.32 || 0 < o.z - half - 0.32) continue;
 
-      if (o.kind === 'train') {
-        if (playerFeetY >= o.height - 0.58) continue;
-        // Grazing side edge of a train while mid-switch -> Stumble forgiveness!
-        if (dx > 0.68) {
-          this.triggerStumble();
-        } else {
-          this.handleCrash();
-        }
-        break;
-      } else if (o.kind === 'low') {
-        if (playerFeetY >= o.height - 0.25) continue;
-        // Clipping a low hurdle -> Stumble forgiveness on 1st hit!
-        this.triggerStumble(o);
-        break;
-      } else if (o.kind === 'barricade') {
-        if (playerFeetY >= o.height - 0.28) continue;
-        // Almost jumped over the top -> Stumble forgiveness; dead-center hit -> Crash!
-        if (playerFeetY >= o.height - 0.72) {
+      switch (o.kind) {
+        case 'train':
+          if (playerFeetY >= o.height - 0.58) continue;
+          if (dx > 0.68) this.triggerStumble();
+          else this.handleCrash();
+          return;
+        case 'low':
+          if (playerFeetY >= o.height - 0.25) continue;
           this.triggerStumble(o);
-        } else {
-          this.handleCrash();
-        }
-        break;
-      } else if (o.kind === 'overhead') {
-        if (playerHeadY <= o.bottomY + 0.1 || playerFeetY >= o.height - 0.2) continue;
-        // Clipping overhead beam -> Stumble forgiveness on 1st hit!
-        this.triggerStumble(o);
-        break;
+          return;
+        case 'barricade':
+          if (playerFeetY >= o.height - 0.28) continue;
+          if (playerFeetY >= o.height - 0.72) this.triggerStumble(o);
+          else this.handleCrash();
+          return;
+        case 'overhead':
+          if (playerHeadY <= o.bottomY + 0.1 || playerFeetY >= o.height - 0.2) continue;
+          this.triggerStumble(o);
+          return;
       }
     }
+  }
 
-    // Update particles
+  tick(rawDt: number): void {
+    if (this.paused || this.over) return;
+    const dt = Math.min(0.05, Math.max(0, rawDt));
+    if (dt <= 0) return;
+
+    if (this.hitStop > 0) {
+      this.hitStop = Math.max(0, this.hitStop - dt);
+      return;
+    }
+
+    this.time += dt;
+    const ramp = Math.min(1, this.distance / 1400);
+    this.speed = this.map.baseSpeed + (this.map.maxSpeed - this.map.baseSpeed) * ramp;
+
+    const dz = this.speed * dt;
+    this.distance += dz * 0.45;
+    this.score += dz * 0.95 * this.multiplier;
+
+    if (!this.goalAnnounced && this.distance >= this.map.goalDist) {
+      this.goalAnnounced = true;
+      this.yarn += 5;
+      this.score += 300;
+      this.cb.sfx?.('win');
+      this.emitCallout(`META ${this.map.goalDist}m BATIDA! +5 🧶`, '#ffe066', 2.0);
+    }
+
+    this.advanceTimers(dt);
+
+    const targetX = this.lane * LANE_WIDTH;
+    this.x += (targetX - this.x) * Math.min(1, dt * 26);
+    this.bankAngle += (0 - this.bankAngle) * Math.min(1, dt * 13);
+
+    for (const o of this.obstacles) {
+      o.z += dz + (o.movingSpeed ? o.movingSpeed * dt : 0);
+    }
+    for (const it of this.items) it.z += dz;
+    this.nextWaveZ += dz;
+
+    while (this.nextWaveZ > -142) {
+      this.spawnWave(this.nextWaveZ);
+    }
+
+    this.groundY = this.computeSupportHeight(this.x);
+    this.updateVerticalPhysics(dt, this.groundY);
+    this.updateProjectiles(dt);
+    this.updateCollectibles(dt);
+    this.checkObstacleCollisions();
+
     for (const pt of this.particles) {
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
@@ -924,8 +883,6 @@ export class SurfersRun {
       pt.life -= dt;
     }
     this.particles = this.particles.filter((pt) => pt.life > 0);
-
-    // Prune passed obstacles & items
     this.obstacles = this.obstacles.filter((o) => !o.smashed && o.z < 18);
     this.items = this.items.filter((it) => !it.collected && it.z < 12);
   }

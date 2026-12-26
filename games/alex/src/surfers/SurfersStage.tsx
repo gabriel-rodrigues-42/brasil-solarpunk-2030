@@ -4,10 +4,15 @@ import * as T from 'three';
 import { Alex, Foe, type AlexPersona } from '../actors';
 import { ChapterLighting } from '../effects/ChapterLighting';
 import type { SockSkinId } from '../skins';
-import { getArchitecturalMaterial, getTextileMaterial, getUnitBoxGeometry } from '../world/materials';
+import {
+  getArchitecturalMaterial,
+  getTextileMaterial,
+  getUnitBoxGeometry,
+  type ArchitecturalTexture,
+} from '../world/materials';
 import { getTexture } from '../world/textures';
 import { LANE_WIDTH, type SurfersRun } from './surfersEngine';
-import type { SurfersMapConfig } from './types';
+import type { ItemKind, SurfersMapConfig, SurfersMapId } from './types';
 
 const MAX_TRAINS = 14;
 const MAX_BARRICADES = 14;
@@ -26,6 +31,85 @@ const SLEEPER_SPAN = SLEEPER_COUNT * SLEEPER_SPACING;
 
 const _dummy = new T.Object3D();
 const _color = new T.Color();
+
+function wrapScrollZ(baseZ: number, scroll: number, span: number, maxZ: number): number {
+  let z = (baseZ + scroll) % span;
+  if (z > maxZ) z -= span;
+  if (z < maxZ - span) z += span;
+  return z;
+}
+
+function hideUnusedPoolItems(refs: (T.Object3D | null)[], startIndex: number, max: number): void {
+  for (let i = startIndex; i < max; i++) {
+    const obj = refs[i];
+    if (obj) obj.visible = false;
+  }
+}
+
+function getSpecialItemIndex(kind: ItemKind): number {
+  switch (kind) {
+    case 'ammo':
+      return 0;
+    case 'magnet':
+      return 1;
+    case 'board':
+      return 2;
+    default:
+      return 3;
+  }
+}
+
+function getHorizonSunColor(mapId: SurfersMapId): string {
+  switch (mapId) {
+    case 0:
+      return '#fff5c2';
+    case 1:
+      return '#9ec9de';
+    case 2:
+      return '#ffdf73';
+  }
+}
+
+function getTreeFoliageColor(mapId: SurfersMapId): string {
+  switch (mapId) {
+    case 0:
+      return '#58b368';
+    case 1:
+      return '#3ba87a';
+    case 2:
+      return '#ffd23f';
+  }
+}
+
+function getBarricadeTexture(mapId: SurfersMapId): ArchitecturalTexture {
+  switch (mapId) {
+    case 0:
+      return 'brickFacade';
+    case 1:
+      return 'woodPlank';
+    case 2:
+      return 'stuccoWall';
+  }
+}
+
+function getChaserTargetZ(over: boolean, chasing: boolean, closeness: number): number {
+  if (over) return 1.45;
+  if (chasing) return 2.45 + (1 - closeness) * 2.2;
+  return 11.0;
+}
+
+function getSockPitch(rolling: boolean, throwing: boolean, active: boolean): number {
+  if (rolling) return -0.45;
+  if (throwing) return -0.22;
+  return active ? 0.14 : 0;
+}
+
+function getSockStretch(rolling: boolean, grounded: boolean, active: boolean, elapsed: number): [number, number] {
+  if (rolling) return [1.24, 0.48];
+  if (!grounded) return [0.88, 1.18];
+  const bounce = active ? Math.sin(elapsed * 30) * 0.045 : 0;
+  return [1, 1 + bounce];
+}
 
 const SurfersCameraRig = memo(function SurfersCameraRig({
   run,
@@ -83,7 +167,7 @@ const SurfersBossChaser = memo(function SurfersBossChaser({ run }: { run: Surfer
     const active = !run.paused && !run.over;
     const chasing = run.chaserTimer > 0;
     const closeness = chasing ? Math.min(1, run.chaserTimer / 2.2) : 0;
-    const targetZ = run.over ? 1.45 : chasing ? 2.45 + (1 - closeness) * 2.2 : 11.0;
+    const targetZ = getChaserTargetZ(run.over, chasing, closeness);
 
     xRef.current += (run.x - xRef.current) * Math.min(1, dt * 6.5);
     zRef.current += (targetZ - zRef.current) * Math.min(1, dt * (chasing ? 5.5 : 2.8));
@@ -146,17 +230,12 @@ const SurfersHero = memo(function SurfersHero({
     // Elastic sock body orientation & squash/stretch
     sock.position.set(0, runBob, 0);
     sock.rotation.set(
-      rolling ? -0.45 : run.throwAnim > 0 ? -0.22 : active ? 0.14 : 0,
+      getSockPitch(rolling, run.throwAnim > 0, active),
       Math.PI - run.bankAngle * 0.75,
       -run.bankAngle * 0.85,
     );
 
-    const stretchY = rolling
-      ? 0.48
-      : !run.grounded
-        ? 1.18
-        : 1 + Math.sin(t * 30) * (active ? 0.045 : 0);
-    const stretchXZ = rolling ? 1.24 : !run.grounded ? 0.88 : 1;
+    const [stretchXZ, stretchY] = getSockStretch(rolling, run.grounded, active, t);
     sock.scale.set(0.86 * stretchXZ, 0.86 * stretchY, 0.86 * stretchXZ);
 
     // Hoverboard (Tábua de Passar!)
@@ -375,24 +454,14 @@ const SurfersTrackWorld = memo(function SurfersTrackWorld({
       groundTex.offset.y = (scrollRef.current * 0.16) % 1;
     }
 
-    // Recycle rail sleepers / lane markers seamlessly
     for (let i = 0; i < SLEEPER_COUNT; i++) {
       const grp = sleeperRefs.current[i];
-      if (!grp) continue;
-      let z = (12 - i * SLEEPER_SPACING + scrollRef.current) % SLEEPER_SPAN;
-      if (z > 14) z -= SLEEPER_SPAN;
-      if (z < 14 - SLEEPER_SPAN) z += SLEEPER_SPAN;
-      grp.position.z = z;
+      if (grp) grp.position.z = wrapScrollZ(12 - i * SLEEPER_SPACING, scrollRef.current, SLEEPER_SPAN, 14);
     }
 
-    // Recycle roadside diorama buildings
     for (let i = 0; i < SCENERY_COUNT; i++) {
       const grp = sceneryRefs.current[i];
-      if (!grp) continue;
-      let z = (scenerySpecs[i].baseZ + scrollRef.current) % SCENERY_SPAN;
-      if (z > 18) z -= SCENERY_SPAN;
-      if (z < 18 - SCENERY_SPAN) z += SCENERY_SPAN;
-      grp.position.z = z;
+      if (grp) grp.position.z = wrapScrollZ(scenerySpecs[i].baseZ, scrollRef.current, SCENERY_SPAN, 18);
     }
 
     // Rain streaks (Map 2) or golden Ipê petals (Map 3)
@@ -457,10 +526,7 @@ const SurfersTrackWorld = memo(function SurfersTrackWorld({
       <group position={[0, 16, -124]}>
         <mesh position={[map.id === 2 ? 0 : 14, map.id === 2 ? -2 : 6, 0]}>
           <circleGeometry args={[map.id === 2 ? 12 : 7.5, 24]} />
-          <meshBasicMaterial
-            color={map.id === 0 ? '#fff5c2' : map.id === 1 ? '#9ec9de' : '#ffdf73'}
-            fog={false}
-          />
+          <meshBasicMaterial color={getHorizonSunColor(map.id)} fog={false} />
         </mesh>
         {map.id === 2 && (
           <mesh position={[0, -14.5, 2]}>
@@ -565,10 +631,7 @@ const SurfersTrackWorld = memo(function SurfersTrackWorld({
                 </mesh>
                 <mesh position={[0, 3.1, 0]}>
                   <sphereGeometry args={[1.22, 10, 8]} />
-                  <meshStandardMaterial
-                    color={map.id === 2 ? '#ffd23f' : map.id === 1 ? '#3ba87a' : '#58b368'}
-                    roughness={0.85}
-                  />
+                  <meshStandardMaterial color={getTreeFoliageColor(map.id)} roughness={0.85} />
                 </mesh>
               </group>
             )}
@@ -655,7 +718,7 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
   const barricadeCoreMat = useMemo(
     () =>
       getArchitecturalMaterial(`surf-bar-core-${map.id}`, {
-        texture: map.id === 0 ? 'brickFacade' : map.id === 1 ? 'woodPlank' : 'stuccoWall',
+        texture: getBarricadeTexture(map.id),
         color: map.barricadeColor,
         repeatX: 2,
         repeatY: 1,
@@ -732,24 +795,11 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
       }
     }
 
-    for (; ti < MAX_TRAINS; ti++) {
-      const g = trainRefs.current[ti];
-      if (g) g.visible = false;
-    }
-    for (; bi < MAX_BARRICADES; bi++) {
-      const g = barricadeRefs.current[bi];
-      if (g) g.visible = false;
-    }
-    for (; oi < MAX_OVERHEADS; oi++) {
-      const g = overheadRefs.current[oi];
-      if (g) g.visible = false;
-    }
-    for (; li < MAX_LOWS; li++) {
-      const g = lowRefs.current[li];
-      if (g) g.visible = false;
-    }
+    hideUnusedPoolItems(trainRefs.current, ti, MAX_TRAINS);
+    hideUnusedPoolItems(barricadeRefs.current, bi, MAX_BARRICADES);
+    hideUnusedPoolItems(overheadRefs.current, oi, MAX_OVERHEADS);
+    hideUnusedPoolItems(lowRefs.current, li, MAX_LOWS);
 
-    // Collectibles
     let yi = 0;
     let si = 0;
     for (const it of run.items) {
@@ -770,7 +820,7 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
           grp.visible = true;
           grp.position.set(it.x, it.y + Math.sin(t * 4.5 + it.id) * 0.16, it.z);
           grp.rotation.y = t * 2.8;
-          const kindIdx = it.kind === 'ammo' ? 0 : it.kind === 'magnet' ? 1 : it.kind === 'board' ? 2 : 3;
+          const kindIdx = getSpecialItemIndex(it.kind);
           const sub = specialKindsRef.current[si];
           for (let k = 0; k < 4; k++) {
             if (sub[k]) sub[k]!.visible = k === kindIdx;
@@ -779,16 +829,9 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
         si++;
       }
     }
-    for (; yi < MAX_YARNS; yi++) {
-      const g = yarnRefs.current[yi];
-      if (g) g.visible = false;
-    }
-    for (; si < MAX_SPECIALS; si++) {
-      const g = specialRefs.current[si];
-      if (g) g.visible = false;
-    }
+    hideUnusedPoolItems(yarnRefs.current, yi, MAX_YARNS);
+    hideUnusedPoolItems(specialRefs.current, si, MAX_SPECIALS);
 
-    // Flying throwable projectiles
     let pi = 0;
     for (const p of run.projectiles) {
       if (pi >= MAX_PROJECTILES) break;
@@ -800,10 +843,7 @@ const SurfersEntitiesLayer = memo(function SurfersEntitiesLayer({
       }
       pi++;
     }
-    for (; pi < MAX_PROJECTILES; pi++) {
-      const g = projRefs.current[pi];
-      if (g) g.visible = false;
-    }
+    hideUnusedPoolItems(projRefs.current, pi, MAX_PROJECTILES);
 
     // Instanced shatter & sparkle particles
     const pm = particleMeshRef.current;
