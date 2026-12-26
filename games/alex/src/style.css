@@ -1032,6 +1032,9 @@ aside {
 .roles button,.actions button,.tools button {min-width:44px;min-height:44px}
 .hud {inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .goal {font-size:14px;color:#7e4320}
+.qualityBtn{flex-direction:column;gap:1px;padding:6px 10px;font-size:12px;min-width:64px}
+.qualityBtn small{font-size:11px;letter-spacing:0;color:#275a6b}
+.scrim{backdrop-filter:blur(5px)}
 .upgradesGrid,.perksGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .upgradesGrid button,.perksGrid button{flex-direction:column;gap:2px;padding:7px 6px;font-size:12px;text-align:center}
 .upgradesGrid small,.perksGrid small{font-size:11px;letter-spacing:0;opacity:.85}

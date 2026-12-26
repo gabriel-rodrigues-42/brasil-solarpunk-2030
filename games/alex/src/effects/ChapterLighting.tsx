@@ -187,10 +187,12 @@ export const ChapterLighting = memo(function ChapterLighting({
   chapter,
   cover,
   enableShadows,
+  highQuality,
 }: {
   chapter: number;
   cover: boolean;
   enableShadows: boolean;
+  highQuality: boolean;
 }) {
   const { gl, scene } = useThree();
   const hemiRef = useRef<T.HemisphereLight>(null!);
@@ -250,12 +252,14 @@ export const ChapterLighting = memo(function ChapterLighting({
       <directionalLight
         ref={keyRef}
         castShadow={enableShadows}
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-16}
-        shadow-camera-right={16}
-        shadow-camera-top={16}
-        shadow-camera-bottom={-16}
-        shadow-normalBias={0.05}
+        shadow-mapSize={highQuality ? [2048, 2048] : [1024, 1024]}
+        shadow-camera-left={-13.8}
+        shadow-camera-right={13.8}
+        shadow-camera-top={13.8}
+        shadow-camera-bottom={-13.8}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.025}
+        shadow-radius={highQuality ? 2.5 : 1.5}
         position={preset.keyPos}
         color={preset.keyColor}
         intensity={preset.keyIntensity}

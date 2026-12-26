@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getTextileMaterial } from '../materials';
+import { getArchitecturalMaterial, getTextileMaterial } from '../materials';
 import {
   DioramaBase,
   InstancedBoxes,
@@ -18,39 +18,39 @@ const LaundryHubStatic: React.FC = React.memo(() => {
   const tvTex = useMemo(() => getTexture('tvBars', 1, 1), []);
 
   const wallMat = useMemo(
-    () => getTextileMaterial('hub:wall', { color: '#f7efe1', roughness: 0.9, bump: 'linen' }),
+    () => getArchitecturalMaterial('hub:wall', { color: '#fbf4e6', texture: 'stuccoWall', repeatX: 3, repeatY: 1, roughness: 0.78 }),
     [],
   );
   const wainscotMat = useMemo(
-    () => getTextileMaterial('hub:wainscot', { color: '#9cd0c0', roughness: 0.72, bump: 'linen' }),
+    () => getArchitecturalMaterial('hub:wainscot', { color: '#9cd0c0', texture: 'stuccoWall', repeatX: 3, repeatY: 1, roughness: 0.62 }),
     [],
   );
   const washerBodyMat = useMemo(
-    () => getTextileMaterial('hub:washerBody', { color: '#f5f1e8', roughness: 0.65, bump: 'linen' }),
+    () => getTextileMaterial('hub:washerBody', { color: '#f8f5ee', roughness: 0.34, metalness: 0.14, bump: 'none' }),
     [],
   );
   const washerTrimMat = useMemo(
-    () => getTextileMaterial('hub:washerTrim', { color: '#3b82f6', roughness: 0.55, bump: 'felt' }),
+    () => getTextileMaterial('hub:washerTrim', { color: '#3b82f6', roughness: 0.42, metalness: 0.12, bump: 'none' }),
     [],
   );
   const chromeMat = useMemo(
-    () => getTextileMaterial('hub:chrome', { color: '#cbd5e1', roughness: 0.28, metalness: 0.7, bump: 'none' }),
+    () => getTextileMaterial('hub:chrome', { color: '#dce4ee', roughness: 0.18, metalness: 0.82, bump: 'none' }),
     [],
   );
   const woodMat = useMemo(
-    () => getTextileMaterial('hub:wood', { color: '#b87b4b', roughness: 0.8, bump: 'linen' }),
+    () => getArchitecturalMaterial('hub:wood', { color: '#cc905c', texture: 'woodPlank', repeatX: 1, repeatY: 1, roughness: 0.7 }),
     [],
   );
   const tvCaseMat = useMemo(
-    () => getTextileMaterial('hub:tvCase', { color: '#8f5232', roughness: 0.7, bump: 'linen' }),
+    () => getArchitecturalMaterial('hub:tvCase', { color: '#9c5d3a', texture: 'woodPlank', roughness: 0.64 }),
     [],
   );
   const concreteMat = useMemo(
-    () => getTextileMaterial('hub:concrete', { color: '#cbd1d6', roughness: 0.92, bump: 'felt' }),
+    () => getArchitecturalMaterial('hub:concrete', { color: '#d4dadf', texture: 'stuccoWall', repeatX: 2, repeatY: 1, roughness: 0.8 }),
     [],
   );
   const terracottaMat = useMemo(
-    () => getTextileMaterial('hub:terracotta', { color: '#c45b3d', roughness: 0.86, bump: 'felt' }),
+    () => getArchitecturalMaterial('hub:terracotta', { color: '#d96b48', texture: 'clayRoof', roughness: 0.68 }),
     [],
   );
   const bucketMat = useMemo(

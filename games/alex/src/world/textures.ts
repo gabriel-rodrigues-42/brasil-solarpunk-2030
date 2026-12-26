@@ -17,7 +17,13 @@ type TextureKey =
   | 'queueSign'
   | 'kpiChart'
   | 'brazilFlag'
-  | 'calcadaoWave';
+  | 'calcadaoWave'
+  | 'stuccoWall'
+  | 'clayRoof'
+  | 'clayRoofBump'
+  | 'woodPlank'
+  | 'brickFacade'
+  | 'litWindow';
 
 const textureCache = new Map<string, THREE.CanvasTexture>();
 
@@ -105,7 +111,13 @@ export function getTexture(
   const existing = textureCache.get(cacheId);
   if (existing) return existing;
 
-  const size = 256;
+  const isArch =
+    key === 'stuccoWall' ||
+    key === 'clayRoof' ||
+    key === 'clayRoofBump' ||
+    key === 'woodPlank' ||
+    key === 'brickFacade';
+  const size = isArch ? 512 : 256;
   const pair = createCanvas(size);
   if (!pair) return null;
   const { canvas, ctx } = pair;
@@ -567,6 +579,175 @@ export function getTexture(
       ctx.arc(size * 0.45, size * 0.65, size * 0.26, Math.PI * 1.18, Math.PI * 1.78);
       ctx.stroke();
       drawTextileGrain(ctx, size, 1212, 0.06, 4);
+      break;
+    }
+
+    case 'stuccoWall': {
+      // Handcrafted Brazilian painted plaster with soft baked base AO & micro plaster grain
+      const grad = ctx.createLinearGradient(0, 0, 0, size);
+      grad.addColorStop(0.0, '#ffffff');
+      grad.addColorStop(0.12, '#fcfbf7');
+      grad.addColorStop(0.76, '#f4f0e8');
+      grad.addColorStop(0.92, '#d8cfc4');
+      grad.addColorStop(1.0, '#b5a89d');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      const rand = seededRand(404);
+      for (let i = 0; i < 4200; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const r = 1 + rand() * 3.5;
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(60,42,30,0.055)';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle molded cornice highlight near top & baseboard trim near bottom
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(0, 0, size, 16);
+      ctx.fillStyle = 'rgba(50,36,28,0.12)';
+      ctx.fillRect(0, 16, size, 5);
+      ctx.fillStyle = 'rgba(40,30,25,0.16)';
+      ctx.fillRect(0, size - 26, size, 26);
+      break;
+    }
+
+    case 'clayRoof': {
+      // Classic Brazilian telha colonial scalloped terracotta clay roof courses
+      ctx.fillStyle = '#c45836';
+      ctx.fillRect(0, 0, size, size);
+      const cols = 8;
+      const rows = 8;
+      const cw = size / cols;
+      const rh = size / rows;
+      const rand = seededRand(505);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = c * cw;
+          const y = r * rh;
+          const tint = (rand() - 0.5) * 18;
+          const g = ctx.createLinearGradient(x, y, x + cw, y);
+          g.addColorStop(0, `rgb(${Math.round(162 + tint)},${Math.round(64 + tint * 0.5)},${Math.round(40 + tint * 0.4)})`);
+          g.addColorStop(0.45, `rgb(${Math.round(212 + tint)},${Math.round(98 + tint * 0.5)},${Math.round(62 + tint * 0.4)})`);
+          g.addColorStop(1, `rgb(${Math.round(145 + tint)},${Math.round(54 + tint * 0.5)},${Math.round(35 + tint * 0.4)})`);
+          ctx.fillStyle = g;
+          ctx.fillRect(x, y, cw, rh);
+          // Shadow under overlapping tile lip
+          ctx.fillStyle = 'rgba(48, 18, 12, 0.42)';
+          ctx.fillRect(x, y + rh - 7, cw, 7);
+          // Sunlit curved ridge highlight
+          ctx.fillStyle = 'rgba(255, 224, 188, 0.22)';
+          ctx.fillRect(x + cw * 0.34, y + 3, cw * 0.24, rh - 10);
+        }
+      }
+      break;
+    }
+
+    case 'clayRoofBump': {
+      isColor = false;
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, size, size);
+      const cols = 8;
+      const rows = 8;
+      const cw = size / cols;
+      const rh = size / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = c * cw;
+          const y = r * rh;
+          const g = ctx.createLinearGradient(x, y, x + cw, y);
+          g.addColorStop(0, '#383838');
+          g.addColorStop(0.5, '#e8e8e8');
+          g.addColorStop(1, '#383838');
+          ctx.fillStyle = g;
+          ctx.fillRect(x, y, cw, rh - 5);
+          ctx.fillStyle = '#202020';
+          ctx.fillRect(x, y + rh - 5, cw, 5);
+        }
+      }
+      break;
+    }
+
+    case 'woodPlank': {
+      ctx.fillStyle = '#d8b48a';
+      ctx.fillRect(0, 0, size, size);
+      const planks = 6;
+      const ph = size / planks;
+      const rand = seededRand(606);
+      for (let p = 0; p < planks; p++) {
+        const y = p * ph;
+        const delta = Math.round((rand() - 0.5) * 24);
+        ctx.fillStyle = `rgb(${212 + delta},${174 + delta},${132 + delta})`;
+        ctx.fillRect(0, y, size, ph - 3);
+        for (let g = 0; g < 18; g++) {
+          const gy = y + rand() * (ph - 4);
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(92,54,26,0.12)' : 'rgba(255,238,210,0.12)';
+          ctx.fillRect(0, gy, size, 1.5);
+        }
+        ctx.fillStyle = 'rgba(58,34,16,0.45)';
+        ctx.fillRect(0, y + ph - 3, size, 3);
+      }
+      break;
+    }
+
+    case 'brickFacade': {
+      ctx.fillStyle = '#dfd4c4';
+      ctx.fillRect(0, 0, size, size);
+      const rows = 10;
+      const cols = 5;
+      const rh = size / rows;
+      const cw = size / cols;
+      const rand = seededRand(707);
+      for (let r = 0; r < rows; r++) {
+        const offset = r % 2 === 0 ? 0 : cw * 0.5;
+        for (let c = -1; c <= cols; c++) {
+          const x = c * cw + offset + 3;
+          const y = r * rh + 3;
+          const v = Math.round((rand() - 0.5) * 26);
+          ctx.fillStyle = `rgb(${205 + v},${106 + Math.round(v * 0.6)},${74 + Math.round(v * 0.5)})`;
+          ctx.fillRect(x, y, cw - 6, rh - 6);
+          ctx.fillStyle = 'rgba(255,235,215,0.16)';
+          ctx.fillRect(x, y, cw - 6, 4);
+        }
+      }
+      // Subtle base AO
+      const ao = ctx.createLinearGradient(0, size * 0.72, 0, size);
+      ao.addColorStop(0, 'rgba(30,18,12,0)');
+      ao.addColorStop(1, 'rgba(30,18,12,0.28)');
+      ctx.fillStyle = ao;
+      ctx.fillRect(0, size * 0.72, size, size * 0.28);
+      break;
+    }
+
+    case 'litWindow': {
+      // Cozy glowing Brazilian colonial window with wooden mullions & diagonal sky glass glint
+      ctx.fillStyle = '#3b2416';
+      ctx.fillRect(0, 0, size, size);
+      const pad = 16;
+      const gw = size - pad * 2;
+      const gh = size - pad * 2;
+      const glow = ctx.createLinearGradient(0, pad, 0, pad + gh);
+      glow.addColorStop(0, '#fff7c2');
+      glow.addColorStop(0.55, '#ffd466');
+      glow.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = glow;
+      ctx.fillRect(pad, pad, gw, gh);
+      // Crisp sky glass reflection band
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+      ctx.beginPath();
+      ctx.moveTo(pad, pad + gh * 0.42);
+      ctx.lineTo(pad + gw * 0.58, pad);
+      ctx.lineTo(pad + gw * 0.82, pad);
+      ctx.lineTo(pad, pad + gh * 0.66);
+      ctx.closePath();
+      ctx.fill();
+      // Wooden window mullions
+      ctx.fillStyle = '#4a2e1d';
+      ctx.fillRect(size / 2 - 7, pad, 14, gh);
+      ctx.fillRect(pad, size / 2 - 7, gw, 14);
+      // Warm sill highlight
+      ctx.fillStyle = '#fff5dc';
+      ctx.fillRect(pad - 6, size - 14, gw + 12, 10);
       break;
     }
   }

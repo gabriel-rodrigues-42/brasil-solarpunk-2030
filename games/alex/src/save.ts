@@ -11,6 +11,7 @@ export type Save = {
   perks: [boolean, boolean, boolean];
   muted: boolean;
   musicOff: boolean;
+  quality: 'auto' | 'high' | 'low';
   best: number;
   rushBest: number;
   dailyDate: string;
@@ -60,6 +61,7 @@ export function readSave(raw: string | null): Save {
     yarn: integer(s.yarn, 99999),
     muted: s.muted === true,
     musicOff: s.musicOff === true,
+    quality: s.quality === 'high' || s.quality === 'low' ? s.quality : 'auto',
     best: integer(s.best, 9999),
     rushBest: integer(s.rushBest, 36000),
     dailyDate,

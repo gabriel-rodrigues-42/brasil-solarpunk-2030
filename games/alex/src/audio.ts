@@ -1,24 +1,8 @@
 let ctx: AudioContext | undefined;
 let musicFilter: BiquadFilterNode | undefined;
 let speech: HTMLAudioElement | undefined;
-let barkAudio: HTMLAudioElement | undefined;
-let lastBarkAt = 0;
 let meter: AnalyserNode | undefined;
 const waveform = new Uint8Array(512);
-
-export type BarkVoiceKey =
-  | 'ult-cool'
-  | 'ult-wise'
-  | 'ult-eng'
-  | 'reflect'
-  | 'shield'
-  | 'prop'
-  | 'dodge'
-  | 'win'
-  | 'bicker'
-  | 'meta'
-  | 'busted'
-  | 'skin';
 
 export type SoundKind =
   | 'pick'
@@ -332,24 +316,8 @@ export function quiet() {
   music('off');
   speech?.pause();
   speech = undefined;
-  barkAudio?.pause();
-  barkAudio = undefined;
   meter?.disconnect();
   meter = undefined;
-}
-
-export function barkVoice(key: BarkVoiceKey, force = false) {
-  if (typeof Audio === 'undefined') return;
-  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  if (!force && now - lastBarkAt < 3200) return;
-  if (speech && !speech.paused) return;
-  lastBarkAt = now;
-  barkAudio?.pause();
-  const file = 'bark-' + key + '.mp3';
-  const inline = typeof document !== 'undefined' ? document.getElementById(file)?.textContent : undefined;
-  barkAudio = new Audio(inline || import.meta.env.BASE_URL + 'voice/' + file);
-  barkAudio.volume = 0.88;
-  void barkAudio.play().catch(() => {});
 }
 
 export function voice(id: number, part: 'intro' | 'verdict') {

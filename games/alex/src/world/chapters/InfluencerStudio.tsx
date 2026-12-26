@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getTextileMaterial } from '../materials';
+import { getArchitecturalMaterial, getTextileMaterial } from '../materials';
 import {
   DioramaBase,
   InstancedBoxes,
@@ -16,23 +16,23 @@ const InfluencerStudioStatic: React.FC = React.memo(() => {
   const floorTex = useMemo(() => getTexture('herringboneParquet', 4, 3), []);
 
   const cycMat = useMemo(
-    () => getTextileMaterial('inf:cyc', { color: '#faf7f5', roughness: 0.78, bump: 'linen' }),
+    () => getArchitecturalMaterial('inf:cyc', { color: '#fdfaf8', texture: 'stuccoWall', repeatX: 3, repeatY: 1, roughness: 0.68 }),
     [],
   );
   const pastelWallMat = useMemo(
-    () => getTextileMaterial('inf:pastelWall', { color: '#f3d5e5', roughness: 0.88, bump: 'felt' }),
+    () => getArchitecturalMaterial('inf:pastelWall', { color: '#f6d9e8', texture: 'stuccoWall', repeatX: 2, repeatY: 1, roughness: 0.74 }),
     [],
   );
   const sofaMat = useMemo(
-    () => getTextileMaterial('inf:sofa', { color: '#c084fc', roughness: 0.92, bump: 'felt' }),
+    () => getTextileMaterial('inf:sofa', { color: '#c084fc', roughness: 0.88, bump: 'felt' }),
     [],
   );
   const tripodMat = useMemo(
-    () => getTextileMaterial('inf:tripod', { color: '#1e293b', roughness: 0.48, metalness: 0.55, bump: 'none' }),
+    () => getTextileMaterial('inf:tripod', { color: '#1e293b', roughness: 0.3, metalness: 0.72, bump: 'none' }),
     [],
   );
   const goldMat = useMemo(
-    () => getTextileMaterial('inf:gold', { color: '#facc15', roughness: 0.28, metalness: 0.72, bump: 'none' }),
+    () => getTextileMaterial('inf:gold', { color: '#facc15', roughness: 0.2, metalness: 0.85, bump: 'none' }),
     [],
   );
 

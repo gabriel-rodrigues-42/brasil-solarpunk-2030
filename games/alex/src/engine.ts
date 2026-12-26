@@ -5,7 +5,7 @@ import { ALEX_BARKS, BOSS_TAUNTS, pickBark, type Bark, type BarkSpeaker } from '
 import { cases } from './cases';
 import R from '@dimforge/rapier3d-compat';
 import { load, store } from './save';
-import { sound, quiet, voice, vibrate, barkVoice, bossVoice, type BarkVoiceKey } from './audio';
+import { sound, quiet, voice, vibrate, bossVoice } from './audio';
 import { getSkin, isSkinUnlocked, type SockSkinId } from './skins';
 import { getDailyChallenge, type DailyChallenge } from './daily';
 export type Point = { x: number; z: number };
@@ -224,15 +224,11 @@ export class Game {
   sfx(k: Parameters<typeof sound>[0]) {
     if (!this.save.muted) sound(k);
   }
-  voiceBark(key: BarkVoiceKey, force = false) {
-    if (!this.save.muted) barkVoice(key, force);
-  }
   equipSkin(skinId: SockSkinId) {
     if (!isSkinUnlocked(skinId, this.save.stars)) return false;
     this.save.skin = skinId;
     this.persist();
     this.sfx('switch');
-    this.voiceBark('skin', true);
     this.say(getSkin(skinId).quip);
     return true;
   }
@@ -262,6 +258,12 @@ export class Game {
   }
   toggleMusic() {
     this.save.musicOff = !this.save.musicOff;
+    this.persist();
+  }
+  cycleQuality() {
+    const order: Array<'auto' | 'high' | 'low'> = ['auto', 'high', 'low'];
+    const next = order[(order.indexOf(this.save.quality) + 1) % order.length];
+    this.save.quality = next;
     this.persist();
   }
   open(p: Panel) {
@@ -559,7 +561,6 @@ export class Game {
       this.swapCount++;
       if (this.swapCount % 3 === 0) {
         this.speak('alex', pickBark(ALEX_BARKS.bicker));
-        this.voiceBark('bicker');
       }
     }
     if (this.playing)
@@ -597,7 +598,6 @@ export class Game {
       return;
     }
     this.sfx('busted');
-    this.voiceBark('busted', true);
     this.record(3, true);
     this.nextRoom();
     this.open('play');
@@ -674,7 +674,6 @@ export class Game {
         this.burst(e, '#64dcf5');
         this.popup(e, 'FONTE CHECADA!', '#6ef7ff', 1.05);
         this.speak('alex', pickBark(ALEX_BARKS.shieldBreak));
-        this.voiceBark('shield');
         dmg = Math.max(1, Math.ceil(dmg * 0.65));
       } else {
         e.shield--;
@@ -734,7 +733,6 @@ export class Game {
         if (this.bossRush) {
           this.sfx('win');
           vibrate([25, 45, 40]);
-          this.voiceBark('win', true);
           const total = this.rushQueue.length || 6;
           if (this.rushIndex < total) {
             this.rushIndex++;
@@ -805,7 +803,6 @@ export class Game {
       this.hitStop = Math.max(this.hitStop, 0.04);
       this.popup(prop, 'QUEBROU!', '#ffe45e', 0.9);
       this.speak('alex', pickBark(ALEX_BARKS.propBreak));
-      this.voiceBark('prop');
       if (prop.drop === 'heart') this.hearts.push({ x: prop.x, z: prop.z });
       else this.coins.push({ x: prop.x, z: prop.z });
     } else {
@@ -936,7 +933,6 @@ export class Game {
     this.charge = 0;
     this.say(powers[this.role] + '!');
     this.sfx('win');
-    this.voiceBark((['ult-cool', 'ult-wise', 'ult-eng'] as const)[this.role], true);
     if (this.role === 0) {
       for (const e of [...this.enemies]) this.damage(e, 8 + this.atkUpgrade * 2, 0, 'ult');
       for (const pr of [...this.props]) if (pr.breakable) this.hitProp(pr, 2);
@@ -1068,7 +1064,6 @@ export class Game {
           this.popup(this.pos, 'ESQUIVA!', '#87f7c4', 0.85);
           const metaChance = this.turn % 3 === 0;
           this.speak('alex', pickBark(metaChance ? ALEX_BARKS.meta : ALEX_BARKS.dodge));
-          this.voiceBark(metaChance ? 'meta' : 'dodge');
         }
         if (this.turret > 0 && this.danger.some((zone) => inside(this.device, zone))) {
           this.turret = 0;
@@ -1232,7 +1227,6 @@ export class Game {
             this.burst(s, '#64dcf5');
             this.popup(this.pos, perfectReflect ? 'REFLETIU! +CHICOTE' : 'REFLETIU!', '#6ef7ff', 0.95);
             this.speak('alex', pickBark(ALEX_BARKS.reflect));
-            this.voiceBark('reflect');
           } else {
             this.hit();
             return false;

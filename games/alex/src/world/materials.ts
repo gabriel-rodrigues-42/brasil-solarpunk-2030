@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { getTexture } from './textures';
 
 const materialCache = new Map<string, THREE.MeshStandardMaterial>();
@@ -91,13 +92,62 @@ export function getInstancedMetalMaterial(): THREE.MeshStandardMaterial {
   });
 }
 
-export function getUnitBoxGeometry(): THREE.BoxGeometry {
+export type ArchitecturalTexture = 'stuccoWall' | 'clayRoof' | 'woodPlank' | 'brickFacade' | 'litWindow';
+
+export function getArchitecturalMaterial(
+  key: string,
+  opts: {
+    color?: string;
+    texture: ArchitecturalTexture;
+    repeatX?: number;
+    repeatY?: number;
+    roughness?: number;
+    metalness?: number;
+    emissive?: string;
+    emissiveIntensity?: number;
+  },
+): THREE.MeshStandardMaterial {
+  const existing = materialCache.get(key);
+  if (existing) return existing;
+
+  const rx = opts.repeatX ?? 1;
+  const ry = opts.repeatY ?? 1;
+  const map = getTexture(opts.texture, rx, ry);
+  const bumpMap =
+    opts.texture === 'clayRoof'
+      ? getTexture('clayRoofBump', rx, ry)
+      : opts.texture === 'stuccoWall'
+        ? getTexture('feltBump', rx * 2, ry * 2)
+        : opts.texture === 'woodPlank' || opts.texture === 'brickFacade'
+          ? getTexture('linenBump', rx * 2, ry * 2)
+          : null;
+
+  const params: THREE.MeshStandardMaterialParameters = {
+    color: opts.color ?? '#ffffff',
+    roughness: opts.roughness ?? (opts.texture === 'litWindow' ? 0.18 : opts.texture === 'clayRoof' ? 0.68 : 0.78),
+    metalness: opts.metalness ?? (opts.texture === 'litWindow' ? 0.12 : 0.03),
+  };
+  if (map) params.map = map;
+  if (bumpMap) {
+    params.bumpMap = bumpMap;
+    params.bumpScale = opts.texture === 'clayRoof' ? 0.065 : 0.025;
+  }
+  if (opts.emissive) {
+    params.emissive = new THREE.Color(opts.emissive);
+    params.emissiveIntensity = opts.emissiveIntensity ?? 0.45;
+  }
+  const mat = new THREE.MeshStandardMaterial(params);
+  materialCache.set(key, mat);
+  return mat;
+}
+
+export function getUnitBoxGeometry(): THREE.BufferGeometry {
   let g = geometryCache.get('unitBox');
   if (!g) {
-    g = new THREE.BoxGeometry(1, 1, 1);
+    g = new RoundedBoxGeometry(1, 1, 1, 2, 0.065);
     geometryCache.set('unitBox', g);
   }
-  return g as THREE.BoxGeometry;
+  return g;
 }
 
 export function getUnitCylinderGeometry(radialSegments = 12): THREE.CylinderGeometry {
