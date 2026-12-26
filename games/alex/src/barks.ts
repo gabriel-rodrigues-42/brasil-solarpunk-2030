@@ -20,6 +20,18 @@ export const ALEX_BARKS = {
     'Combo de meia-verdade!',
     'Mudou o estilo, dobrou o estrago!',
   ],
+  bicker: [
+    'Cool: “Sai da frente, óculos de biblioteca!”',
+    'Wise: “Um pouco de método não rasga a costura, Cool.”',
+    'Engenheiro: “Vocês brigam, eu construo a torre!”',
+    'Cool: “Se o capacete amassar meu topete, vai ter CPI!”',
+  ],
+  meta: [
+    'Ei, cuidado com o dedão no meu olho!',
+    'Corta pro patrocinador que essa ficou boa!',
+    'Anota esse clipe pro próximo vídeo do canal!',
+    'Sem mão visível na câmera, combinado?!',
+  ],
   propBreak: [
     'Olha o superfaturamento escondido aqui!',
     'Desmontando a gambiarra na mão!',

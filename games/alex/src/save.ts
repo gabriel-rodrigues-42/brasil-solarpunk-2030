@@ -1,17 +1,20 @@
 // Only bank yarn on a verdict. A retry restores the previous room boundary,
 // including the first-answer penalty. Never deserialize physics objects.
 import { isSkinUnlocked, type SockSkinId } from './skins';
-export type Checkpoint = { clues:number; boss:boolean; yarn:number; charge:number; wrong:number }
+export type Checkpoint = { clues: number; boss: boolean; yarn: number; charge: number; wrong: number };
 export type Save = {
-  checkpoints:(Checkpoint|null)[];
-  assist:boolean;
+  checkpoints: (Checkpoint | null)[];
+  assist: boolean;
   stars: number[];
   yarn: number;
   upgrades: number[];
+  perks: [boolean, boolean, boolean];
   muted: boolean;
   musicOff: boolean;
   best: number;
   rushBest: number;
+  dailyDate: string;
+  dailyBest: number;
   skin: SockSkinId;
   chapter: number;
   persona: 0 | 1 | 2;
@@ -29,24 +32,41 @@ export function readSave(raw: string | null): Save {
   }
   const stars = Array.from({ length: 6 }, (_, i) => integer(s.stars?.[i], 3));
   const next = stars.indexOf(0);
-  const checkpoints=stars.map((_,i)=>{
-    const cp=s.checkpoints?.[i]
-    if(!cp || (next>=0 && i>next))return null
-    const clues=integer(cp.clues,3)
-    if(!clues)return null
-    return {clues,boss:clues===3 && cp.boss===true,yarn:integer(cp.yarn,clues*3),charge:integer(cp.charge,100),wrong:[0,1,2].includes(cp.wrong)?cp.wrong:-1}
-  })
+  const checkpoints = stars.map((_, i) => {
+    const cp = s.checkpoints?.[i];
+    if (!cp || (next >= 0 && i > next)) return null;
+    const clues = integer(cp.clues, 3);
+    if (!clues) return null;
+    return {
+      clues,
+      boss: clues === 3 && cp.boss === true,
+      yarn: integer(cp.yarn, clues * 3),
+      charge: integer(cp.charge, 100),
+      wrong: [0, 1, 2].includes(cp.wrong) ? cp.wrong : -1,
+    };
+  });
   const rawSkin = integer(s.skin, 4);
   const skin = (isSkinUnlocked(rawSkin, stars) ? rawSkin : 0) as SockSkinId;
+  const perks: [boolean, boolean, boolean] = [
+    s.perks?.[0] === true,
+    s.perks?.[1] === true,
+    s.perks?.[2] === true,
+  ];
+  const dailyDate = typeof s.dailyDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.dailyDate) ? s.dailyDate : '';
   return {
-    stars,checkpoints,assist:s.assist===true,
+    stars,
+    checkpoints,
+    assist: s.assist === true,
     yarn: integer(s.yarn, 99999),
     muted: s.muted === true,
     musicOff: s.musicOff === true,
     best: integer(s.best, 9999),
     rushBest: integer(s.rushBest, 36000),
+    dailyDate,
+    dailyBest: dailyDate ? integer(s.dailyBest, 36000) : 0,
     skin,
     upgrades: [0, 1, 2].map((i) => integer(s.upgrades?.[i], 2)),
+    perks,
     persona: integer(s.persona, 2) as Save['persona'],
     chapter: integer(s.chapter, next < 0 ? 6 : next + 1),
   };

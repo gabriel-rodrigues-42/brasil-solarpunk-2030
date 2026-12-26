@@ -12,6 +12,7 @@ export interface SockSkin {
   swatch: string;
   metalness: number;
   roughness: number;
+  quip: string;
 }
 
 export const SOCK_SKINS: readonly SockSkin[] = [
@@ -27,6 +28,7 @@ export const SOCK_SKINS: readonly SockSkin[] = [
     swatch: '#7e8287',
     metalness: 0,
     roughness: 0.94,
+    quip: 'O clássico cinza do estúdio — zero filtro!',
   },
   {
     id: 1,
@@ -40,6 +42,7 @@ export const SOCK_SKINS: readonly SockSkin[] = [
     swatch: 'linear-gradient(135deg,#1f9d55 0 55%,#facc15 55% 80%,#1d4ed8 80%)',
     metalness: 0.04,
     roughness: 0.9,
+    quip: 'Listrada de Brasil! Pronta pra Copa e pra CPI!',
   },
   {
     id: 2,
@@ -53,6 +56,7 @@ export const SOCK_SKINS: readonly SockSkin[] = [
     swatch: 'linear-gradient(135deg,#efe5ce 0 55%,#d63649 55% 78%,#1e3a5f 78%)',
     metalness: 0,
     roughness: 0.93,
+    quip: 'Retrô de quadra: enterrada no orçamento secreto!',
   },
   {
     id: 3,
@@ -66,6 +70,7 @@ export const SOCK_SKINS: readonly SockSkin[] = [
     swatch: 'linear-gradient(135deg,#5b2c86 0 52%,#38f6ff 52% 76%,#ff56c8 76%)',
     metalness: 0.14,
     roughness: 0.78,
+    quip: 'Brilho neon sem precisar vender curso de 4h da manhã!',
   },
   {
     id: 4,
@@ -79,6 +84,7 @@ export const SOCK_SKINS: readonly SockSkin[] = [
     swatch: 'linear-gradient(135deg,#fff3a8 0 35%,#f0bd38 35% 75%,#b37412 75%)',
     metalness: 0.42,
     roughness: 0.42,
+    quip: '18 estrelas! Meia de Ouro auditada e aprovada!',
   },
 ] as const;
 

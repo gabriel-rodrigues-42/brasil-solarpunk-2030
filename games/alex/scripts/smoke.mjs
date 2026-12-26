@@ -30,7 +30,8 @@ try{
   }
   await p.goto(url,{waitUntil:'domcontentloaded',timeout:60000})
   await checkFrame()
-  await tap('.logo .primary')
+  // Check Lavanderia button -> Wardrobe (skins + perks) & Cases zero-scroll at 390x660
+  await p.getByText('Lavanderia',{exact:true}).tap()
   await tap('[aria-label=Guarda-roupa]')
   await checkNoDialogScroll('wardrobe')
   await tap('[aria-label=Fechar]')
