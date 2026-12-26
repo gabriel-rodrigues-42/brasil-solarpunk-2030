@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getTextileMaterial } from '../materials';
+import { getArchitecturalMaterial, getTextileMaterial, getUnitBoxGeometry } from '../materials';
 import {
   DioramaBase,
   InstancedBoxes,
@@ -15,19 +15,66 @@ const FloodedStreetStatic: React.FC = React.memo(() => {
   const cobbleTex = useMemo(() => getTexture('wetCobble', 5, 4), []);
 
   const sidewalkMat = useMemo(
-    () => getTextileMaterial('flood:sidewalk', { color: '#b4bcc4', roughness: 0.84, bump: 'linen' }),
+    () => getArchitecturalMaterial('flood:sidewalk', { color: '#c4ccd4', texture: 'stuccoWall', repeatX: 4, repeatY: 1, roughness: 0.76 }),
     [],
   );
   const roofMat = useMemo(
-    () => getTextileMaterial('flood:roof', { color: '#b84b32', roughness: 0.88, bump: 'felt' }),
+    () => getArchitecturalMaterial('flood:roof', { color: '#e26a48', texture: 'clayRoof', repeatX: 2, repeatY: 1, roughness: 0.65 }),
     [],
   );
+  const trimMat = useMemo(
+    () => getTextileMaterial('flood:trim', { color: '#fff4df', roughness: 0.72, bump: 'linen' }),
+    [],
+  );
+  const aoStripMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: '#102436',
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+      }),
+    [],
+  );
+  const windowMat = useMemo(
+    () =>
+      getArchitecturalMaterial('flood:window', {
+        color: '#ffffff',
+        texture: 'litWindow',
+        roughness: 0.16,
+        metalness: 0.14,
+        emissive: '#ffb84d',
+        emissiveIntensity: 0.52,
+      }),
+    [],
+  );
+  const houseCoral = useMemo(
+    () => getArchitecturalMaterial('flood:coral', { color: '#f3846f', texture: 'stuccoWall', roughness: 0.76 }),
+    [],
+  );
+  const houseOchre = useMemo(
+    () => getArchitecturalMaterial('flood:ochre', { color: '#f0bc2e', texture: 'stuccoWall', roughness: 0.76 }),
+    [],
+  );
+  const houseMint = useMemo(
+    () => getArchitecturalMaterial('flood:mint', { color: '#6ee7b7', texture: 'stuccoWall', roughness: 0.76 }),
+    [],
+  );
+  const houseBlue = useMemo(
+    () => getArchitecturalMaterial('flood:blue', { color: '#64a8f8', texture: 'stuccoWall', roughness: 0.76 }),
+    [],
+  );
+  const housePink = useMemo(
+    () => getArchitecturalMaterial('flood:pink', { color: '#f47bb9', texture: 'stuccoWall', roughness: 0.76 }),
+    [],
+  );
+  const roundBox = useMemo(() => getUnitBoxGeometry(), []);
   const poleMat = useMemo(
-    () => getTextileMaterial('flood:pole', { color: '#9ca3af', roughness: 0.9, bump: 'felt' }),
+    () => getTextileMaterial('flood:pole', { color: '#9ca3af', roughness: 0.72, bump: 'felt' }),
     [],
   );
   const carMat = useMemo(
-    () => getTextileMaterial('flood:car', { color: '#14b8a6', roughness: 0.42, metalness: 0.15, bump: 'none' }),
+    () => getTextileMaterial('flood:car', { color: '#14b8a6', roughness: 0.24, metalness: 0.28, bump: 'none' }),
     [],
   );
 
@@ -63,12 +110,11 @@ const FloodedStreetStatic: React.FC = React.memo(() => {
       [3.0, 2.65, -7.84],
     ];
     for (const [wx, wy, wz] of northWindows) {
-      items.push({ position: [wx, wy, wz], scale: [0.78, 0.96, 0.12], color: '#fef08a' });
       items.push({ position: [wx - 0.46, wy, wz + 0.02], scale: [0.22, 0.98, 0.1], color: '#1d4ed8' });
       items.push({ position: [wx + 0.46, wy, wz + 0.02], scale: [0.22, 0.98, 0.1], color: '#1d4ed8' });
     }
 
-    // West sobrado windows facing East
+    // West sobrado shutter accents facing East
     const westWindows: [number, number, number][] = [
       [-9.34, 2.75, -4.4],
       [-9.34, 2.75, -2.8],
@@ -77,7 +123,8 @@ const FloodedStreetStatic: React.FC = React.memo(() => {
       [-9.34, 1.45, 2.0],
     ];
     for (const [wx, wy, wz] of westWindows) {
-      items.push({ position: [wx, wy, wz], scale: [0.12, 0.92, 0.74], color: '#fde047' });
+      items.push({ position: [wx, wy, wz - 0.44], scale: [0.1, 0.94, 0.18], color: '#1d4ed8' });
+      items.push({ position: [wx, wy, wz + 0.44], scale: [0.1, 0.94, 0.18], color: '#1d4ed8' });
     }
 
     // 3) Striped red-and-white boteco awning slats at x = 2.3, z = -7.2
@@ -167,56 +214,78 @@ const FloodedStreetStatic: React.FC = React.memo(() => {
       </mesh>
 
       {/* === ROW OF COLORFUL BRAZILIAN SOBRADOS ALONG NORTH (z = -9.2) === */}
+      {/* Ground contact AO along north & west building bases */}
+      <mesh position={[-2.2, 0.415, -7.75]} rotation={[-Math.PI / 2, 0, 0]} material={aoStripMat}>
+        <planeGeometry args={[13.6, 0.95]} />
+      </mesh>
+      <mesh position={[-9.25, 0.415, -1.1]} rotation={[-Math.PI / 2, 0, 0]} material={aoStripMat}>
+        <planeGeometry args={[0.95, 10.6]} />
+      </mesh>
+
       {/* Sobrado 1: Warm Coral */}
       <group position={[-6.6, 0.4, -9.1]}>
-        <mesh position={[0, 1.85, 0]} castShadow receiveShadow>
-          <boxGeometry args={[3.7, 3.7, 2.4]} />
-          <meshStandardMaterial color="#f0806c" roughness={0.86} />
-        </mesh>
-        <mesh position={[0, 3.85, 0.1]} rotation={[0.18, 0, 0]} castShadow material={roofMat}>
-          <boxGeometry args={[3.95, 0.35, 2.7]} />
+        <mesh position={[0, 1.85, 0]} scale={[3.7, 3.7, 2.4]} geometry={roundBox} castShadow receiveShadow material={houseCoral} />
+        <mesh position={[0, 3.66, 0.08]} scale={[3.82, 0.16, 2.52]} geometry={roundBox} castShadow material={trimMat} />
+        <mesh position={[0, 3.92, 0.12]} rotation={[0.18, 0, 0]} scale={[4.05, 0.36, 2.8]} geometry={roundBox} castShadow material={roofMat} />
+        {[-0.8, 0.8].map((wx) => (
+          <mesh key={wx} position={[wx, 2.4, 1.21]} material={windowMat}>
+            <planeGeometry args={[0.74, 0.92]} />
+          </mesh>
+        ))}
+        <mesh position={[-0.8, 0.95, 1.21]} material={windowMat}>
+          <planeGeometry args={[0.74, 0.92]} />
         </mesh>
       </group>
 
       {/* Sobrado 2: Sunny Mustard Ochre */}
       <group position={[-1.8, 0.4, -9.15]}>
-        <mesh position={[0, 2.15, 0]} castShadow receiveShadow>
-          <boxGeometry args={[4.4, 4.3, 2.5]} />
-          <meshStandardMaterial color="#eab308" roughness={0.86} />
-        </mesh>
-        <mesh position={[0, 4.45, 0.1]} rotation={[0.18, 0, 0]} castShadow material={roofMat}>
-          <boxGeometry args={[4.65, 0.36, 2.8]} />
+        <mesh position={[0, 2.15, 0]} scale={[4.4, 4.3, 2.5]} geometry={roundBox} castShadow receiveShadow material={houseOchre} />
+        <mesh position={[0, 4.26, 0.08]} scale={[4.52, 0.16, 2.62]} geometry={roundBox} castShadow material={trimMat} />
+        <mesh position={[0, 4.52, 0.12]} rotation={[0.18, 0, 0]} scale={[4.75, 0.38, 2.9]} geometry={roundBox} castShadow material={roofMat} />
+        {[-0.8, 0.8].map((wx) => (
+          <mesh key={wx} position={[wx, 2.75, 1.26]} material={windowMat}>
+            <planeGeometry args={[0.76, 0.94]} />
+          </mesh>
+        ))}
+        <mesh position={[-0.8, 1.15, 1.26]} material={windowMat}>
+          <planeGeometry args={[0.76, 0.94]} />
         </mesh>
       </group>
 
       {/* Sobrado 3: Mint Corner Boteco */}
       <group position={[2.3, 0.4, -9.1]}>
-        <mesh position={[0, 1.75, 0]} castShadow receiveShadow>
-          <boxGeometry args={[3.4, 3.5, 2.4]} />
-          <meshStandardMaterial color="#6ee7b7" roughness={0.86} />
-        </mesh>
-        <mesh position={[0, 3.65, 0.1]} rotation={[0.18, 0, 0]} castShadow material={roofMat}>
-          <boxGeometry args={[3.65, 0.34, 2.7]} />
-        </mesh>
+        <mesh position={[0, 1.75, 0]} scale={[3.4, 3.5, 2.4]} geometry={roundBox} castShadow receiveShadow material={houseMint} />
+        <mesh position={[0, 3.46, 0.08]} scale={[3.52, 0.16, 2.52]} geometry={roundBox} castShadow material={trimMat} />
+        <mesh position={[0, 3.72, 0.12]} rotation={[0.18, 0, 0]} scale={[3.75, 0.36, 2.8]} geometry={roundBox} castShadow material={roofMat} />
+        {[-0.7, 0.7].map((wx) => (
+          <mesh key={wx} position={[wx, 2.25, 1.21]} material={windowMat}>
+            <planeGeometry args={[0.74, 0.9]} />
+          </mesh>
+        ))}
       </group>
 
       {/* === WEST COLORFUL SOBRADOS (x = -10.5) === */}
       <group position={[-10.45, 0.4, -3.6]}>
-        <mesh position={[0, 1.85, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.1, 3.7, 4.4]} />
-          <meshStandardMaterial color="#60a5fa" roughness={0.86} />
-        </mesh>
-        <mesh position={[0.1, 3.85, 0]} rotation={[0, 0, -0.18]} castShadow material={roofMat}>
-          <boxGeometry args={[2.45, 0.34, 4.65]} />
-        </mesh>
+        <mesh position={[0, 1.85, 0]} scale={[2.1, 3.7, 4.4]} geometry={roundBox} castShadow receiveShadow material={houseBlue} />
+        <mesh position={[0.06, 3.66, 0]} scale={[2.22, 0.16, 4.52]} geometry={roundBox} castShadow material={trimMat} />
+        <mesh position={[0.12, 3.92, 0]} rotation={[0, 0, -0.18]} scale={[2.55, 0.36, 4.75]} geometry={roundBox} castShadow material={roofMat} />
+        {[-0.8, 0.8].map((wz) => (
+          <mesh key={wz} position={[1.07, 2.35, wz]} rotation={[0, Math.PI / 2, 0]} material={windowMat}>
+            <planeGeometry args={[0.74, 0.92]} />
+          </mesh>
+        ))}
       </group>
       <group position={[-10.45, 0.4, 1.3]}>
-        <mesh position={[0, 1.7, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.1, 3.4, 4.4]} />
-          <meshStandardMaterial color="#f472b6" roughness={0.86} />
-        </mesh>
-        <mesh position={[0.1, 3.55, 0]} rotation={[0, 0, -0.18]} castShadow material={roofMat}>
-          <boxGeometry args={[2.45, 0.34, 4.65]} />
+        <mesh position={[0, 1.7, 0]} scale={[2.1, 3.4, 4.4]} geometry={roundBox} castShadow receiveShadow material={housePink} />
+        <mesh position={[0.06, 3.36, 0]} scale={[2.22, 0.16, 4.52]} geometry={roundBox} castShadow material={trimMat} />
+        <mesh position={[0.12, 3.62, 0]} rotation={[0, 0, -0.18]} scale={[2.55, 0.36, 4.75]} geometry={roundBox} castShadow material={roofMat} />
+        {[-0.8, 0.8].map((wz) => (
+          <mesh key={wz} position={[1.09, 2.2, wz]} rotation={[0, Math.PI / 2, 0]} material={windowMat}>
+            <planeGeometry args={[0.74, 0.92]} />
+          </mesh>
+        ))}
+        <mesh position={[1.09, 1.05, 0.7]} rotation={[0, Math.PI / 2, 0]} material={windowMat}>
+          <planeGeometry args={[0.74, 0.92]} />
         </mesh>
       </group>
 

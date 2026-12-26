@@ -24,10 +24,8 @@ html = html.replace(/href="\.\/icon-192\.png"/g, () => 'href="' + iconDataUri + 
 html = html.replace(/src="\.\/icon-192\.png"/g, () => 'src="' + iconDataUri + '"');
 html = html.replace(/<link rel="stylesheet"[^>]+>/, () => '<style>' + css + '</style>');
 html = html.replace(/<script type="module"[^>]*><\/script>/, () => '<script type="module">' + js + '</script>');
-const audio = readdirSync(resolve(dir, 'voice')).filter(
-  (n) => /^[1-6]-(intro|verdict)\.mp3$/.test(n) || /^bark-[a-z-]+\.mp3$/.test(n),
-);
-if (audio.filter((n) => /^[1-6]-/.test(n)).length !== 12) throw Error('Expected two voice clips per chapter');
+const audio = readdirSync(resolve(dir, 'voice')).filter((n) => /^[1-6]-(intro|verdict)\.mp3$/.test(n));
+if (audio.length !== 12) throw Error('Expected two voice clips per chapter');
 const clips = audio
   .map(
     (n) =>

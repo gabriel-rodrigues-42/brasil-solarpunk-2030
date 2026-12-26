@@ -84,7 +84,6 @@ export function Repair({ chapter, onSolved }: RepairProps) {
   const [solved, setSolved] = useState(false);
   const [notified, setNotified] = useState(false);
   const firedRef = useRef(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onSolvedRef = useRef(onSolved);
   const rootRef = useRef<HTMLElement | null>(null);
   const concluirRef = useRef<HTMLButtonElement | null>(null);
@@ -94,16 +93,6 @@ export function Repair({ chapter, onSolved }: RepairProps) {
     setSolved(false);
     setNotified(false);
     firedRef.current = false;
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    return () => {
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-    };
   }, [resolved]);
 
   useEffect(() => {
@@ -116,10 +105,6 @@ export function Repair({ chapter, onSolved }: RepairProps) {
     if (firedRef.current) return;
     firedRef.current = true;
     setNotified(true);
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
     onSolvedRef.current();
   }, []);
 
@@ -127,13 +112,7 @@ export function Repair({ chapter, onSolved }: RepairProps) {
     setSolved(true);
     sound('win');
     vibrate([16, 30, 20]);
-    if (firedRef.current) return;
-    if (timerRef.current === null) {
-      timerRef.current = setTimeout(() => {
-        fireSolvedOnce();
-      }, 700);
-    }
-  }, [fireSolvedOnce]);
+  }, []);
 
   const onInteract = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
@@ -179,10 +158,10 @@ export function Repair({ chapter, onSolved }: RepairProps) {
             <button
               ref={concluirRef}
               type="button"
-              className="ar-btn ar-solved-cta"
+              className="ar-btn ar-solved-cta primary"
               onClick={fireSolvedOnce}
             >
-              Concluir
+              Concluir →
             </button>
           )}
         </div>

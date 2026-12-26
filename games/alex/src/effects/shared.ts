@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 export interface StageFeedback {
   shake: number;
@@ -30,7 +31,7 @@ let _geoms: {
   ringMedium: T.RingGeometry;
   ringWide: T.RingGeometry;
   plane: T.PlaneGeometry;
-  box: T.BoxGeometry;
+  box: T.BufferGeometry;
   sphereLow: T.SphereGeometry;
   octahedron: T.OctahedronGeometry;
   icosahedron: T.IcosahedronGeometry;
@@ -126,8 +127,8 @@ export function getSharedGeometries() {
       ringMedium: new T.RingGeometry(0.8, 1, 36),
       ringWide: new T.RingGeometry(0.68, 1, 36),
       plane: new T.PlaneGeometry(1, 1),
-      box: new T.BoxGeometry(1, 1, 1),
-      sphereLow: new T.SphereGeometry(1, 10, 8),
+      box: new RoundedBoxGeometry(1, 1, 1, 2, 0.085),
+      sphereLow: new T.SphereGeometry(1, 12, 10),
       octahedron: new T.OctahedronGeometry(1, 0),
       icosahedron: new T.IcosahedronGeometry(1, 0),
       torusThin: new T.TorusGeometry(1, 0.1, 6, 18),

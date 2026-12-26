@@ -466,7 +466,22 @@ function Dialog({ g }: { g: Game }) {
                 <button onClick={() => g.open('title')}>Menu inicial</button>
               </div>
             )}
-            <div className="pauseFooter">{!g.arcade&&<Assistance g={g}/>}<MusicToggle g={g} /><Volume g={g} /></div>
+            <div className="pauseFooter">
+              {!g.arcade && <Assistance g={g} />}
+              <button
+                className="qualityBtn"
+                aria-label="Qualidade gráfica"
+                onClick={() => {
+                  g.cycleQuality();
+                  g.sfx('switch');
+                }}
+              >
+                <span>Gráficos</span>
+                <small>{g.save.quality === 'high' ? 'Alta' : g.save.quality === 'low' ? 'Leve' : 'Auto'}</small>
+              </button>
+              <MusicToggle g={g} />
+              <Volume g={g} />
+            </div>
           </>
         );
       case 'help':

@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getTextileMaterial } from '../materials';
+import { getArchitecturalMaterial, getTextileMaterial } from '../materials';
 import {
   DioramaBase,
   FeltTree,
@@ -16,23 +16,23 @@ const BrasiliaPlazaStatic: React.FC = React.memo(() => {
   const athosTex = useMemo(() => getTexture('athosMural', 3, 2), []);
 
   const marbleMat = useMemo(
-    () => getTextileMaterial('bsb:marble', { color: '#f7f4ec', roughness: 0.72, bump: 'linen' }),
+    () => getArchitecturalMaterial('bsb:marble', { color: '#faf7f0', texture: 'stuccoWall', repeatX: 2, repeatY: 1, roughness: 0.54 }),
     [],
   );
   const alabasterMat = useMemo(
-    () => getTextileMaterial('bsb:alabaster', { color: '#ebe4d4', roughness: 0.78, bump: 'linen' }),
+    () => getArchitecturalMaterial('bsb:alabaster', { color: '#efe8d8', texture: 'stuccoWall', repeatX: 2, repeatY: 1, roughness: 0.62 }),
     [],
   );
   const towerGlassMat = useMemo(
-    () => getTextileMaterial('bsb:glass', { color: '#38bdf8', roughness: 0.3, metalness: 0.35, bump: 'none' }),
+    () => getArchitecturalMaterial('bsb:glass', { color: '#58cbff', texture: 'litWindow', repeatX: 2, repeatY: 4, roughness: 0.16, metalness: 0.42, emissive: '#0ea5e9', emissiveIntensity: 0.24 }),
     [],
   );
   const lawnMat = useMemo(
-    () => getTextileMaterial('bsb:lawn', { color: '#22c55e', roughness: 0.94, bump: 'felt' }),
+    () => getTextileMaterial('bsb:lawn', { color: '#22c55e', roughness: 0.9, bump: 'felt' }),
     [],
   );
   const poolMat = useMemo(
-    () => getTextileMaterial('bsb:pool', { color: '#0284c7', roughness: 0.16, metalness: 0.14, bump: 'none' }),
+    () => getTextileMaterial('bsb:pool', { color: '#0284c7', roughness: 0.1, metalness: 0.28, bump: 'none' }),
     [],
   );
 

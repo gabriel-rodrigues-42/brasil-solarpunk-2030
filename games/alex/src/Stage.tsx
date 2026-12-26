@@ -271,19 +271,26 @@ export function Stage({ game: g, revealVerdict = true }: { game: Game; revealVer
     };
   }, []);
 
-  const enableShadows = !compact && !title;
+  const highQuality = g.save.quality === 'high' || (g.save.quality === 'auto' && !compact);
+  const enableShadows = !title && (highQuality || !compact);
 
   return (
     <div className={talking ? 'stage cover interview' : title ? 'stage cover' : 'stage'}>
       <Canvas
         shadows
         orthographic
-        dpr={compact ? [1, 1.35] : [1, 1.65]}
-        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+        dpr={highQuality ? [1, 2] : [1, 1.35]}
+        gl={{
+          antialias: true,
+          alpha: true,
+          powerPreference: 'high-performance',
+          toneMapping: T.ACESFilmicToneMapping,
+          toneMappingExposure: 1.04,
+        }}
         camera={{ position: [7.6, 14.2, 16.4], near: 0.05, far: 95 }}
       >
         <CameraRig cover={title} game={g} feedbackRef={feedbackRef} enableShadows={enableShadows} />
-        <ChapterLighting chapter={g.chapter} cover={title} enableShadows={enableShadows} />
+        <ChapterLighting chapter={g.chapter} cover={title} enableShadows={enableShadows} highQuality={highQuality} />
         {!title && (
           <>
             <Backdrop chapter={g.chapter} time={0} />

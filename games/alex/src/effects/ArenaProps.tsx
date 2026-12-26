@@ -4,21 +4,25 @@ import * as T from 'three';
 import type { Game } from '../engine';
 import type { ArenaProp, PropVisual } from '../props';
 import { getSharedGeometries, getSoftShadowTexture } from './shared';
+import { getTexture } from '../world/textures';
 
 const PropVisualMesh = memo(function PropVisualMesh({ kind, breakable }: { kind: PropVisual; breakable: boolean }) {
   const geoms = getSharedGeometries();
+  const brickTex = useMemo(() => getTexture('brickFacade', 1, 1), []);
+  const woodTex = useMemo(() => getTexture('woodPlank', 1, 1), []);
+  const stuccoTex = useMemo(() => getTexture('stuccoWall', 1, 1), []);
   switch (kind) {
     case 'brick':
       return (
         <group>
-          <mesh position={[-0.22, 0.25, 0]} scale={[0.56, 0.5, 0.72]} geometry={geoms.box} dispose={null}>
-            <meshStandardMaterial color="#c45732" roughness={0.86} />
+          <mesh position={[-0.22, 0.25, 0]} scale={[0.56, 0.5, 0.72]} geometry={geoms.box} castShadow receiveShadow dispose={null}>
+            <meshStandardMaterial color="#e0744e" map={brickTex ?? undefined} roughness={0.8} />
           </mesh>
-          <mesh position={[0.25, 0.38, -0.05]} scale={[0.52, 0.76, 0.68]} geometry={geoms.box} dispose={null}>
-            <meshStandardMaterial color="#b24a28" roughness={0.86} />
+          <mesh position={[0.25, 0.38, -0.05]} scale={[0.52, 0.76, 0.68]} geometry={geoms.box} castShadow receiveShadow dispose={null}>
+            <meshStandardMaterial color="#cf6340" map={brickTex ?? undefined} roughness={0.8} />
           </mesh>
-          <mesh position={[0.02, 0.94, 0.04]} scale={[0.36, 0.55, 0.36]} geometry={geoms.cone} dispose={null}>
-            <meshStandardMaterial color="#f97316" roughness={0.55} />
+          <mesh position={[0.02, 0.94, 0.04]} scale={[0.36, 0.55, 0.36]} geometry={geoms.cone} castShadow dispose={null}>
+            <meshStandardMaterial color="#f97316" roughness={0.42} metalness={0.05} />
           </mesh>
         </group>
       );
@@ -67,53 +71,54 @@ const PropVisualMesh = memo(function PropVisualMesh({ kind, breakable }: { kind:
     case 'pallet':
       return (
         <group>
-          <mesh position={[0, 0.22, 0]} scale={[1.05, 0.44, 0.92]} geometry={geoms.box} dispose={null}>
-            <meshStandardMaterial color="#a66f3e" roughness={0.85} />
+          <mesh position={[0, 0.22, 0]} scale={[1.05, 0.44, 0.92]} geometry={geoms.box} castShadow receiveShadow dispose={null}>
+            <meshStandardMaterial color="#c48a54" map={woodTex ?? undefined} roughness={0.76} />
           </mesh>
-          <mesh position={[-0.22, 0.72, 0]} scale={[0.38, 0.58, 0.38]} geometry={geoms.cylinder} dispose={null}>
-            <meshStandardMaterial color="#ea580c" roughness={0.5} />
+          <mesh position={[-0.22, 0.72, 0]} scale={[0.38, 0.58, 0.38]} geometry={geoms.cylinder} castShadow dispose={null}>
+            <meshStandardMaterial color="#ea580c" roughness={0.38} metalness={0.18} />
           </mesh>
-          <mesh position={[0.26, 0.66, 0.08]} scale={[0.42, 0.46, 0.42]} geometry={geoms.box} dispose={null}>
-            <meshStandardMaterial color="#fbbf24" roughness={0.65} />
+          <mesh position={[0.26, 0.66, 0.08]} scale={[0.42, 0.46, 0.42]} geometry={geoms.box} castShadow dispose={null}>
+            <meshStandardMaterial color="#fbbf24" map={woodTex ?? undefined} roughness={0.62} />
           </mesh>
         </group>
       );
     case 'pillar':
       return (
         <group>
-          <mesh position={[0, 0.14, 0]} scale={[0.96, 0.28, 0.96]} geometry={geoms.box} dispose={null}>
-            <meshStandardMaterial color="#e5e2d8" roughness={0.6} />
+          <mesh position={[0, 0.14, 0]} scale={[0.96, 0.28, 0.96]} geometry={geoms.box} castShadow receiveShadow dispose={null}>
+            <meshStandardMaterial color="#ede9df" map={stuccoTex ?? undefined} roughness={0.55} />
           </mesh>
-          <mesh position={[0, 0.74, 0]} scale={[0.62, 1.0, 0.62]} geometry={geoms.cylinder} dispose={null}>
-            <meshStandardMaterial color="#f5f3ec" roughness={0.5} />
+          <mesh position={[0, 0.74, 0]} scale={[0.62, 1.0, 0.62]} geometry={geoms.cylinder} castShadow receiveShadow dispose={null}>
+            <meshStandardMaterial color="#f8f6ef" map={stuccoTex ?? undefined} roughness={0.44} />
           </mesh>
-          <mesh position={[0, 1.28, 0]} scale={[0.84, 0.16, 0.84]} geometry={geoms.box} dispose={null}>
-            <meshStandardMaterial color="#eab308" metalness={0.45} roughness={0.35} />
+          <mesh position={[0, 1.28, 0]} scale={[0.84, 0.16, 0.84]} geometry={geoms.box} castShadow dispose={null}>
+            <meshStandardMaterial color="#eab308" metalness={0.52} roughness={0.3} />
           </mesh>
         </group>
       );
     default: {
-      // Breakable themed crates/coolers/boxes with bright golden stripe so players recognize smashables
+      // Breakable themed crates/coolers/boxes with beveled wood/stucco PBR texture & bright golden stripe
       const bodyColor =
         kind === 'cooler'
           ? '#22a6f2'
           : kind === 'merchBox'
             ? '#f472b6'
             : kind === 'stampBox'
-              ? '#d49a5a'
+              ? '#dca262'
               : kind === 'coffeeCrate'
-                ? '#7c4a2d'
+                ? '#965d3b'
                 : kind === 'dossierBox'
                   ? '#eab308'
-                  : '#c9853b';
+                  : '#d49046';
       const trimColor = breakable ? '#ffe45e' : '#fff4d6';
+      const tex = kind === 'cooler' || kind === 'merchBox' ? stuccoTex : woodTex;
       return (
         <group>
-          <mesh position={[0, 0.42, 0]} scale={[0.82, 0.8, 0.82]} geometry={geoms.box} dispose={null}>
-            <meshStandardMaterial color={bodyColor} roughness={0.68} />
+          <mesh position={[0, 0.42, 0]} scale={[0.82, 0.8, 0.82]} geometry={geoms.box} castShadow receiveShadow dispose={null}>
+            <meshStandardMaterial color={bodyColor} map={tex ?? undefined} roughness={kind === 'cooler' ? 0.35 : 0.66} />
           </mesh>
-          <mesh position={[0, 0.44, 0]} scale={[0.88, 0.16, 0.88]} geometry={geoms.box} dispose={null}>
-            <meshStandardMaterial color={trimColor} emissive="#d97706" emissiveIntensity={0.25} roughness={0.45} />
+          <mesh position={[0, 0.44, 0]} scale={[0.88, 0.16, 0.88]} geometry={geoms.box} castShadow dispose={null}>
+            <meshStandardMaterial color={trimColor} emissive="#d97706" emissiveIntensity={0.25} roughness={0.38} metalness={0.18} />
           </mesh>
           <mesh position={[0, 0.86, 0]} scale={[0.24, 0.24, 0.24]} geometry={geoms.octahedron} dispose={null}>
             <meshBasicMaterial color="#fff8d6" toneMapped={false} />

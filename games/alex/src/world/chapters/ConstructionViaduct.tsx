@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getTextileMaterial } from '../materials';
+import { getArchitecturalMaterial, getTextileMaterial } from '../materials';
 import {
   DioramaBase,
   InstancedBoxes,
@@ -16,27 +16,27 @@ const ConstructionViaductStatic: React.FC = React.memo(() => {
   const floorTex = useMemo(() => getTexture('dirtConcrete', 4, 3), []);
 
   const concreteMat = useMemo(
-    () => getTextileMaterial('obra:concrete', { color: '#9ca3af', roughness: 0.9, bump: 'felt' }),
+    () => getArchitecturalMaterial('obra:concrete', { color: '#b4bcc6', texture: 'stuccoWall', repeatX: 2, repeatY: 1, roughness: 0.82 }),
     [],
   );
   const darkConcreteMat = useMemo(
-    () => getTextileMaterial('obra:darkConcrete', { color: '#7b8491', roughness: 0.92, bump: 'felt' }),
+    () => getArchitecturalMaterial('obra:darkConcrete', { color: '#8f98a6', texture: 'stuccoWall', repeatX: 2, repeatY: 1, roughness: 0.84 }),
     [],
   );
   const yellowMat = useMemo(
-    () => getTextileMaterial('obra:yellow', { color: '#eab308', roughness: 0.7, bump: 'linen' }),
+    () => getTextileMaterial('obra:yellow', { color: '#f0b81c', roughness: 0.45, metalness: 0.22, bump: 'linen' }),
     [],
   );
   const orangeMat = useMemo(
-    () => getTextileMaterial('obra:orange', { color: '#f97316', roughness: 0.65, bump: 'linen' }),
+    () => getTextileMaterial('obra:orange', { color: '#f97316', roughness: 0.48, metalness: 0.14, bump: 'linen' }),
     [],
   );
   const zincMat = useMemo(
-    () => getTextileMaterial('obra:zinc', { color: '#cbd5e1', roughness: 0.45, metalness: 0.55, bump: 'none' }),
+    () => getTextileMaterial('obra:zinc', { color: '#dbe4ee', roughness: 0.3, metalness: 0.72, bump: 'none' }),
     [],
   );
   const shackWoodMat = useMemo(
-    () => getTextileMaterial('obra:shackWood', { color: '#a16236', roughness: 0.88, bump: 'linen' }),
+    () => getArchitecturalMaterial('obra:shackWood', { color: '#ba7848', texture: 'woodPlank', repeatX: 2, repeatY: 1, roughness: 0.76 }),
     [],
   );
 
