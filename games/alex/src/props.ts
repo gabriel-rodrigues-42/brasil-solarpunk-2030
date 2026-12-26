@@ -74,7 +74,7 @@ const CHAPTER_LAYOUTS: Record<number, PropBlueprint[]> = {
   ],
 };
 
-export function createChapterProps(chapter: number, stage: number): ArenaProp[] {
+export function createChapterProps(chapter: number, stage: number, noHearts = false): ArenaProp[] {
   const list = CHAPTER_LAYOUTS[chapter];
   if (!list) return [];
   const flipX = stage % 2 === 0 ? -1 : 1;
@@ -85,9 +85,9 @@ export function createChapterProps(chapter: number, stage: number): ArenaProp[] 
     kind: b.kind,
     radius: b.radius,
     breakable: b.breakable,
-    hp: b.breakable ? 2 : 999,
-    maxHp: b.breakable ? 2 : 999,
+    hp: b.breakable ? 2 : 6,
+    maxHp: b.breakable ? 2 : 6,
     hurt: 0,
-    drop: b.drop ?? 'coin',
+    drop: noHearts ? 'coin' : (b.drop ?? 'coin'),
   }));
 }
