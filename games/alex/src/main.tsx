@@ -30,6 +30,12 @@ import {
   Disc3,
   Share2,
   Trophy,
+  Target,
+  Magnet,
+  Zap,
+  ChevronLeft,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react';
 import '@fontsource/fredoka/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
@@ -54,6 +60,9 @@ import { cases } from './cases';
 import { Input } from './input';
 import { unlock, quiet, music, chapterMusicMood } from './audio';
 import { Stage } from './Stage';
+import { SurfersStage } from './surfers/SurfersStage';
+import { SURFERS_MAPS, SURFERS_UPGRADES, surfersMedal } from './surfers/maps';
+import type { SurfersMapId } from './surfers/types';
 import { Repair } from './repairs';
 import { shareVictoryCard } from './shareCard';
 
@@ -387,15 +396,144 @@ function Hud({ g, input }: { g: Game; input: Input }) {
     </div>
   );
 }
+function SurfersHud({ g }: { g: Game }) {
+  const run = g.surfers;
+  const swipeRef = useRef<{ id: number; x: number; y: number; fired: boolean } | null>(null);
+  if (!run) return null;
+
+  const canThrow = run.ammo > 0;
+  const targetLocked = canThrow && run.hasBarricadeAhead;
+
+  return (
+    <div
+      className="hud surfersHud"
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        unlock();
+        swipeRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, fired: false };
+      }}
+      onPointerMove={(e) => {
+        const s = swipeRef.current;
+        if (!s || s.id !== e.pointerId || s.fired) return;
+        const dx = e.clientX - s.x;
+        const dy = e.clientY - s.y;
+        if (Math.hypot(dx, dy) < 26) return;
+        s.fired = true;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          if (dx < 0) run.moveLeft();
+          else run.moveRight();
+        } else {
+          if (dy < 0) run.jump();
+          else run.roll();
+        }
+      }}
+      onPointerUp={(e) => {
+        if (swipeRef.current?.id === e.pointerId) swipeRef.current = null;
+      }}
+      onPointerCancel={(e) => {
+        if (swipeRef.current?.id === e.pointerId) swipeRef.current = null;
+      }}
+    >
+      <div className="top">
+        <div className="readout surfersReadout">
+          <small>
+            SURFERS • {run.map.name.toUpperCase()}
+            {run.multiplier > 1 ? ` • ×${run.multiplier}` : ''}
+          </small>
+          <strong>
+            {Math.floor(run.score).toLocaleString('pt-BR')} pts · {Math.floor(run.distance)}m
+          </strong>
+        </div>
+        <div className="tools">
+          <span className="thread" aria-label="Novelos coletados">
+            <Disc3 />
+            {run.yarn}
+          </span>
+          <button className="round" aria-label="Pausar" {...tapProps(() => g.close())}>
+            <Pause fill="currentColor" />
+          </button>
+        </div>
+      </div>
+
+      {/* Active Track Accessories */}
+      {(run.magnetTimer > 0 || run.boardTimer > 0 || run.springTimer > 0) && (
+        <div className="surfersPowers" aria-live="off">
+          {run.magnetTimer > 0 && (
+            <span className="powerPill magnet">
+              <Magnet size={14} /> Ímã {Math.ceil(run.magnetTimer)}s
+            </span>
+          )}
+          {run.boardTimer > 0 && (
+            <span className="powerPill board">
+              <ShieldIcon size={14} /> Tábua {Math.ceil(run.boardTimer)}s
+            </span>
+          )}
+          {run.springTimer > 0 && (
+            <span className="powerPill spring">
+              <Zap size={14} /> Mola ×2 {Math.ceil(run.springTimer)}s
+            </span>
+          )}
+        </div>
+      )}
+
+      {run.callout ? (
+        <div className="objective surfersCallout" style={{ borderColor: run.callout.color }} aria-live="polite">
+          {run.callout.text}
+        </div>
+      ) : (
+        run.time < 5.5 && (
+          <div className="objective surfersHint" aria-live="polite">
+            Deslize ou use WASD/Setas · Arremesse nas barricadas!
+          </div>
+        )
+      )}
+
+      {/* Compact directional pad fallback on bottom-left (works alongside full-screen swipe) */}
+      <div className="surfersPad" aria-label="Controles de pista">
+        <button className="padBtn padUp" aria-label="Pular" {...tapProps(() => run.jump())}>
+          <ChevronUp size={20} />
+        </button>
+        <div className="padMid">
+          <button className="padBtn" aria-label="Esquerda" {...tapProps(() => run.moveLeft())}>
+            <ChevronLeft size={20} />
+          </button>
+          <button className="padBtn" aria-label="Rolar" {...tapProps(() => run.roll())}>
+            <ChevronDown size={20} />
+          </button>
+          <button className="padBtn" aria-label="Direita" {...tapProps(() => run.moveRight())}>
+            <ChevronRight size={20} />
+          </button>
+        </div>
+      </div>
+
+      {/* Dedicated Throw button to smash barricades */}
+      <div className="surfersThrowWrap">
+        <button
+          className={'surfersThrowBtn' + (targetLocked ? ' locked' : '') + (!canThrow ? ' empty' : '')}
+          aria-label="Arremessar"
+          {...tapProps(() => run.throwItem())}
+        >
+          <Target size={24} />
+          <span>Arremessar</span>
+          <b className="ammoBadge">{run.ammo}</b>
+          <kbd>J</kbd>
+        </button>
+      </div>
+    </div>
+  );
+}
 function Dialog({ g }: { g: Game }) {
   const c = cases[g.chapter - 1];
   const [album, setAlbum] = useState(0);
   const [shareNote, setShareNote] = useState('');
   const [bustedIdx, setBustedIdx] = useState<number | null>(null);
+  const [machineTab, setMachineTab] = useState<'cases' | 'surfers'>(g.machineTab);
+  const [wardrobeTab, setWardrobeTab] = useState<'combat' | 'surfers'>('combat');
   useEffect(() => {
     setShareNote('');
     setBustedIdx(null);
-  }, [g.panel, g.chapter]);
+    if (g.panel === 'cases') setMachineTab(g.machineTab);
+  }, [g.panel, g.chapter, g.machineTab]);
   const triggerShare = async (opts: Parameters<typeof shareVictoryCard>[0]) => {
     const res = await shareVictoryCard(opts);
     if (res === 'shared') setShareNote('Card pronto para compartilhar!');
@@ -536,17 +674,92 @@ function Dialog({ g }: { g: Game }) {
       case 'cases':
         return (
           <>
-            <small>TEMPORADA 01</small>
-            <h2>Escolha um caso</h2>
-            {cases.map((v, i) => (
-              <button key={v.title} className="case" disabled={i >= g.next} onClick={() => g.enter(i + 1)}>
-                <b>0{i + 1}</b>
-                <span>{v.title}{g.save.checkpoints[i]&&<small className="continue">Continuar • {g.save.checkpoints[i]?.clues}/3 pistas</small>}</span>
-                {i >= g.next ? <Lock /> : <Stars n={g.save.stars[i]} />}
-                <ChevronRight />
+            <small>MÁQUINA DE AVENTURAS</small>
+            <h2>{machineTab === 'cases' ? 'Escolha um caso' : 'Alex Surfers'}</h2>
+            <div className="modeTabs" role="tablist" aria-label="Modos de jogo">
+              <button
+                role="tab"
+                aria-selected={machineTab === 'cases'}
+                className={machineTab === 'cases' ? 'primary' : ''}
+                onClick={() => {
+                  g.machineTab = 'cases';
+                  setMachineTab('cases');
+                  g.sfx('switch');
+                }}
+              >
+                <Search size={15} />
+                Investigação (6)
               </button>
-            ))}
-            <p>Conclua cada investigação para liberar a seguinte.</p>
+              <button
+                role="tab"
+                aria-selected={machineTab === 'surfers'}
+                className={machineTab === 'surfers' ? 'primary' : ''}
+                onClick={() => {
+                  g.machineTab = 'surfers';
+                  setMachineTab('surfers');
+                  g.sfx('switch');
+                }}
+              >
+                <Zap size={15} />
+                Alex Surfers (3)
+              </button>
+            </div>
+            {machineTab === 'cases' ? (
+              <>
+                <div className="casesList">
+                  {cases.map((v, i) => (
+                    <button key={v.title} className="case" disabled={i >= g.next} onClick={() => g.enter(i + 1)}>
+                      <b>0{i + 1}</b>
+                      <span>
+                        {v.title}
+                        {g.save.checkpoints[i] && (
+                          <small className="continue">Continuar • {g.save.checkpoints[i]?.clues}/3 pistas</small>
+                        )}
+                      </span>
+                      {i >= g.next ? <Lock /> : <Stars n={g.save.stars[i]} />}
+                      <ChevronRight />
+                    </button>
+                  ))}
+                </div>
+                <p className="hintNote">Conclua cada investigação para liberar a seguinte.</p>
+              </>
+            ) : (
+              <>
+                <div className="surfersMapList">
+                  {SURFERS_MAPS.map((m) => {
+                    const bestPts = g.save.surfersBest[m.id] ?? 0;
+                    const bestDist = g.save.surfersDist[m.id] ?? 0;
+                    const medal = bestDist > 0 ? surfersMedal(bestDist, m.goalDist) : null;
+                    return (
+                      <button
+                        key={m.id}
+                        className="surfersMapBtn"
+                        onClick={() => g.enterSurfers(m.id as SurfersMapId)}
+                      >
+                        <span className="mapBadge" style={{ background: m.accentBadge }}>
+                          0{m.id + 1}
+                        </span>
+                        <span className="mapInfo">
+                          <strong>
+                            {m.name} <em>· {m.subtitle}</em>
+                          </strong>
+                          <small>
+                            {bestPts > 0
+                              ? `Recorde: ${bestPts.toLocaleString('pt-BR')} pts (${bestDist}m)${medal ? ' · ' + medal.label : ''}`
+                              : `Meta: ${m.goalDist}m · ${m.barricadeName}`}
+                          </small>
+                        </span>
+                        <ChevronRight />
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="hintNote">
+                  Colete novelos, pegue acessórios na pista e arremesse carimbos nas barricadas! Novelos e skins são
+                  compartilhados com a Lavanderia.
+                </p>
+              </>
+            )}
           </>
         );
       case 'wardrobe': {
@@ -581,35 +794,84 @@ function Dialog({ g }: { g: Game }) {
                 );
               })}
             </div>
-            <div className="upgradesGrid">
-              {['Golpe +', 'Vida +', 'Salto +'].map((s, i) => {
-                const n = g.save.upgrades[i],
-                  cost = n * 4 + 4;
-                return (
-                  <button key={s} disabled={n === 2 || g.save.yarn < cost} onClick={() => g.buy(i)}>
-                    <span>{s} {n}/2</span>
-                    <small>{n === 2 ? 'Máx.' : `🧶 ${cost}`}</small>
-                  </button>
-                );
-              })}
+            <div className="modeTabs miniTabs" role="tablist" aria-label="Upgrades do guarda-roupa">
+              <button
+                role="tab"
+                aria-selected={wardrobeTab === 'combat'}
+                className={wardrobeTab === 'combat' ? 'primary' : ''}
+                onClick={() => setWardrobeTab('combat')}
+              >
+                Combate
+              </button>
+              <button
+                role="tab"
+                aria-selected={wardrobeTab === 'surfers'}
+                className={wardrobeTab === 'surfers' ? 'primary' : ''}
+                onClick={() => setWardrobeTab('surfers')}
+              >
+                Alex Surfers
+              </button>
             </div>
-            <div className="perksGrid" role="group" aria-label="Perks de persona">
-              {PERK_INFO.map((pk, i) => {
-                const owned = g.save.perks[i];
-                return (
-                  <button
-                    key={pk.name}
-                    className={owned ? 'primary perkBtn' : 'perkBtn'}
-                    disabled={owned || g.save.yarn < PERK_COST}
-                    title={pk.desc}
-                    onClick={() => g.buyPerk(i as 0 | 1 | 2)}
-                  >
-                    <span>{pk.name}</span>
-                    <small>{owned ? 'Ativo ✓' : `🧶 ${PERK_COST}`}</small>
-                  </button>
-                );
-              })}
-            </div>
+            {wardrobeTab === 'combat' ? (
+              <>
+                <div className="upgradesGrid">
+                  {['Golpe +', 'Vida +', 'Salto +'].map((s, i) => {
+                    const n = g.save.upgrades[i],
+                      cost = n * 4 + 4;
+                    return (
+                      <button key={s} disabled={n === 2 || g.save.yarn < cost} onClick={() => g.buy(i)}>
+                        <span>
+                          {s} {n}/2
+                        </span>
+                        <small>{n === 2 ? 'Máx.' : `🧶 ${cost}`}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="perksGrid" role="group" aria-label="Perks de persona">
+                  {PERK_INFO.map((pk, i) => {
+                    const owned = g.save.perks[i];
+                    return (
+                      <button
+                        key={pk.name}
+                        className={owned ? 'primary perkBtn' : 'perkBtn'}
+                        disabled={owned || g.save.yarn < PERK_COST}
+                        title={pk.desc}
+                        onClick={() => g.buyPerk(i as 0 | 1 | 2)}
+                      >
+                        <span>{pk.name}</span>
+                        <small>{owned ? 'Ativo ✓' : `🧶 ${PERK_COST}`}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="upgradesGrid">
+                  {SURFERS_UPGRADES.map((u, i) => {
+                    const n = g.save.surfersUpgrades[i],
+                      cost = n * 4 + 4;
+                    return (
+                      <button
+                        key={u.name}
+                        title={u.desc}
+                        disabled={n === 2 || g.save.yarn < cost}
+                        onClick={() => g.buySurfersUpgrade(i as 0 | 1 | 2)}
+                      >
+                        <span>
+                          {u.name} {n}/2
+                        </span>
+                        <small>{n === 2 ? 'Máx.' : `🧶 ${cost}`}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="hintNote">
+                  Ímã + aumenta Ímã e Mola · Tábua + aumenta a Tábua de Passar · Munição + dá mais Carimbos no início.
+                </p>
+              </>
+            )}
           </>
         );
       }
@@ -864,6 +1126,131 @@ function Dialog({ g }: { g: Game }) {
             {shareNote && <p className="hintNote">{shareNote}</p>}
           </>
         );
+      case 'surfersPause': {
+        const run = g.surfers;
+        return (
+          <>
+            <small>ALEX SURFERS • {run?.map.name.toUpperCase() ?? 'PISTA'}</small>
+            <h2>Corrida pausada</h2>
+            <div className="dialogActions">
+              {line('Continuar', () => g.close())}
+              <button
+                onClick={() => {
+                  const id = run?.mapId ?? 0;
+                  g.enterSurfers(id);
+                }}
+              >
+                <RotateCcw />
+                Recomeçar
+              </button>
+            </div>
+            <div className="dialogActions">
+              <button
+                onClick={() => {
+                  g.enter(0);
+                  g.machineTab = 'surfers';
+                  g.open('cases');
+                }}
+              >
+                <Map />
+                Trocar mapa
+              </button>
+              {home}
+            </div>
+            <div className="pauseFooter">
+              <button
+                className="qualityBtn"
+                aria-label="Qualidade gráfica"
+                onClick={() => {
+                  g.cycleQuality();
+                  g.sfx('switch');
+                }}
+              >
+                <span>Gráficos</span>
+                <small>{g.save.quality === 'high' ? 'Alta' : g.save.quality === 'low' ? 'Leve' : 'Auto'}</small>
+              </button>
+              <MusicToggle g={g} />
+              <Volume g={g} />
+            </div>
+          </>
+        );
+      }
+      case 'surfersOver': {
+        const sum = g.surfers?.summary;
+        const map = g.surfers?.map ?? SURFERS_MAPS[0];
+        const medal = surfersMedal(sum?.distance ?? 0, map.goalDist);
+        return (
+          <>
+            <small>
+              ALEX SURFERS • {map.name.toUpperCase()}
+              {sum?.newRecord ? ' • NOVO RECORDE!' : ''}
+            </small>
+            <div className="verdictHead">
+              <h2>{sum?.goalReached ? 'Meta batida!' : 'Fim da corrida!'}</h2>
+              <Stars n={medal.stars} />
+            </div>
+            <div className="surfersStats">
+              <div>
+                <small>PONTOS</small>
+                <strong>{(sum?.score ?? 0).toLocaleString('pt-BR')}</strong>
+              </div>
+              <div>
+                <small>DISTÂNCIA</small>
+                <strong>{sum?.distance ?? 0} m</strong>
+              </div>
+              <div>
+                <small>BARRICADAS</small>
+                <strong>{sum?.smashed ?? 0}</strong>
+              </div>
+              <div>
+                <small>NOVELOS</small>
+                <strong>+{sum?.yarn ?? 0} 🧶</strong>
+              </div>
+            </div>
+            <p className="hintNote">
+              +{sum?.yarn ?? 0} novelos guardados no Guarda-roupa! Recorde no mapa:{' '}
+              {(g.save.surfersBest[map.id] ?? 0).toLocaleString('pt-BR')} pts.
+            </p>
+            <div className="dialogActions">
+              {line('Correr de novo', () => g.enterSurfers(map.id))}
+              <button
+                onClick={() =>
+                  void triggerShare({
+                    chapter: -3,
+                    title: map.name,
+                    stars: medal.stars,
+                    maxStars: 3,
+                    quote: `Corri ${sum?.distance ?? 0}m em ${map.name} (${map.subtitle}) e destruí ${sum?.smashed ?? 0} barricadas!`,
+                    yarnEarned: sum?.yarn ?? 0,
+                    skin: g.save.skin,
+                    surfersDist: sum?.distance ?? 0,
+                    surfersScore: sum?.score ?? 0,
+                    surfersSmashed: sum?.smashed ?? 0,
+                    surfersMapId: map.id,
+                  })
+                }
+              >
+                <Share2 />
+                {shareNote ? 'Salvo!' : 'Card'}
+              </button>
+            </div>
+            <div className="dialogActions">
+              <button
+                onClick={() => {
+                  g.enter(0);
+                  g.machineTab = 'surfers';
+                  g.open('cases');
+                }}
+              >
+                <Map />
+                Mapas
+              </button>
+              {home}
+            </div>
+            {shareNote && <p className="hintNote">{shareNote}</p>}
+          </>
+        );
+      }
       case 'credits':
         return (
           <>
@@ -942,12 +1329,15 @@ function App({ g, input }: { g: Game; input: Input }) {
         g.tick(1 / 60, x, z);
         lag -= 1 / 60;
       }
+      const activePlay = g.playing || g.panel === 'surfers';
       music(
-        g.save.muted || g.save.musicOff || !g.playing || document.hidden
+        g.save.muted || g.save.musicOff || !activePlay || document.hidden
           ? 'off'
-          : chapterMusicMood(g.chapter, Boolean(g.boss), g.arcade),
+          : g.panel === 'surfers' && g.surfers
+            ? g.surfers.map.musicMood
+            : chapterMusicMood(g.chapter, Boolean(g.boss), g.arcade),
       );
-      if (prev !== g.panel || now - display > (g.playing ? 65 : 120)) {
+      if (prev !== g.panel || now - display > (activePlay ? 65 : 120)) {
         paint();
         display = now;
         prev = g.panel;
@@ -975,6 +1365,9 @@ function App({ g, input }: { g: Game; input: Input }) {
   const celebrating = g.panel === 'verdict' && !revealVerdict;
   const broadcast = g.panel === 'intro' || showingVerdict;
   const cover = g.panel === 'title' || (g.panel === 'help' && g.back === 'title');
+  const inSurfers = Boolean(
+    g.surfers && (g.panel === 'surfers' || g.panel === 'surfersPause' || g.panel === 'surfersOver'),
+  );
   return (
     <main className={broadcast ? 'home broadcast' : cover ? 'home' : 'field'}>
       {(cover || broadcast) && (
@@ -984,13 +1377,19 @@ function App({ g, input }: { g: Game; input: Input }) {
           <i>✦</i>
         </div>
       )}
-      <Stage game={g} revealVerdict={revealVerdict} />
+      {inSurfers && g.surfers ? (
+        <SurfersStage run={g.surfers} persona={g.role} skin={g.save.skin} quality={g.save.quality} />
+      ) : (
+        <Stage game={g} revealVerdict={revealVerdict} />
+      )}
       {g.panel === 'title' ? (
         <Title g={g} />
       ) : celebrating ? (
         <div className="hud">
           <div className="objective victory">Chefe desmontado!</div>
         </div>
+      ) : g.panel === 'surfers' ? (
+        <SurfersHud g={g} />
       ) : g.playing ? (
         <Hud g={g} input={input} />
       ) : (

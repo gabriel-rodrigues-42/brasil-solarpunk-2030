@@ -1108,3 +1108,220 @@ summary{cursor:pointer}
  .hud .interact kbd{display:none}
 }
 @media(prefers-reduced-motion: reduce){button{transition:none}}
+
+/* === Alex Surfers Dual-Mode & HUD === */
+.modeTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.modeTabs button {
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  gap: 6px;
+}
+.miniTabs button {
+  padding: 5px 8px;
+  font-size: 0.8rem;
+}
+.casesList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.surfersMapList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.surfersMapBtn {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px 12px;
+  gap: 10px;
+  width: 100%;
+}
+.mapBadge {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font: 700 0.95rem Fredoka, sans-serif;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.mapInfo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mapInfo strong {
+  font-size: 0.96rem;
+  line-height: 1.15;
+}
+.mapInfo em {
+  font-style: normal;
+  font-weight: 800;
+  color: #38606a;
+  font-size: 0.84rem;
+}
+.mapInfo small {
+  letter-spacing: 0;
+  font-size: 0.78rem;
+  color: #516670;
+}
+.surfersStats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+.surfersStats > div {
+  background: #ffe5ad;
+  border: 2px dashed #d9945b;
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.surfersStats small {
+  font-size: 0.68rem;
+  color: #9e462d;
+  letter-spacing: 1.2px;
+}
+.surfersStats strong {
+  font: 700 1.2rem Fredoka, sans-serif;
+  color: var(--ink);
+}
+.surfersHud {
+  pointer-events: all;
+  touch-action: none;
+}
+.surfersReadout {
+  min-width: 168px;
+}
+.surfersPowers {
+  position: absolute;
+  top: 11%;
+  left: 3%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+.powerPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px #0e2438aa;
+}
+.powerPill.magnet { background: #ffdf5c; }
+.powerPill.board { background: #6df2ff; }
+.powerPill.spring { background: #8bff7a; }
+.surfersCallout {
+  background: #16344af5;
+  color: #fff8d6;
+  font-weight: 900;
+}
+.surfersHint {
+  background: #123049dd;
+  font-size: 0.85rem;
+}
+.surfersPad {
+  position: absolute;
+  left: 3%;
+  bottom: 4%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+.padMid {
+  display: flex;
+  gap: 5px;
+}
+.padBtn {
+  pointer-events: all;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 14px;
+  background: #123049d6;
+  color: var(--cream);
+  border: 2px solid #fff8df66;
+  box-shadow: 0 4px #0e2234;
+}
+.surfersThrowWrap {
+  position: absolute;
+  right: 3.5%;
+  bottom: 4.5%;
+  pointer-events: none;
+}
+.surfersThrowBtn {
+  pointer-events: all;
+  position: relative;
+  flex-direction: column;
+  gap: 2px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  padding: 6px;
+  background: #ff6b4a;
+  color: #162a3d;
+  border: 3px solid #16344a;
+  box-shadow: 0 6px #8f2d1d, 0 10px 24px #0e223466;
+  font-size: 0.76rem;
+}
+.surfersThrowBtn.locked {
+  background: #ffca44;
+  animation: throwPulse 0.65s ease-in-out infinite alternate;
+}
+.surfersThrowBtn.empty {
+  background: #3d5669;
+  color: #cbd7df;
+  box-shadow: 0 4px #162a3d;
+}
+.ammoBadge {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #16344a;
+  color: #ffdf5c;
+  border: 2px solid #fff8dc;
+  display: grid;
+  place-items: center;
+  font: 900 0.86rem Nunito, sans-serif;
+}
+@keyframes throwPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+@media (max-width: 520px) {
+  .casesList { gap: 4px; }
+  .casesList .case { padding: 5.5px 9px; font-size: 13px; }
+  .modeTabs button { padding: 6px 8px; font-size: 12.5px; }
+  .miniTabs button { padding: 4px 7px; font-size: 11.5px; }
+  .surfersMapBtn { padding: 8px 10px; gap: 8px; }
+  .mapBadge { width: 30px; height: 30px; font-size: 0.85rem; }
+  .mapInfo strong { font-size: 0.88rem; }
+  .mapInfo em { font-size: 0.76rem; }
+  .mapInfo small { font-size: 0.73rem; }
+  .surfersPowers { top: 12.5%; left: 2.5%; }
+  .surfersThrowBtn { width: 82px; height: 82px; font-size: 0.7rem; }
+  .surfersThrowBtn kbd { display: none; }
+  .padBtn { width: 44px; height: 44px; }
+}

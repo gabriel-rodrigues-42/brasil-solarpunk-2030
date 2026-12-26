@@ -23,6 +23,14 @@ export class Input {
       g.close();
       return;
     }
+    if (g.panel === 'surfers' && g.surfers) {
+      if (key === 'ArrowLeft' || key === 'KeyA') g.surfers.moveLeft();
+      if (key === 'ArrowRight' || key === 'KeyD') g.surfers.moveRight();
+      if (key === 'ArrowUp' || key === 'KeyW' || key === 'Space') g.surfers.jump();
+      if (key === 'ArrowDown' || key === 'KeyS') g.surfers.roll();
+      if (key === 'KeyJ' || key === 'KeyF' || key === 'Enter') g.surfers.throwItem();
+      return;
+    }
     if (!g.playing) {
       if (key === 'ArrowUp' || key === 'ArrowLeft') this.menu(-1);
       if (key === 'ArrowDown' || key === 'ArrowRight') this.menu(1);
@@ -58,6 +66,7 @@ export class Input {
   blur = () => {
     this.clear();
     if (this.g.playing) this.g.open('pause');
+    else if (this.g.panel === 'surfers') this.g.close();
   };
   sample() {
     const g = this.g;
@@ -82,9 +91,12 @@ export class Input {
       b(14) || ax(0) < -0.55,
       b(15) || ax(0) > 0.55,
     ];
-    const buttons = g.playing
-      ? ['KeyE', 'Space', '', 'KeyQ', 'KeyQ', 'KeyR', 'Escape']
-      : ['Enter', 'Escape', '', '', '', '', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+    const buttons =
+      g.panel === 'surfers'
+        ? ['Space', 'Space', 'KeyJ', '', '', 'KeyJ', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+        : g.playing
+          ? ['KeyE', 'Space', '', 'KeyQ', 'KeyQ', 'KeyR', 'Escape']
+          : ['Enter', 'Escape', '', '', '', '', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     buttons.forEach((v, i) => {
       if (v && state[i] && !this.prev[i]) {
         this.pad = true;
