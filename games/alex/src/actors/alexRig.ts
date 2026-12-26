@@ -1398,7 +1398,12 @@ export class AlexGameRig {
     geo.computeVertexNormals();
   }
 
+  private lastDeformKey = '';
+
   private deformSockAndCavity(jaw: number, lipRound: number, smile: number, collared: boolean): void {
+    const qKey = `${Math.round(jaw * 60)}|${Math.round(lipRound * 30)}|${Math.round(smile * 30)}|${collared ? 1 : 0}`;
+    if (qKey === this.lastDeformKey) return;
+    this.lastDeformKey = qKey;
     const posAttr = this.sockGeometry.getAttribute('position') as THREE.BufferAttribute;
     const arr = posAttr.array as Float32Array;
 

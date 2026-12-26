@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getTextileMaterial } from '../materials';
 import {
@@ -462,36 +463,37 @@ export const LaundryHub: React.FC<ChapterSceneProps> = ({ time }) => {
   const laundryLineRef = useRef<THREE.Group>(null);
   const bubblesRef = useRef<THREE.Group>(null);
 
-  useLayoutEffect(() => {
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + time;
     if (vortexRef.current) {
-      vortexRef.current.rotation.z = -time * 1.45;
-      const pulse = 1 + Math.sin(time * 2.6) * 0.04;
+      vortexRef.current.rotation.z = -t * 1.45;
+      const pulse = 1 + Math.sin(t * 2.6) * 0.04;
       vortexRef.current.scale.set(pulse, pulse, 1);
     }
     if (swirlGroupRef.current) {
-      swirlGroupRef.current.rotation.z = time * 2.1;
+      swirlGroupRef.current.rotation.z = t * 2.1;
     }
     if (washerHumRef.current) {
       // Gentle magical shimmer halo around the portal
-      const s = 1 + Math.sin(time * 3.2) * 0.05;
+      const s = 1 + Math.sin(t * 3.2) * 0.05;
       washerHumRef.current.scale.set(s, s, 1);
     }
     if (laundryLineRef.current) {
       laundryLineRef.current.children.forEach((child, idx) => {
-        child.rotation.x = Math.sin(time * 2.1 + idx * 0.9) * 0.16;
-        child.rotation.z = Math.cos(time * 1.5 + idx * 0.7) * 0.05;
+        child.rotation.x = Math.sin(t * 2.1 + idx * 0.9) * 0.16;
+        child.rotation.z = Math.cos(t * 1.5 + idx * 0.7) * 0.05;
       });
     }
     if (bubblesRef.current) {
       bubblesRef.current.children.forEach((child, idx) => {
-        const cycle = (time * 0.45 + idx * 0.27) % 1;
+        const cycle = (t * 0.45 + idx * 0.27) % 1;
         child.position.y = 1.55 + cycle * 1.4;
-        child.position.x = -9.35 + Math.sin(time * 1.6 + idx * 1.9) * 0.22;
+        child.position.x = -9.35 + Math.sin(t * 1.6 + idx * 1.9) * 0.22;
         const sc = Math.sin(cycle * Math.PI) * (0.14 + (idx % 3) * 0.05);
         child.scale.setScalar(Math.max(0.001, sc));
       });
     }
-  }, [time]);
+  });
 
   const hangingItems = useMemo(
     () => [

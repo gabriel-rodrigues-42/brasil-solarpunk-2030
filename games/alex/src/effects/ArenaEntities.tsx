@@ -9,6 +9,7 @@ import {
   clamp,
   createBeaconLabelTexture,
   getSharedGeometries,
+  getSoftShadowTexture,
 } from './shared';
 
 const MAX_COINS = 16;
@@ -30,6 +31,7 @@ const HUB_COLORS = ['#ffd44e', '#ff997e', '#65deff', '#87f7c4', '#fff4cf'] as co
 // ---------------------------------------------------------------------------
 export const PlayerAura = memo(function PlayerAura({ game: g }: { game: Game }) {
   const geoms = getSharedGeometries();
+  const shadowTex = useMemo(() => getSoftShadowTexture(), []);
   const rootRef = useRef<T.Group>(null!);
   const shadowRef = useRef<T.Mesh>(null!);
   const roleRingRef = useRef<T.Mesh>(null!);
@@ -54,7 +56,7 @@ export const PlayerAura = memo(function PlayerAura({ game: g }: { game: Game }) 
 
     // Shadow shrinks softly when Alex leaps into the air
     const jumpArc = Math.sin(g.dash * Math.PI);
-    const shScale = 0.84 * (1 - jumpArc * 0.34);
+    const shScale = 1.9 * (1 - jumpArc * 0.34);
     shadowRef.current.scale.set(shScale, shScale, 1);
 
     // Role ground ring & facing chevron
@@ -77,14 +79,15 @@ export const PlayerAura = memo(function PlayerAura({ game: g }: { game: Game }) 
       ultMatRef.current.opacity = 0.52 + 0.32 * Math.sin(t * 8);
     }
 
-    // Cool melee sweeping ring (matches 3.15 hit radius!)
+    // Cool directional elastic yarn-arc slash (sweeps forward along g.yaw!)
     const showMelee = g.attack > 0.06 && g.role === 0;
     meleeRef.current.visible = showMelee;
     if (showMelee) {
       const prog = 1 - g.attack;
-      const r = 0.55 + prog * 2.85;
-      meleeRef.current.scale.set(r, r, 1);
-      meleeMatRef.current.opacity = clamp(g.attack * 1.15, 0, 0.9);
+      const r = 1.1 + prog * 2.35;
+      meleeRef.current.scale.set(r, 1, r);
+      meleeRef.current.rotation.set(0, g.yaw + (prog - 0.5) * 0.9, 0);
+      meleeMatRef.current.opacity = clamp(g.attack * 1.15, 0, 0.92);
     }
 
     // Wise reflect barrier dome
@@ -113,11 +116,17 @@ export const PlayerAura = memo(function PlayerAura({ game: g }: { game: Game }) 
 
   return (
     <group ref={rootRef} name="PlayerAura">
-      <mesh ref={shadowRef} position-y={0.036} rotation-x={-Math.PI / 2} geometry={geoms.circle} dispose={null}>
-        <meshBasicMaterial color="#1f1120" transparent opacity={0.28} depthWrite={false} />
+      <mesh ref={shadowRef} position-y={0.036} rotation-x={-Math.PI / 2} geometry={geoms.plane} dispose={null}>
+        <meshBasicMaterial
+          color="#ffffff"
+          map={shadowTex ?? undefined}
+          transparent
+          opacity={shadowTex ? 0.9 : 0.24}
+          depthWrite={false}
+        />
       </mesh>
       <mesh ref={roleRingRef} position-y={0.105} rotation-x={-Math.PI / 2} geometry={geoms.ringThin} dispose={null}>
-        <meshBasicMaterial ref={roleMatRef} color={colors[0]} toneMapped={false} />
+        <meshBasicMaterial ref={roleMatRef} color={colors[0]} transparent opacity={0.62} depthWrite={false} toneMapped={false} />
       </mesh>
       <mesh ref={arrowRef} scale={[0.38, 1, 0.38]} geometry={geoms.arrow} dispose={null}>
         <meshBasicMaterial ref={arrowMatRef} color={colors[0]} toneMapped={false} side={T.DoubleSide} />
@@ -135,12 +144,11 @@ export const PlayerAura = memo(function PlayerAura({ game: g }: { game: Game }) 
       <mesh
         ref={meleeRef}
         visible={false}
-        position-y={0.125}
-        rotation-x={-Math.PI / 2}
-        geometry={geoms.ringWide}
+        position-y={0.68}
+        geometry={geoms.slashArc}
         dispose={null}
       >
-        <meshBasicMaterial ref={meleeMatRef} color="#ffec89" transparent opacity={0.85} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial ref={meleeMatRef} color="#ffec89" transparent opacity={0.9} depthWrite={false} toneMapped={false} side={T.DoubleSide} />
       </mesh>
       <group ref={barrierRef} visible={false} position-y={1.18}>
         <mesh scale={[1.65, 1.55, 1.65]} geometry={geoms.icosahedron} dispose={null}>
@@ -178,6 +186,7 @@ export const PlayerAura = memo(function PlayerAura({ game: g }: { game: Game }) 
 // ---------------------------------------------------------------------------
 export const TurretMesh = memo(function TurretMesh({ game: g }: { game: Game }) {
   const geoms = getSharedGeometries();
+  const shadowTex = useMemo(() => getSoftShadowTexture(), []);
   const rootRef = useRef<T.Group>(null!);
   const headRef = useRef<T.Group>(null!);
   const gearRef = useRef<T.Mesh>(null!);
@@ -202,8 +211,8 @@ export const TurretMesh = memo(function TurretMesh({ game: g }: { game: Game }) 
 
   return (
     <group ref={rootRef} visible={false} name="EngineerTurret">
-      <mesh position-y={0.036} rotation-x={-Math.PI / 2} scale={[0.78, 0.78, 1]} geometry={geoms.circle} dispose={null}>
-        <meshBasicMaterial color="#1f1120" transparent opacity={0.26} depthWrite={false} />
+      <mesh position-y={0.036} rotation-x={-Math.PI / 2} scale={[1.85, 1.85, 1]} geometry={geoms.plane} dispose={null}>
+        <meshBasicMaterial color="#ffffff" map={shadowTex ?? undefined} transparent opacity={shadowTex ? 0.85 : 0.24} depthWrite={false} />
       </mesh>
       <mesh ref={timerRingRef} position-y={0.095} rotation-x={-Math.PI / 2} geometry={geoms.ringThin} dispose={null}>
         <meshBasicMaterial color="#ffcf4d" toneMapped={false} />
@@ -234,6 +243,7 @@ export const TurretMesh = memo(function TurretMesh({ game: g }: { game: Game }) 
 // ---------------------------------------------------------------------------
 export const CoinsPool = memo(function CoinsPool({ game: g }: { game: Game }) {
   const geoms = getSharedGeometries();
+  const shadowTex = useMemo(() => getSoftShadowTexture(), []);
   const coreRef = useRef<T.InstancedMesh>(null!);
   const bandARef = useRef<T.InstancedMesh>(null!);
   const bandBRef = useRef<T.InstancedMesh>(null!);
@@ -285,7 +295,7 @@ export const CoinsPool = memo(function CoinsPool({ game: g }: { game: Game }) {
       bandBRef.current.setMatrixAt(i, _dummy.matrix);
 
       // Soft ground shadow
-      const sh = 0.44 - bob * 0.45;
+      const sh = 1.05 - bob * 0.85;
       _dummy.position.set(c.x, 0.036, c.z);
       _dummy.rotation.set(-Math.PI / 2, 0, 0);
       _dummy.scale.set(sh, sh, 1);
@@ -310,8 +320,8 @@ export const CoinsPool = memo(function CoinsPool({ game: g }: { game: Game }) {
       <instancedMesh ref={bandBRef} args={[geoms.torusThin, undefined, MAX_COINS]} frustumCulled={false} dispose={null}>
         <meshBasicMaterial color="#ffe47a" toneMapped={false} />
       </instancedMesh>
-      <instancedMesh ref={shadowRef} args={[geoms.circle, undefined, MAX_COINS]} frustumCulled={false} dispose={null}>
-        <meshBasicMaterial color="#2a1726" transparent opacity={0.22} depthWrite={false} />
+      <instancedMesh ref={shadowRef} args={[geoms.plane, undefined, MAX_COINS]} frustumCulled={false} dispose={null}>
+        <meshBasicMaterial color="#ffffff" map={shadowTex ?? undefined} transparent opacity={shadowTex ? 0.72 : 0.22} depthWrite={false} />
       </instancedMesh>
     </group>
   );
@@ -562,6 +572,7 @@ const HP_BAR_H = 0.2;
 
 const EnemyUnit = memo(function EnemyUnit({ desc, game: g }: { desc: EnemyDescriptor; game: Game }) {
   const geoms = getSharedGeometries();
+  const shadowTex = useMemo(() => getSoftShadowTexture(), []);
   const isBoss = desc.kind === 'boss';
   const isShooter = desc.kind === 'bot' || isBoss;
   const baseScale = isBoss ? BOSS_PLAY_SCALE : MINION_PLAY_SCALE;
@@ -716,15 +727,15 @@ const EnemyUnit = memo(function EnemyUnit({ desc, game: g }: { desc: EnemyDescri
 
   return (
     <group ref={rootRef} position={initialPos}>
-      {/* Contact shadow */}
+      {/* Soft radial contact shadow */}
       <mesh
         position-y={0.036}
         rotation-x={-Math.PI / 2}
-        scale={[isBoss ? 1.7 : 0.84, isBoss ? 1.7 : 0.84, 1]}
-        geometry={geoms.circle}
+        scale={[isBoss ? 3.85 : 1.95, isBoss ? 3.85 : 1.95, 1]}
+        geometry={geoms.plane}
         dispose={null}
       >
-        <meshBasicMaterial color="#1f1120" transparent opacity={0.28} depthWrite={false} />
+        <meshBasicMaterial color="#ffffff" map={shadowTex ?? undefined} transparent opacity={shadowTex ? 0.92 : 0.28} depthWrite={false} />
       </mesh>
 
       {/* Progressive windup ground ring + inner fill */}
